@@ -8,10 +8,13 @@ parts of the brief from code-review/SKILL.md, steps 4 and 6. Copies paths only, 
 With `--merge-of <prior-head>` (requires `--prior`) a head that merges the base into a fully reviewed
 prior head gets a merge recheck: the scope shrinks to the files the merge can have changed, or the brief
 names the violated precondition and asks for a full round.
+With `--fix-of <prior-head>` (requires `--prior`, excludes `--merge-of`) a head that follows a fully reviewed prior
+head by fix commits only, without a merge and with the same merge base, gets a fix recheck: the scope shrinks to
+`git diff <prior-head> <head>`, otherwise the brief names the violated precondition and asks for a full round.
 Main specs and text files with at least LARGE_FILE_LINES lines at head get a fixed read extent that counts
 as complete coverage; line counts come from the head blobs, read by SHA over stdin.
 No network and no `gh`. Exit 1 with a message on stderr for an unknown revision, a forbidden
-`--prior` path, `--merge-of` without `--prior`, base and head without a common ancestor or another git
+`--prior` path, `--merge-of` or `--fix-of` without `--prior`, both together, base and head without a common ancestor or another git
 error.
 """
 
@@ -23,6 +26,7 @@ import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import ClassVar
 
 SHA = re.compile(r"[0-9a-f]{40}")
 INSTRUCTIONS_DIR = ".agents/instructions"
@@ -60,6 +64,8 @@ EXTENT_REPORT = (
     "sind vollständige Abdeckung"
 )
 DELETED_REPORT = "; bei Einträgen „am Head gelöscht“ „im Diff und Remerge-Diff geprüft“"
+FIX_DELETED_REPORT = "; bei Einträgen „am Head gelöscht“ „im Diff geprüft“"
+CHAIN_NOTE = "ein selbst per Merge- oder Fix-Nachprüfung belegter Vor-Head gilt als vollständig geprüft"
 
 
 class BriefError(Exception):
@@ -99,6 +105,7 @@ def changed_files(root, base, head, *options):
 class MergeCheck:
     """Result of `--merge-of`: either a reason for the full round or the delta of the merge recheck."""
 
+    title: ClassVar[str] = "Merge-Nachprüfung"
     prior_head: str
     old_base: str = ""
     reason: str | None = None
@@ -177,6 +184,41 @@ def check_merge(root, base, head, prior_head, changed):
         return check
     check.main_changed = changed_files(root, check.old_base, base)
     check.delta = delta_scope(root, base, head, check, changed)
+    return check
+
+
+@dataclass
+class FixCheck:
+    """Result of `--fix-of`: either a reason for the full round or the files of `git diff <prior-head> <head>`."""
+
+    title: ClassVar[str] = "Fix-Nachprüfung"
+    prior_head: str
+    reason: str | None = None
+    delta: list[str] = field(default_factory=list)
+    notes: dict[str, str] = field(default_factory=dict)
+
+
+def fix_precondition(root, base, head, prior_head):
+    """base is already the merge base of --base and head; without merges in between it must be the prior head's too."""
+    if prior_head == head:
+        return "Vor-Head ist gleich dem Head"
+    if git(root, "rev-list", "--count", f"{head}..{prior_head}").strip() != "0":
+        return "Vor-Head ist kein Vorfahr des Heads"
+    if git(root, "rev-list", "--merges", f"{prior_head}..{head}").strip():
+        return "Merge-Commit zwischen Vor-Head und Head"
+    if git(root, "merge-base", base, prior_head).strip() != base:
+        return "Merge-Basis weicht von der des Vor-Heads ab"
+    return None
+
+
+def check_fix(root, base, head, prior_head):
+    check = FixCheck(prior_head)
+    check.reason = fix_precondition(root, base, head, prior_head)
+    if check.reason is None:
+        check.delta = changed_files(root, prior_head, head)
+        deleted = set(changed_files(root, prior_head, head, "--diff-filter=D"))
+        line_counts = head_line_counts(root, prior_head, head)
+        check.notes = {path: note for path in check.delta if (note := read_extent(path, deleted, line_counts))}
     return check
 
 
@@ -344,8 +386,7 @@ def merge_section(base, head, check, notes):
         "",
         f"Der Head `{head}` ist ein Merge von main in den vollständig geprüften Vor-Head `{check.prior_head}`. "
         "Diese Runde übernimmt dessen Abdeckung samt Task- oder Subagent-ID (siehe „Bisherige Befunde und "
-        "Antworten“; ein selbst per Merge-Nachprüfung belegter Vor-Head gilt als vollständig geprüft) und prüft "
-        "nur, was der Merge geändert haben kann.",
+        f"Antworten“; {CHAIN_NOTE}) und prüft nur, was der Merge geändert haben kann.",
         "",
         f"- Vor-Head: `{check.prior_head}`",
         f"- Alte Basis: `{check.old_base}`",
@@ -376,6 +417,42 @@ def merge_section(base, head, check, notes):
     return lines
 
 
+def fix_section(base, head, check):
+    lines = [
+        "",
+        "## Fix-Nachprüfung",
+        "",
+        f"Der Head `{head}` folgt ohne Merge aus Fix-Commits auf den vollständig geprüften Vor-Head "
+        f"`{check.prior_head}`. Diese Runde übernimmt dessen Abdeckung samt Task- oder Subagent-ID (siehe "
+        f"„Bisherige Befunde und Antworten“; {CHAIN_NOTE}) und prüft nur das Delta vom Vor-Head zum Head.",
+        "",
+        f"- Vor-Head: `{check.prior_head}`",
+        f"- Head: `{head}`",
+        f"- Basis: `{base}`",
+        "- Prüfungen: Vor-Head ist Vorfahr, kein Merge-Commit dazwischen und gleiche Merge-Basis erfüllt",
+        f"- Delta-Scope: {delta_count(check.delta)}",
+        "",
+        f"Delta-Scope (`git diff {check.prior_head} {head}`):",
+        "",
+    ]
+    lines.extend(entry(path, check.notes) for path in check.delta)
+    if not check.delta:
+        lines.append("- (keine)")
+    lines += [
+        "",
+        "Auftrag:",
+        "",
+        f"1. Lies den Diff `git diff {check.prior_head} {head}` vollständig und jede Datei des Delta-Scopes am Head "
+        f"`{head}`. {EXTENT_READ}.",
+        "2. Prüfe je Befund, den „Bisherige Befunde und Antworten“ als behoben nennt, ob der Fix ihn an allen dort "
+        "genannten Stellen behebt.",
+        "3. Befunde nur im Delta-Scope und an Stellen, deren Verhalten das Delta ändert (Aufrufer geänderter Symbole "
+        f"per `graphify query` oder `git grep`). Lies den übrigen PR-Diff `git diff {base} {head}` nicht erneut; "
+        "dessen Abdeckung gilt aus dem Vor-Head.",
+    ]
+    return lines
+
+
 def delta_count(delta):
     if not delta:
         return "leer"
@@ -385,7 +462,7 @@ def delta_count(delta):
 def fallback_section(check):
     return [
         "",
-        f"## Merge-Nachprüfung nicht möglich: {check.reason}",
+        f"## {check.title} nicht möglich: {check.reason}",
         "",
         f"Volle Runde: Die Abdeckung des Vor-Heads `{check.prior_head}` gilt nicht; prüfe nach dem Review-Scope.",
     ]
@@ -429,6 +506,23 @@ def tooling_section():
     ]
 
 
+def taken_coverage(check):
+    return [
+        f"- Übernommene Abdeckung: Task- oder Subagent-ID der Runde am Vor-Head `{check.prior_head}` "
+        "(bei einer Kette alle IDs)"
+    ]
+
+
+def delta_coverage(head, delta, notes, empty, deleted_report):
+    """Report line for the delta of a merge or fix recheck; a deleted delta file cannot be read at the head."""
+    if not delta:
+        return f"- Delta-Abdeckung: Delta-Scope leer{empty}"
+    line = f"- Delta-Abdeckung: je Datei des Delta-Scopes „gelesen am Head `{head}`“, {EXTENT_REPORT}"
+    if any(notes.get(path) == DELETED_NOTE for path in delta):
+        line += deleted_report
+    return line
+
+
 def report_section(head, check=None, notes=None):
     """notes maps paths to their extent note; a deleted delta file cannot be read at the head."""
     if check is None:
@@ -436,16 +530,17 @@ def report_section(head, check=None, notes=None):
             f"- Diff-Abdeckung: je Datei der Dateiliste „gelesen am Head `{head}`“, {EXTENT_REPORT}",
             "- Je Pflichtpfad: gelesen und angewendet, oder die Lücke",
         ]
-    else:
-        delta = "- Delta-Abdeckung: Delta-Scope leer, Remerge-Diff geprüft"
-        if check.delta:
-            delta = f"- Delta-Abdeckung: je Datei des Delta-Scopes „gelesen am Head `{head}`“, {EXTENT_REPORT}"
-            if any((notes or {}).get(path) == DELETED_NOTE for path in check.delta):
-                delta += DELETED_REPORT
+    elif isinstance(check, FixCheck):
         coverage = [
-            f"- Übernommene Abdeckung: Task- oder Subagent-ID der Runde am Vor-Head `{check.prior_head}` "
-            "(bei einer Kette alle IDs)",
-            delta,
+            *taken_coverage(check),
+            delta_coverage(head, check.delta, check.notes, "", FIX_DELETED_REPORT),
+            "- Je als behoben genannter Befund: an allen genannten Stellen behoben, oder die verbliebene Stelle",
+            "- Je Pflichtpfad: gelesen und auf den Delta-Scope angewendet, oder die Lücke",
+        ]
+    else:
+        coverage = [
+            *taken_coverage(check),
+            delta_coverage(head, check.delta, notes or {}, ", Remerge-Diff geprüft", DELETED_REPORT),
             f"- Je Pflichtpfad mit Vermerk „{MAIN_CHANGED}“: gelesen und angewendet, oder die Lücke",
             "- Nutzung von main geänderter Symbole im PR-Diff: Fundstellen oder „keine“",
         ]
@@ -467,12 +562,14 @@ def build_brief(args, root, base, head, changed, prior, notes=None, check=None):
     notes = notes or {}
     recheck = check if check is not None and check.reason is None else None
     lines = goal_section(args, base, head)
-    if recheck is not None:
+    if isinstance(recheck, FixCheck):
+        lines += fix_section(base, head, recheck)
+    elif recheck is not None:
         lines += merge_section(base, head, recheck, notes)
     else:
         lines += fallback_section(check) if check is not None else []
         lines += scope_section(base, head, changed, notes)
-    main_changed = set(recheck.main_changed) if recheck is not None else None
+    main_changed = set(recheck.main_changed) if isinstance(recheck, MergeCheck) else None
     lines += rules_section(root, required_instructions(root, changed), main_changed)
     lines += tooling_section()
     lines += report_section(head, recheck, notes)
@@ -489,14 +586,32 @@ def parse_args(argv):
     parser.add_argument("--issue", type=int, help="issue number")
     parser.add_argument("--prior", help="file with prior findings and answers, below the working or temp directory")
     parser.add_argument("--merge-of", help="fully reviewed prior head that the head merges main into (needs --prior)")
+    parser.add_argument(
+        "--fix-of", help="fully reviewed prior head that the head follows by fix commits (needs --prior)"
+    )
     return parser.parse_args(argv)
+
+
+def check_options(args):
+    if args.merge_of and args.fix_of:
+        raise BriefError("--fix-of and --merge-of exclude each other")
+    for option, value in (("--merge-of", args.merge_of), ("--fix-of", args.fix_of)):
+        if value and not args.prior:
+            raise BriefError(f"{option} requires --prior with the findings and task ID of the prior head")
+
+
+def recheck_of(args, root, base, head, changed):
+    if args.merge_of:
+        return check_merge(root, base, head, resolve_commit(root, args.merge_of), changed)
+    if args.fix_of:
+        return check_fix(root, base, head, resolve_commit(root, args.fix_of))
+    return None
 
 
 def main(argv=None):
     args = parse_args(argv)
     try:
-        if args.merge_of and not args.prior:
-            raise BriefError("--merge-of requires --prior with the findings and task ID of the prior head")
+        check_options(args)
         prior = read_prior(args.prior) if args.prior else None
         root = git(os.getcwd(), "rev-parse", "--show-toplevel").strip()
         base = resolve_commit(root, args.base)
@@ -506,9 +621,7 @@ def main(argv=None):
         deleted = set(changed_files(root, base, head, "--diff-filter=D"))
         line_counts = head_line_counts(root, base, head)
         notes = {path: note for path in changed if (note := read_extent(path, deleted, line_counts))}
-        check = None
-        if args.merge_of:
-            check = check_merge(root, base, head, resolve_commit(root, args.merge_of), changed)
+        check = recheck_of(args, root, base, head, changed)
         brief = build_brief(args, root, base, head, changed, prior, notes, check)
     except BriefError as error:
         print(f"review_brief: {error}", file=sys.stderr)

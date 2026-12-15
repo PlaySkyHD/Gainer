@@ -548,6 +548,110 @@ class MergeRecheckTests(unittest.TestCase):
         self.assertIn("--merge-of requires --prior", result.stderr)
 
 
+FIX_OF = "--fix-of"
+FIX_SECTION = "## Fix-Nachprüfung\n"
+FIX_NOT_POSSIBLE = "## Fix-Nachprüfung nicht möglich: "
+
+
+class FixRecheckTests(unittest.TestCase):
+    """`--fix-of`: fix commits without a merge on a fully reviewed prior head reuse its coverage."""
+
+    def setUp(self):
+        self.merge = MergeRecheckTests("setUp")
+        self.merge.setUp()
+        self.addCleanup(self.merge.doCleanups)
+        self.git("checkout", "-q", "-b", "feat")
+        self.prior_head = self.merge.write_commit({OWN_FILE: "pr\n", "other.txt": "o\n", "gone.txt": "g\n"}, "pr")
+
+    def git(self, *args):
+        return self.merge.git(*args)
+
+    def script(self, head, *extra):
+        return self.merge.e2e.run_script(*cli_args("main", head, LOW), *extra)
+
+    def brief(self, prior_head, head="HEAD"):
+        result = self.script(head, FIX_OF, prior_head, PRIOR, str(self.merge.prior))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
+    def test_fix_commit_limits_scope_to_the_delta(self):
+        self.git("rm", "-q", "gone.txt")
+        head = self.merge.write_commit({OWN_FILE: "fixed\n"}, "fix")
+        brief = self.brief(self.prior_head)
+        self.assertNotIn(FULL_SCOPE, brief)
+        self.assertNotIn("Lies jede Datei der Dateiliste", brief)
+        section = brief.split(FIX_SECTION, 1)[1].split("\n## ", 1)[0]
+        self.assertIn(f"- Vor-Head: `{self.prior_head}`", section)
+        self.assertIn(f"- Head: `{head}`", section)
+        listing = section.split(f"Delta-Scope (`git diff {self.prior_head} {head}`):", 1)[1].split("\n\n", 2)[1]
+        self.assertEqual(listing.splitlines(), [f"- `gone.txt` {DELETED_NOTE}", f"- `{OWN_FILE}`"])
+        self.assertNotIn("other.txt", section)
+        report = brief.split("- Delta-Abdeckung:", 1)[1].split("\n", 1)[0]
+        self.assertIn("„im Diff geprüft“", report)
+        self.assertIn(f"Task- oder Subagent-ID der Runde am Vor-Head `{self.prior_head}`", brief)
+        self.assertIn("Runde 1: Task task-1", brief)
+
+    def test_empty_fix_commit_has_empty_delta(self):
+        self.git("commit", "-q", "--allow-empty", "-m", "empty")
+        brief = self.brief(self.prior_head)
+        self.assertIn("- Delta-Scope: leer", brief)
+        self.assertIn("- Delta-Abdeckung: Delta-Scope leer\n", brief)
+
+    def assert_full_round(self, prior_head, head, reason):
+        with self.subTest(reason=reason):
+            brief = self.brief(prior_head, head)
+            self.assertIn(FIX_NOT_POSSIBLE + reason, brief)
+            self.assertIn(FULL_SCOPE, brief)
+            self.assertNotIn(FIX_SECTION, brief)
+
+    def test_violated_precondition_falls_back_to_full_round(self):
+        self.assert_full_round(self.prior_head, self.prior_head, "Vor-Head ist gleich dem Head")
+        self.git("checkout", "-q", "-b", "sibling", "main")
+        sibling = self.merge.write_commit({"side.txt": "s\n"}, "side")
+        self.assert_full_round(self.prior_head, sibling, "Vor-Head ist kein Vorfahr des Heads")
+        self.git("checkout", "-q", "main")
+        self.merge.write_commit({MAIN_ONLY: "m\n"}, "main moves")
+        self.git("checkout", "-q", "feat")
+        self.merge.merge_main()
+        merged_fix = self.merge.write_commit({OWN_FILE: "fix\n"}, "fix after merge")
+        self.assert_full_round(self.prior_head, merged_fix, "Merge-Commit zwischen Vor-Head und Head")
+        self.git("checkout", "-q", "-b", "moved", self.prior_head)
+        first_fix = self.merge.write_commit({OWN_FILE: "fix 1\n"}, "fix 1")
+        second_fix = self.merge.write_commit({OWN_FILE: "fix 2\n"}, "fix 2")
+        self.git("branch", "-f", "main", first_fix)
+        self.assert_full_round(self.prior_head, second_fix, "Merge-Basis weicht von der des Vor-Heads ab")
+
+    def test_missing_prior_or_merge_of_fails(self):
+        cases = {
+            "--fix-of requires --prior": (FIX_OF, self.prior_head),
+            "--fix-of and --merge-of exclude each other": (
+                FIX_OF,
+                self.prior_head,
+                MERGE_OF,
+                self.prior_head,
+                PRIOR,
+                str(self.merge.prior),
+            ),
+        }
+        for message, extra in cases.items():
+            with self.subTest(message=message):
+                result = self.script("HEAD", *extra)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, "")
+                self.assertIn(message, result.stderr)
+
+    def test_merge_of_accepts_a_head_reviewed_by_fix_recheck(self):
+        fixed = self.merge.write_commit({OWN_FILE: "fixed\n"}, "fix")
+        self.assertIn(FIX_SECTION, self.brief(self.prior_head))
+        self.git("checkout", "-q", "main")
+        self.merge.write_commit({MAIN_ONLY: "m\n"}, "main moves")
+        self.git("checkout", "-q", "feat")
+        self.merge.merge_main()
+        brief = self.merge.brief(fixed)
+        self.assertIn(MERGE_SECTION, brief)
+        self.assertIn(review_brief.CHAIN_NOTE, brief)
+
+
 class ReadExtentTests(unittest.TestCase):
     """Main specs and files from LARGE_FILE_LINES lines at head get a fixed read extent that counts as complete."""
 
