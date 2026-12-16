@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Bestand vor der ersten Produktfrage im Refinement
-Vor der ersten Produktfrage im Refinement SHALL der Agent den Bestand belegen: vorhandene Funktionen in Code, Specs und MCP-Tools sowie erfasste Daten. Optionen SHALL er nur daraus ableiten. Die Frage SHALL das Feature zuerst in Nutzersprache erklären (was der Nutzer sieht und tut), das vorhandene Verhalten nennen und je Option die Folge für den Nutzer; Code- und Issue-Namen nur ergänzend. Gilt in hybrid und für Fragen eines `blocked-needs-refinement`; Regel in `refinement-readiness.md`.
+Vor der ersten Produktfrage im Refinement SHALL der Agent den Bestand belegen: Funktionen in Code, Specs und MCP-Tools sowie erfasste Daten. Optionen SHALL er nur daraus ableiten. Die Frage SHALL zuerst in Nutzersprache erklären, was der Nutzer sieht und tut und warum die Lücke ihn betrifft, das vorhandene Verhalten nennen und je Option die Folge für den Nutzer; Code-, Typ- und Issue-Namen nur ergänzend. Gilt in hybrid und im `blocked-needs-refinement`; Regel in `refinement-readiness.md`.
 
 #### Scenario: Ideen-Issue nimmt eine fehlende Funktion an (hybrid)
 - **GIVEN** ein Ideen-Issue nimmt an, eine Funktion fehle, und der Code enthält sie bereits
@@ -23,7 +23,7 @@ Vor der ersten Produktfrage im Refinement SHALL der Agent den Bestand belegen: v
 ## ADDED Requirements
 
 ### Requirement: Neue Aufzählungswerte und Spec-Titel im Refinement
-Führt ein Issue einen neuen Wert in eine bestehende Aufzählung ein, SHALL das Design neben einem gleichartigen Vorbildwert auch die Werte durchsuchen, deren Verhalten der neue Wert übernimmt; jeder Treffer SHALL mit Entscheidung im Scope stehen oder begründet unverändert bleiben. Bei einem fortlaufenden Zähler SHALL `refinement-readiness.md` auf die Regel in `sync.instructions.md` verweisen, dass betroffene Spec-Anforderungen die Zahl nicht im Titel tragen. Regel in `refinement-readiness.md`.
+Führt ein Issue einen neuen Wert in eine bestehende Aufzählung ein, SHALL das Design neben einem gleichartigen Vorbildwert auch die Werte durchsuchen, deren Verhalten er übernimmt; jeder Treffer SHALL mit Entscheidung im Scope stehen oder begründet unverändert bleiben. Bei fortlaufenden Zählern SHALL `refinement-readiness.md` auf `sync.instructions.md` verweisen: betroffene Spec-Anforderungen tragen die Zahl nicht im Titel und nennen im Text die Konstante. Regel in `refinement-readiness.md`.
 
 #### Scenario: Neuer Wert übernimmt das Verhalten bestehender Werte
 - **GIVEN** ein Issue führt die Sportart Laufband ein, die das Verhalten von Gehen und Laufen übernimmt, und eine Sonderregel hängt nur an `Walking` und `Running`
