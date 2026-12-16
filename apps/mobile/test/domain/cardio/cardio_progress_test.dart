@@ -31,8 +31,9 @@ CardioSession session(
     heartRateBpm: [for (var i = 0; i < total; i++) i < inZone ? bpm : 100],
     rrIntervalsMs: const [],
     averagePowerWatts: power,
-    recoveryStartBpm: recoveryStart,
-    recoveryEndBpm: recoveryEnd,
+    recovery: recoveryStart == null || recoveryEnd == null
+        ? null
+        : (startBpm: recoveryStart, endBpm: recoveryEnd),
     createdAtUtc: start,
     updatedAtUtc: start,
   );

@@ -131,8 +131,16 @@ public static class SyncResourceProtocol
     /// </summary>
     public const int ProtocolNineteen = 19;
 
+    /// <summary>
+    /// The treadmill (#937): the activity type <c>Treadmill</c> in cardio sessions and in the cardio blocks of training
+    /// plans and workouts, and the average incline <c>inclinePercent</c> of a cardio session. Protocol-19 apps fail on the
+    /// unknown activity type and would drop the incline when saving a session, so cardio sessions, training plans and
+    /// workouts need this version.
+    /// </summary>
+    public const int ProtocolTwenty = 20;
+
     /// <summary>Newest protocol this server speaks.</summary>
-    public const int CurrentVersion = ProtocolNineteen;
+    public const int CurrentVersion = ProtocolTwenty;
 
     private static readonly Dictionary<string, int> MinimumVersions = new(StringComparer.Ordinal)
     {
@@ -142,9 +150,9 @@ public static class SyncResourceProtocol
         [nameof(ResourceKind.ReusableMeal)] = ProtocolTwo,
         [nameof(ResourceKind.NutritionTargetSchedule)] = ProtocolTwo,
         [nameof(ResourceKind.CustomExercise)] = ProtocolFive,
-        [nameof(ResourceKind.TrainingPlan)] = ProtocolThree,
-        [nameof(ResourceKind.Workout)] = ProtocolFifteen,
-        [nameof(ResourceKind.CardioSession)] = ProtocolEighteen,
+        [nameof(ResourceKind.TrainingPlan)] = ProtocolTwenty,
+        [nameof(ResourceKind.Workout)] = ProtocolTwenty,
+        [nameof(ResourceKind.CardioSession)] = ProtocolTwenty,
         [nameof(ResourceKind.TrainingSchedule)] = ProtocolEleven,
         [nameof(ResourceKind.NutritionDayTemplate)] = ProtocolFour,
         [nameof(ResourceKind.WaterIntakeDay)] = ProtocolFour,

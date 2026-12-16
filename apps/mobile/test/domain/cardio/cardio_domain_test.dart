@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_analysis.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_draft.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
@@ -49,6 +50,7 @@ void main() {
             'Elliptical': ('Crosstrainer', false, true, false, false),
             'SkiErgometer': ('Ski-Ergometer', true, true, false, false),
             'StairStepper': ('Stepper', false, true, false, false),
+            'Treadmill': ('Laufband', false, true, false, false),
           },
         );
         for (final type in CardioActivityType.values) {
@@ -67,6 +69,33 @@ void main() {
         expect(CardioActivityType.tryFromWireName('Swimming'), isNull);
       },
     );
+  });
+
+  test('Laufband rechnet die Steigung in die Energie ein (Spec-Beispiel)', () {
+    const person = UnitEnergyPerson(
+      weightKg: 80,
+      sex: ProfileSex.male,
+      ageYears: 35,
+      heightCm: 180,
+    );
+    final start = DateTime.utc(2026, 10, 18, 10);
+    CardioSession treadmill({double? km, double? incline}) => CardioSession(
+      sessionId: '00000000-0000-4000-8000-000000000002',
+      activityType: CardioActivityType.treadmill,
+      startedAtUtc: start,
+      endedAtUtc: start.add(const Duration(minutes: 30)),
+      heartRateBpm: const [],
+      rrIntervalsMs: const [],
+      distanceKm: km,
+      inclinePercent: incline,
+      createdAtUtc: start,
+      updatedAtUtc: start,
+    );
+    final steep = treadmill(km: 5, incline: 2).resolvedEnergy(person);
+    expect((steep.energyKcal, steep.method), (441, UnitEnergyMethod.speed));
+    expect(treadmill(km: 5).resolvedEnergy(person).energyKcal, 405);
+    final fallback = treadmill().resolvedEnergy(person);
+    expect((fallback.energyKcal, fallback.method), (155, UnitEnergyMethod.met));
   });
 
   group('CardioAnalysis', () {

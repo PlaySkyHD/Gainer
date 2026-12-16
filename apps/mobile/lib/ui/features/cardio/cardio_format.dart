@@ -23,6 +23,7 @@ IconData cardioActivityIcon(CardioActivityType type) => switch (type) {
   CardioActivityType.elliptical => CupertinoIcons.arrow_2_circlepath,
   CardioActivityType.skiErgometer => CupertinoIcons.snow,
   CardioActivityType.stairStepper => CupertinoIcons.chart_bar_alt_fill,
+  CardioActivityType.treadmill => CupertinoIcons.arrow_right_arrow_left_square,
 };
 
 /// Auswahl der Sportart als Aktions-Sheet; liefert null bei Abbruch.
@@ -49,6 +50,10 @@ Future<CardioActivityType?> pickCardioActivityType(
     ],
   );
 }
+
+/// Ø-Steigung des Laufbands mit genau einer Nachkommastelle: „2,0 %“ (#937).
+String formatInclinePercent(double value) =>
+    '${value.toStringAsFixed(1).replaceFirst('.', ',')} %';
 
 /// „132 bpm“.
 String formatBpm(num value) =>

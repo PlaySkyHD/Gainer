@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using Gainer.Core.Insights;
 using Gainer.Core.Integrations;
 using Gainer.Core.Training;
@@ -23,11 +24,13 @@ public sealed class GainerCardioTools(
     [McpServerTool(Name = "list_cardio_sessions", Title = "Cardio-Einheiten", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
     [Description("Cardio sessions that started on a range of local days, newest first: activity type (IndoorCycling, " +
-        "Running, Walking, Hiking, OutdoorCycling, Rowing, Elliptical, SkiErgometer or StairStepper) with its German " +
+        "Running, Walking, Hiking, OutdoorCycling, Rowing, Elliptical, SkiErgometer, StairStepper or Treadmill (Laufband)) " +
+        "with its German " +
         "label, name of the guided template (null for free sessions), start and end as clock times, duration in minutes as active time " +
         "without pauses, pausedMinutes (sum of pauses, 0 without pause), average and maximum heart rate in bpm " +
         "(from the recorded series without paused samples, null without signal; a session logged without a series " +
-        "shows the average given when logging and no maximum), distance in km, average power in watts, energy in " +
+        "shows the average given when logging and no maximum), distance in km, average power in watts, inclinePercent " +
+        "(average treadmill incline in percent, null when not given or not a treadmill session), energy in " +
         "kcal, note and source: null when recorded in Gainer, healthKit when imported from Apple Health, manual when " +
         "logged afterwards by an assistant (log_cardio_session), with sourceName naming the recording app or device " +
         "(e.g. Apple Watch, Garmin Connect) or the connected app that logged it, hasTrack (true when the phone " +
@@ -61,7 +64,8 @@ public sealed class GainerCardioTools(
                 item.SourceName,
                 item.EnergyMethod,
                 item.TrackRecorded,
-                item.ElevationGainM))
+                item.ElevationGainM,
+                item.InclinePercent))
             .ToList());
     }
 
@@ -181,6 +185,7 @@ public sealed class GainerCardioTools(
             ElevationGainM = session.ElevationGainM,
             ElevationLossM = session.ElevationLossM,
             Splits = session.Splits?.Select(CardioSplitResult.From).ToList(),
+            InclinePercent = session.InclinePercent,
         };
     }
 
@@ -212,6 +217,10 @@ public sealed class GainerCardioTools(
             .ToList();
     }
 
+    /// <summary>The average incline as the app's detail screen shows it, e.g. „2,0 %“.</summary>
+    internal static string Incline(decimal inclinePercent) =>
+        $"{inclinePercent.ToString("0.0", CultureInfo.GetCultureInfo("de-DE"))} %";
+
     internal static int Minutes(TimeSpan duration) =>
         (int)Math.Round(duration.TotalMinutes, MidpointRounding.AwayFromZero);
 }
@@ -240,7 +249,8 @@ public sealed record CardioSessionListItemResult(
     string? SourceName,
     string? EnergyMethod = null,
     bool HasTrack = false,
-    int? ElevationGainM = null);
+    int? ElevationGainM = null,
+    decimal? InclinePercent = null);
 
 public sealed record CardioSessionResult(
     Guid SessionId,
@@ -277,6 +287,9 @@ public sealed record CardioSessionResult(
     public bool HasTrack { get; init; }
     public int? ElevationGainM { get; init; }
     public int? ElevationLossM { get; init; }
+
+    /// <summary>Average treadmill incline in percent; null when not given.</summary>
+    public decimal? InclinePercent { get; init; }
     public IReadOnlyList<CardioSplitResult>? Splits { get; init; }
     public IReadOnlyList<CardioBestEffortResult>? BestEfforts { get; init; }
 

@@ -329,16 +329,20 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
   }
 
   /// „Strecke aufzeichnen“ nur für Sportarten mit GPS (#823); ohne
-  /// Standortfreigabe mit Hinweis und Weg in die Einstellungen.
+  /// Standortfreigabe mit Hinweis und Weg in die Einstellungen. Bei Laufen
+  /// und Gehen verweist die Fußnote auf die Sportart Laufband (#937).
   List<Widget> _trackSection() {
     if (!_offersTrack) return const [];
     final blocked = _locationBlocked;
+    final onFoot =
+        _activityType == CardioActivityType.running ||
+        _activityType == CardioActivityType.walking;
     return [
       const SizedBox(height: GainerSpacing.l),
       GainerGroupedSection(
-        footer:
-            'Für das Laufband ausschalten. Gainer merkt sich die Wahl je '
-            'Sportart.',
+        footer: onFoot
+            ? 'Auf dem Laufband die Sportart „Laufband“ wählen.'
+            : null,
         children: [
           GainerListRow(
             key: const ValueKey('cardio-start-track'),

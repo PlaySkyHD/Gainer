@@ -389,11 +389,14 @@ void main() {
         next(9, HealthWorkoutKind.crossCountrySkiing),
         next(10, HealthWorkoutKind.other),
         next(11, HealthWorkoutKind.hiking),
+        next(12, HealthWorkoutKind.running, indoor: true),
+        next(13, HealthWorkoutKind.walking, indoor: true),
+        next(14, HealthWorkoutKind.hiking, indoor: true),
       ]);
 
       final result = await importer.run();
 
-      expect(result.imported, 9);
+      expect(result.imported, 12);
       expect(result.skippedByType, 2);
       final types = {
         for (final session in await cardio.readSessions())
@@ -409,7 +412,27 @@ void main() {
         _hkUuid(7).toLowerCase(): CardioActivityType.skiErgometer,
         _hkUuid(8).toLowerCase(): CardioActivityType.outdoorCycling,
         _hkUuid(11).toLowerCase(): CardioActivityType.hiking,
+        _hkUuid(12).toLowerCase(): CardioActivityType.treadmill,
+        _hkUuid(13).toLowerCase(): CardioActivityType.treadmill,
+        _hkUuid(14).toLowerCase(): CardioActivityType.hiking,
       });
+    });
+
+    test('ein schon importierter Indoor-Lauf bleibt Laufen', () async {
+      // Vor dem Laufband als „Laufen“ übernommen (#937).
+      health.workouts.add(workout(1));
+      await importer.run();
+      health.workouts
+        ..clear()
+        ..add(workout(1, indoor: true));
+      await store.deleteSyncMetadata(HealthActivityImporter.anchorKey);
+
+      final result = await importer.run();
+
+      expect(result.imported, 0);
+      expect(result.skippedKnown, 1);
+      final session = (await cardio.readSessions()).single;
+      expect(session.activityType, CardioActivityType.running);
     });
 
     test('überspringt Workouts, die Gainer selbst geschrieben hat', () async {

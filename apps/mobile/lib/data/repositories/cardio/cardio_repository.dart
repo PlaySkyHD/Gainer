@@ -180,7 +180,8 @@ class CardioRepository {
   /// Werte außerhalb 200–3000 ms entfallen (höchstens 40 000), die Pulsreihe
   /// hat höchstens `ceil(Dauer / Intervall) + 1` Werte, Ende liegt nach Start
   /// und höchstens 24 h danach, ungültige Zonen und Ergometerwerte entfallen
-  /// (Ø-Leistung auch bei Sportarten ohne Leistung),
+  /// (Ø-Leistung auch bei Sportarten ohne Leistung, Ø-Steigung außer beim
+  /// Laufband),
   /// Gurtname, Vorlagenname, Quellname und Notiz werden gekürzt; ungültige Phasenlisten
   /// (mehr als 30, überlappend, Dauer, Zone, über 4 h) entfallen ganz, ebenso
   /// ungültige Pausenlisten (siehe [CardioPause.isValidList]).
@@ -224,15 +225,13 @@ class CardioRepository {
       averagePowerWatts: session.activityType.hasPower
           ? _withinOrNull(session.averagePowerWatts, maxPowerWatts)
           : null,
+      inclinePercent: _sanitizedIncline(session),
       energyKcal: energy.energyKcal,
       energyMethod: energy.method,
       energyAlgorithm: energy.algorithm,
       averageHeartRateBpm: _heartRateOrNull(session.averageHeartRateBpm),
       notes: _trimmedOrNull(session.notes, 2000),
-      recoveryStartBpm: _validRecovery(session)
-          ? session.recoveryStartBpm
-          : null,
-      recoveryEndBpm: _validRecovery(session) ? session.recoveryEndBpm : null,
+      recovery: _validRecovery(session) ? session.recovery : null,
       templateName: _trimmedOrNull(session.templateName, 100),
       phases: CardioPhase.isValidList(phases) ? phases : const [],
       pauses:
@@ -310,6 +309,15 @@ class CardioRepository {
       ? value
       : null;
 
+  /// Ø-Steigung nur beim Laufband, 0–30 % mit höchstens einer
+  /// Nachkommastelle wie auf dem Server (#937), sonst null.
+  static double? _sanitizedIncline(CardioSession session) {
+    final incline = session.inclinePercent;
+    return session.activityType.hasIncline && isValidInclinePercent(incline)
+        ? normalizedInclinePercent(incline)
+        : null;
+  }
+
   /// Gekürzter Text; leer oder null ergibt null.
   static String? _trimmedOrNull(String? raw, int maxLength) {
     final value = raw?.trim();
@@ -325,7 +333,9 @@ class CardioRepository {
 
   /// Ersetzt Ergometerwerte und Notiz (Operation `update`). `null` löscht den
   /// Wert. Leere Notizen entfallen. Eine Ø-Leistung bei einer Sportart ohne
-  /// Leistung lehnt der Server ab, deshalb hier schon ein [ArgumentError].
+  /// Leistung lehnt der Server ab, deshalb hier schon ein [ArgumentError];
+  /// ebenso eine Ø-Steigung außerhalb des Laufbands oder außerhalb 0–30 % mit
+  /// höchstens einer Nachkommastelle (#937).
   ///
   /// Energie (#820): Der gespeicherte Wert gilt als unverändert und behält
   /// seine Methode; eine Schätzung rechnet sich mit den neuen Werten neu. Eine
@@ -338,6 +348,7 @@ class CardioRepository {
     String id, {
     double? distanceKm,
     double? averagePowerWatts,
+    double? inclinePercent,
     double? energyKcal,
     String? notes,
   }) async {
@@ -368,6 +379,7 @@ class CardioRepository {
         'Diese Sportart hat keine Leistung.',
       );
     }
+    _checkIncline(current.activityType, inclinePercent);
     if (note != null && note.length > 2000) {
       throw ArgumentError.value(notes, 'notes', 'Höchstens 2000 Zeichen.');
     }
@@ -379,6 +391,7 @@ class CardioRepository {
             ? () => current.distanceKm
             : () => distanceKm,
         averagePowerWatts: () => averagePowerWatts,
+        inclinePercent: () => normalizedInclinePercent(inclinePercent),
         energy: _editedEnergy(current, energyKcal),
         notes: () => note,
         updatedAtUtc: _roundToSecond(clock()),
@@ -399,6 +412,24 @@ class CardioRepository {
     );
     _changed();
     return updated;
+  }
+
+  static void _checkIncline(CardioActivityType type, double? incline) {
+    if (incline == null) return;
+    if (!type.hasIncline) {
+      throw ArgumentError.value(
+        incline,
+        'inclinePercent',
+        'Nur das Laufband hat eine Steigung.',
+      );
+    }
+    if (!isValidInclinePercent(incline)) {
+      throw ArgumentError.value(
+        incline,
+        'inclinePercent',
+        'Erlaubt sind 0 bis 30 % mit einer Nachkommastelle.',
+      );
+    }
   }
 
   static UnitEnergyValue _editedEnergy(CardioSession current, double? kcal) {
@@ -425,8 +456,7 @@ class CardioRepository {
       throw StateError('Die Cardio-Einheit ist gelöscht.');
     }
     final updated = current.copyWith(
-      recoveryStartBpm: () => startBpm,
-      recoveryEndBpm: () => endBpm,
+      recovery: () => (startBpm: startBpm, endBpm: endBpm),
       updatedAtUtc: _roundToSecond(clock()),
     );
     final body = updated.toJson();

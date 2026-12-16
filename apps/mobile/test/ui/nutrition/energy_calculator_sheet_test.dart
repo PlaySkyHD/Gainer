@@ -1451,7 +1451,7 @@ void main() {
         'energy-session-per-week',
         'energy-session-minutes',
         'energy-session-intensity',
-        'energy-session-kind-StairStepper',
+        'energy-session-kind-Treadmill',
         'energy-session-remove',
       ]) {
         await tester.scrollUntilVisible(

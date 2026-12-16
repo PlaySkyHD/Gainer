@@ -252,8 +252,8 @@ public sealed class SyncClientApiTests
             Assert.AreEqual(HttpStatusCode.Conflict, old.StatusCode);
             Assert.AreEqual("upgrade_required", await ProblemCodeAsync(old));
         }
-        // Cardio sessions carry the source manual since protocol 17 (#834) and outdoor GPS fields since protocol 18 (#823);
-        // a protocol-17 app updates first.
+        // Cardio sessions carry the source manual since protocol 17 (#834), outdoor GPS fields since protocol 18 (#823)
+        // and the treadmill since protocol 20 (#937); an older app updates first.
         using (HttpResponseMessage beforeOutdoor = await client.GetAsync(
             $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.OutdoorCardioVersion - 1}", TestContext.CancellationToken))
         {
@@ -261,7 +261,7 @@ public sealed class SyncClientApiTests
             Assert.AreEqual("upgrade_required", await ProblemCodeAsync(beforeOutdoor));
         }
         using (HttpResponseMessage current = await client.GetAsync(
-            $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.OutdoorCardioVersion}", TestContext.CancellationToken))
+            $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.TreadmillVersion}", TestContext.CancellationToken))
         {
             Assert.AreEqual(HttpStatusCode.OK, current.StatusCode);
             PullChangesResponse page = (await current.Content.ReadFromJsonAsync<PullChangesResponse>(TestContext.CancellationToken))!;
@@ -276,6 +276,88 @@ public sealed class SyncClientApiTests
             new RegisterSyncClientRequest(oldDevice, "Altes iPhone", SyncProtocol.UserProfileVersion, false), cancellationToken: TestContext.CancellationToken);
         Assert.AreEqual(HttpStatusCode.Conflict, oldRegistration.StatusCode);
         Assert.AreEqual("upgrade_required", await ProblemCodeAsync(oldRegistration));
+    }
+
+    [TestMethod]
+    public async Task AppsBeforeTheTreadmillMustUpdateAndCurrentAppsKeepTheIncline()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        _ = await CreateUserAsync(app);
+        using HttpClient client = app.GetTestClient();
+        client.BaseAddress = new Uri(TestOrigin);
+        await client.AuthenticateAsync(Email, Password);
+        Guid clientId = Guid.NewGuid();
+        using (HttpResponseMessage registration = await client.PutAsJsonAsync(
+            $"/api/v1/sync/clients/{clientId}",
+            new RegisterSyncClientRequest(clientId, "Neues iPhone", SyncProtocol.CurrentVersion, false), cancellationToken: TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, registration.StatusCode, await registration.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        }
+
+        Guid sessionId = Guid.NewGuid();
+        DateTime start = new(2026, 12, 1, 7, 0, 0, DateTimeKind.Utc);
+        var session = new CardioSessionValues(
+            sessionId, CardioActivityTypes.Treadmill, start, start.AddMinutes(30), null, 5, [], [], null, 5m, null, null,
+            null, InclinePercent: 2m);
+        PushMutationRequest Save(int protocol, long sequence, long baseVersion, CardioSessionValues values) => new(
+            protocol,
+            clientId,
+            sequence,
+            "saveCardioSession",
+            [new ResourceVersionRequest("CardioSession", sessionId, baseVersion)],
+            null,
+            JsonSerializer.SerializeToElement(new { baseVersion, session = values }, WebJson));
+        async Task<JsonElement> PullAsync()
+        {
+            using HttpResponseMessage response = await client.GetAsync(
+                $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.TreadmillVersion}", TestContext.CancellationToken);
+            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+            PullChangesResponse page = (await response.Content.ReadFromJsonAsync<PullChangesResponse>(TestContext.CancellationToken))!;
+            return page.Batches.SelectMany(batch => batch.Changes).Last().Snapshot!.Value;
+        }
+
+        // An app before the treadmill neither writes it nor pulls or registers once the account has cardio sessions.
+        using (HttpResponseMessage oldPush = await client.PutAsJsonAsync(
+            $"/api/v1/sync/mutations/{Guid.NewGuid()}", Save(SyncProtocol.TreadmillVersion - 1, 1, 0, session), cancellationToken: TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.Conflict, oldPush.StatusCode, await oldPush.Content.ReadAsStringAsync(TestContext.CancellationToken));
+            Assert.AreEqual("upgrade_required", await ProblemCodeAsync(oldPush));
+        }
+        using (HttpResponseMessage push = await client.PutAsJsonAsync(
+            $"/api/v1/sync/mutations/{Guid.NewGuid()}", Save(SyncProtocol.TreadmillVersion, 1, 0, session), cancellationToken: TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, push.StatusCode, await push.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        }
+        using (HttpResponseMessage oldPull = await client.GetAsync(
+            $"/api/v1/sync/changes?after=0&limit=200&protocolVersion={SyncProtocol.TreadmillVersion - 1}", TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.Conflict, oldPull.StatusCode);
+            Assert.AreEqual("upgrade_required", await ProblemCodeAsync(oldPull));
+        }
+        Guid oldDevice = Guid.NewGuid();
+        using (HttpResponseMessage oldRegistration = await client.PutAsJsonAsync(
+            $"/api/v1/sync/clients/{oldDevice}",
+            new RegisterSyncClientRequest(oldDevice, "Altes iPhone", SyncProtocol.TreadmillVersion - 1, false), cancellationToken: TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.Conflict, oldRegistration.StatusCode);
+            Assert.AreEqual("upgrade_required", await ProblemCodeAsync(oldRegistration));
+        }
+
+        JsonElement pulled = await PullAsync();
+        Assert.AreEqual("Treadmill", pulled.GetProperty("activityType").GetString());
+        Assert.AreEqual(2.0m, pulled.GetProperty("inclinePercent").GetDecimal());
+
+        // Saving the pulled session unchanged keeps the incline.
+        using (HttpResponseMessage again = await client.PutAsJsonAsync(
+            $"/api/v1/sync/mutations/{Guid.NewGuid()}",
+            Save(SyncProtocol.TreadmillVersion, 2, 1, session with { Notes = "Steigung" }),
+            cancellationToken: TestContext.CancellationToken))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, again.StatusCode, await again.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        }
+        JsonElement saved = await PullAsync();
+        Assert.AreEqual("Steigung", saved.GetProperty("notes").GetString());
+        Assert.AreEqual(2.0m, saved.GetProperty("inclinePercent").GetDecimal());
     }
 
     [TestMethod]

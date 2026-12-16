@@ -21,7 +21,8 @@ public sealed record CardioSessionSummary(
     IReadOnlyList<CardioPauseValues>? Pauses = null,
     string? EnergyMethod = null,
     bool TrackRecorded = false,
-    int? ElevationGainM = null);
+    int? ElevationGainM = null,
+    decimal? InclinePercent = null);
 
 /// <summary>
 /// Heart rate figures derived from a stored series; samples of 0 mean no signal and are skipped, as are samples whose

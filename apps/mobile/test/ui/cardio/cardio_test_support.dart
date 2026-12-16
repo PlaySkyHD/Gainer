@@ -365,6 +365,7 @@ class FlakyCardioRepository extends CardioRepository {
     String id, {
     double? distanceKm,
     double? averagePowerWatts,
+    double? inclinePercent,
     double? energyKcal,
     String? notes,
   }) async {
@@ -376,6 +377,7 @@ class FlakyCardioRepository extends CardioRepository {
       id,
       distanceKm: distanceKm,
       averagePowerWatts: averagePowerWatts,
+      inclinePercent: inclinePercent,
       energyKcal: energyKcal,
       notes: notes,
     );

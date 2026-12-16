@@ -14,7 +14,8 @@ export 'cardio_split.dart';
 /// (der Server lehnt sie sonst ab). [isIndoor]: stationäres Gerät, in Apple
 /// Health als Indoor-Workout. [supportsGps]: draußen, mit Strecke
 /// aufzeichenbar (#823). [isCycling]: Rad draußen; Grenzwerte, Tempo in km/h
-/// und Bestzeiten des Rads statt „zu Fuß“.
+/// und Bestzeiten des Rads statt „zu Fuß“. [hasIncline]: Laufband, nur dann
+/// gibt es „Ø-Steigung“ (#937).
 enum CardioActivityType {
   indoorCycling(
     'IndoorCycling',
@@ -54,7 +55,8 @@ enum CardioActivityType {
   rowing('Rowing', 'Rudergerät', hasPower: true, isIndoor: true),
   elliptical('Elliptical', 'Crosstrainer', hasPower: false, isIndoor: true),
   skiErgometer('SkiErgometer', 'Ski-Ergometer', hasPower: true, isIndoor: true),
-  stairStepper('StairStepper', 'Stepper', hasPower: false, isIndoor: true);
+  stairStepper('StairStepper', 'Stepper', hasPower: false, isIndoor: true),
+  treadmill('Treadmill', 'Laufband', hasPower: false, isIndoor: true);
 
   const CardioActivityType(
     this.wireName,
@@ -75,6 +77,9 @@ enum CardioActivityType {
   final bool supportsGps;
   final bool isCycling;
 
+  /// Nur das Laufband trägt eine Ø-Steigung (der Server lehnt sie sonst ab).
+  bool get hasIncline => this == treadmill;
+
   static CardioActivityType fromWireName(Object? value) => values.firstWhere(
     (type) => type.wireName == value,
     orElse: () => throw FormatException('Unbekannte Sportart: $value.'),
@@ -88,6 +93,28 @@ enum CardioActivityType {
     return null;
   }
 }
+
+/// Ø-Steigung des Laufbands (#937): 0 bis 30 % mit höchstens einer
+/// Nachkommastelle wie auf dem Server; null zählt als gültig (keine Angabe).
+bool isValidInclinePercent(double? value) {
+  if (value == null) return true;
+  if (!value.isFinite ||
+      value < CardioSession.minInclinePercent ||
+      value > CardioSession.maxInclinePercent) {
+    return false;
+  }
+  final tenths = value * 10;
+  return (tenths - tenths.roundToDouble()).abs() < 1e-9;
+}
+
+/// Gültige Ø-Steigung auf ganze Zehntel gebracht, damit der Server genau
+/// eine Nachkommastelle erhält (eine Abweichung unter 1e-9 besteht
+/// [isValidInclinePercent], der Server lehnt sie ab).
+double? normalizedInclinePercent(double? value) =>
+    value == null ? null : (value * 10).roundToDouble() / 10;
+
+/// Puls beim Beenden und 60 s später (Erholung); beide oder keiner.
+typedef CardioRecovery = ({int startBpm, int endBpm});
 
 /// Zielbereich in bpm: 40 <= [lowBpm] < [highBpm] <= 230.
 class CardioTargetZone {
@@ -155,13 +182,13 @@ class CardioSession {
     this.sensorName,
     this.distanceKm,
     this.averagePowerWatts,
+    this.inclinePercent,
     this.energyKcal,
     this.energyMethod,
     this.energyAlgorithm,
     this.averageHeartRateBpm,
     this.notes,
-    this.recoveryStartBpm,
-    this.recoveryEndBpm,
+    this.recovery,
     this.templateName,
     List<CardioPhase> phases = const [],
     List<CardioPause> pauses = const [],
@@ -177,6 +204,10 @@ class CardioSession {
        pauses = List.unmodifiable(pauses);
 
   static const defaultSampleIntervalSeconds = 5;
+
+  /// Grenzen der Ø-Steigung in Prozent laut Server (#937).
+  static const minInclinePercent = 0.0;
+  static const maxInclinePercent = 30.0;
 
   factory CardioSession.fromJson(Map<String, dynamic> json) {
     // Energie aus einem Stand vor #820 hat keine Methode: wie die Migration
@@ -209,13 +240,19 @@ class CardioSession {
       sensorName: json['sensorName'] as String?,
       distanceKm: (json['distanceKm'] as num?)?.toDouble(),
       averagePowerWatts: (json['averagePowerWatts'] as num?)?.toDouble(),
+      inclinePercent: (json['inclinePercent'] as num?)?.toDouble(),
       energyKcal: energy.energyKcal,
       energyMethod: energy.method,
       energyAlgorithm: energy.algorithm,
       averageHeartRateBpm: (json['averageHeartRateBpm'] as num?)?.toInt(),
       notes: json['notes'] as String?,
-      recoveryStartBpm: (json['recoveryStartBpm'] as num?)?.toInt(),
-      recoveryEndBpm: (json['recoveryEndBpm'] as num?)?.toInt(),
+      recovery: switch ((json['recoveryStartBpm'], json['recoveryEndBpm'])) {
+        (final num start, final num end) => (
+          startBpm: start.toInt(),
+          endBpm: end.toInt(),
+        ),
+        _ => null,
+      },
       templateName: json['templateName'] as String?,
       phases: [
         for (final phase in (json['phases'] as List?) ?? const [])
@@ -253,6 +290,9 @@ class CardioSession {
   final double? distanceKm;
   final double? averagePowerWatts;
 
+  /// Ø-Steigung in Prozent (0–30, eine Nachkommastelle), nur beim Laufband.
+  final double? inclinePercent;
+
   /// Aktive Energie über dem Grundumsatz mit Herkunft (#820): von Hand, von
   /// der Uhr, importiert oder geschätzt; beide null ohne Energie.
   final double? energyKcal;
@@ -267,8 +307,9 @@ class CardioSession {
   final String? notes;
 
   /// Puls beim Beenden und 60 s später (Erholung); beide oder keiner.
-  final int? recoveryStartBpm;
-  final int? recoveryEndBpm;
+  final CardioRecovery? recovery;
+  int? get recoveryStartBpm => recovery?.startBpm;
+  int? get recoveryEndBpm => recovery?.endBpm;
 
   /// Name der genutzten Vorlage und deren aufgelöste Phasen; leer bei freier
   /// Einheit.
@@ -347,6 +388,7 @@ class CardioSession {
     cardio: UnitEnergyCardio(
       averagePowerWatts: averagePowerWatts,
       distanceKm: distanceKm,
+      inclinePercent: inclinePercent,
       sampleIntervalSeconds: sampleIntervalSeconds,
       heartRateBpm: heartRateBpm,
       pauses: pauses,
@@ -355,9 +397,10 @@ class CardioSession {
   );
 
   /// Pulsabfall in der Erholung (negativ bei Abfall); null ohne Erholungswerte.
-  int? get recoveryDropBpm => recoveryStartBpm == null || recoveryEndBpm == null
-      ? null
-      : recoveryEndBpm! - recoveryStartBpm!;
+  int? get recoveryDropBpm => switch (recovery) {
+    final recovery? => recovery.endBpm - recovery.startBpm,
+    null => null,
+  };
 
   /// Nullable Felder werden über Funktionen gesetzt, damit `null` übergeben
   /// werden kann (`notes: () => null`).
@@ -371,10 +414,10 @@ class CardioSession {
     String? Function()? sensorName,
     double? Function()? distanceKm,
     double? Function()? averagePowerWatts,
+    double? Function()? inclinePercent,
     UnitEnergyValue? energy,
     String? Function()? notes,
-    int? Function()? recoveryStartBpm,
-    int? Function()? recoveryEndBpm,
+    CardioRecovery? Function()? recovery,
     String? Function()? templateName,
     List<CardioPhase>? phases,
     List<CardioPause>? pauses,
@@ -394,17 +437,15 @@ class CardioSession {
     averagePowerWatts: averagePowerWatts == null
         ? this.averagePowerWatts
         : averagePowerWatts(),
+    inclinePercent: inclinePercent == null
+        ? this.inclinePercent
+        : inclinePercent(),
     energyKcal: energy == null ? energyKcal : energy.energyKcal,
     energyMethod: energy == null ? energyMethod : energy.method,
     energyAlgorithm: energy == null ? energyAlgorithm : energy.algorithm,
     averageHeartRateBpm: averageHeartRateBpm,
     notes: notes == null ? this.notes : notes(),
-    recoveryStartBpm: recoveryStartBpm == null
-        ? this.recoveryStartBpm
-        : recoveryStartBpm(),
-    recoveryEndBpm: recoveryEndBpm == null
-        ? this.recoveryEndBpm
-        : recoveryEndBpm(),
+    recovery: recovery == null ? this.recovery : recovery(),
     templateName: templateName == null ? this.templateName : templateName(),
     phases: phases ?? this.phases,
     pauses: pauses ?? this.pauses,
@@ -429,6 +470,7 @@ class CardioSession {
     'sensorName': ?sensorName,
     'distanceKm': ?distanceKm,
     'averagePowerWatts': ?averagePowerWatts,
+    'inclinePercent': ?inclinePercent,
     'energyKcal': ?energyKcal,
     'energyMethod': ?energyMethod?.wireName,
     'energyAlgorithm': ?energyAlgorithm,

@@ -46,6 +46,7 @@ final class OutdoorHealthExportTests: XCTestCase {
   func testWatchUsesTheOutdoorSportsButStaysIndoorWithoutGps() throws {
     XCTAssertEqual(NativeWatchConnectivity.cardioActivityType("Hiking"), .hiking)
     XCTAssertEqual(NativeWatchConnectivity.cardioActivityType("OutdoorCycling"), .cycling)
+    XCTAssertEqual(NativeWatchConnectivity.cardioActivityType("Treadmill"), .running)
     let configuration = try XCTUnwrap(
       NativeWatchConnectivity.workoutConfiguration(kind: "cardio", activityType: "OutdoorCycling"))
     XCTAssertEqual(configuration.activityType, .cycling)

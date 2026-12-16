@@ -6,10 +6,11 @@
     "Grundumsatz je Stunde: Mifflin-St-Jeor (10·kg + 6,25·cm − 5·Jahre + 5 bzw. − 161) / 24 mit sex, ageYears, heightCm; fehlt eines davon, 1 kcal·kg⁻¹·h⁻¹, also kg.",
     "power nur bei IndoorCycling mit 50 ≤ averagePowerWatts ≤ 200: VO2 = 1,8 · (W · 6,12) / kg + 7 ml·kg⁻¹·min⁻¹; Brutto je Stunde = VO2 · kg / 1000 · 5 · 60.",
     "heartRate nur bei Cardio (nicht strength) mit sex und ageYears: Wert i liegt bei Sekunde i · Intervall ab Start und ist pausiert, wenn diese Sekunde in einer Pause [Beginn, Ende) liegt; gültig sind nicht pausierte Werte > 0. Bedingung gültig · Intervall · 5 ≥ activeSeconds · 4. Je gültigem Wert Keytel 2005 ohne VO2max in kJ/min (negativ als 0); Brutto je Stunde = Mittel / 4,184 · 60.",
-    "speed nur bei Walking und Running mit distanceKm > 0: v = distanceKm · 1000 / (activeSeconds / 60) m/min; 50 ≤ v ≤ 100 Gehen (VO2 = 0,1·v + 3,5), v ≥ 134 Laufen (VO2 = 0,2·v + 3,5), sonst nicht; Brutto je Stunde = VO2 · kg / 1000 · 5 · 60.",
+    "speed nur bei Walking, Running und Treadmill mit distanceKm > 0: v = distanceKm · 1000 / (activeSeconds / 60) m/min; 50 ≤ v ≤ 100 Gehen (VO2 = 0,1·v + 3,5), v ≥ 134 Laufen (VO2 = 0,2·v + 3,5), sonst nicht; Brutto je Stunde = VO2 · kg / 1000 · 5 · 60.",
     "met: strength 3,5 MET, Cardio die moderate MET der Sportart aus energy-calculator.json; Brutto je Stunde = MET · kg.",
     "Netto = activeSeconds / 3600 · max(0, Brutto je Stunde − Grundumsatz je Stunde) in double; danach auf ganze kcal gerundet (halbe Werte weg von null) und auf höchstens 20 000 begrenzt.",
-    "heartRate.runs ist lauflängenkodiert: [Wert, Anzahl] hintereinander ergibt die Pulsreihe; ohne heartRate ist sie leer."
+    "heartRate.runs ist lauflängenkodiert: [Wert, Anzahl] hintereinander ergibt die Pulsreihe; ohne heartRate ist sie leer.",
+    "inclinePercent (Ø-Steigung in %, nur Treadmill, fehlt = null) geht als G = inclinePercent / 100 in die ACSM-Formeln ein: Gehen VO2 = 0,1·v + 1,8·v·G + 3,5, Laufen VO2 = 0,2·v + 0,9·v·G + 3,5; ohne Angabe G = 0. Running und Walking rechnen immer mit G = 0."
   ],
   "cases": [
     {
@@ -1358,6 +1359,167 @@
       },
       "expected": {
         "energyKcal": 325,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "laufband-5-km-2-prozent",
+      "description": "Laufband 5 km in 30 min mit 2 % ohne Puls: ACSM Laufen mit Steigung (166,7 m/min).",
+      "input": {
+        "kind": "Treadmill",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": 5,
+        "inclinePercent": 2,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 441,
+        "energyMethod": "speed",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "laufband-5-km-ohne-steigung",
+      "description": "Laufband 5 km in 30 min ohne Steigung: wie Laufen.",
+      "input": {
+        "kind": "Treadmill",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": 5,
+        "inclinePercent": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 405,
+        "energyMethod": "speed",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "laufband-2-5-km-10-prozent",
+      "description": "Laufband 2,5 km in 30 min mit 10 %: ACSM Gehen mit Steigung (83,3 m/min).",
+      "input": {
+        "kind": "Treadmill",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": 2.5,
+        "inclinePercent": 10,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 285,
+        "energyMethod": "speed",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "laufband-100-m-min-30-prozent",
+      "description": "Laufband genau 100 m/min (3 km in 30 min) mit 30 % (Obergrenze): ACSM Gehen.",
+      "input": {
+        "kind": "Treadmill",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": 3,
+        "inclinePercent": 30,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 773,
+        "energyMethod": "speed",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "laufband-134-m-min-0-5-prozent",
+      "description": "Laufband genau 134 m/min (16,75 km in 125 min) mit 0,5 %: ACSM Laufen.",
+      "input": {
+        "kind": "Treadmill",
+        "activeSeconds": 7500,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": 16.75,
+        "inclinePercent": 0.5,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 1393,
+        "energyMethod": "speed",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "laufband-zwischen-gehen-und-laufen",
+      "description": "Laufband 110 m/min (3,3 km in 30 min) mit 5 %: keine speed-Schätzung, met 4,8.",
+      "input": {
+        "kind": "Treadmill",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": 3.3,
+        "inclinePercent": 5,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 155,
+        "energyMethod": "met",
+        "energyAlgorithm": "unit-energy-v1"
+      }
+    },
+    {
+      "name": "met-Treadmill",
+      "description": "Laufband ohne Distanz und Puls: moderate MET 4,8.",
+      "input": {
+        "kind": "Treadmill",
+        "activeSeconds": 1800,
+        "weightKg": 80,
+        "sex": "male",
+        "ageYears": 35,
+        "heightCm": 180,
+        "averagePowerWatts": null,
+        "distanceKm": null,
+        "inclinePercent": null,
+        "heartRate": null,
+        "pauses": [],
+        "current": null
+      },
+      "expected": {
+        "energyKcal": 155,
         "energyMethod": "met",
         "energyAlgorithm": "unit-energy-v1"
       }

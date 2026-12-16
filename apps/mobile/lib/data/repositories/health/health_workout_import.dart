@@ -31,9 +31,13 @@ abstract final class HealthWorkoutImport {
 
   /// Gainer-Sportart des Workouts; null, wenn Gainer die Art nicht importiert
   /// (Kraft, Schwimmen, Skilanglauf draußen …). Rad ohne Indoor-Kennzeichen
-  /// ist Rad draußen (#823).
+  /// ist Rad draußen (#823). Laufen und Gehen mit Indoor-Kennzeichen sind
+  /// Laufband (#937); Wandern bleibt Wandern.
   static CardioActivityType? activityTypeOf(HealthWorkout workout) =>
       switch (workout.kind) {
+        HealthWorkoutKind.running || HealthWorkoutKind.walking
+            when workout.isIndoor =>
+          CardioActivityType.treadmill,
         HealthWorkoutKind.running => CardioActivityType.running,
         HealthWorkoutKind.walking => CardioActivityType.walking,
         HealthWorkoutKind.hiking => CardioActivityType.hiking,

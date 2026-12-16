@@ -565,6 +565,8 @@ class SyncPayloadCodec {
         'sensorName': body['sensorName'],
         'distanceKm': body['distanceKm'],
         'averagePowerWatts': body['averagePowerWatts'],
+        // Ø-Steigung, nur beim Laufband (#937).
+        'inclinePercent': body['inclinePercent'],
         // Ø-Puls einer nachgetragenen Einheit ohne Pulsreihe.
         'averageHeartRateBpm': body['averageHeartRateBpm'],
         'energyKcal': body['energyKcal'],

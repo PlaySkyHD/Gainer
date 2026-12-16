@@ -465,6 +465,51 @@ public sealed class CardioSessionSyncPersistenceTests
     }
 
     [TestMethod]
+    public async Task TreadmillKeepsItsInclineAndOtherTypesOrBoundsAreRejected()
+    {
+        (string connectionString, Guid user, Guid other) = await CreateDatabaseAsync();
+        Guid client = Guid.NewGuid();
+        await RegisterAsync(connectionString, user, client);
+        CardioSessionValues treadmill = Session(Guid.NewGuid()) with
+        {
+            ActivityType = CardioActivityTypes.Treadmill,
+            DistanceKm = 5m,
+            InclinePercent = 2m,
+        };
+
+        foreach (CardioSessionValues invalid in new[]
+        {
+            treadmill with { ActivityType = CardioActivityTypes.Running },
+            treadmill with { InclinePercent = 30.1m },
+        })
+        {
+            await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user);
+            CardioSessionValidationException error = await Assert.ThrowsAsync<CardioSessionValidationException>(() =>
+                Processor(context, user).ProcessAsync(Save(Guid.NewGuid(), client, 1, 0, invalid), TestContext.CancellationToken));
+            Assert.IsTrue(error.Errors.ContainsKey(nameof(CardioSessionValues.InclinePercent)));
+        }
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            await Processor(context, user).ProcessAsync(Save(Guid.NewGuid(), client, 1, 0, treadmill), TestContext.CancellationToken);
+        }
+        await using (AppDbContext verify = PostgreSqlTestFixture.CreateContext(connectionString, user))
+        {
+            CardioSession stored = await verify.CardioSessions.SingleAsync(TestContext.CancellationToken);
+            Assert.AreEqual(CardioActivityTypes.Treadmill, stored.ActivityType);
+            Assert.AreEqual(2.0m, stored.InclinePercent);
+            CardioSessionSummary listed = (await new CardioSessionQueries(verify).ListAsync(
+                DateOnly.FromDateTime(Start), DateOnly.FromDateTime(Start), TimeZoneInfo.Utc, TestContext.CancellationToken)).Single();
+            Assert.AreEqual(2.0m, listed.InclinePercent);
+
+            // The database refuses an incline on another activity type, too.
+            stored.ActivityType = CardioActivityTypes.Running;
+            await Assert.ThrowsAsync<DbUpdateException>(() => verify.SaveChangesAsync(TestContext.CancellationToken));
+        }
+        await using AppDbContext foreign = PostgreSqlTestFixture.CreateContext(connectionString, other);
+        Assert.IsNull(await new CardioSessionQueries(foreign).GetAsync(treadmill.SessionId, TestContext.CancellationToken));
+    }
+
+    [TestMethod]
     public async Task InvalidSeriesIsRejectedWithFieldErrorsAndNothingIsStored()
     {
         (string connectionString, Guid user, Guid _) = await CreateDatabaseAsync();

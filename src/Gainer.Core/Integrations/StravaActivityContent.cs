@@ -228,14 +228,14 @@ public static class StravaActivityContent
     private static string TcxSport(string activityType) => activityType switch
     {
         CardioActivityTypes.IndoorCycling or CardioActivityTypes.OutdoorCycling => "Biking",
-        CardioActivityTypes.Running => "Running",
+        CardioActivityTypes.Running or CardioActivityTypes.Treadmill => "Running",
         _ => "Other",
     };
 
     /// <summary>Strava <c>sport_type</c> set after the upload; null keeps what Strava derived (indoor cycling).</summary>
     public static string? CardioSportType(string activityType) => activityType switch
     {
-        CardioActivityTypes.Running => "Run",
+        CardioActivityTypes.Running or CardioActivityTypes.Treadmill => "Run",
         CardioActivityTypes.Walking => "Walk",
         CardioActivityTypes.Hiking => "Hike",
         CardioActivityTypes.OutdoorCycling => "Ride",

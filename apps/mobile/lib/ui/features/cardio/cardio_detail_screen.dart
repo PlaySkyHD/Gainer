@@ -304,6 +304,7 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
   Future<String?> _save({
     double? Function(CardioSession)? distanceKm,
     double? Function(CardioSession)? power,
+    double? Function(CardioSession)? incline,
     double? Function(CardioSession)? energy,
     String? Function(CardioSession)? notes,
   }) async {
@@ -318,6 +319,9 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
         averagePowerWatts: power == null
             ? current.averagePowerWatts
             : power(current),
+        inclinePercent: incline == null
+            ? current.inclinePercent
+            : incline(current),
         energyKcal: energy == null ? current.energyKcal : energy(current),
         notes: notes == null ? current.notes : notes(current),
       );
@@ -350,6 +354,7 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
     final error = await _save(
       distanceKm: (_) => result.distanceKm,
       power: (_) => result.powerWatts,
+      incline: (_) => result.inclinePercent,
       energy: (_) => result.energyKcal,
     );
     if (!mounted) return;
@@ -504,6 +509,18 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
         header: 'Werte',
         children: [
           _distanceRow(session),
+          // Steigung nur beim Laufband (#937); der Server lehnt sie sonst ab.
+          if (session.activityType.hasIncline)
+            GainerListRow(
+              key: const ValueKey('cardio-detail-incline'),
+              title: 'Ø-Steigung',
+              value: switch (session.inclinePercent) {
+                final incline? => formatInclinePercent(incline),
+                null => '–',
+              },
+              showChevron: true,
+              onTap: _editErgometer,
+            ),
           // Leistung nur bei Geräten, die sie anzeigen; der Server lehnt sie
           // sonst ab.
           if (session.activityType.hasPower)
@@ -898,14 +915,21 @@ class _CardioDetailScreenState extends State<CardioDetailScreen> {
 }
 
 class _Ergometer {
-  const _Ergometer({this.distanceKm, this.powerWatts, this.energyKcal});
+  const _Ergometer({
+    this.distanceKm,
+    this.powerWatts,
+    this.inclinePercent,
+    this.energyKcal,
+  });
 
   final double? distanceKm;
   final double? powerWatts;
+  final double? inclinePercent;
   final double? energyKcal;
 }
 
-/// Sheet für Distanz, Ø-Leistung (nur bei Arten mit Leistung) und Energie.
+/// Sheet für Distanz, Ø-Steigung (nur Laufband), Ø-Leistung (nur bei Arten
+/// mit Leistung) und Energie.
 /// Leere Felder löschen den Wert. Mit Strecke (#823) ist die Distanz
 /// gemessen: Sie steht ohne Feld da und geht unverändert zurück.
 class _ErgometerSheet extends StatefulWidget {
@@ -924,6 +948,9 @@ class _ErgometerSheetState extends State<_ErgometerSheet> {
   late final _power = TextEditingController(
     text: _editable(widget.session.averagePowerWatts),
   );
+  late final _incline = TextEditingController(
+    text: _editable(widget.session.inclinePercent),
+  );
   late final _energy = TextEditingController(
     text: _editable(widget.session.energyKcal),
   );
@@ -933,6 +960,7 @@ class _ErgometerSheetState extends State<_ErgometerSheet> {
   void dispose() {
     _distance.dispose();
     _power.dispose();
+    _incline.dispose();
     _energy.dispose();
     super.dispose();
   }
@@ -957,6 +985,15 @@ class _ErgometerSheetState extends State<_ErgometerSheet> {
     return (true, value);
   }
 
+  /// Ø-Steigung: leer ist gültig (null), sonst 0 bis 30 % mit höchstens
+  /// einer Nachkommastelle wie auf dem Server (#937).
+  (bool, double?) _parseIncline(String text) {
+    final parsed = _parse(text, CardioSession.maxInclinePercent);
+    return parsed.$1 && isValidInclinePercent(parsed.$2)
+        ? parsed
+        : (false, null);
+  }
+
   bool get _measured => widget.session.trackRecorded;
 
   void _submit() {
@@ -965,11 +1002,18 @@ class _ErgometerSheetState extends State<_ErgometerSheet> {
         : _parse(_distance.text, maxDistanceKm);
     final hasPower = widget.session.activityType.hasPower;
     final power = hasPower ? _parse(_power.text, maxPowerWatts) : (true, null);
+    final incline = widget.session.activityType.hasIncline
+        ? _parseIncline(_incline.text)
+        : (true, null);
     final energy = _parse(_energy.text, maxEnergyKcal);
     setState(() {
       _errors.clear();
       if (!distance.$1) _errors['distance'] = 'Erlaubt sind 0 bis 1.000 km.';
       if (!power.$1) _errors['power'] = 'Erlaubt sind 0 bis 3.000 W.';
+      if (!incline.$1) {
+        _errors['incline'] =
+            'Erlaubt sind 0 bis 30 % mit höchstens einer Nachkommastelle.';
+      }
       if (!energy.$1) _errors['energy'] = 'Erlaubt sind 0 bis 20.000 kcal.';
     });
     if (_errors.isNotEmpty) return;
@@ -981,6 +1025,7 @@ class _ErgometerSheetState extends State<_ErgometerSheet> {
       _Ergometer(
         distanceKm: distance.$2,
         powerWatts: power.$2,
+        inclinePercent: incline.$2,
         energyKcal: energyUnchanged ? stored : energy.$2,
       ),
     );
@@ -1029,6 +1074,15 @@ class _ErgometerSheetState extends State<_ErgometerSheet> {
                           fieldKey: const ValueKey('cardio-field-distance'),
                           keyboardType: decimal,
                           errorText: _errors['distance'],
+                        ),
+                      if (type.hasIncline)
+                        GainerTextFieldRow(
+                          label: 'Ø-Steigung',
+                          unit: '%',
+                          controller: _incline,
+                          fieldKey: const ValueKey('cardio-field-incline'),
+                          keyboardType: decimal,
+                          errorText: _errors['incline'],
                         ),
                       if (type.hasPower)
                         GainerTextFieldRow(

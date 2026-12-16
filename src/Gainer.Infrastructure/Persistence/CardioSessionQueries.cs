@@ -41,6 +41,7 @@ public sealed class CardioSessionQueries(AppDbContext context) : ICardioSessionQ
                 item.SourceName,
                 item.TrackRecorded,
                 item.ElevationGainM,
+                item.InclinePercent,
             })
             .ToListAsync(cancellationToken);
         return sessions
@@ -64,7 +65,8 @@ public sealed class CardioSessionQueries(AppDbContext context) : ICardioSessionQ
                     item.Pauses?.ToArray() ?? [],
                     item.EnergyMethod,
                     item.TrackRecorded,
-                    item.ElevationGainM);
+                    item.ElevationGainM,
+                    item.InclinePercent);
             })
             .ToList();
     }

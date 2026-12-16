@@ -110,6 +110,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('cardio-edit-ergometer')));
     await settle(tester);
     expect(find.byKey(const ValueKey('cardio-field-power')), findsNothing);
+    expect(find.byKey(const ValueKey('cardio-field-incline')), findsNothing);
     await tester.enterText(
       find.byKey(const ValueKey('cardio-field-distance')),
       '5,2',
@@ -124,6 +125,95 @@ void main() {
     expect(stored!.distanceKm, 5.2);
     expect(stored.averagePowerWatts, isNull);
   });
+
+  Future<CardioSession> seedTreadmill(WidgetTester tester) async {
+    final session = await tester.runAsync(
+      () => harness.seedSession(
+        start: DateTime(2026, 10, 18, 10).toUtc(),
+        activityType: CardioActivityType.treadmill,
+      ),
+    );
+    return session!;
+  }
+
+  testWidgets('Laufband: Ø-Steigung nachtragen, mehr als eine '
+      'Nachkommastelle zeigt einen Fehler, leer löscht', (tester) async {
+    final session = await seedTreadmill(tester);
+    await openDetail(tester, session.sessionId);
+    expect(find.text('Ø-Leistung'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('cardio-detail-incline')),
+        matching: find.text('–'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('cardio-detail-incline')));
+    await settle(tester);
+    final incline = find.byKey(const ValueKey('cardio-field-incline'));
+    await tester.enterText(incline, '2,25');
+    await tester.tap(find.byKey(const ValueKey('cardio-ergometer-save')));
+    await settle(tester);
+    const error =
+        'Erlaubt sind 0 bis 30 % mit höchstens einer Nachkommastelle.';
+    expect(find.text(error), findsOneWidget);
+
+    await tester.enterText(incline, '31');
+    await tester.tap(find.byKey(const ValueKey('cardio-ergometer-save')));
+    await settle(tester);
+    expect(find.text(error), findsOneWidget);
+
+    await tester.enterText(incline, '2');
+    await tester.tap(find.byKey(const ValueKey('cardio-ergometer-save')));
+    await settle(tester);
+
+    expect(find.text('2,0 %'), findsOneWidget);
+    var stored = await tester.runAsync(
+      () => harness.repository.readSession(session.sessionId),
+    );
+    expect(stored!.inclinePercent, 2.0);
+    expect(stored.toJson()['inclinePercent'], 2.0);
+
+    await tester.tap(find.byKey(const ValueKey('cardio-detail-incline')));
+    await settle(tester);
+    await tester.enterText(incline, '');
+    await tester.tap(find.byKey(const ValueKey('cardio-ergometer-save')));
+    await settle(tester);
+    stored = await tester.runAsync(
+      () => harness.repository.readSession(session.sessionId),
+    );
+    expect(stored!.inclinePercent, isNull);
+  });
+
+  for (final scale in const [1.5, 2.0]) {
+    testWidgets('Sheet „Werte“ des Laufbands bei Textgröße $scale ohne '
+        'Überlauf', (tester) async {
+      final session = await seedTreadmill(tester);
+      await openDetail(tester, session.sessionId, textScale: scale);
+      final row = find.byKey(const ValueKey('cardio-detail-incline'));
+      await tester.scrollUntilVisible(
+        row,
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(row);
+      await settle(tester);
+
+      final field = find.byKey(const ValueKey('cardio-field-incline'));
+      expect(field, findsOneWidget);
+      await tester.enterText(field, '40');
+      await tester.tap(find.byKey(const ValueKey('cardio-ergometer-save')));
+      await settle(tester);
+      expect(
+        find.text(
+          'Erlaubt sind 0 bis 30 % mit höchstens einer Nachkommastelle.',
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('ein gleicher Ergometer-Fehler meldet sich bei jedem Versuch', (
     tester,

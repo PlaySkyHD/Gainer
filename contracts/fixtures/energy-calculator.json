@@ -24,7 +24,8 @@
     "SkiErgometer": [5.0, 7.3, 11.0],
     "StairStepper": [5.0, 7.0, 9.0],
     "Hiking": [3.8, 5.3, 6.0],
-    "OutdoorCycling": [4.3, 7.0, 9.0]
+    "OutdoorCycling": [4.3, 7.0, 9.0],
+    "Treadmill": [3.8, 4.8, 8.5]
   },
   "cases": [
     {

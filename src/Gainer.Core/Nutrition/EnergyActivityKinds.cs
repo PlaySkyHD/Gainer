@@ -28,6 +28,7 @@ public static class EnergyActivityKinds
     public const string Elliptical = "Elliptical";
     public const string SkiErgometer = "SkiErgometer";
     public const string StairStepper = "StairStepper";
+    public const string Treadmill = "Treadmill";
 
     private static readonly EnergyMet RowingMet = new(
         Light: 5.0, // 02071
@@ -69,5 +70,9 @@ public static class EnergyActivityKinds
         [Elliptical] = EllipticalMet,
         [SkiErgometer] = RowingMet, // Näherung, kein Compendium-Code (wie Rowing)
         [StairStepper] = EllipticalMet, // Näherung, kein Compendium-Code (wie Elliptical)
+        [Treadmill] = new(
+            Light: 3.8, // 17190
+            Moderate: 4.8, // 17200
+            High: 8.5), // 12030
     }.AsReadOnly();
 }

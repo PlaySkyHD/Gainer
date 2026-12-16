@@ -1034,6 +1034,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                 table.HasCheckConstraint(
                     "CK_cardio_sessions_average_heart_rate",
                     "\"AverageHeartRateBpm\" IS NULL OR \"AverageHeartRateBpm\" BETWEEN 25 AND 250");
+                table.HasCheckConstraint(
+                    "CK_cardio_sessions_incline",
+                    $"\"InclinePercent\" IS NULL OR (\"ActivityType\" = '{CardioActivityTypes.Treadmill}' AND " +
+                    "\"InclinePercent\" >= 0 AND \"InclinePercent\" <= 30)");
                 AddEnergyChecks(table, "cardio_sessions");
             });
             session.HasKey(item => item.Id);
@@ -1045,6 +1049,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             session.Property(item => item.SensorName).HasMaxLength(100);
             session.Property(item => item.DistanceKm).HasPrecision(8, 3);
             session.Property(item => item.AveragePowerWatts).HasPrecision(7, 2);
+            session.Property(item => item.InclinePercent).HasPrecision(3, 1);
             session.Property(item => item.EnergyKcal).HasPrecision(8, 2);
             session.Property(item => item.EnergyMethod).HasMaxLength(UnitEnergyMethods.MaximumLength);
             session.Property(item => item.EnergyAlgorithm).HasMaxLength(UnitEnergy.MaximumAlgorithmLength);

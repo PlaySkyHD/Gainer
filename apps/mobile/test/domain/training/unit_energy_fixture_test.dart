@@ -122,6 +122,7 @@ UnitEnergyValue _resolve(Map<String, Object?> input) {
         : UnitEnergyCardio(
             averagePowerWatts: (input['averagePowerWatts'] as num?)?.toDouble(),
             distanceKm: (input['distanceKm'] as num?)?.toDouble(),
+            inclinePercent: (input['inclinePercent'] as num?)?.toDouble(),
             sampleIntervalSeconds:
                 (heartRate?['sampleIntervalSeconds'] as num?)?.toInt() ?? 5,
             heartRateBpm: _series(heartRate),

@@ -40,11 +40,14 @@ public sealed class GainerCardioLogTools(
         Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Logs a finished cardio session afterwards that is missing in Gainer, for example because it did not " +
         "come over from Apple Health: activity type (IndoorCycling, Running, Walking, Hiking, OutdoorCycling, Rowing, " +
-        "Elliptical, SkiErgometer or StairStepper; a logged session has no GPS track), local day (today back to 30 days ago), start time and duration (1 to 1440 minutes; the end may " +
-        "not lie in the future), optionally distance in km (0 to 1000), energy in kcal (0 to 20000), average heart rate " +
+        "Elliptical, SkiErgometer, StairStepper or Treadmill (Laufband); a logged session has no GPS track), local day " +
+        "(today back to 30 days ago), start time and duration (1 to 1440 minutes; the end may " +
+        "not lie in the future), optionally distance in km (0 to 1000), average incline in percent (0 to 30, one " +
+        "decimal, only for Treadmill), energy in kcal (0 to 20000), average heart rate " +
         "in bpm (25 to 250) and a note (at most 2000 characters). The session gets source manual with the connected app " +
         "as sourceName and no heart rate series. Without energyKcal Gainer estimates the energy as in the app from " +
-        "activity, duration, distance and the body weight of that day (from speed for walking and running at a valid " +
+        "activity, duration, distance, incline and the body weight of that day (from speed for walking, running and the " +
+        "treadmill at a valid " +
         "pace, otherwise from duration and weight; none without a body weight); energyKcal counts as entered by hand. " +
         "The app does not send it automatically to Apple Health or Strava; the user can do that on its detail screen. " +
         "A session that shares at least half of the shorter duration with a stored one is refused: correct that one " +
@@ -54,11 +57,12 @@ public sealed class GainerCardioLogTools(
         "session as get_cardio_session returns it." + TrainingWrites.WriteHint)]
     public async Task<WriteResult<CardioSessionResult>> LogCardioSession(
         RequestContext<CallToolRequestParams> request,
-        [Description("IndoorCycling, Running, Walking, Rowing, Elliptical, SkiErgometer or StairStepper.")] string activityType,
+        [Description("IndoorCycling, Running, Walking, Hiking, OutdoorCycling, Rowing, Elliptical, SkiErgometer, StairStepper or Treadmill (Laufband).")] string activityType,
         [Description("Local start time (HH:mm, Europe/Berlin).")] string startTime,
         [Description("Duration in minutes, 1 to 1440.")] int durationMinutes,
         [Description("Local day (YYYY-MM-DD), default today; at most 30 days ago.")] DateOnly? date = null,
         [Description("Distance in km, 0 to 1000.")] decimal? distanceKm = null,
+        [Description("Average incline in percent, 0 to 30 with one decimal; only for Treadmill.")] decimal? inclinePercent = null,
         [Description("Active energy in kcal, 0 to 20000; counts as entered by hand. Omit it to let Gainer estimate.")] decimal? energyKcal = null,
         [Description("Average heart rate in bpm, 25 to 250.")] int? averageHeartRateBpm = null,
         [Description("Note, at most 2000 characters.")] string? notes = null,
@@ -82,7 +86,8 @@ public sealed class GainerCardioLogTools(
         string? sourceName = await ConnectorClientNames.NameAsync(
             sessions, request.User, UserId(), CardioSessionSources.MaximumSourceNameLength, cancellationToken);
         CardioSessionValues values = Values(activity, started, ended, new CardioLogInput(
-            Round(distanceKm, 3), Round(energyKcal, 2), averageHeartRateBpm, TrainingWrites.Text(notes, null)), sourceName);
+            Round(distanceKm, 3), inclinePercent, Round(energyKcal, 2), averageHeartRateBpm,
+            TrainingWrites.Text(notes, null)), sourceName);
         values = Validate(values);
         UnitEnergyValue resolved = values.EnergyKcal is null
             ? await energy.ResolveCardioAsync(values, cancellationToken)
@@ -91,7 +96,8 @@ public sealed class GainerCardioLogTools(
 
         // The generated ID stays out of the key, so a repeated call matches; the estimate follows from the other values.
         string arguments = string.Join('|', activity, started.ToString("O", CultureInfo.InvariantCulture), durationMinutes,
-            values.DistanceKm, energyKcal is null ? null : values.EnergyKcal, values.AverageHeartRateBpm, values.Notes);
+            values.DistanceKm, energyKcal is null ? null : values.EnergyKcal, values.AverageHeartRateBpm, values.Notes,
+            values.InclinePercent);
         return await deduplicator.RunOnceAsync(request.User, "log_cardio_session", arguments, again, async () =>
         {
             CardioSessionSnapshot saved = await McpWrites.RunAsync(() => TranslateAsync(() =>
@@ -130,7 +136,8 @@ public sealed class GainerCardioLogTools(
         SourceName: sourceName,
         Pauses: [],
         EnergyMethod: input.EnergyKcal is null ? null : UnitEnergyMethods.Manual,
-        AverageHeartRateBpm: input.AverageHeartRateBpm);
+        AverageHeartRateBpm: input.AverageHeartRateBpm,
+        InclinePercent: input.InclinePercent);
 
     /// <summary>The server's rules before the write, so the energy estimate starts from valid values.</summary>
     private static CardioSessionValues Validate(CardioSessionValues values)
@@ -196,6 +203,11 @@ public sealed class GainerCardioLogTools(
             parts.Add($"{McpWrites.Number(distance)} km");
         }
 
+        if (session.InclinePercent is { } incline)
+        {
+            parts.Add($"Ø-Steigung {GainerCardioTools.Incline(incline)}");
+        }
+
         if (session.AverageHeartRateBpm is { } average)
         {
             parts.Add($"Ø {average} bpm");
@@ -223,5 +235,6 @@ public sealed class GainerCardioLogTools(
 
     private Guid UserId() => userContext.UserId ?? throw new McpException("No user.");
 
-    private sealed record CardioLogInput(decimal? DistanceKm, decimal? EnergyKcal, int? AverageHeartRateBpm, string? Notes);
+    private sealed record CardioLogInput(
+        decimal? DistanceKm, decimal? InclinePercent, decimal? EnergyKcal, int? AverageHeartRateBpm, string? Notes);
 }
