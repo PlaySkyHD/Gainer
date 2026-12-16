@@ -230,7 +230,7 @@ public sealed class GainerCardioWriteTools(
         return new CardioEdit(distance, power, RequestedEnergy(stored.EnergyValue, cleared.Contains(EnergyField),
             Round(input.EnergyKcal, 2)), note)
         {
-            Incline = cleared.Contains(InclineField) ? null : Round(input.InclinePercent, 1) ?? stored.Incline,
+            Incline = cleared.Contains(InclineField) ? null : input.InclinePercent ?? stored.Incline,
         };
     }
 

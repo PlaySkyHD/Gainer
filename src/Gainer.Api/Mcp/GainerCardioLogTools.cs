@@ -86,7 +86,7 @@ public sealed class GainerCardioLogTools(
         string? sourceName = await ConnectorClientNames.NameAsync(
             sessions, request.User, UserId(), CardioSessionSources.MaximumSourceNameLength, cancellationToken);
         CardioSessionValues values = Values(activity, started, ended, new CardioLogInput(
-            Round(distanceKm, 3), Round(inclinePercent, 1), Round(energyKcal, 2), averageHeartRateBpm,
+            Round(distanceKm, 3), inclinePercent, Round(energyKcal, 2), averageHeartRateBpm,
             TrainingWrites.Text(notes, null)), sourceName);
         values = Validate(values);
         UnitEnergyValue resolved = values.EnergyKcal is null

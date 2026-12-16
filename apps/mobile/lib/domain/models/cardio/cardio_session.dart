@@ -107,6 +107,12 @@ bool isValidInclinePercent(double? value) {
   return (tenths - tenths.roundToDouble()).abs() < 1e-9;
 }
 
+/// Gültige Ø-Steigung auf ganze Zehntel gebracht, damit der Server genau
+/// eine Nachkommastelle erhält (eine Abweichung unter 1e-9 besteht
+/// [isValidInclinePercent], der Server lehnt sie ab).
+double? normalizedInclinePercent(double? value) =>
+    value == null ? null : (value * 10).roundToDouble() / 10;
+
 /// Puls beim Beenden und 60 s später (Erholung); beide oder keiner.
 typedef CardioRecovery = ({int startBpm, int endBpm});
 

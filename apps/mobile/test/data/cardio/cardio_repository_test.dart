@@ -318,6 +318,15 @@ void main() {
       (await repository.updateDetails(id, inclinePercent: 0)).inclinePercent,
       0,
     );
+    // Within the local tolerance but not exactly one decimal: the server
+    // would refuse it, so the repository stores whole tenths.
+    expect(
+      (await repository.updateDetails(
+        id,
+        inclinePercent: 2.00000000001,
+      )).inclinePercent,
+      2.0,
+    );
 
     final runningId = repository.newSessionId();
     await repository.saveFinished(
@@ -427,6 +436,12 @@ void main() {
         CardioRepository.sanitize(incline(CardioActivityType.treadmill, 2.5))
             .inclinePercent,
         2.5,
+      );
+      expect(
+        CardioRepository.sanitize(
+          incline(CardioActivityType.treadmill, 2.00000000001),
+        ).inclinePercent,
+        2.0,
       );
       expect(
         CardioRepository.sanitize(incline(CardioActivityType.treadmill, 31))

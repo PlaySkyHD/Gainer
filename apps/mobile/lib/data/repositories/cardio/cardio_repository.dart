@@ -314,7 +314,7 @@ class CardioRepository {
   static double? _sanitizedIncline(CardioSession session) {
     final incline = session.inclinePercent;
     return session.activityType.hasIncline && isValidInclinePercent(incline)
-        ? incline
+        ? normalizedInclinePercent(incline)
         : null;
   }
 
@@ -391,7 +391,7 @@ class CardioRepository {
             ? () => current.distanceKm
             : () => distanceKm,
         averagePowerWatts: () => averagePowerWatts,
-        inclinePercent: () => inclinePercent,
+        inclinePercent: () => normalizedInclinePercent(inclinePercent),
         energy: _editedEnergy(current, energyKcal),
         notes: () => note,
         updatedAtUtc: _roundToSecond(clock()),

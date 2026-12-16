@@ -54,6 +54,13 @@ public sealed partial class ConnectorFlowTests
         Dictionary<string, object?> steep = Log(day, "12:00", CardioActivityTypes.Treadmill, 30, 5m);
         steep["inclinePercent"] = 31m;
         await AssertRefusedAsync(mcp, LogCardioTool, "inclinePercent: ", steep);
+        // Values just outside the range or with a second decimal are refused, not rounded into it.
+        foreach (decimal invalid in new[] { 30.04m, -0.04m, 2.25m })
+        {
+            Dictionary<string, object?> imprecise = Log(day, "12:00", CardioActivityTypes.Treadmill, 30, 5m);
+            imprecise["inclinePercent"] = invalid;
+            await AssertRefusedAsync(mcp, LogCardioTool, "inclinePercent: ", imprecise);
+        }
         Assert.AreEqual(1, await CountAsync<CardioSession>(owner));
 
         // Correcting the incline shows it old → new and estimates the energy anew; clear removes it.
@@ -72,6 +79,7 @@ public sealed partial class ConnectorFlowTests
         Assert.IsNull(cleared.InclinePercent);
         Assert.AreEqual(405m, cleared.EnergyKcal);
         await AssertRefusedAsync(mcp, UpdateCardioTool, "inclinePercent: ", new() { ["sessionId"] = sessionId, ["inclinePercent"] = -31m });
+        await AssertRefusedAsync(mcp, UpdateCardioTool, "inclinePercent: ", new() { ["sessionId"] = sessionId, ["inclinePercent"] = 30.04m });
 
         // A plan takes a treadmill block by its wire or German name.
         using (JsonDocument saved = await WriteAsync(mcp, "save_training_plan", new()
