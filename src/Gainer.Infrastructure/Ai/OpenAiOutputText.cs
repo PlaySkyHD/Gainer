@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Gainer.Infrastructure.Nutrition;
+namespace Gainer.Infrastructure.Ai;
 
 /// <summary>Reads the structured output text of an OpenAI response without throwing on unexpected shapes.</summary>
 internal static class OpenAiOutputText

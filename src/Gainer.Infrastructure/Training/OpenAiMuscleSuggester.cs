@@ -124,13 +124,7 @@ public sealed class OpenAiMuscleSuggester(
 
     internal static MuscleSuggestionResult ParseResponse(JsonElement response, bool mustSuggest)
     {
-        string json = response.GetProperty("output").EnumerateArray()
-            .Where(item => item.TryGetProperty("type", out JsonElement type) && type.GetString() == "message")
-            .SelectMany(item => item.GetProperty("content").EnumerateArray())
-            .Where(item => item.TryGetProperty("type", out JsonElement type) && type.GetString() == "output_text")
-            .Select(item => item.GetProperty("text").GetString())
-            .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))
-            ?? throw new JsonException("The response contains no output text.");
+        string json = OpenAiOutputText.Read(response);
         ProviderReply reply = JsonSerializer.Deserialize<ProviderReply>(json, JsonOptions)
             ?? throw new JsonException("The reply payload is missing.");
 
