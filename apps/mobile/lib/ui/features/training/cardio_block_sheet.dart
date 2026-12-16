@@ -159,13 +159,36 @@ class _CardioBlockSheetState extends State<_CardioBlockSheet> {
                 _buildActivities(),
                 const SizedBox(height: GainerSpacing.m),
                 _buildIntensity(colors),
-                const SizedBox(height: GainerSpacing.m),
-                GainerPillButton(
-                  key: const ValueKey('cardio-block-done'),
-                  label: 'Fertig',
-                  expand: true,
-                  onPressed: () =>
-                      Navigator.of(context).pop(CardioBlockEdit(_edited())),
+                ListenableBuilder(
+                  listenable: _intensityController,
+                  builder: (context, _) {
+                    // Wie der Server nach Trim in UTF-16-Einheiten; zu langer
+                    // Text bleibt stehen, nur „Fertig“ ist gesperrt.
+                    const limit = CardioBlockLimits.maxIntensityLength;
+                    final count = serverTextLength(_intensityController.text);
+                    final tooLong = GainerLengthHint.isOverLimit(count, limit);
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        GainerLengthHint(
+                          key: const ValueKey('cardio-block-intensity-length'),
+                          count: count,
+                          limit: limit,
+                        ),
+                        const SizedBox(height: GainerSpacing.m),
+                        GainerPillButton(
+                          key: const ValueKey('cardio-block-done'),
+                          label: 'Fertig',
+                          expand: true,
+                          onPressed: tooLong
+                              ? null
+                              : () =>
+                                    Navigator.of(context)
+                                        .pop(CardioBlockEdit(_edited())),
+                        ),
+                      ],
+                    );
+                  },
                 ),
                 if (!widget.isNew) ...[
                   const SizedBox(height: GainerSpacing.xs),
@@ -283,7 +306,6 @@ class _CardioBlockSheetState extends State<_CardioBlockSheet> {
     key: const ValueKey('cardio-block-intensity'),
     controller: _intensityController,
     placeholder: 'Intensität, z. B. locker',
-    maxLength: CardioBlockLimits.maxIntensityLength,
     placeholderStyle: GainerTypography.body.copyWith(
       color: colors.placeholderText,
     ),
