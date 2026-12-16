@@ -119,10 +119,8 @@ public sealed class SharePeriodSources(
     }
 
     /// <summary>A logged day; its target follows <see cref="SharedMacros.VisibleTarget" /> like a shared day (#931).</summary>
-    private static SharePeriodNutritionDay NutritionDay(NutritionDayResult day, bool withBodyWeight)
-    {
-        bool manual = ShareDaySources.IsManual(day);
-        return new SharePeriodNutritionDay(
+    private static SharePeriodNutritionDay NutritionDay(NutritionDayResult day, bool withBodyWeight) =>
+        new SharePeriodNutritionDay(
             day.Date,
             new SharedMacros(
                 day.Totals.Kilocalories,
@@ -130,7 +128,7 @@ public sealed class SharePeriodSources(
                 day.Totals.CarbohydrateGrams,
                 day.Totals.FatGrams),
             day.AppliedTarget is { } target
-                ? SharedMacros.VisibleTarget(ShareDaySources.AppliedMacros(target), manual, withBodyWeight)
+                ? SharedMacros.VisibleTarget(ShareDaySources.AppliedMacros(target), withBodyWeight)
                 : null,
             day.Entries
                 .Select(item => new SharePeriodFood(
@@ -139,8 +137,7 @@ public sealed class SharePeriodSources(
                     ShareDayParts.TimeOf(item),
                     item.Nutrition.ProteinGrams))
                 .ToArray(),
-            day.AppliedTarget is not null && SharedMacros.TargetMacrosHidden(manual, withBodyWeight));
-    }
+            day.AppliedTarget is not null && SharedMacros.TargetMacrosHidden(withBodyWeight));
 
     private static bool IsEmpty(SharePeriodData period) =>
         period.Training.Workouts.Count == 0 && period.Cardio.Count == 0 && period.Nutrition.Count == 0;

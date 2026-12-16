@@ -220,7 +220,7 @@ public sealed record SharedDay
     /// <summary><c>training</c>, <c>rest</c> or null when the target has no rest day.</summary>
     public string? DayKind { get; init; }
 
-    /// <summary>The applied target; without body weight only its kcal unless it is manual (#931).</summary>
+    /// <summary>The applied target; without body weight only its kcal (#931, #935).</summary>
     public SharedMacros? Target { get; init; }
 
     /// <summary>The macro targets are left out because body weight is hidden (#931).</summary>
@@ -258,17 +258,17 @@ public sealed record SharedDay
 public sealed record SharedMacros(decimal Kcal, decimal? ProteinGrams, decimal? CarbsGrams, decimal? FatGrams)
 {
     /// <summary>
-    /// Without body weight the macro targets of a target that is not known to be manual are left out: those of a
-    /// calculated target follow the body weight (fat 0.8 g per kg in its weight branch) and would reveal it (#931). A
-    /// manual target has no body weight term.
+    /// Without body weight the macro targets are left out whatever the target's origin: those of a calculated target
+    /// follow the body weight (fat 0.8 g per kg in its weight branch) and would reveal it (#931), and a calculated target
+    /// changed in the editor only in kcal, salt, fibre or rest day is saved as manual and keeps them (#935).
     /// </summary>
-    public static bool TargetMacrosHidden(bool manual, bool withBodyWeight) => !manual && !withBodyWeight;
+    public static bool TargetMacrosHidden(bool withBodyWeight) => !withBodyWeight;
 
     /// <summary>The target as a share page may show it: only its kcal when <see cref="TargetMacrosHidden" /> says so.</summary>
-    public static SharedMacros VisibleTarget(SharedMacros target, bool manual, bool withBodyWeight)
+    public static SharedMacros VisibleTarget(SharedMacros target, bool withBodyWeight)
     {
         ArgumentNullException.ThrowIfNull(target);
-        return TargetMacrosHidden(manual, withBodyWeight) ? target.KcalOnly() : target;
+        return TargetMacrosHidden(withBodyWeight) ? target.KcalOnly() : target;
     }
 
     /// <summary>The kcal without macros.</summary>

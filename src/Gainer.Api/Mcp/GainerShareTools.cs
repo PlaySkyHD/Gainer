@@ -68,8 +68,8 @@ public sealed class GainerShareTools(
         "itself); show the summary, and only after the user agrees call again with the same arguments and the token. " +
         "The result of that call holds the address; give the link only from it. Body weight, notes and the meals of a " +
         "day are shown only when switched on; on a week or month includeMeals shows the protein sources by food name " +
-        "and notes are never shown. A day, week or month shows the macro targets of a calculated target only with " +
-        "includeBodyWeight, because they reveal the body weight; otherwise only its kcal target. " +
+        "and notes are never shown. A day, week or month shows macro targets only with includeBodyWeight, because " +
+        "they can reveal the body weight; otherwise only the kcal target. " +
         "A workout, day or week shows the energy of each unit with its origin, an estimate " +
         "only with includeBodyWeight because it reveals the body weight; heart rate " +
         "(average, maximum, curve, per working set and recovery per exercise) only with includeHeartRate and a recorded " +

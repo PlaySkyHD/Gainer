@@ -354,10 +354,11 @@ public sealed class ShareSnapshotTests
     }
 
     [TestMethod]
-    public async Task DaySnapshotLeavesOutTheMacroTargetsOfACalculatedTargetWithoutBodyWeight()
+    public async Task DaySnapshotLeavesOutTheMacroTargetsWithoutBodyWeight()
     {
         // 72 g fat are 0.8 g per kg at 90 kg, above 0.25 · 2,000 kcal / 9 ≈ 56 g: the fat target gives the body weight to
-        // about 0.6 kg, and the carbohydrate target (2,000 − 4 · 180 − 9 · 72) / 4 = 158 g gives the fat (#931).
+        // about 0.6 kg, and the carbohydrate target (2,000 − 4 · 180 − 9 · 72) / 4 = 158 g gives the fat (#931). A manual
+        // target may be a calculated one changed only in kcal in the editor and keep that fat, so it hides them too (#935).
         await using ShareLinkTestHost host = await ShareLinkTestHost.StartAsync(TestContext.CancellationToken);
         (Guid owner, HttpClient client) = await host.SignedInAsync("owner@example.test");
         (Guid other, HttpClient otherClient) = await host.SignedInAsync("other@example.test");
@@ -370,6 +371,7 @@ public sealed class ShareSnapshotTests
         (Guid hiddenId, string hiddenPath) = await ShareLinkTestHost.CreatedLinkAsync(client, ShareLinkTestHost.DayLink(day));
         (Guid shownId, string shownPath) = await ShareLinkTestHost.CreatedLinkAsync(client, ShareLinkTestHost.DayLink(day, bodyWeight: true));
         (Guid manualId, string manualPath) = await ShareLinkTestHost.CreatedLinkAsync(otherClient, ShareLinkTestHost.DayLink(day));
+        (Guid manualShownId, _) = await ShareLinkTestHost.CreatedLinkAsync(otherClient, ShareLinkTestHost.DayLink(day, bodyWeight: true));
 
         using (JsonDocument hidden = await host.SnapshotAsync(owner, hiddenId))
         {
@@ -395,6 +397,18 @@ public sealed class ShareSnapshotTests
         using (JsonDocument manual = await host.SnapshotAsync(other, manualId))
         {
             JsonElement manualDay = manual.RootElement.GetProperty("day");
+            JsonElement target = manualDay.GetProperty("target");
+            Assert.AreEqual(2500m, target.GetProperty("kcal").GetDecimal());
+            Assert.IsFalse(target.TryGetProperty("proteinGrams", out _));
+            Assert.IsFalse(target.TryGetProperty("carbsGrams", out _));
+            Assert.IsFalse(target.TryGetProperty("fatGrams", out _));
+            Assert.IsTrue(manualDay.GetProperty("targetMacrosHidden").GetBoolean());
+            Assert.AreEqual(30m, manualDay.GetProperty("totals").GetProperty("proteinGrams").GetDecimal());
+        }
+
+        using (JsonDocument manualShown = await host.SnapshotAsync(other, manualShownId))
+        {
+            JsonElement manualDay = manualShown.RootElement.GetProperty("day");
             Assert.AreEqual(160m, manualDay.GetProperty("target").GetProperty("proteinGrams").GetDecimal());
             Assert.AreEqual(70m, manualDay.GetProperty("target").GetProperty("fatGrams").GetDecimal());
             Assert.IsFalse(manualDay.GetProperty("targetMacrosHidden").GetBoolean());
@@ -411,14 +425,15 @@ public sealed class ShareSnapshotTests
         Assert.Contains("<p><b>2.000 kcal</b> · Eiweiß 180 g · Kohlenhydrate 158 g · Fett 72 g</p>", shownPage);
         Assert.DoesNotContain("Makroziele", shownPage);
         string manualPage = await anonymous.GetStringAsync(manualPath, TestContext.CancellationToken);
-        Assert.Contains("Eiweiß, Ziel mindestens 160 g", manualPage);
-        Assert.DoesNotContain("Makroziele", manualPage);
+        Assert.DoesNotContain("160 g", manualPage);
+        Assert.Contains("<p class=\"note\">Makroziele ausgeblendet, weil das Körpergewicht ausgeblendet ist.</p>", manualPage);
+        Assert.Contains("Ausgeblendet: Notizen, Körpergewicht, Makroziele</p>", manualPage);
     }
 
     [TestMethod]
-    public async Task WeekSnapshotKeepsManualMacroTargetsAndAveragesOnlyKcalWithACalculatedDay()
+    public async Task WeekSnapshotWithoutBodyWeightKeepsOnlyKcalTargetsForManualAndCalculatedDays()
     {
-        // Monday has a manual target, Tuesday a calculated one; shared without body weight (#931).
+        // Monday has a manual target, Tuesday a calculated one; shared without body weight both keep only kcal (#931, #935).
         await using ShareLinkTestHost host = await ShareLinkTestHost.StartAsync(TestContext.CancellationToken);
         (Guid owner, HttpClient client) = await host.SignedInAsync("owner@example.test");
         DateOnly monday = ShareLinkTestHost.LastWeekMonday;
@@ -435,8 +450,9 @@ public sealed class ShareSnapshotTests
         {
             JsonElement week = hidden.RootElement.GetProperty("week");
             JsonElement[] days = week.GetProperty("days").EnumerateArray().ToArray();
-            Assert.AreEqual(160m, days[0].GetProperty("target").GetProperty("proteinGrams").GetDecimal());
-            Assert.IsFalse(days[0].GetProperty("proteinHit").GetBoolean(), "130 g are below 90 % of 160 g");
+            Assert.AreEqual(2500m, days[0].GetProperty("target").GetProperty("kcal").GetDecimal());
+            Assert.IsFalse(days[0].GetProperty("target").TryGetProperty("proteinGrams", out _));
+            Assert.IsFalse(days[0].TryGetProperty("proteinHit", out _));
             Assert.AreEqual(2000m, days[1].GetProperty("target").GetProperty("kcal").GetDecimal());
             Assert.IsFalse(days[1].GetProperty("target").TryGetProperty("proteinGrams", out _));
             Assert.IsFalse(days[1].TryGetProperty("proteinHit", out _));
@@ -444,7 +460,7 @@ public sealed class ShareSnapshotTests
             Assert.AreEqual(2250m, nutrition.GetProperty("averageTarget").GetProperty("kcal").GetDecimal());
             Assert.IsFalse(nutrition.GetProperty("averageTarget").TryGetProperty("proteinGrams", out _));
             Assert.IsTrue(nutrition.GetProperty("targetMacrosHidden").GetBoolean());
-            Assert.AreEqual(1, nutrition.GetProperty("proteinTargetDays").GetInt32());
+            Assert.AreEqual(0, nutrition.GetProperty("proteinTargetDays").GetInt32());
             Assert.IsFalse(week.GetProperty("explained").GetProperty("protein").TryGetProperty("averageTargetGrams", out _));
         }
 
@@ -459,6 +475,7 @@ public sealed class ShareSnapshotTests
         using HttpClient anonymous = host.Client();
         string page = await anonymous.GetStringAsync(hiddenPath, TestContext.CancellationToken);
         Assert.Contains("Körpergewicht, Makroziele</p>", page);
+        Assert.Contains("Ohne sichtbare Makroziele kein Strich.", page);
     }
 
     private static JsonElement Exercise(JsonElement workout, string name) => workout.GetProperty("exercises")

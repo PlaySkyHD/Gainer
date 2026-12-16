@@ -94,13 +94,14 @@ public sealed partial class ConnectorFlowTests
     [TestMethod]
     public async Task ShareLinkOfADayNamesMacroTargetsHiddenWithoutBodyWeight()
     {
-        // A calculated target's macro targets follow the body weight and stay out without it; a manual one keeps them (#931).
+        // Without body weight the macro targets stay out, also of a manual target: it may be a calculated one changed in the
+        // editor that keeps its weight-based fat (#931, #935).
         await using WebApplication app = await CreateApplicationAsync();
         Guid owner = await CreateUserAsync(app, "owner@example.test");
         Guid other = await CreateUserAsync(app, "other@example.test");
         DateOnly day = DateOnly.FromDateTime(Started);
-        await SeedTargetDayAsync(owner, day, NutritionTargetOrigin.Calculated);
-        await SeedTargetDayAsync(other, day, NutritionTargetOrigin.Manual);
+        await SeedTargetDayAsync(owner, day, NutritionTargetOrigin.Manual);
+        await SeedTargetDayAsync(other, day, NutritionTargetOrigin.Calculated);
         await using McpClient mcp = await ConnectedAsync(app, "owner@example.test", allowWrite: true);
 
         Dictionary<string, object?> arguments = new() { ["kind"] = "day", ["date"] = day.ToString("O", CultureInfo.InvariantCulture) };
@@ -126,7 +127,7 @@ public sealed partial class ConnectorFlowTests
 
         await using McpClient otherMcp = await ConnectedAsync(app, "other@example.test", allowWrite: true);
         string otherQuestion = await ConfirmationQuestionAsync(otherMcp, CreateShareLinkTool, arguments);
-        Assert.Contains("Ausgeblendet: Notizen, Körpergewicht.", otherQuestion);
+        Assert.Contains("Ausgeblendet: Notizen, Körpergewicht, Makroziele.", otherQuestion);
         using (JsonDocument foreignList = await JsonAsync(otherMcp, ListShareLinksTool, []))
         {
             Assert.AreEqual(0, foreignList.RootElement.GetProperty("links").GetArrayLength());
