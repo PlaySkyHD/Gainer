@@ -40,7 +40,7 @@ if (-not $SkipRestore) {
     Invoke-CheckedCommand -Executable "dotnet" -Arguments @("restore", "Gainer.slnx", "--locked-mode") -WorkingDirectory $repositoryRoot
 }
 
-Invoke-CheckedCommand -Executable "dotnet" -Arguments @("format", "Gainer.slnx", "--verify-no-changes", "--no-restore") -WorkingDirectory $repositoryRoot
+Invoke-CheckedCommand -Executable "dotnet" -Arguments @("format", "Gainer.slnx", "--verify-no-changes", "--severity", "info", "--no-restore") -WorkingDirectory $repositoryRoot
 Invoke-CheckedCommand -Executable "dotnet" -Arguments @("build", "Gainer.slnx", "--no-restore") -WorkingDirectory $repositoryRoot
 Invoke-CheckedCommand -Executable "dotnet" -Arguments @("test", "Gainer.slnx", "--no-restore", "--no-build") -WorkingDirectory $repositoryRoot
 Invoke-CheckedCommand -Executable "dotnet" -Arguments @("publish", "src/Gainer.Api/Gainer.Api.csproj", "--no-restore", "--configuration", "Release", "--output", "artifacts/api") -WorkingDirectory $repositoryRoot
