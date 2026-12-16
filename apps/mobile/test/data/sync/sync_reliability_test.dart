@@ -5,6 +5,8 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
 import 'package:gainer_mobile/data/models/local/local_mutation.dart';
+import 'package:gainer_mobile/data/repositories/profile/profile_repository.dart';
+import 'package:gainer_mobile/data/repositories/sync/local_conflict_recovery.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_payload_codec.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_repository.dart';
@@ -12,6 +14,7 @@ import 'package:gainer_mobile/data/repositories/training/api_exercise_catalog_pr
 import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
 import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
+import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
@@ -531,6 +534,271 @@ void main() {
 
       expect(await conflictCount(), 0);
       expect(sentOperations().last, 'createWorkout');
+    });
+  });
+
+  group('lost response to an own mutation', () {
+    /// Der Server hat die Mutation angewendet, die Antwort ging verloren.
+    /// Der Batch mit ihrer Herkunft kommt erst mit dem Pull im selben Lauf.
+    void loseResponseAndPull(
+      Map<String, dynamic> Function(String originMutationId) batchOf,
+    ) {
+      onMutation = (body, index) async {
+        // Die ID steht nur im Pfad; je Test wartet genau eine Zeile.
+        final origin = (await store.readOutbox())
+            .singleWhere((row) => row.status != LocalMutationStatus.clean)
+            .mutationId;
+        pullBatches = [...pullBatches, batchOf(origin)];
+        return (status: 503, code: 'temporary_unavailable');
+      };
+    }
+
+    Map<String, dynamic> tombstoneBatch({
+      required int revision,
+      required String? origin,
+      required String resourceType,
+      required String resourceId,
+      required int version,
+    }) => {
+      'batchId': nextId(),
+      'revision': revision,
+      'originMutationId': origin,
+      'changes': [
+        {
+          'resourceType': resourceType,
+          'resourceId': resourceId,
+          'version': version,
+          'isTombstone': true,
+          'snapshot': null,
+        },
+      ],
+    };
+
+    Future<void> seedServerResource(
+      String aggregateType,
+      String aggregateId,
+      Object? snapshot,
+      int version,
+    ) async {
+      await store.ensureAccountBound();
+      await database.delete(database.localOutbox).go();
+      await database
+          .into(database.localResources)
+          .insertOnConflictUpdate(
+            LocalResourcesCompanion.insert(
+              aggregateType: aggregateType,
+              aggregateId: aggregateId,
+              envelopeJson: serverEnvelope(
+                aggregateId: aggregateId,
+                snapshot: snapshot,
+                version: version,
+              ).encode(),
+              updatedAtEpochMs: 0,
+            ),
+          );
+    }
+
+    /// Ein Training, das der Server in Version 1 kennt.
+    Future<Workout> serverWorkout() async {
+      final workout = await startAndLog(_squat);
+      await seedServerResource(
+        'workout',
+        workout.workoutId,
+        workout.toJson(),
+        1,
+      );
+      return workout;
+    }
+
+    test(
+      'an own delete whose response was lost pulls without a conflict',
+      () async {
+        final workout = await serverWorkout();
+        await training.deleteWorkout(workout.workoutId);
+        loseResponseAndPull(
+          (origin) => tombstoneBatch(
+            revision: 1,
+            origin: origin,
+            resourceType: 'Workout',
+            resourceId: workout.workoutId,
+            version: 2,
+          ),
+        );
+
+        await sync.synchronize(now: now);
+
+        expect(sentOperations(), ['deleteWorkout']);
+        expect(await conflictCount(), 0);
+        expect(await store.readAggregate('workout', workout.workoutId), isNull);
+        expect(await store.readOutbox(), isEmpty);
+      },
+    );
+
+    test('a foreign delete over a waiting delete stays a conflict', () async {
+      final workout = await serverWorkout();
+      await training.deleteWorkout(workout.workoutId);
+      loseResponseAndPull(
+        (_) => tombstoneBatch(
+          revision: 1,
+          // Fremde Mutation: Der Server setzt die Herkunft immer.
+          origin: nextId(),
+          resourceType: 'Workout',
+          resourceId: workout.workoutId,
+          version: 2,
+        ),
+      );
+
+      await sync.synchronize(now: now);
+
+      final conflicts = await database.select(database.localConflicts).get();
+      expect(conflicts.single.code, 'server_deleted_local_pending');
+      expect(
+        (await store.readOutbox()).single.status,
+        LocalMutationStatus.conflict,
+      );
+    });
+
+    test('an own schedule delete whose response was lost leaves a clean '
+        'deletion marker', () async {
+      final scheduleId = nextId();
+      Map<String, Object?> schedule({String? deletedAtUtc}) => {
+        'scheduleId': scheduleId,
+        'mode': 'cycle',
+        'anchorDate': '2026-10-12',
+        'validFrom': '2026-10-12',
+        'slots': [
+          {'planId': null},
+        ],
+        'shifts': <Object?>[],
+        'exceptions': <Object?>[],
+        'deletedAtUtc': ?deletedAtUtc,
+      };
+      await seedServerResource('training-schedule', scheduleId, schedule(), 3);
+      final deleted = schedule(deletedAtUtc: '2026-10-17T08:00:00Z');
+      await store.commitMutation(
+        MutationDraft(
+          mutationId: nextId(),
+          aggregateType: 'training-schedule',
+          aggregateId: scheduleId,
+          operation: LocalMutationOperation.delete,
+          baseVersion: 3,
+          body: deleted,
+          envelope: LocalAggregateEnvelope<Object?>(
+            aggregateId: scheduleId,
+            serverSnapshot: schedule(),
+            workingCopy: deleted,
+            serverVersion: 3,
+            optimisticVersion: 4,
+            syncState: LocalSyncState.pending,
+          ),
+          createdAtUtc: now,
+        ),
+      );
+      loseResponseAndPull(
+        (origin) => tombstoneBatch(
+          revision: 1,
+          origin: origin,
+          resourceType: 'TrainingSchedule',
+          resourceId: scheduleId,
+          version: 4,
+        ),
+      );
+
+      await sync.synchronize(now: now);
+
+      expect(await conflictCount(), 0);
+      expect(await store.readOutbox(), isEmpty);
+      final marker = await store.readAggregate('training-schedule', scheduleId);
+      expect(marker!.syncState, LocalSyncState.clean);
+      expect(marker.serverVersion, 4);
+      expect((marker.workingCopy! as Map)['deletedAtUtc'], isNotNull);
+    });
+
+    test('a resent profile change whose response was lost shows the server '
+        'state with the foreign change', () async {
+      final profiles = ProfileRepository(
+        store: store,
+        ids: nextId,
+        clock: () => now,
+      );
+      final profileId = userProfileId(_accountId);
+      Map<String, dynamic> profileBatch(
+        int revision,
+        int version,
+        Map<String, Object?> values, {
+        required String origin,
+      }) => {
+        'batchId': nextId(),
+        'revision': revision,
+        'originMutationId': origin,
+        'changes': [
+          {
+            'resourceType': 'UserProfile',
+            'resourceId': profileId,
+            'version': version,
+            'isTombstone': false,
+            'snapshot': {
+              'userProfileId': profileId,
+              'values': {
+                for (final field in UserProfileField.values) field.name: null,
+                ...values,
+              },
+              'initializedFields': values.keys.toList(),
+              'createdAtUtc': '2026-10-17T08:00:00Z',
+              'updatedAtUtc': '2026-10-17T08:00:00Z',
+              'version': version,
+            },
+          },
+        ],
+      };
+      pullBatches = [
+        profileBatch(1, 1, {'heightCm': 180}, origin: nextId()),
+      ];
+      await sync.synchronize(now: now);
+      await profiles.saveProfile(
+        const UserProfile(heightCm: 181),
+        fields: {UserProfileField.heightCm},
+      );
+      // Der Assistent ändert ein anderes Feld; der Server lehnt die alte
+      // Basis ab, und der Nutzer sendet erneut.
+      pullBatches = [
+        ...pullBatches,
+        profileBatch(2, 2, {
+          'heightCm': 180,
+          'maxHeartRateBpm': 195,
+        }, origin: nextId()),
+      ];
+      staleServerVersion = 2;
+      addTearDown(() => staleServerVersion = null);
+      onMutation = (body, index) async =>
+          (status: 409, code: 'stale_base_version');
+      await sync.synchronize(now: now);
+      final conflict =
+          (await database.select(database.localConflicts).get()).single;
+      await store.retryConflictOnCurrentServerVersion(
+        conflictId: conflict.conflictId,
+        replacementMutationId: nextId(),
+      );
+      loseResponseAndPull(
+        (origin) => profileBatch(3, 3, {
+          'heightCm': 181,
+          'maxHeartRateBpm': 195,
+        }, origin: origin),
+      );
+
+      await sync.synchronize(now: now);
+
+      expect(await conflictCount(), 0);
+      expect(await store.readOutbox(), isEmpty);
+      final local = await store.readAggregate(
+        userProfileAggregateType,
+        profileId,
+      );
+      expect(local!.syncState, isNot(LocalSyncState.pending));
+      expect(local.serverVersion, 3);
+      final profile = (await profiles.readProfile())!;
+      expect(profile.heightCm, 181);
+      expect(profile.maxHeartRateBpm, 195);
     });
   });
 

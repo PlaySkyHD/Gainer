@@ -1013,7 +1013,12 @@ class SyncRepository implements MobileSyncActions {
     required bool own,
   }) async {
     final database = store.database;
-    final pending = await _waitingRows(aggregateType, change.resourceId);
+    final pending = await _waitingRows(
+      batch,
+      aggregateType,
+      change.resourceId,
+      own: own,
+    );
     if (pending.isNotEmpty &&
         _recreatableAggregateTypes.contains(aggregateType) &&
         own) {
@@ -1108,18 +1113,28 @@ class SyncRepository implements MobileSyncActions {
     return row != null;
   }
 
-  /// Noch nicht bestätigte Outbox-Zeilen einer Ressource.
+  /// Noch nicht bestätigte Outbox-Zeilen einer Ressource, wie sie nach dem
+  /// Batch offen bleiben. Bei einem eigenen Batch zählt die Ursprungsmutation
+  /// als bestätigt, auch wenn ihre Antwort verloren ging: Der Pull nimmt
+  /// denselben Weg wie nach bestätigter Antwort, statt einen Konflikt
+  /// anzulegen oder eine veraltete Arbeitskopie zu behalten (#940).
   Future<List<LocalOutboxData>> _waitingRows(
+    SyncChangeBatchResponse batch,
     String aggregateType,
-    String aggregateId,
-  ) {
+    String aggregateId, {
+    required bool own,
+  }) {
     final database = store.database;
+    final origin = own ? batch.originMutationId : null;
     return (database.select(database.localOutbox)..where(
           (t) =>
               t.accountId.equals(store.accountId) &
               t.aggregateType.equals(aggregateType) &
               t.aggregateId.equals(aggregateId) &
-              t.status.isNotValue(LocalMutationStatus.clean.name),
+              t.status.isNotValue(LocalMutationStatus.clean.name) &
+              (origin == null
+                  ? const Constant(true)
+                  : t.mutationId.equals(origin).not()),
         ))
         .get();
   }
@@ -1231,7 +1246,12 @@ class SyncRepository implements MobileSyncActions {
                   t.aggregateId.equals(change.resourceId),
             ))
             .getSingleOrNull();
-    final pending = await _waitingRows(aggregateType, change.resourceId);
+    final pending = await _waitingRows(
+      batch,
+      aggregateType,
+      change.resourceId,
+      own: own,
+    );
     final Object? snapshot;
     try {
       snapshot = SyncPayloadCodec.normalizeSnapshot(
