@@ -162,6 +162,38 @@ public sealed class CardioBlockPersistenceTests
         }
     }
 
+    [TestMethod]
+    public async Task TreadmillBlocksReachOnlyAppsThatKnowTheTreadmill()
+    {
+        (string connectionString, Guid userId, Guid otherId) = await CreateDatabaseAsync();
+        Guid writer = Guid.NewGuid();
+        await RegisterClientAsync(connectionString, userId, writer);
+        Guid customExercise = await CreateCustomExerciseAsync(connectionString, userId);
+        Guid planId = Guid.NewGuid();
+        TrainingPlanCardioBlockValues[] planBlocks = [PlanBlock("before", "warmup", "Treadmill", 10, null)];
+
+        await ProcessAsync(connectionString, userId, Command(writer, 1, "createTrainingPlan", "TrainingPlan", planId, 0,
+            new { plan = PlanPayload(planId, "Beine", customExercise, planBlocks) }));
+
+        await using (AppDbContext reader = PostgreSqlTestFixture.CreateContext(connectionString, userId))
+        {
+            var feed = new SyncChangeFeed(reader);
+            SyncChangeFeedPage old = await feed.GetAsync(
+                0, 200, Gainer.Contracts.Sync.SyncProtocol.TreadmillVersion - 1, TestContext.CancellationToken);
+            Assert.IsTrue(old.UpgradeRequired);
+            Assert.IsEmpty(old.Batches);
+            SyncChangeFeedPage current = await feed.GetAsync(
+                0, 200, Gainer.Contracts.Sync.SyncProtocol.TreadmillVersion, TestContext.CancellationToken);
+            Assert.IsFalse(current.UpgradeRequired);
+            Assert.AreSequenceEqual(planBlocks,
+                Snapshots(current, "TrainingPlan").Single().GetProperty("cardioBlocks")
+                    .Deserialize<TrainingPlanCardioBlockValues[]>(JsonOptions)!);
+        }
+
+        await using AppDbContext foreign = PostgreSqlTestFixture.CreateContext(connectionString, otherId);
+        Assert.AreEqual(0, await foreign.TrainingPlanCardioBlocks.CountAsync(TestContext.CancellationToken));
+    }
+
     private static JsonElement[] Snapshots(SyncChangeFeedPage page, string resourceType) =>
         page.Batches.SelectMany(batch => batch.Changes)
             .Where(change => change.ResourceType == resourceType)

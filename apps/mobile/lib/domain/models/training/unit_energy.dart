@@ -80,6 +80,7 @@ class UnitEnergyCardio {
   const UnitEnergyCardio({
     this.averagePowerWatts,
     this.distanceKm,
+    this.inclinePercent,
     required this.sampleIntervalSeconds,
     required this.heartRateBpm,
     this.pauses = const [],
@@ -87,6 +88,9 @@ class UnitEnergyCardio {
 
   final double? averagePowerWatts;
   final double? distanceKm;
+
+  /// Ø-Steigung in Prozent; zählt nur beim Laufband (#937).
+  final double? inclinePercent;
   final int sampleIntervalSeconds;
   final List<int> heartRateBpm;
   final List<CardioPause> pauses;
@@ -245,9 +249,11 @@ abstract final class UnitEnergy {
     return sum / valid / 4.184 * 60;
   }
 
-  /// ACSM Gehen (50 bis 100 m/min, VO2 = 0,1 · v + 3,5) und Laufen (ab
-  /// 134 m/min, VO2 = 0,2 · v + 3,5) ohne Steigung; Tempo aus Distanz und
-  /// aktiver Zeit, dazwischen und außerhalb keine Schätzung.
+  /// ACSM Gehen (50 bis 100 m/min, VO2 = 0,1 · v + 1,8 · v · G + 3,5) und
+  /// Laufen (ab 134 m/min, VO2 = 0,2 · v + 0,9 · v · G + 3,5) für Gehen,
+  /// Laufen und Laufband; die Steigung G = inclinePercent / 100 zählt nur beim
+  /// Laufband (#937), sonst 0. Tempo aus Distanz und aktiver Zeit, dazwischen
+  /// und außerhalb keine Schätzung.
   static double? _speedPerHour(
     String kind,
     double activeSeconds,
@@ -255,23 +261,32 @@ abstract final class UnitEnergy {
     double weightKg,
   ) {
     final distanceKm = cardio.distanceKm;
-    if ((kind != EnergyActivityKinds.walking &&
-            kind != EnergyActivityKinds.running) ||
+    if (!_speedKinds.contains(kind) ||
         distanceKm == null ||
         !(distanceKm > 0)) {
       return null;
     }
+    final incline = cardio.inclinePercent;
+    final grade = kind == EnergyActivityKinds.treadmill && incline != null
+        ? incline / 100
+        : 0.0;
     final metersPerMinute = distanceKm * 1000 / (activeSeconds / 60);
     final double vo2;
     if (metersPerMinute >= 50 && metersPerMinute <= 100) {
-      vo2 = (0.1 * metersPerMinute) + 3.5;
+      vo2 = (0.1 * metersPerMinute) + (1.8 * metersPerMinute * grade) + 3.5;
     } else if (metersPerMinute >= 134) {
-      vo2 = (0.2 * metersPerMinute) + 3.5;
+      vo2 = (0.2 * metersPerMinute) + (0.9 * metersPerMinute * grade) + 3.5;
     } else {
       return null;
     }
     return _oxygenPerHour(vo2, weightKg);
   }
+
+  static const _speedKinds = {
+    EnergyActivityKinds.walking,
+    EnergyActivityKinds.running,
+    EnergyActivityKinds.treadmill,
+  };
 
   /// Brutto-kcal je Stunde einer Sauerstoffaufnahme in ml·kg⁻¹·min⁻¹ bei
   /// 5 kcal je Liter.

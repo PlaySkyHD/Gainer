@@ -109,7 +109,8 @@ public sealed class UnitEnergyFixtureTests
                 pause.GetProperty("startOffsetSeconds").GetInt32(), pause.GetProperty("endOffsetSeconds").GetInt32()))
             .ToArray();
         return new UnitEnergyCardio(
-            OptionalDouble(input, "averagePowerWatts"), OptionalDouble(input, "distanceKm"), interval, series, pauses);
+            OptionalDouble(input, "averagePowerWatts"), OptionalDouble(input, "distanceKm"), interval, series, pauses,
+            OptionalDouble(input, "inclinePercent"));
     }
 
     private static double? OptionalDouble(JsonElement item, string name) =>

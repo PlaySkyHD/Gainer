@@ -167,6 +167,44 @@ void main() {
     expect(session.containsKey('updatedAtUtc'), isFalse);
   });
 
+  test('a treadmill session keeps its incline through snapshot, local copy '
+      'and save payload; without incline the field is absent', () {
+    Map<String, Object?> sent(Map<String, Object?> body) =>
+        (SyncPayloadCodec.serverPayload(
+                  _mutation(LocalMutationOperation.update, body),
+                  body,
+                  2,
+                )!
+                as Map<String, Object?>)['session']!
+            as Map<String, Object?>;
+    final snapshot =
+        SyncPayloadCodec.normalizeSnapshot('CardioSession', {
+              'sessionId': _id,
+              'version': 2,
+              'activityType': 'Treadmill',
+              'startedAtUtc': '2026-10-18T10:00:00Z',
+              'endedAtUtc': '2026-10-18T10:30:00Z',
+              'sampleIntervalSeconds': 5,
+              'heartRateBpm': [100],
+              'rrIntervalsMs': <int>[],
+              'distanceKm': 5,
+              'inclinePercent': 2.5,
+              'createdAtUtc': '2026-10-18T10:31:00Z',
+              'updatedAtUtc': '2026-10-18T10:31:00Z',
+            })!
+            as Map<String, dynamic>;
+    final session = CardioSession.fromJson(snapshot);
+    expect(session.activityType, CardioActivityType.treadmill);
+    expect(session.inclinePercent, 2.5);
+
+    final payload = sent(session.toJson());
+    expect(payload['activityType'], 'Treadmill');
+    expect(payload['inclinePercent'], 2.5);
+
+    final cleared = session.copyWith(inclinePercent: () => null);
+    expect(sent(cleared.toJson()).containsKey('inclinePercent'), isFalse);
+  });
+
   test('a session with a GPS track sends its track values; one without '
       'none (#823)', () {
     Map<String, Object?> sent(Map<String, Object?> extra) {

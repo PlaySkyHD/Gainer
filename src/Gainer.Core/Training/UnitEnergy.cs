@@ -39,13 +39,17 @@ public sealed record UnitEnergyValue(decimal? EnergyKcal, string? Method, string
 /// <summary>Body values for the estimate: weight from the latest check-in, sex, age and height from the profile.</summary>
 public sealed record UnitEnergyPerson(double? WeightKg, ProfileSex? Sex, int? AgeYears, double? HeightCm);
 
-/// <summary>Cardio values for the estimate; the heart rate series starts at the session start.</summary>
+/// <summary>
+/// Cardio values for the estimate; the heart rate series starts at the session start. <paramref name="InclinePercent"/>
+/// is the average treadmill incline in percent (null without one).
+/// </summary>
 public sealed record UnitEnergyCardio(
     double? AveragePowerWatts,
     double? DistanceKm,
     int SampleIntervalSeconds,
     IReadOnlyList<int> HeartRateBpm,
-    IReadOnlyList<CardioPauseValues>? Pauses);
+    IReadOnlyList<CardioPauseValues>? Pauses,
+    double? InclinePercent = null);
 
 /// <summary>
 /// Input of <see cref="UnitEnergy.Resolve"/>: <paramref name="Kind"/> is <see cref="UnitEnergy.StrengthKind"/> or a
@@ -177,21 +181,23 @@ public static class UnitEnergy
     }
 
     /// <summary>
-    /// ACSM walking (50 to 100 m·min⁻¹, VO2 = 0.1·v + 3.5) and running (from 134 m·min⁻¹, VO2 = 0.2·v + 3.5) with
-    /// grade 0 (unknown), speed from the distance over the active time; in between and outside no estimate.
+    /// ACSM walking (50 to 100 m·min⁻¹, VO2 = 0.1·v + 1.8·v·G + 3.5) and running (from 134 m·min⁻¹,
+    /// VO2 = 0.2·v + 0.9·v·G + 3.5), speed v from the distance over the active time; in between and outside no estimate.
+    /// The grade G is the incline / 100 on the treadmill (0 without one) and 0 for walking and running outdoors.
     /// </summary>
     private static double? SpeedPerHour(UnitEnergyInput input, UnitEnergyCardio cardio, double weightKg)
     {
-        if (input.Kind is not (CardioActivityTypes.Walking or CardioActivityTypes.Running) ||
+        if (input.Kind is not (CardioActivityTypes.Walking or CardioActivityTypes.Running or CardioActivityTypes.Treadmill) ||
             cardio.DistanceKm is not { } distanceKm || !(distanceKm > 0))
         {
             return null;
         }
+        double grade = input.Kind == CardioActivityTypes.Treadmill && cardio.InclinePercent is { } incline ? incline / 100 : 0;
         double metersPerMinute = distanceKm * 1000 / (input.ActiveSeconds / 60);
         double? vo2 = metersPerMinute switch
         {
-            >= 50 and <= 100 => (0.1 * metersPerMinute) + 3.5,
-            >= 134 => (0.2 * metersPerMinute) + 3.5,
+            >= 50 and <= 100 => (0.1 * metersPerMinute) + (1.8 * metersPerMinute * grade) + 3.5,
+            >= 134 => (0.2 * metersPerMinute) + (0.9 * metersPerMinute * grade) + 3.5,
             _ => null,
         };
         return vo2 is { } oxygen ? OxygenPerHour(oxygen, weightKg) : null;

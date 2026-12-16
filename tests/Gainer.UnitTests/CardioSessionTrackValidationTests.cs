@@ -33,6 +33,7 @@ public sealed class CardioSessionTrackValidationTests
     [DataRow(CardioActivityTypes.IndoorCycling)]
     [DataRow(CardioActivityTypes.Rowing)]
     [DataRow(CardioActivityTypes.StairStepper)]
+    [DataRow(CardioActivityTypes.Treadmill)]
     public void IndoorTypesCannotRecordATrack(string activityType) =>
         AssertInvalid(
             Run() with { ActivityType = activityType, Splits = null, BestEfforts = null },

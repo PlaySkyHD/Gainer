@@ -14,6 +14,7 @@ public static class CardioActivityTypes
     public const string Elliptical = "Elliptical";
     public const string SkiErgometer = "SkiErgometer";
     public const string StairStepper = "StairStepper";
+    public const string Treadmill = "Treadmill";
 
     private static readonly Dictionary<string, CardioActivityKind> Kinds = new(StringComparer.Ordinal)
     {
@@ -26,13 +27,14 @@ public static class CardioActivityTypes
         [Elliptical] = new("Crosstrainer", ShowsPower: false, Stationary: true, Gps: false),
         [SkiErgometer] = new("Ski-Ergometer", ShowsPower: true, Stationary: true, Gps: false),
         [StairStepper] = new("Stepper", ShowsPower: false, Stationary: true, Gps: false),
+        [Treadmill] = new("Laufband", ShowsPower: false, Stationary: true, Gps: false),
     };
 
     private static readonly int[] RunningBestEffortDistances = [1_000, 5_000, 10_000, 21_097, 42_195];
     private static readonly int[] CyclingBestEffortDistances = [10_000, 20_000, 40_000];
 
     public static IReadOnlyList<string> Known { get; } =
-        [IndoorCycling, Running, Walking, Hiking, OutdoorCycling, Rowing, Elliptical, SkiErgometer, StairStepper];
+        [IndoorCycling, Running, Walking, Hiking, OutdoorCycling, Rowing, Elliptical, SkiErgometer, StairStepper, Treadmill];
 
     public static bool IsKnown(string? value) => value is not null && Kinds.ContainsKey(value);
 
@@ -43,6 +45,9 @@ public static class CardioActivityTypes
     /// <summary>True when the device shows power, so an average power may be stored.</summary>
     public static bool HasPower(string activityType) =>
         Kinds.TryGetValue(activityType, out CardioActivityKind? kind) && kind.ShowsPower;
+
+    /// <summary>True when an average incline may be stored (treadmill only).</summary>
+    public static bool HasIncline(string activityType) => activityType == Treadmill;
 
     /// <summary>True for stationary machines (indoor workout in Apple Health, trainer activity in Strava).</summary>
     public static bool IsIndoor(string activityType) =>
@@ -103,6 +108,9 @@ public sealed class CardioSession : UserOwnedEntity
     public string? SensorName { get; set; }
     public decimal? DistanceKm { get; set; }
     public decimal? AveragePowerWatts { get; set; }
+
+    /// <summary>Average treadmill incline in percent (0 to 30, one decimal); only for <see cref="CardioActivityTypes.Treadmill"/>.</summary>
+    public decimal? InclinePercent { get; set; }
     public decimal? EnergyKcal { get; set; }
 
     /// <summary>

@@ -29,20 +29,22 @@ public sealed class GainerCardioWriteTools(
 {
     private const string DistanceField = "distanceKm";
     private const string PowerField = "averagePowerWatts";
+    private const string InclineField = "inclinePercent";
     private const string EnergyField = "energyKcal";
     private const string NotesField = "notes";
     private const int MaximumNoteInQuestion = 80;
     private const string StravaStays = " Eine schon an Strava gesendete Aktivität bleibt dort bestehen.";
 
-    private static readonly string[] Fields = [DistanceField, PowerField, EnergyField, NotesField];
+    private static readonly string[] Fields = [DistanceField, PowerField, InclineField, EnergyField, NotesField];
 
     [McpServerTool(Name = "update_cardio_session", Title = "Cardio-Einheit korrigieren", ReadOnly = false,
         Destructive = true, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Corrects a cardio session recorded in Gainer, imported from Apple Health or logged afterwards (sessionId from " +
         "list_cardio_sessions), like the app's detail screen: distance in km (0 to 1000), average power in watts (0 to " +
-        "3000; only IndoorCycling, Rowing and SkiErgometer have power), energy in kcal (0 to 20000) and the note (at " +
+        "3000; only IndoorCycling, Rowing and SkiErgometer have power), average incline in percent (0 to 30 with one " +
+        "decimal; only Treadmill (Laufband)), energy in kcal (0 to 20000) and the note (at " +
         "most 2000 characters). Omitted values stay; clear lists the values to empty (distanceKm, averagePowerWatts, " +
-        "energyKcal, notes), and an empty note clears it too. Energy given here counts as entered by hand (energyMethod " +
+        "inclinePercent, energyKcal, notes), and an empty note clears it too. Energy given here counts as entered by hand (energyMethod " +
         "manual), except a value equal to the stored one, which keeps its method; clearing energyKcal restores " +
         "Gainer's estimate, which stays empty without a body weight. After every " +
         "change an estimated energy is calculated anew from the new values, as in the app; energy entered by hand, from " +
@@ -55,15 +57,19 @@ public sealed class GainerCardioWriteTools(
         [Description("ID of the session from list_cardio_sessions or get_cardio_session.")] Guid sessionId,
         [Description("Distance in km, 0 to 1000.")] decimal? distanceKm = null,
         [Description("Average power in watts, 0 to 3000; only for activities with power.")] decimal? averagePowerWatts = null,
+        [Description("Average incline in percent, 0 to 30 with one decimal; only for Treadmill (Laufband).")] decimal? inclinePercent = null,
         [Description("Active energy in kcal, 0 to 20000; counts as entered by hand unless equal to the stored value.")] decimal? energyKcal = null,
         [Description("The note, at most 2000 characters; an empty string clears it.")] string? notes = null,
-        [Description("Values to empty: distanceKm, averagePowerWatts, energyKcal, notes.")] IReadOnlyList<string>? clear = null,
+        [Description("Values to empty: distanceKm, averagePowerWatts, inclinePercent, energyKcal, notes.")] IReadOnlyList<string>? clear = null,
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
         CancellationToken cancellationToken = default)
     {
         CardioSessionSnapshot current = await SessionAsync(sessionId, cancellationToken);
         var stored = CardioEdit.Of(current);
-        CardioEdit requested = Requested(current, stored, new CardioEditInput(distanceKm, averagePowerWatts, energyKcal, notes), clear);
+        CardioEdit requested = Requested(current, stored, new CardioEditInput(distanceKm, averagePowerWatts, energyKcal, notes)
+        {
+            InclinePercent = inclinePercent,
+        }, clear);
         // Clearing the energy always resolves it: once the day has a weight, a missing energy gets its estimate, as when
         // the app saves.
         bool energyCleared = clear?.Any(name => string.Equals(name?.Trim(), EnergyField, StringComparison.OrdinalIgnoreCase)) == true;
@@ -206,6 +212,11 @@ public sealed class GainerCardioWriteTools(
             throw new McpException("Diese Sportart hat keine Ø-Leistung.");
         }
 
+        if (input.InclinePercent is not null && !CardioActivityTypes.HasIncline(current.ActivityType))
+        {
+            throw new McpException("Nur eine Einheit auf dem Laufband hat eine Ø-Steigung.");
+        }
+
         // Rounded like the database columns, so the preview, the unchanged check and the result show what is saved.
         decimal? distance = cleared.Contains(DistanceField) ? null : Round(input.DistanceKm, 3) ?? stored.Distance;
         if (current.TrackRecorded && distance != stored.Distance)
@@ -217,7 +228,10 @@ public sealed class GainerCardioWriteTools(
         decimal? power = cleared.Contains(PowerField) ? null : Round(input.AveragePowerWatts, 2) ?? stored.Power;
         string? note = cleared.Contains(NotesField) ? null : input.Notes?.Trim() ?? stored.Note;
         return new CardioEdit(distance, power, RequestedEnergy(stored.EnergyValue, cleared.Contains(EnergyField),
-            Round(input.EnergyKcal, 2)), note);
+            Round(input.EnergyKcal, 2)), note)
+        {
+            Incline = cleared.Contains(InclineField) ? null : Round(input.InclinePercent, 1) ?? stored.Incline,
+        };
     }
 
     private static UnitEnergyValue RequestedEnergy(UnitEnergyValue stored, bool cleared, decimal? kcal)
@@ -283,7 +297,8 @@ public sealed class GainerCardioWriteTools(
         session.Pauses,
         edit.EnergyValue.Method,
         edit.EnergyValue.Algorithm,
-        session.AverageHeartRateBpm);
+        session.AverageHeartRateBpm,
+        InclinePercent: edit.Incline);
 
     /// <summary>The server's rules before the question, so no token is issued for values the write would refuse.</summary>
     private static void Validate(CardioSessionValues values)
@@ -328,6 +343,11 @@ public sealed class GainerCardioWriteTools(
             changes.Add($"Ø-Leistung {Amount(before.Power, "W")} → {Amount(after.Power, "W")}");
         }
 
+        if (after.Incline != before.Incline)
+        {
+            changes.Add($"Ø-Steigung {InclineText(before.Incline)} → {InclineText(after.Incline)}");
+        }
+
         // A new algorithm version alone is no change the user would see.
         if (after.EnergyValue.EnergyKcal != before.EnergyValue.EnergyKcal || after.EnergyValue.Method != before.EnergyValue.Method)
         {
@@ -344,6 +364,9 @@ public sealed class GainerCardioWriteTools(
 
     private static string Amount(decimal? value, string unit) =>
         value is { } number ? $"{McpWrites.Number(number)} {unit}" : "leer";
+
+    private static string InclineText(decimal? value) =>
+        value is { } percent ? GainerCardioTools.Incline(percent) : "leer";
 
     private static string EnergyText(UnitEnergyValue value) =>
         value.EnergyKcal is { } kcal ? $"{McpWrites.Number(kcal)} kcal ({MethodText(value.Method)})" : "leer";
@@ -372,23 +395,32 @@ public sealed class GainerCardioWriteTools(
 /// <summary>The values of a cardio session the detail screen can change; equal values mean nothing to save.</summary>
 internal sealed record CardioEdit(decimal? Distance, decimal? Power, UnitEnergyValue EnergyValue, string? Note)
 {
+    /// <summary>Average treadmill incline in percent.</summary>
+    public decimal? Incline { get; init; }
+
     public static CardioEdit Of(CardioSessionSnapshot session) => new(
         session.DistanceKm,
         session.AveragePowerWatts,
         session.EnergyKcal is null
             ? UnitEnergyValue.None
             : new UnitEnergyValue(session.EnergyKcal, session.EnergyMethod, session.EnergyAlgorithm),
-        session.Notes);
+        session.Notes)
+    {
+        Incline = session.InclinePercent,
+    };
 }
 
 /// <summary>The values of an update_cardio_session call; null means not given.</summary>
 internal sealed record CardioEditInput(decimal? DistanceKm, decimal? AveragePowerWatts, decimal? EnergyKcal, string? Notes)
 {
+    public decimal? InclinePercent { get; init; }
+
     /// <summary>The argument names given with a value; an empty note is a clear, not a value.</summary>
     public string[] Given() =>
     [
         .. DistanceKm is null ? [] : new[] { "distanceKm" },
         .. AveragePowerWatts is null ? [] : new[] { "averagePowerWatts" },
+        .. InclinePercent is null ? [] : new[] { "inclinePercent" },
         .. EnergyKcal is null ? [] : new[] { "energyKcal" },
         .. string.IsNullOrWhiteSpace(Notes) ? [] : new[] { "notes" },
     ];

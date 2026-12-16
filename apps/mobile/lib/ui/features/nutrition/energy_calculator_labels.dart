@@ -84,6 +84,7 @@ abstract final class EnergyLabels {
     EnergyActivityKinds.elliptical,
     EnergyActivityKinds.skiErgometer,
     EnergyActivityKinds.stairStepper,
+    EnergyActivityKinds.treadmill,
   ];
 
   static String sessionKind(String kind) => switch (kind) {
@@ -97,6 +98,7 @@ abstract final class EnergyLabels {
     EnergyActivityKinds.elliptical => 'Crosstrainer',
     EnergyActivityKinds.skiErgometer => 'Skiergometer',
     EnergyActivityKinds.stairStepper => 'Stepper',
+    EnergyActivityKinds.treadmill => 'Laufband',
     _ => kind,
   };
 

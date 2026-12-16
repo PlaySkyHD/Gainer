@@ -93,10 +93,12 @@ abstract final class ActivitySuggestions {
   static const _maxPerWeek = 21.0;
 
   /// Schritte je Minute, die eine erfasste Einheit zu den Tagesschritten
-  /// beiträgt.
+  /// beiträgt. Das Laufband zählt wie Gehen: Ohne Tempo ist offen, ob
+  /// gelaufen wurde (#937).
   static const _cadence = {
     EnergyActivityKinds.walking: 110,
     EnergyActivityKinds.running: 160,
+    EnergyActivityKinds.treadmill: 110,
   };
 
   static const _sessionNames = {
@@ -119,6 +121,7 @@ abstract final class ActivitySuggestions {
       'Skiergometer-Einheiten',
     ),
     EnergyActivityKinds.stairStepper: ('Stepper-Einheit', 'Stepper-Einheiten'),
+    EnergyActivityKinds.treadmill: ('Laufband-Einheit', 'Laufband-Einheiten'),
   };
 
   /// Erster lokaler Tag des Fensters, das am Tag vor [onDate] endet.

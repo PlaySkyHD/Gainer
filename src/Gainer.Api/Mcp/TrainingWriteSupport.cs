@@ -296,7 +296,7 @@ public sealed record PlanCardioBlockInput(
         "warmup.")] string? Kind = null,
     [property: Description("Activity or machine: IndoorCycling (Rad-Ergometer), Running (Laufen), Walking (Gehen), " +
         "Hiking (Wandern), OutdoorCycling (Rad draußen), Rowing (Rudergerät), Elliptical (Crosstrainer), SkiErgometer " +
-        "(Ski-Ergometer) or StairStepper (Stepper); the German name works too. Required for a new block.")] string? Activity = null,
+        "(Ski-Ergometer), StairStepper (Stepper) or Treadmill (Laufband); the German name works too. Required for a new block.")] string? Activity = null,
     [property: Description("Target duration in minutes, 1 to 180. Required for a new block.")] int? TargetMinutes = null,
     [property: Description("Optional intensity note, e.g. \"locker, leichtes Anschwitzen\" (at most 200 characters); " +
         "an empty string clears it.")] string? Intensity = null);

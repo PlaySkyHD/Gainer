@@ -6,6 +6,9 @@ public static class CardioSessionValidation
     public const int MaximumDurationHours = 24;
     public const int MaximumRrIntervals = 40_000;
 
+    /// <summary>Upper bound of the average treadmill incline in percent.</summary>
+    public const decimal MaximumInclinePercent = 30m;
+
     private const int MinimumZoneBpm = 40;
     private const int MaximumZoneBpm = 230;
     private const int MinimumSampleIntervalSeconds = 1;
@@ -64,6 +67,7 @@ public static class CardioSessionValidation
         {
             errors[nameof(CardioSessionValues.AveragePowerWatts)] = "This activity type has no power.";
         }
+        ValidateIncline(session, errors);
         // Energy without method only comes from an outbox entry saved before the update: like the migration (#820).
         UnitEnergyValue energy = UnitEnergyValidation.Normalize(
             new UnitEnergyValue(session.EnergyKcal, session.EnergyMethod, session.EnergyAlgorithm),
@@ -126,7 +130,8 @@ public static class CardioSessionValidation
             session.ElevationGainM,
             session.ElevationLossM,
             CardioSessionTrackValidation.Normalized(session.Splits),
-            CardioSessionTrackValidation.Normalized(session.BestEfforts));
+            CardioSessionTrackValidation.Normalized(session.BestEfforts),
+            session.InclinePercent);
     }
 
     /// <summary>
@@ -307,6 +312,27 @@ public static class CardioSessionValidation
         return (long)phase.StartOffsetSeconds + phase.DurationSeconds > MaximumPlannedSeconds
             ? "The phases cannot exceed 4 hours in total."
             : null;
+    }
+
+    /// <summary>
+    /// The average incline is 0 to <see cref="MaximumInclinePercent"/> % with at most one decimal and only on the
+    /// treadmill (#937).
+    /// </summary>
+    private static void ValidateIncline(CardioSessionValues session, Dictionary<string, string> errors)
+    {
+        if (session.InclinePercent is not { } incline)
+        {
+            return;
+        }
+        const string key = nameof(CardioSessionValues.InclinePercent);
+        if (CardioActivityTypes.IsKnown(session.ActivityType) && !CardioActivityTypes.HasIncline(session.ActivityType))
+        {
+            errors[key] = "This activity type has no incline.";
+        }
+        else if (incline is < 0m or > MaximumInclinePercent || decimal.Round(incline, 1) != incline)
+        {
+            errors[key] = $"The incline must be between 0 and {MaximumInclinePercent} % with at most one decimal.";
+        }
     }
 
     private static void ValidateRange(decimal? value, decimal maximum, string key, Dictionary<string, string> errors)

@@ -89,7 +89,7 @@ public sealed class CardioSessionTests
     public void EveryActivityTypeIsKnownWithLabel()
     {
         string[] expected =
-            ["IndoorCycling", "Running", "Walking", "Hiking", "OutdoorCycling", "Rowing", "Elliptical", "SkiErgometer", "StairStepper"];
+            ["IndoorCycling", "Running", "Walking", "Hiking", "OutdoorCycling", "Rowing", "Elliptical", "SkiErgometer", "StairStepper", "Treadmill"];
         Assert.AreSequenceEqual(expected, CardioActivityTypes.Known.ToArray());
         foreach (string type in expected)
         {
@@ -134,6 +134,26 @@ public sealed class CardioSessionTests
         }
         // Distance and energy stay optional for every type.
         CardioSessionValidation.Normalize(Valid() with { ActivityType = activityType, DistanceKm = 5.2m, EnergyKcal = 300m });
+    }
+
+    [TestMethod]
+    public void InclineIsAcceptedOnlyOnTheTreadmillWithinBounds()
+    {
+        CardioSessionValues treadmill = Valid() with { ActivityType = CardioActivityTypes.Treadmill };
+        Assert.AreEqual(0m, CardioSessionValidation.Normalize(treadmill with { InclinePercent = 0m }).InclinePercent);
+        Assert.AreEqual(2.5m, CardioSessionValidation.Normalize(treadmill with { InclinePercent = 2.5m }).InclinePercent);
+        Assert.AreEqual(30m, CardioSessionValidation.Normalize(treadmill with { InclinePercent = 30m }).InclinePercent);
+        Assert.IsTrue(CardioActivityTypes.IsIndoor(CardioActivityTypes.Treadmill));
+        Assert.IsFalse(CardioActivityTypes.HasPower(CardioActivityTypes.Treadmill));
+        Assert.IsEmpty(CardioActivityTypes.BestEffortDistances(CardioActivityTypes.Treadmill));
+
+        AssertInvalid(treadmill with { InclinePercent = -0.1m }, nameof(CardioSessionValues.InclinePercent));
+        AssertInvalid(treadmill with { InclinePercent = 30.1m }, nameof(CardioSessionValues.InclinePercent));
+        AssertInvalid(treadmill with { InclinePercent = 2.25m }, nameof(CardioSessionValues.InclinePercent));
+        AssertInvalid(
+            Valid() with { ActivityType = CardioActivityTypes.Running, InclinePercent = 2m },
+            nameof(CardioSessionValues.InclinePercent));
+        AssertInvalid(treadmill with { AveragePowerWatts = 180m }, nameof(CardioSessionValues.AveragePowerWatts));
     }
 
     [TestMethod]

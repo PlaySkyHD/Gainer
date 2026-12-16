@@ -499,6 +499,10 @@ final class CardioTests: XCTestCase {
       XCTAssertTrue(kind.indoor)
       XCTAssertNil(kind.distance)
     }
+    let treadmill = try XCTUnwrap(NativeHealthKit.cardioWorkoutKind(for: "Treadmill"))
+    XCTAssertEqual(treadmill.activityType, .running)
+    XCTAssertTrue(treadmill.indoor)
+    XCTAssertEqual(treadmill.distance, .distanceWalkingRunning)
     XCTAssertNil(NativeHealthKit.cardioWorkoutKind(for: "Swimming"))
   }
 

@@ -337,6 +337,7 @@ final class NativeWatchConnectivity {
     case "Elliptical": return .elliptical
     case "SkiErgometer": return .crossCountrySkiing
     case "StairStepper": return .stairClimbing
+    case "Treadmill": return .running
     default: return .other
     }
   }

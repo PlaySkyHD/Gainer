@@ -59,6 +59,7 @@ abstract final class EnergyActivityKinds {
   static const elliptical = 'Elliptical';
   static const skiErgometer = 'SkiErgometer';
   static const stairStepper = 'StairStepper';
+  static const treadmill = 'Treadmill';
 
   static const _rowingMet = EnergyMet(
     light: 5.0, // 02071
@@ -109,6 +110,11 @@ abstract final class EnergyActivityKinds {
     skiErgometer: _rowingMet,
     // Näherung, kein Compendium-Code (wie Elliptical)
     stairStepper: _ellipticalMet,
+    treadmill: EnergyMet(
+      light: 3.8, // 17190
+      moderate: 4.8, // 17200
+      high: 8.5, // 12030
+    ),
   };
 }
 

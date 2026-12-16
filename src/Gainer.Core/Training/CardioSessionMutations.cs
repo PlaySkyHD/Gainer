@@ -46,7 +46,8 @@ public sealed record CardioBestEffortValues(int DistanceM, int Seconds, int Star
 /// <see cref="Pauses"/> (null) keeps the stored pauses; an empty list means no pauses. <see cref="EnergyMethod"/>
 /// names where <see cref="EnergyKcal"/> comes from (#820). <see cref="AverageHeartRateBpm"/> is an average given
 /// without a series (#834). <see cref="TrackRecorded"/> and the track fields after it (#823) are fixed after the first
-/// save; a save without <see cref="TrackRecorded"/> (null) keeps the stored ones.
+/// save; a save without <see cref="TrackRecorded"/> (null) keeps the stored ones. <see cref="InclinePercent"/> is the
+/// average treadmill incline (#937).
 /// </summary>
 public sealed record CardioSessionValues(
     Guid SessionId,
@@ -76,7 +77,8 @@ public sealed record CardioSessionValues(
     int? ElevationGainM = null,
     int? ElevationLossM = null,
     IReadOnlyList<CardioSplitValues>? Splits = null,
-    IReadOnlyList<CardioBestEffortValues>? BestEfforts = null);
+    IReadOnlyList<CardioBestEffortValues>? BestEfforts = null,
+    decimal? InclinePercent = null);
 
 public sealed record SaveCardioSessionMutation : ITypedMutation
 {
@@ -169,7 +171,8 @@ public sealed record CardioSessionSnapshot(
     int? ElevationGainM = null,
     int? ElevationLossM = null,
     IReadOnlyList<CardioSplitValues>? Splits = null,
-    IReadOnlyList<CardioBestEffortValues>? BestEfforts = null) : IResourceSnapshot
+    IReadOnlyList<CardioBestEffortValues>? BestEfforts = null,
+    decimal? InclinePercent = null) : IResourceSnapshot
 {
     public ResourceKey Resource => ResourceKey.Create(ResourceKind.CardioSession, SessionId);
 }

@@ -26,8 +26,8 @@ public sealed class WorkoutEnergy(IUserProfileQueries profiles, IBodyTrackingQue
 
     /// <summary>
     /// Resolves the energy of a cardio session like the app's <c>resolvedEnergy</c>: its energy, method and algorithm
-    /// are the current energy, the estimate uses the activity type, the active time without pauses, power, distance and
-    /// the heart rate series.
+    /// are the current energy, the estimate uses the activity type, the active time without pauses, power, distance,
+    /// incline and the heart rate series.
     /// </summary>
     public async Task<UnitEnergyValue> ResolveCardioAsync(CardioSessionValues session, CancellationToken cancellationToken)
     {
@@ -39,7 +39,8 @@ public sealed class WorkoutEnergy(IUserProfileQueries profiles, IBodyTrackingQue
             (double?)session.DistanceKm,
             session.SampleIntervalSeconds,
             session.HeartRateBpm,
-            session.Pauses);
+            session.Pauses,
+            (double?)session.InclinePercent);
         return UnitEnergy.Resolve(new UnitEnergyInput(
             session.ActivityType,
             activeSeconds,

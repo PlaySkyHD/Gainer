@@ -78,6 +78,7 @@ public sealed class StravaActivityContentTests
     [DataRow(CardioActivityTypes.Elliptical, "Crosstrainer", "Other", true, "Elliptical")]
     [DataRow(CardioActivityTypes.SkiErgometer, "Ski-Ergometer", "Other", true, "NordicSki")]
     [DataRow(CardioActivityTypes.StairStepper, "Stepper", "Other", true, "StairStepper")]
+    [DataRow(CardioActivityTypes.Treadmill, "Laufband", "Running", true, "Run")]
     public void CardioIsNamedAndTypedAfterItsActivity(
         string activityType, string name, string tcxSport, bool trainer, string? sportType)
     {

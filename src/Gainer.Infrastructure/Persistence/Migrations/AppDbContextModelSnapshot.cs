@@ -1930,6 +1930,10 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("integer[]");
 
+                    b.Property<decimal?>("InclinePercent")
+                        .HasPrecision(3, 1)
+                        .HasColumnType("numeric(3,1)");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
@@ -2001,7 +2005,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
 
                     b.ToTable("cardio_sessions", "training", t =>
                         {
-                            t.HasCheckConstraint("CK_cardio_sessions_activity_type", "\"ActivityType\" IN ('IndoorCycling', 'Running', 'Walking', 'Hiking', 'OutdoorCycling', 'Rowing', 'Elliptical', 'SkiErgometer', 'StairStepper')");
+                            t.HasCheckConstraint("CK_cardio_sessions_activity_type", "\"ActivityType\" IN ('IndoorCycling', 'Running', 'Walking', 'Hiking', 'OutdoorCycling', 'Rowing', 'Elliptical', 'SkiErgometer', 'StairStepper', 'Treadmill')");
 
                             t.HasCheckConstraint("CK_cardio_sessions_average_heart_rate", "\"AverageHeartRateBpm\" IS NULL OR \"AverageHeartRateBpm\" BETWEEN 25 AND 250");
 
@@ -2014,6 +2018,8 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_cardio_sessions_energy_method_with_energy", "(\"EnergyKcal\" IS NULL) = (\"EnergyMethod\" IS NULL)");
 
                             t.HasCheckConstraint("CK_cardio_sessions_energy_range", "\"EnergyKcal\" IS NULL OR \"EnergyKcal\" BETWEEN 0 AND 20000");
+
+                            t.HasCheckConstraint("CK_cardio_sessions_incline", "\"InclinePercent\" IS NULL OR (\"ActivityType\" = 'Treadmill' AND \"InclinePercent\" >= 0 AND \"InclinePercent\" <= 30)");
 
                             t.HasCheckConstraint("CK_cardio_sessions_recovery", "(\"RecoveryStartBpm\" IS NULL AND \"RecoveryEndBpm\" IS NULL) OR (\"RecoveryStartBpm\" BETWEEN 25 AND 250 AND \"RecoveryEndBpm\" BETWEEN 25 AND 250)");
 

@@ -126,6 +126,36 @@ void main() {
       expect(stored.recordsTrack(CardioActivityType.hiking), isTrue);
     });
 
+    testWidgets('Sportart Laufband: ohne Schalter und ohne Standort, die '
+        'Wahl für Laufen bleibt', (tester) async {
+      const hint = 'Auf dem Laufband die Sportart „Laufband“ wählen.';
+      await lastType(tester, CardioActivityType.running);
+      await openSheet(tester);
+      expect(find.text(hint), findsOneWidget);
+      await pickType(tester, 'Rad draußen');
+      expect(trackRow, findsOneWidget);
+      expect(find.text(hint), findsNothing);
+
+      await pickType(tester, 'Laufband');
+      expect(trackRow, findsNothing);
+      expect(find.text(hint), findsNothing);
+      await start(tester);
+      expect(harness.controller.isRunning, isTrue);
+      expect(
+        harness.controller.active!.activityType,
+        CardioActivityType.treadmill,
+      );
+      expect(harness.controller.recordsTrack, isFalse);
+      expect(gps.calls, isEmpty);
+      expect(gps.permissionRequests, 0);
+      await tester.runAsync(() => harness.controller.discard());
+
+      final stored = await tester.runAsync(
+        () => harness.repository.preferences.readOutdoor(),
+      );
+      expect(stored!.recordsTrack(CardioActivityType.running), isTrue);
+    });
+
     testWidgets('an gestartet zeichnet die Strecke auf', (tester) async {
       gps.authorization = LocationAuthorization.notDetermined;
       await lastType(tester, CardioActivityType.running);

@@ -285,6 +285,50 @@ void main() {
     expect(running.distanceKm, 5);
   });
 
+  test('updateDetails keeps the treadmill incline and rejects it elsewhere '
+      'or outside 0 to 30 % with one decimal', () async {
+    final id = repository.newSessionId();
+    await repository.saveFinished(
+      finished(id).copyWith(activityType: CardioActivityType.treadmill),
+    );
+    final updated = await repository.updateDetails(
+      id,
+      distanceKm: 5,
+      inclinePercent: 2,
+    );
+    expect(updated.inclinePercent, 2);
+    expect((await repository.readSession(id))!.inclinePercent, 2);
+    final waiting = await store.readOutbox(
+      aggregateType: cardioSessionAggregateType,
+    );
+    expect((waiting.last.body! as Map)['inclinePercent'], 2);
+
+    for (final invalid in [-0.1, 30.1, 2.25]) {
+      expect(
+        () => repository.updateDetails(id, inclinePercent: invalid),
+        throwsArgumentError,
+        reason: '$invalid',
+      );
+    }
+    expect(
+      (await repository.updateDetails(id, inclinePercent: 30)).inclinePercent,
+      30,
+    );
+    expect(
+      (await repository.updateDetails(id, inclinePercent: 0)).inclinePercent,
+      0,
+    );
+
+    final runningId = repository.newSessionId();
+    await repository.saveFinished(
+      finished(runningId).copyWith(activityType: CardioActivityType.running),
+    );
+    expect(
+      () => repository.updateDetails(runningId, inclinePercent: 2),
+      throwsArgumentError,
+    );
+  });
+
   test('deleting a not yet synced session drops the queued create', () async {
     final id = repository.newSessionId();
     await repository.saveFinished(finished(id));
@@ -363,6 +407,37 @@ void main() {
       );
       expect(running.averagePowerWatts, isNull);
       expect(running.distanceKm, 5.2);
+    });
+
+    test('keeps a valid treadmill incline and drops it elsewhere', () {
+      final start = DateTime.utc(2026, 10, 18, 10);
+      CardioSession incline(CardioActivityType type, double value) =>
+          CardioSession(
+            sessionId: testId(1),
+            activityType: type,
+            startedAtUtc: start,
+            endedAtUtc: start.add(const Duration(minutes: 30)),
+            heartRateBpm: const [],
+            rrIntervalsMs: const [],
+            inclinePercent: value,
+            createdAtUtc: start,
+            updatedAtUtc: start,
+          );
+      expect(
+        CardioRepository.sanitize(incline(CardioActivityType.treadmill, 2.5))
+            .inclinePercent,
+        2.5,
+      );
+      expect(
+        CardioRepository.sanitize(incline(CardioActivityType.treadmill, 31))
+            .inclinePercent,
+        isNull,
+      );
+      expect(
+        CardioRepository.sanitize(incline(CardioActivityType.running, 2.5))
+            .inclinePercent,
+        isNull,
+      );
     });
 
     test(

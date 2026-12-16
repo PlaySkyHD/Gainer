@@ -51,11 +51,15 @@ public static class ActivitySuggestions
     private static readonly TimeSpan MinSessionDuration = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan MaxSessionDuration = TimeSpan.FromMinutes(EnergyInputNormalization.MaxSessionMinutes);
 
-    /// <summary>Steps per minute that a recorded session contributes to the steps of its day.</summary>
+    /// <summary>
+    /// Steps per minute that a recorded session contributes to the steps of its day. The treadmill counts like walking:
+    /// without the pace it is open whether the user ran (#937).
+    /// </summary>
     private static readonly Dictionary<string, int> Cadence = new(StringComparer.Ordinal)
     {
         [EnergyActivityKinds.Walking] = 110,
         [EnergyActivityKinds.Running] = 160,
+        [EnergyActivityKinds.Treadmill] = 110,
     };
 
     private static readonly Dictionary<string, (string One, string Many)> SessionNames = new(StringComparer.Ordinal)
@@ -70,6 +74,7 @@ public static class ActivitySuggestions
         [EnergyActivityKinds.Elliptical] = ("Crosstrainer-Einheit", "Crosstrainer-Einheiten"),
         [EnergyActivityKinds.SkiErgometer] = ("Skiergometer-Einheit", "Skiergometer-Einheiten"),
         [EnergyActivityKinds.StairStepper] = ("Stepper-Einheit", "Stepper-Einheiten"),
+        [EnergyActivityKinds.Treadmill] = ("Laufband-Einheit", "Laufband-Einheiten"),
     };
 
     /// <summary>The first local day of the window that ends the day before <paramref name="onDate"/>.</summary>
@@ -128,8 +133,8 @@ public static class ActivitySuggestions
     }
 
     /// <summary>
-    /// One entry per step day: the steps in tick units (steps · ticks per minute), less the steps of the walking and
-    /// running sessions of that day, never below 0. Several rows of a day count once with their highest value.
+    /// One entry per step day: the steps in tick units (steps · ticks per minute), less the steps of the walking,
+    /// running and treadmill sessions of that day, never below 0. Several rows of a day count once with their highest value.
     /// </summary>
     private static long[] AdjustedStepTicks(IEnumerable<ActivityStepDay> days, RecordedActivity[] finished)
     {

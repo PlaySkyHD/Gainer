@@ -1052,6 +1052,8 @@ final class NativeHealthKit {
       return CardioWorkoutKind(activityType: .crossCountrySkiing, indoor: true, distance: nil)
     case "StairStepper":
       return CardioWorkoutKind(activityType: .stairClimbing, indoor: true, distance: nil)
+    case "Treadmill":
+      return CardioWorkoutKind(activityType: .running, indoor: true, distance: .distanceWalkingRunning)
     default:
       return nil
     }
