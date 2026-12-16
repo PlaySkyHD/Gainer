@@ -247,7 +247,7 @@ Der MCP-Server SHALL das lesende Tool `get_training_analysis(period, exerciseId?
 #### Scenario: Version und Schlafbremse
 - **GIVEN** Nutzer A hat zuletzt 3 × 12 bei 65 kg trainiert und heute einen Check-in mit 340 Minuten Schlaf, Nutzer B hat heute 300 Minuten eingetragen
 - **WHEN** die verbundene App von Nutzer A `get_training_analysis` aufruft
-- **THEN** trägt die Antwort `training-analysis-v3`, und die Empfehlung ist `KeepWeight` mit 65 kg × 12 und `SleepMinutes` 340
+- **THEN** trägt die Antwort `training-analysis-v2`, und die Empfehlung ist `KeepWeight` mit 65 kg × 12 und `SleepMinutes` 340
 
 ### Requirement: Übungskontext und Alternativen über MCP
 
@@ -1723,12 +1723,3 @@ Die Zusammenfassung von `create_share_link` vor der Bestätigung MUST „Makrozi
 - **GIVEN** die verbundene App hat Schreibrecht
 - **WHEN** sie `log_cardio_session` mit `Running` und `inclinePercent` 2 oder mit `Treadmill` und 31 aufruft
 - **THEN** lehnt das Tool mit einer Fehlermeldung ab und speichert nichts
-
-### Requirement: Körperziel in der Trainingsanalyse über MCP
-
-`get_training_analysis` und `get_exercise_context` MUST das aktive Körperziel des angemeldeten Nutzers aus derselben Lesetransaktion wie die Trainings verwenden und das berücksichtigte Ziel nennen. Die Beschreibung von `get_training_analysis` SHALL die Körperziel-Regeln samt −10-%-Heuristik, `Holding` und `Hold` nennen.
-
-#### Scenario: Körperziel Cut
-- **GIVEN** Nutzer A hat ein aktives Cut-Ziel und eine eigene Übung, die seit mindestens vier Einheiten bei 3 × 8 mit 60 kg stagniert; Nutzer B hat dieselben Trainings ohne Ziel
-- **WHEN** die verbundenen Apps von A und B `get_training_analysis` aufrufen
-- **THEN** liefert A `BodyGoal` `Cut`, Status `Holding` und Empfehlung `Hold` mit 60 kg × 8, B kein Ziel, Status `Stagnating` und `ChangeStimulus`, beide mit Version `training-analysis-v3`
