@@ -143,7 +143,16 @@ void main() {
       await tester.pump();
       expect(find.text(_askTitle), findsOneWidget);
 
-      await tester.tap(find.text('Ohne Werte beenden'));
+      // Ein verfehlter Tipp scheitert sofort, statt nur zu warnen (#1113).
+      final fatalBefore = WidgetController.hitTestWarningShouldBeFatal;
+      WidgetController.hitTestWarningShouldBeFatal = true;
+      addTearDown(
+        () => WidgetController.hitTestWarningShouldBeFatal = fatalBefore,
+      );
+      final finish = find.text('Ohne Werte beenden');
+      expect(finish, findsOneWidget);
+      await tester.tap(finish);
+      await tester.pump();
       final active = await _untilNoActiveWorkout(tester, fixture);
       expect(
         active,
@@ -304,30 +313,43 @@ Future<void> _runWithFrames(
   expect(done, isTrue, reason: reason);
 }
 
-/// Wartet begrenzt, bis das Beenden gespeichert ist, und liefert das zuletzt
-/// gelesene aktive Training.
+/// Wartet begrenzt, bis das Beenden gespeichert ist, und liefert dann `null`
+/// als zuletzt gelesenes aktives Training.
 ///
-/// Das Speichern nach der Dialogwahl schreibt in Drift und kommt nur in den
-/// Echtzeit-Fenstern von [settle] weiter. Ein einzelnes [settle] reicht auf
-/// einem langsamen Runner nicht (#1034). Die Schleife ruft deshalb höchstens
-/// 50-mal [settle] auf und liest danach über [_runWithFrames]: Hält das
-/// Speichern aus der Fake-Zeit schon die Sperre von Drift, hinge ein Lesen in
-/// `tester.runAsync` bis zum Test-Timeout.
+/// Das Speichern nach der Dialogwahl schreibt in Drift und kommt nur in
+/// echter Zeit weiter. Ein einzelnes [settle] reicht auf einem langsamen
+/// Runner nicht (#1034). Die Schleife ruft deshalb höchstens 50-mal [settle]
+/// auf, wartet je Runde zusätzlich 20 ms echt wie `_settleLogout` und liest
+/// danach über [_runWithFrames]: Hält das Speichern aus der Fake-Zeit schon
+/// die Sperre von Drift, hinge ein Lesen in `tester.runAsync` bis zum
+/// Test-Timeout. Ist nach der letzten Runde noch ein Training aktiv, scheitert
+/// der Test mit Rundenzahl, Sichtbarkeit der Rückfrage und `endedAtUtc`. So
+/// unterscheidet ein roter Lauf einen Tipp ohne Wirkung von zu langsamem
+/// Speichern (#1113).
 Future<Workout?> _untilNoActiveWorkout(
   WidgetTester tester,
   UiDesignFixture fixture,
 ) async {
+  const rounds = 50;
   Workout? active;
-  for (var i = 0; i < 50; i++) {
+  for (var i = 0; i < rounds; i++) {
     await settle(tester);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
     await _runWithFrames(
       tester,
       () async => active = await fixture.account.training.readActiveWorkout(),
       'Das aktive Training ist gelesen.',
     );
-    if (active == null) break;
+    if (active == null) return null;
   }
-  return active;
+  final askVisible = find.text(_askTitle).evaluate().isNotEmpty;
+  fail(
+    'Das Beenden von der Uhr ist gespeichert. Nach $rounds Runden ist das '
+    'Training noch aktiv; Rückfrage „$_askTitle“ sichtbar: '
+    '${askVisible ? 'ja' : 'nein'}; endedAtUtc: ${active?.endedAtUtc}.',
+  );
 }
 
 /// Hält die Sperre von Drift 100 ms lang mit einer Transaktion in echter
