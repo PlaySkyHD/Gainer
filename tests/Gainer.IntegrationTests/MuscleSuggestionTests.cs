@@ -108,6 +108,22 @@ public sealed class MuscleSuggestionTests
     }
 
     [TestMethod]
+    [DataRow("{}", DisplayName = "no output")]
+    [DataRow("""{"output":{}}""", DisplayName = "output is an object")]
+    [DataRow("""{"output":[{"type":"message"}]}""", DisplayName = "message without content")]
+    public async Task UnexpectedResponseShapesMapToInvalidProviderResponse(string raw)
+    {
+        using var document = JsonDocument.Parse(raw);
+        var suggester = Suggester(new FakeProvider(document.RootElement.Clone()));
+
+        MuscleSuggestionException error = await Assert.ThrowsAsync<MuscleSuggestionException>(() =>
+            suggester.SuggestAsync(MuscleSuggestionInput.Create("Bankdrücken", "strength", null, null), TestContext.CancellationToken));
+
+        Assert.AreEqual("invalid_provider_response", error.Code);
+        Assert.AreEqual(502, error.StatusCode);
+    }
+
+    [TestMethod]
     public void InputRejectsEmptyNamesUnknownTypesAndTooManyTurns()
     {
         Assert.AreEqual("invalid_name", Assert.ThrowsExactly<MuscleSuggestionException>(() =>

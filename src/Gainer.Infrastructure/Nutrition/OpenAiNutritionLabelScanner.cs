@@ -2,6 +2,7 @@ using System.Text.Json;
 using Gainer.Core.Ai;
 using Gainer.Core.Nutrition;
 using Gainer.Core.Security;
+using Gainer.Infrastructure.Ai;
 
 namespace Gainer.Infrastructure.Nutrition;
 

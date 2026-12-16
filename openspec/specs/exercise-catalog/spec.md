@@ -282,6 +282,11 @@ Der Server SHALL KI-Anfragen pro Nutzer und Tag begrenzen und bei Überschreitun
 - **WHEN** der Nutzer „Mit KI ermitteln“ tippt
 - **THEN** zeigt das Sheet „Das Tageslimit für KI-Anfragen ist erreicht. Morgen geht es wieder.“
 
+#### Scenario: Unerwartete Antwort der KI
+- **GIVEN** der Anbieter liefert eine Antwort ohne lesbaren Ausgabetext
+- **WHEN** der Nutzer „Mit KI ermitteln“ tippt
+- **THEN** antwortet der Server mit 502 `invalid_provider_response`, und das Sheet bietet einen erneuten Versuch an
+
 ### Requirement: Übungen ohne Muskeln finden
 
 Die Übungsverwaltung SHALL einen Schalter „Nur ohne Muskeln“ anbieten. Die Muskelübersicht SHALL unabhängig von Plänen und Trainings die Zeile „Alle Übungen ohne Muskeln“ mit der Anzahl nicht archivierter Übungen ohne Muskeln zeigen. Die Zeile MUST die Übungsverwaltung mit eingeschaltetem Schalter öffnen. Ohne solche Übungen MUST sie „Keine“ zeigen und darf nicht antippbar sein.
