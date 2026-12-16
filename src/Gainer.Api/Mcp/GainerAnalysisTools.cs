@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Gainer.Core.BodyTracking;
 using Gainer.Core.Insights;
 using Gainer.Core.Training;
 using ModelContextProtocol;
@@ -38,10 +39,17 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
         "IncreaseReps by one. Sleep brake, a conservative Gainer heuristic and not a research threshold: when the " +
         "check-in of today (Europe/Berlin; it holds the night before) has 360 minutes of sleep or less, IncreaseWeight " +
         "becomes KeepWeight with the last top set's logged weight and repetitions and SleepMinutes gives the sleep; " +
-        "without a check-in or sleep value today there is no brake. AlgorithmVersion names the rules " +
-        "(training-analysis-v2). Weights in recommendations are the logged weights (added or assistance weight); " +
+        "without a check-in or sleep value today there is no brake. Body goal: BodyGoal is the active goal (not ended, " +
+        "start on or before today; the latest start wins), null without one; without a goal and with Bulk the rules " +
+        "above apply unchanged. With Maintain or Cut: Holding replaces Stagnating (no causes, no ChangeStimulus from a " +
+        "plateau); a fatigue signal still gives Deload; without one Regressing deloads only at an e1RM change of -10 % " +
+        "or less, a conservative Gainer heuristic and not a research threshold, otherwise the recommendation is Hold " +
+        "with the last top set's logged weight and smallest repetitions (HoldReason SlightDecline). With Cut, " +
+        "IncreaseReps inside the range becomes Hold (HoldReason InRange); the top of the range keeps IncreaseWeight " +
+        "with the sleep brake and below the range KeepWeight. Hold carries BodyGoal and HoldReason; the sleep brake " +
+        "does not change it. AlgorithmVersion names the rules (training-analysis-v3). Weights in recommendations are the logged weights (added or assistance weight); " +
         "Text is the German reason the app shows. ChangeStimulus recommendations list up to 3 Alternatives ranked " +
-        "as in get_exercise_alternatives. Causes (only for Stagnating and Regressing): the period is split at day " +
+        "as in get_exercise_alternatives. Causes (only for Stagnating and Regressing, never for Holding): the period is split at day " +
         "count / 2 (rounded down); MuscleVolumeDecreased / MuscleVolumeIncreased when the weekly working sets of a " +
         "primary or secondary muscle of the exercise (all exercises, secondary muscles count half) changed by -20 % " +
         "or less / +20 % or more from the first to the second half (no cause without sets in the first half); " +
@@ -68,6 +76,7 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
             parsed, McpDates.Today(timeProvider), McpDates.TimeZone, cancellationToken);
         return new TrainingAnalysisResult(
             snapshot.AlgorithmVersion,
+            snapshot.BodyGoal,
             parsed,
             snapshot.Start,
             snapshot.Today,
@@ -136,6 +145,8 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
             item.Recommendation.Alternatives.Select(GainerExerciseTools.ToResult).ToList())
         {
             SleepMinutes = item.Recommendation.SleepMinutes,
+            BodyGoal = item.Recommendation.BodyGoal,
+            HoldReason = item.Recommendation.HoldReason,
         },
         !includeSessions ? null : item.Sessions
             .Select(session => new AnalysisSessionResult(
@@ -171,8 +182,10 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
     private static decimal? Round(decimal? value) => TrainingStatistics.RoundForOutput(value);
 }
 
+/// <summary><paramref name="BodyGoal"/>: the active body goal the rules followed; null without one.</summary>
 public sealed record TrainingAnalysisResult(
     string AlgorithmVersion,
+    BodyGoalKind? BodyGoal,
     TrendPeriod Period,
     DateOnly From,
     DateOnly Through,
@@ -243,6 +256,12 @@ public sealed record RecommendationResult(
 {
     /// <summary>Minutes of sleep last night when the sleep brake turned IncreaseWeight into KeepWeight; else null.</summary>
     public int? SleepMinutes { get; init; }
+
+    /// <summary>For Hold: the body goal (Maintain or Cut) behind it; else null.</summary>
+    public BodyGoalKind? BodyGoal { get; init; }
+
+    /// <summary>For Hold: InRange (cut, inside the range) or SlightDecline (e1RM down by less than 10 %); else null.</summary>
+    public HoldReason? HoldReason { get; init; }
 }
 
 public sealed record AnalysisSessionResult(

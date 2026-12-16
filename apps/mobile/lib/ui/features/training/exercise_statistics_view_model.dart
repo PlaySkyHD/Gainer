@@ -201,7 +201,10 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
       catalog: inputs.catalog,
       period: contextPeriod,
       today: repository.schedule.today(),
-      index: index,
+      options: TrainingAnalysisOptions(
+        index: index,
+        bodyGoals: inputs.bodyGoals,
+      ),
     );
     exerciseContext = ExerciseContext.compute(
       analysis,

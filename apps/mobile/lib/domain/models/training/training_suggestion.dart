@@ -1,3 +1,4 @@
+import '../body/body_tracking.dart';
 import 'training_analysis.dart';
 import 'workout_input.dart';
 import 'workout_model.dart';
@@ -136,5 +137,17 @@ String _reason(TrainingRecommendation recommendation) {
       'Ermüdung oder Leistungsabfall: leichter und nicht bis zum '
           'Muskelversagen.',
     RecommendationKind.changeStimulus => recommendation.text(),
+    RecommendationKind.hold => _holdReason(recommendation),
   };
+}
+
+/// Begründung von „Halten“ ohne Wert, z. B. „Im Cut: halten. Mehr Wdh. sind
+/// ein Plus.“
+String _holdReason(TrainingRecommendation recommendation) {
+  final goal = recommendation.bodyGoal == BodyGoalKind.maintain
+      ? 'Im Erhalt'
+      : 'Im Cut';
+  return recommendation.holdReason == HoldReason.slightDecline
+      ? '$goal ist ein leichter Rückgang normal.'
+      : '$goal: halten. Mehr Wdh. sind ein Plus.';
 }

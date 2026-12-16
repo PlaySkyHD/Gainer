@@ -47,11 +47,13 @@ Future<void> writeIncludeWarmupSets(LocalSyncStore store, bool value) =>
     store.writeSyncMetadata(_includeWarmupsKey, value);
 
 /// Eingaben aller Kennzahlen: beendete, nicht gelöschte Trainings in
-/// chronologischer Reihenfolge sowie Check-ins und Katalog für die Gewichte.
+/// chronologischer Reihenfolge sowie Check-ins und Katalog für die Gewichte
+/// und die Körperziele für die Trainingsanalyse.
 typedef StatisticsInputs = ({
   List<Workout> workouts,
   List<DailyCheckIn> checkIns,
   List<CatalogExercise> catalog,
+  List<BodyGoal> bodyGoals,
 });
 
 Future<StatisticsInputs> loadStatisticsInputs(
@@ -69,6 +71,7 @@ Future<StatisticsInputs> loadStatisticsInputs(
     workouts: workouts,
     checkIns: await repository.readCheckIns(),
     catalog: await repository.readExercises(includeArchived: true),
+    bodyGoals: await repository.readBodyGoals(),
   );
 }
 

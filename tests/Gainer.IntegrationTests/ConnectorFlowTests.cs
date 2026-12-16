@@ -1449,7 +1449,7 @@ public sealed partial class ConnectorFlowTests
         await AssertOwnTrainingAnalysisAsync(mcp, ownExercise);
         await SeedCheckInAsync(owner, Today, 80m, sleepMinutes: 340);
         using JsonDocument braked = await JsonAsync(mcp, "get_training_analysis", []);
-        Assert.AreEqual("training-analysis-v2", braked.RootElement.GetProperty("algorithmVersion").GetString());
+        Assert.AreEqual("training-analysis-v3", braked.RootElement.GetProperty("algorithmVersion").GetString());
         JsonElement keep = braked.RootElement.GetProperty("exercises").EnumerateArray().Single().GetProperty("recommendation");
         Assert.AreEqual("KeepWeight", keep.GetProperty("kind").GetString());
         Assert.AreEqual(65m, keep.GetProperty("suggestedWeightKg").GetDecimal());
@@ -1457,11 +1457,92 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual(340, keep.GetProperty("sleepMinutes").GetInt32());
     }
 
+    [TestMethod]
+    public async Task AssistantTrainingAnalysisFollowsTheOwnersBodyGoal()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        Guid other = await CreateUserAsync(app, "other@example.test");
+        Guid ownExercise = await SeedCustomExerciseAsync(owner, "Rudern Eigen");
+        Guid foreignExercise = await SeedCustomExerciseAsync(other, "Rudern Fremd");
+        TimeZoneInfo zone = Gainer.Core.Insights.LocalDays.Default;
+        foreach (int daysAgo in new[] { 36, 29, 22, 15, 8, 1 })
+        {
+            DateTime start = Gainer.Core.Insights.LocalDays.StartOfDayUtc(Today.AddDays(-daysAgo), zone).AddHours(9);
+            await SeedStrengthWorkoutAsync(owner, "Eigen", start, null,
+                (ownExercise, "Rudern Eigen", [("normal", 60m, 8), ("normal", 60m, 8), ("normal", 60m, 8)]));
+            await SeedStrengthWorkoutAsync(other, "Fremd", start, null,
+                (foreignExercise, "Rudern Fremd", [("normal", 60m, 8), ("normal", 60m, 8), ("normal", 60m, 8)]));
+        }
+        await SeedBodyGoalAsync(owner, BodyGoalKind.Cut, Today.AddDays(-40), endedAtUtc: null);
+        // An ended cut of the other account counts neither for it nor for the owner.
+        await SeedBodyGoalAsync(other, BodyGoalKind.Cut, Today.AddDays(-60), endedAtUtc: DateTime.UtcNow.AddDays(-50));
+
+        using (JsonDocument cut = await AnalysisOfAsync(app, "owner@example.test"))
+        {
+            JsonElement root = cut.RootElement;
+            Assert.AreEqual("training-analysis-v3", root.GetProperty("algorithmVersion").GetString());
+            Assert.AreEqual("Cut", root.GetProperty("bodyGoal").GetString());
+            JsonElement exercise = root.GetProperty("exercises").EnumerateArray().Single();
+            Assert.AreEqual(ownExercise, exercise.GetProperty("exerciseId").GetGuid());
+            Assert.AreEqual("Holding", exercise.GetProperty("status").GetString());
+            Assert.AreEqual(0, exercise.GetProperty("causes").GetArrayLength());
+            JsonElement hold = exercise.GetProperty("recommendation");
+            Assert.AreEqual("Hold", hold.GetProperty("kind").GetString());
+            Assert.AreEqual(60m, hold.GetProperty("suggestedWeightKg").GetDecimal());
+            Assert.AreEqual(8, hold.GetProperty("suggestedRepetitions").GetInt32());
+            Assert.AreEqual("Cut", hold.GetProperty("bodyGoal").GetString());
+            Assert.AreEqual("InRange", hold.GetProperty("holdReason").GetString());
+            Assert.AreEqual("Im Cut: 60 kg mit 8 Wdh. halten. Mehr Wdh. sind ein Plus.", hold.GetProperty("text").GetString());
+        }
+
+        using JsonDocument none = await AnalysisOfAsync(app, "other@example.test");
+        Assert.AreEqual("training-analysis-v3", none.RootElement.GetProperty("algorithmVersion").GetString());
+        Assert.AreEqual(JsonValueKind.Null, none.RootElement.GetProperty("bodyGoal").ValueKind);
+        JsonElement foreign = none.RootElement.GetProperty("exercises").EnumerateArray().Single();
+        Assert.AreEqual(foreignExercise, foreign.GetProperty("exerciseId").GetGuid());
+        Assert.AreEqual("Stagnating", foreign.GetProperty("status").GetString());
+        Assert.AreEqual("ChangeStimulus", foreign.GetProperty("recommendation").GetProperty("kind").GetString());
+    }
+
+    /// <summary>Connects the assistant of <paramref name="email"/> and reads its training analysis.</summary>
+    private async Task<JsonDocument> AnalysisOfAsync(WebApplication app, string email)
+    {
+        using var authenticator = new SoftwarePasskeyAuthenticator();
+        using HttpClient appClient = CreateClient(app);
+        await appClient.AuthenticateAsync(email, Password);
+        await RegisterPasskeyAsync(appClient, authenticator);
+        (_, OAuthTokens tokens) = await ConnectAsync(app, authenticator);
+        await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
+        IList<McpClientTool> tools = await mcp.ListToolsAsync(cancellationToken: TestContext.CancellationToken);
+        string description = tools.Single(tool => tool.Name == "get_training_analysis").Description;
+        Assert.Contains("-10 %", description);
+        Assert.Contains("training-analysis-v3", description);
+        return await JsonAsync(mcp, "get_training_analysis", []);
+    }
+
+    private async Task SeedBodyGoalAsync(Guid userId, BodyGoalKind kind, DateOnly startDate, DateTime? endedAtUtc)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        context.BodyGoals.Add(new BodyGoal
+        {
+            Id = Guid.NewGuid(),
+            Kind = kind,
+            StartWeightKg = 85m,
+            TargetWeightKg = 80m,
+            StartDate = startDate,
+            CreatedAtUtc = DateTime.UtcNow,
+            EndedAtUtc = endedAtUtc,
+            Version = 1,
+        });
+        await context.SaveChangesAsync(TestContext.CancellationToken);
+    }
+
     private async Task AssertOwnTrainingAnalysisAsync(McpClient mcp, Guid ownExercise)
     {
         using JsonDocument analysis = await JsonAsync(mcp, "get_training_analysis", []);
         JsonElement root = analysis.RootElement;
-        Assert.AreEqual("training-analysis-v2", root.GetProperty("algorithmVersion").GetString());
+        Assert.AreEqual("training-analysis-v3", root.GetProperty("algorithmVersion").GetString());
         Assert.AreEqual("ThreeMonths", root.GetProperty("period").GetString());
         Assert.AreEqual(Iso(Today), root.GetProperty("through").GetString());
         JsonElement exercise = root.GetProperty("exercises").EnumerateArray().Single();

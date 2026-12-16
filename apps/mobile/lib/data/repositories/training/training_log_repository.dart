@@ -27,6 +27,7 @@ const _workoutType = 'workout';
 const _planType = 'training-plan';
 const _customExerciseType = 'custom-exercise';
 const _checkInType = 'daily-check-in';
+const _bodyGoalType = 'body-goal';
 
 /// Ein zweites aktives Training ist nicht erlaubt. Die UI kann das laufende
 /// Training anbieten, statt ein neues zu starten.
@@ -239,6 +240,13 @@ class TrainingLogRepository {
   Future<List<DailyCheckIn>> readCheckIns() async => [
     for (final row in onePerLocalDate(await store.readAggregates(_checkInType)))
       DailyCheckIn.fromJson(_asMap(row.workingCopy)),
+  ];
+
+  /// Aktive und beendete Körperziele desselben Kontos; die Trainingsanalyse
+  /// wählt daraus das aktive Ziel ihres Tages (#959).
+  Future<List<BodyGoal>> readBodyGoals() async => [
+    for (final row in await store.readAggregates(_bodyGoalType))
+      BodyGoal.fromJson(_asMap(row.workingCopy)),
   ];
 
   // Trainings

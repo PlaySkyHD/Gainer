@@ -29,10 +29,12 @@ void main() {
       for (final item in fixtureList(expected['exercises'])) {
         final exercise = item! as Map<String, Object?>;
         seen.add(exercise['status']! as String);
-        seen.add(
-          (exercise['recommendation']! as Map<String, Object?>)['kind']!
-              as String,
-        );
+        final recommendation =
+            exercise['recommendation']! as Map<String, Object?>;
+        seen.add(recommendation['kind']! as String);
+        if (recommendation['holdReason'] case final String reason) {
+          seen.add(reason);
+        }
         for (final signal in fixtureList(exercise['fatigueSignals'])) {
           seen.add((signal! as Map<String, Object?>)['kind']! as String);
         }
@@ -45,6 +47,7 @@ void main() {
       ...ExerciseProgressStatus.values,
       ...FatigueSignalKind.values,
       ...RecommendationKind.values,
+      ...HoldReason.values,
       ...AnalysisCauseKind.values,
     ]) {
       expect(seen, contains(value.name));

@@ -70,6 +70,24 @@ Future<void> _seedSleep(
   );
 });
 
+/// Aktives Körperziel Cut seit dem 1. September.
+Future<void> _seedCut(WidgetTester tester, TrainingHarness harness) =>
+    tester.runAsync(() async {
+      var id = 800;
+      await BodyRepository(
+        store: harness.store,
+        clock: () => harness.now,
+        ids: () =>
+            '00000000-0000-4000-8000-${(id++).toString().padLeft(12, '0')}',
+      ).activateGoal(
+        kind: BodyGoalKind.cut,
+        startWeightKg: 85,
+        targetWeightKg: 80,
+        startDate: '2026-09-01',
+        targetDate: null,
+      );
+    });
+
 CupertinoTextField _field(WidgetTester tester, int index) => tester
     .widget<CupertinoTextField>(find.byType(CupertinoTextField).at(index));
 
@@ -137,10 +155,12 @@ void main() {
     List<LoggedSet> sets, {
     List<LoggedSet>? last,
     int? sleepMinutes,
+    bool cut = false,
   }) async {
     await create(tester);
     await _seedHistory(tester, harness, last: last);
     if (sleepMinutes != null) await _seedSleep(tester, harness, sleepMinutes);
+    if (cut) await _seedCut(tester, harness);
     final id = await startActiveWorkout(
       tester,
       harness,
@@ -277,6 +297,31 @@ void main() {
         findRichText: true,
       ),
       findsOneWidget,
+    );
+  });
+
+  testWidgets('im Cut hält der Vorschlag Gewicht und Wiederholungen (#959)', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      empty.sublist(0, 2),
+      last: _sets('d', 90, 10),
+      cut: true,
+    );
+
+    expect(_placeholders(tester, 0), ('90', '10'));
+    expect(
+      find.textContaining(
+        'Vorschlag: 90 kg × 10 · Im Cut: halten. Mehr Wdh. sind ein Plus.',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+    expect(
+      _hintLabel(tester),
+      'Vorschlag: 90 Kilogramm mal 10. Im Cut: halten. Mehr Wdh. sind ein '
+      'Plus.',
     );
   });
 

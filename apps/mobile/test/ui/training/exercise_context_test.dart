@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
+import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_statistics_screen.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_statistics_view_model.dart';
@@ -176,6 +178,55 @@ void main() {
     expect(findKennung('Mögliche Ursachen'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('im Cut ist Latzug bei Textgröße $scale gehalten, ohne '
+        'Ursachen (#959)', (tester) async {
+      phoneSize(tester, width: 320);
+      final scenario = await tester.runAsync(() async {
+        final seeded = await seedContextScenario(harness);
+        await BodyRepository(
+          store: harness.store,
+          clock: () => harness.now,
+        ).activateGoal(
+          kind: BodyGoalKind.cut,
+          startWeightKg: 85,
+          targetWeightKg: 80,
+          startDate: '2026-01-01',
+          targetDate: null,
+        );
+        return seeded;
+      });
+      await pumpContext(tester, scenario!.pulldown.id, textScale: scale);
+
+      await scrollIntoView(tester, find.text('Gehalten'));
+      expect(find.text('Gehalten'), findsOneWidget);
+      expect(findKennung('Mögliche Ursachen'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(
+        trainingTestApp(
+          textScale: scale,
+          home: TrainingAnalysisScreen(repository: harness.repository),
+        ),
+      );
+      await settle(tester);
+      final row = find.byKey(
+        ValueKey('analysis-exercise-${scenario.pulldown.id}'),
+      );
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.textContaining('Gehalten', findRichText: true),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(row);
+      await settle(tester);
+      expect(findKennung('Mögliche Ursachen'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final scale in [1.3, 2.0]) {
     testWidgets('Kontext läuft bei Textgröße $scale nicht über', (

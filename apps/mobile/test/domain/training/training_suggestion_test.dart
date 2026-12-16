@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/training/training_analysis.dart';
 import 'package:gainer_mobile/domain/models/training/training_suggestion.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
@@ -16,8 +17,7 @@ const _increase = TrainingRecommendation(
   kind: RecommendationKind.increaseWeight,
   suggestedWeightKg: 92.5,
   suggestedRepetitions: 6,
-  repetitionRangeLow: 6,
-  repetitionRangeHigh: 12,
+  range: (low: 6, high: 12),
   weightStepKg: 2.5,
 );
 
@@ -87,6 +87,44 @@ void main() {
   });
 
   group('suggestionHintFor', () {
+    test('Halten nennt den Wert wie „Gewicht halten“ und die Begründung je '
+        'Grund und Ziel, in lb mit lb-Wert', () {
+      const inRange = TrainingRecommendation(
+        kind: RecommendationKind.hold,
+        suggestedWeightKg: 60,
+        suggestedRepetitions: 8,
+        range: (low: 6, high: 12),
+        hold: (goal: BodyGoalKind.cut, reason: HoldReason.inRange),
+      );
+      const decline = TrainingRecommendation(
+        kind: RecommendationKind.hold,
+        suggestedWeightKg: 25,
+        suggestedRepetitions: 10,
+        hold: (goal: BodyGoalKind.maintain, reason: HoldReason.slightDecline),
+      );
+
+      final cut = suggestionHintFor(inRange, WeightUnit.kg)!;
+      final maintain = suggestionHintFor(decline, WeightUnit.kg)!;
+      final pounds = suggestionHintFor(inRange, WeightUnit.lbs)!;
+
+      expect(
+        '${cut.value} · ${cut.reason}',
+        'Vorschlag: 60 kg × 8 · Im Cut: halten. Mehr Wdh. sind ein Plus.',
+      );
+      expect(
+        '${maintain.value} · ${maintain.reason}',
+        'Vorschlag: 25 kg × 10 · Im Erhalt ist ein leichter Rückgang normal.',
+      );
+      expect(
+        pounds.value,
+        'Vorschlag: ${formatWeight(60, WeightUnit.lbs)} lbs × 8',
+      );
+      final block = _block(const [LoggedSet(setId: 's1')]);
+      expect(suggestedPlaceholders(block, const [null], inRange).map(_values), [
+        (60, 8),
+      ]);
+    });
+
     test('in lb zeigt der Hinweis lb-Werte', () {
       final hint = suggestionHintFor(_increase, WeightUnit.lbs)!;
 

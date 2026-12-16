@@ -97,7 +97,7 @@ Deloads are common practice, not a proven necessity. No study defines an optimal
 3. Keep load the same or lower it moderately, and end sets further from failure. A concrete target such as RIR 3–5 has no source.
 4. Duration about 5–7 days.
 
-Gainer's own `Deload` recommendation for one exercise lowers the next session's weight to about 90 % of the logged weight. That is a next-session adjustment, not a deload week. Present it first; if the user asks for a whole lighter week, add the volume-based version above and say it is your suggestion.
+Gainer's own `Deload` recommendation for one exercise lowers the next session's weight to about 90 % of the logged weight; under the body goals maintain and cut it comes without a fatigue signal only from -10 % e1RM. That is a next-session adjustment, not a deload week. Present it first; if the user asks for a whole lighter week, add the volume-based version above and say it is your suggestion.
 
 ## 7. Women and the menstrual cycle
 

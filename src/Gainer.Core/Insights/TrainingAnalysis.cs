@@ -1,4 +1,5 @@
 using System.Globalization;
+using Gainer.Core.BodyTracking;
 using Gainer.Core.Training;
 
 namespace Gainer.Core.Insights;
@@ -10,6 +11,9 @@ public enum ExerciseProgressStatus
     Stagnating,
     Regressing,
     InsufficientData,
+
+    /// <summary>Would be <see cref="Stagnating"/>, but the body goal is maintain or cut, where holding is the aim.</summary>
+    Holding,
 }
 
 public enum FatigueSignalKind
@@ -31,7 +35,29 @@ public enum RecommendationKind
     KeepWeight,
     Deload,
     ChangeStimulus,
+
+    /// <summary>Keep weight and repetitions of the last top set; only with the body goals maintain and cut.</summary>
+    Hold,
 }
+
+/// <summary>Why a <see cref="RecommendationKind.Hold"/> keeps the last top set.</summary>
+public enum HoldReason
+{
+    /// <summary>Cut, inside the repetition range below its top.</summary>
+    InRange,
+
+    /// <summary>Maintain or cut, a decline of more than -10 % in e1RM without a fatigue signal.</summary>
+    SlightDecline,
+}
+
+/// <summary>A body goal as the analysis reads it; ended goals and goals starting after today do not count.</summary>
+public sealed record AnalysisBodyGoal(BodyGoalKind Kind, DateOnly StartDate, DateTime? EndedAtUtc);
+
+/// <summary>
+/// Optional inputs of <see cref="TrainingAnalysis.Compute"/>: the catalog (archived exercises included) for causes and
+/// alternatives, and the body goal the rules follow (<see cref="TrainingAnalysis.ActiveBodyGoal"/>).
+/// </summary>
+public sealed record TrainingAnalysisOptions(ExerciseCatalogIndex? Catalog = null, BodyGoalKind? BodyGoal = null);
 
 /// <summary>
 /// One workout of an exercise in the period with its recorded working sets (no warm-ups).
@@ -67,6 +93,7 @@ public sealed record FatigueSignal(
 /// <summary>
 /// Rule-based suggestion for the next session; weights are the logged weights (added or assistance weight).
 /// <paramref name="SleepMinutes"/>: set when the sleep brake turned an increase into <see cref="RecommendationKind.KeepWeight"/>.
+/// <paramref name="BodyGoal"/> and <paramref name="HoldReason"/>: set for <see cref="RecommendationKind.Hold"/> only.
 /// </summary>
 public sealed record TrainingRecommendation(
     RecommendationKind Kind,
@@ -77,7 +104,9 @@ public sealed record TrainingRecommendation(
     decimal? WeightStepKg = null,
     int SessionsSinceBest = 0,
     decimal? WeightChangePercent = null,
-    int? SleepMinutes = null)
+    int? SleepMinutes = null,
+    BodyGoalKind? BodyGoal = null,
+    HoldReason? HoldReason = null)
 {
     /// <summary>Short German reason with the numbers, worded as in the app.</summary>
     public string Text => TrainingAnalysis.RecommendationText(this);
@@ -137,6 +166,9 @@ public sealed record TrainingAnalysisSnapshot(
 {
     /// <summary>Version of the rules; the app reports the same.</summary>
     public string AlgorithmVersion { get; init; } = InsightAlgorithmVersions.TrainingAnalysis;
+
+    /// <summary>The body goal the rules followed; null without an active goal.</summary>
+    public BodyGoalKind? BodyGoal { get; init; }
 }
 
 /// <summary>
@@ -149,6 +181,12 @@ public static class TrainingAnalysis
 {
     private const int MinimumSessions = 3;
     private const int SessionsForChangeStimulus = 4;
+
+    /// <summary>
+    /// With the body goals maintain and cut, a regression without fatigue signal deloads only from this e1RM change
+    /// (in percent) on; a conservative Gainer heuristic.
+    /// </summary>
+    private static readonly decimal DeloadDeclinePercent = -10m;
     private const long DefaultStepCents = 250;
     private const long MinimumStepCents = 100;
 
@@ -161,8 +199,9 @@ public static class TrainingAnalysis
 
     /// <summary>
     /// Analysis of the counted workouts whose local start day lies in the period ending <paramref name="today"/>.
-    /// With <paramref name="catalog"/> (archived exercises included), stagnating and regressing exercises get their
-    /// cause chain and ChangeStimulus recommendations their alternatives.
+    /// With a catalog (archived exercises included), stagnating and regressing exercises get their cause chain and
+    /// ChangeStimulus recommendations their alternatives. With the body goals maintain and cut the rules hold
+    /// performance instead of demanding progress.
     /// </summary>
     public static TrainingAnalysisSnapshot Compute(
         IEnumerable<TrainingWorkoutInput> workouts,
@@ -171,8 +210,10 @@ public static class TrainingAnalysis
         TimeZoneInfo timeZone,
         TrendPeriod period,
         DateOnly today,
-        ExerciseCatalogIndex? catalog = null)
+        TrainingAnalysisOptions? options = null)
     {
+        ExerciseCatalogIndex? catalog = options?.Catalog;
+        BodyGoalKind? goal = options?.BodyGoal;
         DateOnly start = TrainingTrends.FixedStart(period, today)
             ?? throw new ArgumentOutOfRangeException(nameof(period), period, "The analysis needs a bounded period.");
         var collectors = new Dictionary<Guid, ExerciseCollector>();
@@ -188,15 +229,25 @@ public static class TrainingAnalysis
         int days = today.DayNumber - start.DayNumber + 1;
         ExerciseAnalysis[] analyses = collectors.Values
             .Where(collector => collector.HasSessions)
-            .Select(collector => collector.Analyze(days))
+            .Select(collector => collector.Analyze(days, goal))
             .OrderByDescending(item => item.Sessions[^1].Day)
             .ThenBy(item => item.Name, StringComparer.Ordinal)
             .ThenBy(item => item.ExerciseId)
             .ToArray();
         TrainingAnalysisOverall overall = Overall.Of(analyses, start, today);
         if (catalog is not null) analyses = Link(analyses, overall, catalog, start, today);
-        return new TrainingAnalysisSnapshot(period, start, today, analyses, overall);
+        return new TrainingAnalysisSnapshot(period, start, today, analyses, overall) { BodyGoal = goal };
     }
+
+    /// <summary>
+    /// The goal the analysis of <paramref name="today"/> follows: of the goals that have not ended and start on or
+    /// before today the one with the latest start; null without one.
+    /// </summary>
+    public static BodyGoalKind? ActiveBodyGoal(IEnumerable<AnalysisBodyGoal> goals, DateOnly today) =>
+        goals.Where(goal => goal.EndedAtUtc is null && goal.StartDate <= today)
+            .OrderByDescending(goal => goal.StartDate)
+            .Select(goal => (BodyGoalKind?)goal.Kind)
+            .FirstOrDefault();
 
     /// <summary>
     /// Sleep brake, a conservative Gainer heuristic: with at most 360 minutes of sleep in the check-in of the
@@ -292,6 +343,7 @@ public static class TrainingAnalysis
             RecommendationKind.KeepWeight =>
                 $"Unter {recommendation.RepetitionRangeLow} Wdh. im Bereich {range}: {weight ?? "Belastung"} halten, " +
                 $"bis alle Sätze {recommendation.SuggestedRepetitions} Wdh. schaffen.",
+            RecommendationKind.Hold => HoldText(recommendation, weight),
             RecommendationKind.Deload => weight is null
                 ? "Ermüdung oder Leistungsabfall: nächstes Mal leichter trainieren oder einen Ruhetag mehr einplanen."
                 : $"Ermüdung oder Leistungsabfall: nächstes Mal {weight} ({SignedPercent(recommendation.WeightChangePercent)}) " +
@@ -300,6 +352,17 @@ public static class TrainingAnalysis
                 ? $"Seit {recommendation.SessionsSinceBest} Trainings kein neuer Bestwert: Wiederholungsbereich oder Übungsvariante wechseln."
                 : $"Oberes Ende von {range} erreicht: schwerere Variante wählen oder Unterstützung verringern.",
         };
+    }
+
+    private static string HoldText(TrainingRecommendation recommendation, string? weight)
+    {
+        string goal = recommendation.BodyGoal == BodyGoalKind.Maintain ? "Im Erhalt" : "Im Cut";
+        string target = weight is null
+            ? $"{recommendation.SuggestedRepetitions} Wdh."
+            : $"{weight} mit {recommendation.SuggestedRepetitions} Wdh.";
+        return recommendation.HoldReason == HoldReason.SlightDecline
+            ? $"{goal} ist ein leichter Rückgang normal: {target} halten."
+            : $"{goal}: {target} halten. Mehr Wdh. sind ein Plus.";
     }
 
     /// <summary>"5 h 40 min", full hours "6 h", under an hour "45 min".</summary>
@@ -393,7 +456,7 @@ public static class TrainingAnalysis
             currentBodyweightMissing = false;
         }
 
-        public ExerciseAnalysis Analyze(int days)
+        public ExerciseAnalysis Analyze(int days, BodyGoalKind? goal)
         {
             decimal weeks = days / 7m;
             List<AnalysisSession> trend = sessions.Where(item => !item.BodyweightMissing).ToList();
@@ -403,10 +466,13 @@ public static class TrainingAnalysis
             Thirds volume = Thirds.Of(trend.Select(item => item.VolumeKg).ToArray());
             int sinceBest = SessionsSinceBest(trend);
             decimal? e1rmChange = Percent(e1rm.First, e1rm.Last);
+            bool holds = goal is BodyGoalKind.Maintain or BodyGoalKind.Cut;
             ExerciseProgressStatus status = StatusOf(trend.Count, e1rmChange, sinceBest);
+            if (holds && status == ExerciseProgressStatus.Stagnating) status = ExerciseProgressStatus.Holding;
             List<FatigueSignal> fatigue = Fatigue.Of(trend);
             TrainingRecommendation recommendation = Recommendations.Of(
-                sessions[^1], Type, status, fatigue.Count > 0, sinceBest, StepCents());
+                sessions[^1], Type, new RecommendationState(status, fatigue.Count > 0, e1rmChange, holds ? goal : null),
+                sinceBest, StepCents());
             return new ExerciseAnalysis(
                 exerciseId,
                 Name,
@@ -534,20 +600,42 @@ public static class TrainingAnalysis
         }
     }
 
+    /// <summary>
+    /// Inputs of a recommendation besides the last session; <paramref name="HoldingGoal"/> is maintain or cut, else null.
+    /// </summary>
+    private sealed record RecommendationState(
+        ExerciseProgressStatus Status,
+        bool Fatigued,
+        decimal? EstimatedOneRepMaxChangePercent,
+        BodyGoalKind? HoldingGoal);
+
     private static class Recommendations
     {
         public static TrainingRecommendation Of(
             AnalysisSession last,
             ExerciseType type,
-            ExerciseProgressStatus status,
-            bool fatigued,
+            RecommendationState state,
             int sinceBest,
             long stepCents)
         {
             bool weighted = type is ExerciseType.Strength or ExerciseType.BodyweightLoaded;
             decimal? step = weighted ? stepCents / 100m : null;
             decimal? logged = weighted ? last.TopLoggedWeightKg : null;
-            if (fatigued || status == ExerciseProgressStatus.Regressing)
+            ExerciseProgressStatus status = state.Status;
+            if (!state.Fatigued && status == ExerciseProgressStatus.Regressing && state.HoldingGoal is { } goal
+                && state.EstimatedOneRepMaxChangePercent > DeloadDeclinePercent)
+            {
+                TrainingRecommendation progression = DoubleProgression(last, weighted, logged, step, sinceBest);
+                return progression with
+                {
+                    Kind = RecommendationKind.Hold,
+                    SuggestedWeightKg = logged,
+                    SuggestedRepetitions = last.TopSetMinRepetitions,
+                    BodyGoal = goal,
+                    HoldReason = HoldReason.SlightDecline,
+                };
+            }
+            if (state.Fatigued || status == ExerciseProgressStatus.Regressing)
             {
                 decimal? deload = DeloadWeight(logged, stepCents);
                 return new TrainingRecommendation(RecommendationKind.Deload, deload,
@@ -558,7 +646,16 @@ public static class TrainingAnalysis
                 return new TrainingRecommendation(RecommendationKind.ChangeStimulus, WeightStepKg: step,
                     SessionsSinceBest: sinceBest);
             }
-            return DoubleProgression(last, weighted, logged, step, sinceBest);
+            TrainingRecommendation result = DoubleProgression(last, weighted, logged, step, sinceBest);
+            return state.HoldingGoal == BodyGoalKind.Cut && result.Kind == RecommendationKind.IncreaseReps
+                ? result with
+                {
+                    Kind = RecommendationKind.Hold,
+                    SuggestedRepetitions = last.TopSetMinRepetitions,
+                    BodyGoal = BodyGoalKind.Cut,
+                    HoldReason = HoldReason.InRange,
+                }
+                : result;
         }
 
         /// <summary>Double progression in the range of the last session's best top set.</summary>

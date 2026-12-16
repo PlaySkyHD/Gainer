@@ -49,11 +49,18 @@ TrainingAnalysis computeFixtureAnalysis(Map<String, Object?> testCase) {
     period: TrendPeriod.values.byName(testCase['period']! as String),
     today: LocalDay.parse(testCase['today']! as String),
     dayOf: berlinDayOf,
+    options: TrainingAnalysisOptions(
+      bodyGoals: [
+        for (final item in fixtureList(testCase['bodyGoals'] ?? const []))
+          _bodyGoal(item! as Map<String, Object?>),
+      ],
+    ),
   );
 }
 
 Map<String, Object?> analysisJson(TrainingAnalysis analysis) => {
   'algorithmVersion': analysis.algorithmVersion,
+  'bodyGoal': analysis.bodyGoal?.name,
   'start': analysis.start.toIso(),
   'exercises': [for (final item in analysis.exercises) exerciseJson(item)],
   'overall': {
@@ -113,6 +120,8 @@ Map<String, Object?> exerciseJson(ExerciseAnalysis item) => {
     'weightStepKg': item.recommendation.weightStepKg,
     'weightChangePercent': item.recommendation.weightChangePercent,
     'sleepMinutes': item.recommendation.sleepMinutes,
+    'bodyGoal': item.recommendation.bodyGoal?.name,
+    'holdReason': item.recommendation.holdReason?.name,
     'text': item.recommendation.text(),
     'alternatives': [
       for (final alternative in item.recommendation.alternatives)
@@ -201,4 +210,16 @@ DailyCheckIn _checkIn(Map<String, Object?> json) => DailyCheckIn(
   sleepMinutes: (json['sleepMinutes'] as num?)?.toInt(),
   createdAtUtc: '2026-01-01T00:00:00Z',
   updatedAtUtc: '2026-01-01T00:00:00Z',
+);
+
+/// Körperziel eines Falls; Gewichte und Anlagezeit spielen für die Analyse
+/// keine Rolle.
+BodyGoal _bodyGoal(Map<String, Object?> json) => BodyGoal(
+  kind: BodyGoalKind.values.byName(json['kind']! as String),
+  startWeightKg: 0,
+  targetWeightKg: 0,
+  startDate: json['startDate']! as String,
+  targetDate: null,
+  createdAtUtc: '2026-01-01T00:00:00Z',
+  endedAtUtc: json['endedAtUtc'] as String?,
 );
