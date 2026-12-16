@@ -3309,7 +3309,7 @@ Ein Befund eines PR-Bots SHALL erst nach eigener Prüfung als bestätigt gelten.
 - **THEN** behebt er den Fehler und nennt Befehl und Ergebnis in seiner Antwort
 
 ### Requirement: Speichern nach dem Beenden im Watch-Test begrenzt abwarten
-`apps/mobile/test/ui/training/workout_watch_test.dart` SHALL nach dem Beenden eines Trainings `readActiveWorkout` nicht direkt nach einem einzelnen `settle` auf `null` prüfen. Ein lokaler Helfer SHALL höchstens 50-mal `settle` aufrufen, danach über `_runWithFrames` lesen, nicht über `tester.runAsync`, und beim ersten `null` abbrechen. Die Prüfung danach SHALL `isNull` mit `reason` erwarten.
+`apps/mobile/test/ui/training/workout_watch_test.dart` SHALL nach dem Beenden `readActiveWorkout` nicht direkt nach einem `settle` auf `null` prüfen. Ein Helfer SHALL höchstens 50 Runden aus `settle`, echter Wartezeit über `runAsync` und Lesen über `_runWithFrames` (nicht `tester.runAsync`) drehen, beim ersten `null` enden und sonst mit Rundenzahl, Sichtbarkeit der Rückfrage und `endedAtUtc` scheitern. Der Tipp SHALL hinter `findsOneWidget` stehen und bei verfehltem Hit-Test scheitern.
 
 #### Scenario: Keine Prüfung auf null direkt nach settle
 - **GIVEN** `apps/mobile/test/ui/training/workout_watch_test.dart`
@@ -3324,12 +3324,22 @@ Ein Befund eines PR-Bots SHALL erst nach eigener Prüfung als bestätigt gelten.
 #### Scenario: Beenden wird nie geschrieben
 - **GIVEN** jedes Lesen endet, liefert aber weiter das aktive Training
 - **WHEN** `_untilNoActiveWorkout` 50 Runden gewartet hat
-- **THEN** scheitert der Test mit dem Grund „Das Beenden von der Uhr ist gespeichert.“ statt nach dem Test-Timeout
+- **THEN** scheitert der Test mit dem Grund „Das Beenden von der Uhr ist gespeichert.“ samt Rundenzahl, Sichtbarkeit der Rückfrage und `endedAtUtc` statt nach dem Test-Timeout
 
 #### Scenario: Speichern hält die Sperre dauerhaft
 - **GIVEN** das Speichern hält die Sperre von Drift länger, als ein `_runWithFrames` wartet
 - **WHEN** `_untilNoActiveWorkout` liest
 - **THEN** scheitert der Test nach höchstens 50 Runden von `_runWithFrames` mit dem Grund „Das aktive Training ist gelesen.“ statt nach dem Test-Timeout
+
+#### Scenario: Tipp ohne Wirkung
+- **GIVEN** der Tipp auf „Ohne Werte beenden“ löst kein Beenden aus (nachgestellt, indem der Tipp entfällt)
+- **WHEN** `_untilNoActiveWorkout` 50 Runden gewartet hat
+- **THEN** scheitert der Test mit einer Meldung, die die noch sichtbare Rückfrage „Training beenden?“ nennt
+
+#### Scenario: Tipp verfehlt die Taste
+- **GIVEN** der Tipp trifft im Hit-Test ein anderes Widget als das gesuchte
+- **WHEN** der Test tippt
+- **THEN** scheitert er sofort am Tipp, weil `WidgetController.hitTestWarningShouldBeFatal` gesetzt ist, und nach dem Test ist der Schalter wieder auf dem vorherigen Wert
 
 ### Requirement: Ursache einer gescheiterten manuellen Issue-Verknüpfung
 Scheitert in `issue_linkage.py link` die Verifikation der manuellen Verknüpfung, SHALL das Skript die schließenden Referenzen des PRs ohne `userLinkedOnly` abfragen. Enthält diese Liste das Issue, SHALL die Fehlermeldung nennen, dass der PR-Body das Issue per Schlüsselwort schließt, und `Issue: #<n>` als Ersatz vorschlagen. Ohne Treffer bleibt die bisherige Meldung. Der Exit-Code bleibt 1.
