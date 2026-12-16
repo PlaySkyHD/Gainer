@@ -100,8 +100,8 @@ public sealed partial class ConnectorFlowTests
         Guid owner = await CreateUserAsync(app, "owner@example.test");
         Guid other = await CreateUserAsync(app, "other@example.test");
         DateOnly day = DateOnly.FromDateTime(Started);
-        await SeedTargetDayAsync(owner, day, NutritionTargetOrigin.Manual);
-        await SeedTargetDayAsync(other, day, NutritionTargetOrigin.Calculated);
+        await SeedTargetDayAsync(owner, day, NutritionTargetOrigin.Calculated);
+        await SeedTargetDayAsync(other, day, NutritionTargetOrigin.Manual);
         await using McpClient mcp = await ConnectedAsync(app, "owner@example.test", allowWrite: true);
 
         Dictionary<string, object?> arguments = new() { ["kind"] = "day", ["date"] = day.ToString("O", CultureInfo.InvariantCulture) };

@@ -23,6 +23,7 @@ Phase: private Kernjourney (Teilen-Links).
 
 ### Modified Capabilities
 - `sharing`: „Makroziele nur mit Körpergewicht“, „Makroziele im Zeitraum“ und „Hinweis auf ausgeblendete Makroziele“ blenden Makroziele ohne Körpergewicht auch bei von Hand gesetzten Zielen aus.
+- `ai-connector`: „Makroziele beim Teilen über den Connector“ – die Beschreibung von `create_share_link` nennt die Regel ohne Einschränkung auf berechnete Ziele; die Zusammenfassung nennt „Makroziele“ auch bei einem von Hand gesetzten Ziel.
 
 ## Impact
 
