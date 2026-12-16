@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
 # Prüft das TLA+-Modell des Offline-Syncs (formal/sync) mit TLC.
 #
-# Drei Gruppen von Läufen:
+# Zwei Gruppen von Läufen:
 #   1. Prüfläufe: jede Konfiguration in formal/sync muss ohne Verletzung und
 #      ohne Deadlock durchlaufen.
-#   2. Bekannte Befunde: die strenge Fassung einer Eigenschaft muss verletzt
-#      sein, solange der Code den Befund hat (README, "Befunde").
-#   3. Gegenproben: ein abgeschalteter Schutz muss genau die erwartete
+#   2. Gegenproben: ein abgeschalteter Schutz muss genau die erwartete
 #      Eigenschaft verletzen. Sonst prüft das Modell diesen Schutz nicht mehr.
 #
 # Aufruf: scripts/check_tla.sh [--verify-only]
@@ -29,8 +27,6 @@ readonly -a VERIFY=(Sync SyncHandover SyncNet SyncDelta SyncRefs)
 
 # Erwartete Verletzungen: Name|Konfiguration|Änderungen (Name=Wert;…)|Eigenschaft
 readonly -a EXPECT=(
-  "befund-eigener-tombstone|SyncNet||NoSpuriousConflictStrict"
-  "befund-eigener-batch|SyncDelta||ConvergedWhenCaughtUpStrict"
   "ohne-basispruefung|Sync|CheckBase=FALSE|NoLostUpdate"
   "ohne-schreibgeraet|Sync|CheckWriter=FALSE|OnlyWriterAccepted"
   "ohne-quittung|SyncNet|ReplayById=FALSE|NoSpuriousConflict"
@@ -40,6 +36,8 @@ readonly -a EXPECT=(
   "verweis-ohne-warten|SyncRefs|AwaitReferences=FALSE|NoDependencyConflict"
   "basis-nicht-heben|SyncDelta|AdvanceBase=FALSE|NoSpuriousConflict"
   "uebergabe-ohne-sperre|SyncHandover|FreezeDuringHandover=FALSE|FeedFrozenDuringHandover"
+  "eigener-tombstone|SyncNet|OwnTombstoneIsOwn=FALSE|NoSpuriousConflict"
+  "eigener-batch|SyncDelta|OwnBatchAdoptsServer=FALSE|ConvergedWhenCaughtUp"
 )
 
 repo_root="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -206,7 +204,7 @@ main() {
   done
 
   if [[ $verify_only -eq 0 ]]; then
-    echo "Erwartete Verletzungen (bekannte Befunde und Gegenproben):"
+    echo "Erwartete Verletzungen (Gegenproben):"
     local entry
     for entry in "${EXPECT[@]}"; do
       expect_violation "$entry"

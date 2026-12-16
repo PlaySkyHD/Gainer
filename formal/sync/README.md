@@ -7,7 +7,7 @@ Spec: `openspec/specs/offline-sync/spec.md`. Regeln: `.agents/instructions/sync.
 ## Ausführen
 
 ```sh
-scripts/check_tla.sh                # alle Läufe, Gegenproben und bekannten Befunde (CI)
+scripts/check_tla.sh                # alle Prüfläufe und Gegenproben (CI)
 scripts/check_tla.sh --verify-only  # nur die fünf Prüfläufe
 TLC_KEEP=1 scripts/check_tla.sh     # Konfigurationen und TLC-Ausgaben behalten
 ```
@@ -30,17 +30,17 @@ java -cp ~/.cache/gainer-tla/tla2tools-1.7.4.jar tlc2.TLC -workers 4 -config Syn
 
 ## Läufe
 
-Alle Konfigurationen beschreiben das Verhalten des Codes. Schutzschalter stehen auf `TRUE`, die Schalter der bekannten Befunde auf `FALSE`.
+Alle Konfigurationen beschreiben das Verhalten des Codes. Alle Schutzschalter stehen auf `TRUE`.
 
 | Konfiguration | Umfang | Zustände | Zeit* |
 |---|---|---|---|
-| `Sync.cfg` | Kern. Zwei Geräte, eine erzwingbare Ressource (Typ wie Training). Der Assistent ändert und löscht. Dazu Konfliktlösung und Übernahme des Schreibens. | 102.086 | 9 s |
-| `SyncHandover.cfg` | Wie der Kern, aber Übergabe statt Übernahme. | 71.870 | 8 s |
-| `SyncNet.cfg` | Verlorene Antwort und spätes Duplikat, auch nach einer Übernahme. | 27.329 | 4 s |
-| `SyncDelta.cfg` | Typ mit Body nur aus geänderten Feldern (wie `user-profile`). Kein Zusammenfassen, kein Erzwingen. | 68.639 | 7 s |
-| `SyncRefs.cfg` | Eigene Übung (`RP`) und Training (`RC`), beide neu angelegt. Dazu verlorene Antworten. | 5.704 | 3 s |
+| `Sync.cfg` | Kern. Zwei Geräte, eine erzwingbare Ressource (Typ wie Training). Der Assistent ändert und löscht. Dazu Konfliktlösung und Übernahme des Schreibens. | 102.086 | 14 s |
+| `SyncHandover.cfg` | Wie der Kern, aber Übergabe statt Übernahme. | 71.870 | 24 s |
+| `SyncNet.cfg` | Verlorene Antwort und spätes Duplikat, auch nach einer Übernahme. | 26.453 | 9 s |
+| `SyncDelta.cfg` | Typ mit Body nur aus geänderten Feldern (wie `user-profile`). Kein Zusammenfassen, kein Erzwingen. | 66.745 | 11 s |
+| `SyncRefs.cfg` | Eigene Übung (`RP`) und Training (`RC`), beide neu angelegt. Dazu verlorene Antworten. | 5.564 | 7 s |
 
-\* gemessen mit `-workers 4` auf einem ausgelasteten Rechner mit 12 Kernen. Das ganze Skript mit Gegenproben dauerte dort 47–50 s, davon etwa 30 s für die Prüfläufe.
+\* gemessen mit `-workers 4` auf einem Raspberry Pi 5 (4 Kerne, 8 GB). Das ganze Skript mit Gegenproben dauerte dort 120 s, davon 65 s für die Prüfläufe.
 
 Die Schranken (`MaxEdits…`, `MaxForeign`, `MaxLost`, `MaxLate`, `MaxHandovers`, `MaxTakeovers`, `MaxResolutions`) begrenzen, wie oft eine Aktion vorkommt. Größere Schranken findet man mit einer Kopie der Konfiguration. Beispiel: Zwei Übernahmen in `SyncNet.cfg` mit `MaxEditsOther = 1` ergeben 833.728 Zustände in rund 60 s ohne Verletzung.
 
@@ -109,9 +109,9 @@ App-Dateien liegen unter `apps/mobile/lib/data/repositories/sync/`, Server-Datei
 | `OnlyWriterAccepted` | Nur Mutationen des Schreibgeräts werden angewendet. |
 | `FeedFrozenDuringHandover` | Während einer Übergabe wächst der Feed nicht. |
 | `NoDependencyConflict` | Eine fehlende Abhängigkeit (`dependency_not_applied`, Verweis auf unbestätigte Anlage) ist nie ein Konflikt. |
-| `NoSpuriousConflict` | Ein Konflikt entsteht nur, wenn ein anderer Akteur die Ressource geschrieben hat. Ausgenommen ist Befund 1. |
+| `NoSpuriousConflict` | Ein Konflikt entsteht nur, wenn ein anderer Akteur die Ressource geschrieben hat. |
 | `NoSilentLoss` | Jede Änderung steht auf dem Server, wartet noch, wurde bewusst verworfen oder die Ressource ist gelöscht. |
-| `ConvergedWhenCaughtUp` | Ein Gerät, das alles gezogen hat und für die Ressource weder wartet noch einen Konflikt hat, zeigt genau den Serverstand. Ausgenommen ist Befund 2. |
+| `ConvergedWhenCaughtUp` | Ein Gerät, das alles gezogen hat und für die Ressource weder wartet noch einen Konflikt hat, zeigt genau den Serverstand. |
 | Deadlock-Prüfung | Jeder Zustand außerhalb von `Settled` hat eine Folgeaktion. Kein Eintrag bleibt ohne Konflikt dauerhaft hängen. |
 
 „Cursor überspringt nichts“ ist im Modell konstruktiv: Der Pull wendet immer Batch `cur + 1` an. Geprüft wird die Folge davon, nämlich die Konvergenz.
@@ -147,46 +147,9 @@ App-Dateien liegen unter `apps/mobile/lib/data/repositories/sync/`, Server-Datei
 
 ## Befunde
 
-Zwei Abläufe verletzen eine strenge Fassung der Eigenschaften. Sie sind im Code vorhanden und hier nicht behoben.
+Keine offenen Befunde. Die beiden Befunde zu verlorenen Antworten auf eigene Mutationen sind mit #940 behoben (eigene Löschung wurde zum Konflikt, Delta-Typ behielt eine veraltete Arbeitskopie). Ihre Schalter `OwnTombstoneIsOwn` und `OwnBatchAdoptsServer` stehen jetzt auf `TRUE` und haben je eine Gegenprobe.
 
-- Die Schalter `OwnTombstoneIsOwn` und `OwnBatchAdoptsServer` beschreiben eine mögliche Korrektur. Stehen beide auf `TRUE`, halten `NoSpuriousConflictStrict` und `ConvergedWhenCaughtUpStrict` in allen fünf Konfigurationen.
-- Das Skript erwartet die Verletzungen (`befund-…`). TLC liest keinen Code: Wer einen Befund im Code behebt, setzt im selben PR den Schalter in den Konfigurationen auf `TRUE` und entfernt die Ausnahme aus der Invariante; die erwartete Verletzung entfällt dann aus dem Skript.
-
-Zeilen beziehen sich auf Commit `e9b84c25`.
-
-### 1. Eigene Löschung wird nach verlorener Antwort zum Konflikt (#940)
-
-Ablauf (TLC, `SyncNet.cfg`, 4 Zustände): `Delete`, dann `Push` (Server löscht, Antwort geht verloren), dann `Pull` des eigenen Tombstones.
-
-1. `_pushOne` bekommt einen Timeout (`ApiException` ohne Statuscode). `_handlePushError` ruft `_scheduleRetry` auf (`sync_repository.dart` 1777, 1830). Die Zeile bleibt `pending` mit `nextAttemptAtUtc` in der Zukunft, und der Lauf bricht nicht ab.
-2. `_syncRounds` zieht im selben Durchgang (`sync_repository.dart` 416).
-3. `_applyBatch` erkennt den Batch als eigenen (`own`). Die Ursprungszeile löscht er aber erst nach `_applyTombstone` (`sync_repository.dart` 975–996).
-4. `_applyTombstone` beachtet `own` nur für `_recreatableAggregateTypes` (`sync_repository.dart` 1017–1019, 1029). `_waitingRows` enthält die eigene, noch wartende Löschzeile. Der Zweig `pending.isNotEmpty` legt deshalb `server_deleted_local_pending` an (`sync_repository.dart` 1034, 1063).
-
-Folge: Nach einer erfolgreichen eigenen Löschung meldet die App, der Server habe gelöscht, obwohl kein anderer Akteur beteiligt war. Daten gehen nicht verloren; „Serverstand nutzen“ löst den Konflikt.
-
-Möglicher Fix: Den eigenen Tombstone wie bestätigt behandeln, wenn die einzige wartende Zeile die Ursprungsmutation ist. Im Modell entspricht das `OwnTombstoneIsOwn`.
-
-### 2. Delta-Typ behält nach „Erneut senden“ und verlorener Antwort eine veraltete Arbeitskopie (#941)
-
-Ablauf (TLC, `SyncDelta.cfg`, 7 Zustände):
-
-1. `Update`.
-2. `SrvWrite`: Der Assistent ändert ein anderes Feld.
-3. `Pull`: fremde Änderung, Konflikt.
-4. `Retry`.
-5. `Push`: angewendet, Antwort verloren.
-6. `Pull` des eigenen Batches.
-
-Was der Code dabei tut:
-
-1. `retryConflictOnCurrentServerVersion` übernimmt die Arbeitskopie unverändert. Die Arbeitskopie enthält das fremde Feld nicht (`local_conflict_recovery.dart` 120–126).
-2. `_applyUpsert` mit `own` und noch wartender Ursprungszeile nimmt den Zweig `old != null`. Er setzt den Snapshot auf den Serverstand, behält aber `workingCopy: old.workingCopy`, Status `pending` (`sync_repository.dart` 1250, 1284–1302).
-3. Danach löscht `_applyBatch` die Ursprungszeile.
-
-Folge: Bei `user-profile` und `training-rest-settings` zeigt die App den eigenen Stand ohne die fremde Änderung. Die Ressource steht auf `pending`, ohne dass eine Outbox-Zeile wartet. Das bleibt so bis zur nächsten Änderung dieser Ressource. Der Server hat den richtigen Stand. Erzwingbare Typen sind nicht betroffen, weil ihr Body die ganze Arbeitskopie ist.
-
-Möglicher Fix: Den Serverstand übernehmen, wenn nach dem eigenen Batch keine Zeile der Ressource mehr wartet. Im Modell entspricht das `OwnBatchAdoptsServer`.
+Ein neuer Befund verletzt eine Eigenschaft in einer Konfiguration. Er wird mit Gegenbeispiel als Issue gemeldet. Die Eigenschaft wird dafür nicht gelockert.
 
 ## Gegenproben
 
@@ -203,6 +166,8 @@ Jeder Schutzschalter auf `FALSE` muss die genannte Eigenschaft verletzen. `scrip
 | `AwaitReferences` | `SyncRefs` | `NoDependencyConflict` | Übung und Training anlegen, Training zuerst senden |
 | `AdvanceBase` | `SyncDelta` | `NoSpuriousConflict` | zwei `Update`, `Push`, `Pull`, `Push` mit alter Basis |
 | `FreezeDuringHandover` | `SyncHandover` | `FeedFrozenDuringHandover` | `BeginHandover`, `SrvWrite` |
+| `OwnTombstoneIsOwn` | `SyncNet` | `NoSpuriousConflict` | `Delete`, `Push` (Server löscht, Antwort verloren), `Pull` des eigenen Tombstones ergibt `server_deleted_local_pending` |
+| `OwnBatchAdoptsServer` | `SyncDelta` | `ConvergedWhenCaughtUp` | `SrvWrite` (anderes Feld), `Update`, `Pull` (Konflikt), `Retry`, `Push` (angewendet, Antwort verloren), `Pull` behält die Arbeitskopie ohne die fremde Änderung |
 
 `RebaseNeedsPull = FALSE` (Aufsetzen ohne vorherigen Pull nach einer Übernahme) verletzt nichts. Die Zustandszahl bleibt gleich, auch mit zwei Übernahmen und verlorenen Antworten. Der Grund: Der Server nennt eine Version nur, wenn alle neueren Versionen von diesem Gerät stammen (`OwnOnlyRebase`), und deren Inhalt steht schon in der lokalen Arbeitskopie. Im Rahmen des Modells ist der Merker also eine zweite Sicherung. Er schützt vor Fällen, die das Modell nicht abbildet, etwa einem zurückgesetzten lokalen Stand.
 

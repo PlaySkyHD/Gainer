@@ -81,6 +81,12 @@ Die Anwendung MUST ausstehende Mutationen bei Verbindungsfehler, Timeout, App-Ab
 - **WHEN** der Server ihn dauerhaft ablehnt
 - **THEN** kennzeichnet die Anwendung genau diesen Eintrag mit verständlichem Fehler und lässt unabhängige gültige Einträge weiter synchronisieren
 
+#### Scenario: Antwort auf eigene Änderung geht verloren
+
+- **GIVEN** der Server hat eine Änderung oder Löschung dieses Geräts angewendet, die Antwort ging verloren
+- **WHEN** die App den zugehörigen Batch zieht
+- **THEN** entsteht kein Konflikt, die App zeigt den Serverstand, und der Eintrag verlässt die Outbox
+
 ### Requirement: Abgelaufene Sitzung und Kontowechsel
 
 Die Anwendung MUST bei `401 Unauthorized` den Sync anhalten, ausstehende Daten im lokalen Bereich des ursprünglichen Nutzers erhalten und eine erneute Anmeldung verlangen. Sie MUST verhindern, dass diese Daten unter einem später angemeldeten anderen Konto angezeigt oder gesendet werden.

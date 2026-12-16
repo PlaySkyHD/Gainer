@@ -37,8 +37,8 @@ CONSTANTS
     AwaitReferences,       \* Verweis auf unbestätigte Anlage wartet, statt Konflikt
     AdvanceBase,           \* eigene Bestätigung hebt die Basis des nächsten Eintrags
     FreezeDuringHandover,  \* während einer Übergabe nimmt der Server nichts an
-    OwnTombstoneIsOwn,     \* FALSE = Code: eigene Löschung mit wartender Zeile wird Konflikt
-    OwnBatchAdoptsServer   \* FALSE = Code: eigener Batch mit wartender Zeile behält die Arbeitskopie
+    OwnTombstoneIsOwn,     \* eigener Tombstone: Ursprungszeile gilt als bestätigt (#940)
+    OwnBatchAdoptsServer   \* eigener Batch ohne weitere wartende Zeile übernimmt den Serverstand (#940)
 
 VARIABLES
     \* Server
@@ -79,8 +79,7 @@ vars == <<srvVars, hoVars, devVars, sent, born, made, discarded, cnt>>
 Parent(r) == IF r = RC /\ RP \in Res THEN RP ELSE NoRes
 Budget(c) == IF c = FirstWriter THEN MaxEditsWriter ELSE MaxEditsOther
 
-\* kd markiert den bekannten Befund "own_batch_keeps_work" (README, Befunde).
-EmptyLoc == [ex |-> FALSE, sv |-> 0, snap |-> {}, work |-> {}, del |-> FALSE, tomb |-> FALSE, kd |-> FALSE]
+EmptyLoc == [ex |-> FALSE, sv |-> 0, snap |-> {}, work |-> {}, del |-> FALSE, tomb |-> FALSE]
 
 Entry(mid, op, base, body, dep) ==
     [mid |-> mid, op |-> op, base |-> base, body |-> body,
@@ -362,14 +361,14 @@ WithoutOrigin(q, origin) == SelectSeq(q, LAMBDA e : e.mid # origin)
 MarkConflict(q, err) ==
     [i \in DOMAIN q |-> IF q[i].st # "clean" THEN [q[i] EXCEPT !.st = "conflict", !.err = err] ELSE q[i]]
 
-\* _applyTombstone (ohne neu speicherbare Typen wie den Rhythmus)
+\* _applyTombstone (ohne neu speicherbare Typen wie den Rhythmus). Bei einem
+\* eigenen Batch zählt die Ursprungszeile nicht als wartend (_waitingRows).
 PullTomb(c, b, r, q, L, own, pend) ==
-    IF pend # <<>> /\ ~(OwnTombstoneIsOwn /\ own)
+    IF pend # <<>> /\ ~(OwnTombstoneIsOwn /\ own /\ WithoutOrigin(pend, b.origin) = <<>>)
     THEN /\ loc' = [loc EXCEPT ![c][r] = [L EXCEPT !.sv = 0, !.snap = {}, !.tomb = TRUE]]
          /\ ob' = [ob EXCEPT ![c][r] = WithoutOrigin(MarkConflict(q, "srvdel"), b.origin)]
          /\ cfl' = [cfl EXCEPT ![c] = @ \cup
-                     {Conflict(r, pend[1].mid, "srvdel", TRUE, 0, 0, FALSE,
-                               IF own THEN "own_tombstone" ELSE "pull")}]
+                     {Conflict(r, pend[1].mid, "srvdel", TRUE, 0, 0, FALSE, "pull")}]
          /\ UNCHANGED cnt
     ELSE /\ loc' = [loc EXCEPT ![c][r] = [EmptyLoc EXCEPT !.tomb = TRUE]]
          /\ ob' = [ob EXCEPT ![c][r] = WithoutOrigin(q, b.origin)]
@@ -392,7 +391,7 @@ PullUpsert(c, b, r, q, L, own, pend) ==
         fConflict == /\ ~own /\ b.ver > pend[1].base
                      /\ ~\E i \in DOMAIN pend : pend[i].st = "conflict"
         serverEnv == [ex |-> TRUE, sv |-> b.ver, snap |-> b.val, work |-> b.val,
-                      del |-> FALSE, tomb |-> FALSE, kd |-> FALSE]
+                      del |-> FALSE, tomb |-> FALSE]
         q2 == WithoutOrigin(IF own THEN Advance(q, b.origin, b.ver) ELSE q, b.origin)
     IN \/ \* Drei-Wege-Merge gelingt
           /\ mergeable
@@ -411,8 +410,7 @@ PullUpsert(c, b, r, q, L, own, pend) ==
              THEN /\ loc' = [loc EXCEPT ![c][r] =
                         IF own /\ q2 = <<>> /\ OwnBatchAdoptsServer
                         THEN serverEnv
-                        ELSE [L EXCEPT !.snap = b.val, !.sv = b.ver, !.tomb = FALSE,
-                                       !.kd = IF own /\ q2 = <<>> THEN L.work # b.val ELSE @]]
+                        ELSE [L EXCEPT !.snap = b.val, !.sv = b.ver, !.tomb = FALSE]]
                   /\ IF fConflict
                      THEN /\ ob' = [ob EXCEPT ![c][r] = WithoutOrigin(MarkConflict(q2, "stale"), b.origin)]
                           /\ cfl' = [cfl EXCEPT ![c] = flagged \cup
@@ -474,7 +472,7 @@ AcceptServer(c, r) ==
            dropLocal == L.tomb \/ (Permanent(c, r) /\ L.sv = 0)
        IN /\ L.tomb \/ L.sv # 0 \/ Permanent(c, r)
           /\ loc' = [loc EXCEPT ![c][r] = IF dropLocal THEN [EmptyLoc EXCEPT !.tomb = L.tomb]
-                                          ELSE [L EXCEPT !.work = L.snap, !.del = FALSE, !.kd = FALSE]]
+                                          ELSE [L EXCEPT !.work = L.snap, !.del = FALSE]]
           /\ ob' = [ob EXCEPT ![c][r] = <<>>]
           /\ discarded' = discarded \cup ((L.work \cup Bodies(q)) \ (IF dropLocal THEN {} ELSE L.snap))
           /\ cfl' = [cfl EXCEPT ![c] = DropConflicts(c, r)]
@@ -684,13 +682,7 @@ NoDependencyConflict ==
         /\ k.code = "ref" => ~k.pp
 
 \* Konflikte nur, wenn ein anderer Akteur die Ressource geschrieben hat.
-\* Ausgenommen: bekannter Befund "own_tombstone" (README, Befunde).
 NoSpuriousConflict ==
-    \A c \in Clients : \A k \in cfl[c] :
-        (k.code # "ref" /\ k.cause # "own_tombstone") => \E a \in wrote[k.r] : a # c
-
-\* Strenge Fassung ohne Ausnahme (Lauf mit erwarteter Verletzung).
-NoSpuriousConflictStrict ==
     \A c \in Clients : \A k \in cfl[c] :
         k.code # "ref" => \E a \in wrote[k.r] : a # c
 
@@ -717,13 +709,7 @@ Converged(c, r) ==
 
 CaughtUpIdle(c, r) == cur[c] = Len(feed) /\ ob[c][r] = <<>> /\ ~HasConflict(c, r)
 
-\* Ausgenommen: bekannter Befund "own_batch_keeps_work" (Marke kd).
 ConvergedWhenCaughtUp ==
-    \A c \in Clients : \A r \in Res :
-        (CaughtUpIdle(c, r) /\ ~loc[c][r].kd) => Converged(c, r)
-
-\* Strenge Fassung ohne Ausnahme (Lauf mit erwarteter Verletzung).
-ConvergedWhenCaughtUpStrict ==
     \A c \in Clients : \A r \in Res : CaughtUpIdle(c, r) => Converged(c, r)
 
 TypeOK ==
