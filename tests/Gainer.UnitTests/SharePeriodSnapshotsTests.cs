@@ -115,23 +115,21 @@ public sealed class SharePeriodSnapshotsTests
     }
 
     [TestMethod]
-    public void MacroTargetsStayOnlyWithBodyWeightOrAManualTarget()
+    public void MacroTargetsStayOnlyWithBodyWeight()
     {
-        // A calculated target's fat of 72 g is 0.8 g per kg at 90 kg and would reveal the body weight (#931).
+        // A fat target of 72 g is 0.8 g per kg at 90 kg and would reveal the body weight, also on a manual target (#931, #935).
         var target = new SharedMacros(2000m, 180m, 158m, 72m);
 
-        Assert.AreEqual(new SharedMacros(2000m, null, null, null), SharedMacros.VisibleTarget(target, manual: false, withBodyWeight: false));
-        Assert.IsTrue(SharedMacros.TargetMacrosHidden(manual: false, withBodyWeight: false));
-        Assert.AreEqual(target, SharedMacros.VisibleTarget(target, manual: false, withBodyWeight: true));
-        Assert.IsFalse(SharedMacros.TargetMacrosHidden(manual: false, withBodyWeight: true));
-        Assert.AreEqual(target, SharedMacros.VisibleTarget(target, manual: true, withBodyWeight: false));
-        Assert.IsFalse(SharedMacros.TargetMacrosHidden(manual: true, withBodyWeight: false));
+        Assert.AreEqual(new SharedMacros(2000m, null, null, null), SharedMacros.VisibleTarget(target, withBodyWeight: false));
+        Assert.IsTrue(SharedMacros.TargetMacrosHidden(withBodyWeight: false));
+        Assert.AreEqual(target, SharedMacros.VisibleTarget(target, withBodyWeight: true));
+        Assert.IsFalse(SharedMacros.TargetMacrosHidden(withBodyWeight: true));
     }
 
     [TestMethod]
     public void WeekWithAHiddenMacroTargetAveragesOnlyKcalAndCountsProteinOnVisibleTargets()
     {
-        // Monday to Wednesday have a manual target, Thursday and Friday a calculated one without body weight (#931).
+        // The builder follows each day's flag: Monday to Wednesday keep their macro targets, Thursday and Friday not (#931).
         ShareWeekInput input = WeekInput(Hidden);
         SharePeriodNutritionDay[] nutrition = input.Period.Nutrition
             .Select((day, index) => index < 3 ? day : HiddenTarget(day))
@@ -408,10 +406,10 @@ public sealed class SharePeriodSnapshotsTests
 
     private static SharedMacros Macros(decimal kcal, decimal protein) => new(kcal, protein, null, null);
 
-    /// <summary>The day as the share sources hand over a calculated target without body weight (#931).</summary>
+    /// <summary>The day as the share sources hand over a target without body weight (#931, #935).</summary>
     private static SharePeriodNutritionDay HiddenTarget(SharePeriodNutritionDay day) => day with
     {
-        Target = SharedMacros.VisibleTarget(day.Target!, manual: false, withBodyWeight: false),
+        Target = SharedMacros.VisibleTarget(day.Target!, withBodyWeight: false),
         TargetMacrosHidden = true,
     };
 
