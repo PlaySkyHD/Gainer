@@ -21,7 +21,7 @@ Die Trainingsanalyse rechnet in App (`training_analysis.dart`) und Server (`Trai
 - **Ursachen:** `AnalysisCauses` und `analysisCausesOf` liefern nur für `Stagnating` und `Regressing` Gründe; `Holding` fällt damit automatisch heraus. Die UI-Bedingungen „Mögliche Ursachen“ prüfen dieselben zwei Status.
 - **Server-Lesen:** `TrainingAnalysisQueries.AnalysisInputsAsync` liest die Ziele (Art, Starttag, Endzeitpunkt) in derselben RepeatableRead-Transaktion; der globale Query-Filter isoliert die Nutzer.
 - **App-Aufrufer:** Trainingsanalyse, Übungsstatistik und laufendes Training lesen die Ziele über `BodyRepository` und übergeben sie an `compute`.
-- **Badge-Farbe** `colors.accent` wie „Steigt“; neuer Text in bestehender Komponente, kein neues Layout.
+- **Badge-Farbe** `colors.accent` wie „Steigt“; neuer Text in bestehender Komponente, kein neues Layout. Der Tab „Kontext“ zeigt den Status schon heute als Wert der Zeile „Status“ ohne Badge; das bleibt so, „Gehalten“ erscheint dort als Wert.
 
 ## Risks / Trade-offs
 

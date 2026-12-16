@@ -1,3 +1,4 @@
+using Gainer.Core.BodyTracking;
 using Gainer.Core.Training;
 
 namespace Gainer.Core.Insights;
@@ -48,7 +49,11 @@ public sealed record ExerciseContextSnapshot(
     IReadOnlyList<ExercisePlanUse> Plans,
     IReadOnlyList<AnalysisSession> RecentSessions,
     ExerciseAnalysis? Analysis,
-    IReadOnlyList<MuscleShare> MuscleShares);
+    IReadOnlyList<MuscleShare> MuscleShares)
+{
+    /// <summary>Active body goal the analysis considered, as in <see cref="TrainingAnalysisSnapshot.BodyGoal"/>.</summary>
+    public BodyGoalKind? BodyGoal { get; init; }
+}
 
 /// <summary>The resolved exercise with its context, or the failed lookup.</summary>
 public sealed record ExerciseContextLookup(ExerciseLookup Lookup, ExerciseContextSnapshot? Context);
@@ -83,7 +88,10 @@ public static class ExerciseContext
             PlanUses(exercise.ExerciseId, plans),
             own is null ? [] : own.Sessions.Reverse().Take(sessions).ToList(),
             own,
-            Shares(analysis, exercise, catalog));
+            Shares(analysis, exercise, catalog))
+        {
+            BodyGoal = analysis.BodyGoal,
+        };
     }
 
     /// <summary>Entries of plans that are not archived; plans by sort order, name (ordinal) and ID.</summary>

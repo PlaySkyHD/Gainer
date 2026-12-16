@@ -26,7 +26,7 @@ Ist das berücksichtigte Ziel Erhalt oder Cut, SHALL statt „Stagniert“ der S
 #### Scenario: Gehalten in der App
 - **GIVEN** das aktive Ziel ist Cut und Bankdrücken hat den Status `Holding`
 - **WHEN** Trainingsanalyse oder der Tab „Kontext“ der Übungsstatistik erscheinen
-- **THEN** zeigen sie „Gehalten“ als Badge, bei Textgröße ab 1,5 in der Unterzeile, und keinen Abschnitt „Mögliche Ursachen“
+- **THEN** zeigt die Trainingsanalyse „Gehalten“ als Badge, bei Textgröße ab 1,5 in der Unterzeile, der Tab „Kontext“ „Gehalten“ als Wert der Zeile „Status“ wie die übrigen Status, und keiner zeigt den Abschnitt „Mögliche Ursachen“
 
 ### Requirement: Deload bei Erhalt und Cut
 

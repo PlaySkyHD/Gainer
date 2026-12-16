@@ -7,8 +7,8 @@
 
 - [x] 2.1 Core `TrainingAnalysis.cs`: `TrainingAnalysisOptions`, Zielauflösung, `Holding`, `Hold`, `HoldReason`, Regeln, Texte; `InsightAlgorithms` v3; Fixture-Test grün (`TrainingAnalysisFixtureTests`, `ExerciseContextFixtureTests`)
 - [x] 2.2 `TrainingAnalysisQueries.cs`: aktive Ziele in derselben Transaktion lesen und übergeben
-- [x] 2.3 MCP: `GainerAnalysisTools.cs` Beschreibung und Felder `BodyGoal`/`HoldReason`; Skills `fitness-data-principles`, `training-plan-builder`, `training-progression-recovery/references/progression-and-periodization.md`
-- [x] 2.4 `ConnectorFlowTests`: Nutzer A mit Cut-Ziel (`Cut`, `Holding`, `Hold`), Nutzer B ohne Ziel (`Stagnating`, `ChangeStimulus`), v3 in den bestehenden Fällen
+- [x] 2.3 MCP: `GainerAnalysisTools.cs` Beschreibung und Felder `BodyGoal`/`HoldReason`, `get_exercise_context` mit `BodyGoal` (`ExerciseContext.cs`, `GainerExerciseTools.cs`); Skills `fitness-data-principles`, `training-plan-builder`, `training-progression-recovery/references/progression-and-periodization.md`
+- [x] 2.4 `ConnectorFlowTests`: Nutzer A mit Cut-Ziel (`Cut`, `Holding`, `Hold`), Nutzer B mit beendetem Cut und aktivem Bulk (`Bulk`, `Stagnating`, `ChangeStimulus`), beide auch über `get_exercise_context`, v3 in den bestehenden Fällen
 
 ## 3. App
 

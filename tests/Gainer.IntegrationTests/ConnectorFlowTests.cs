@@ -1475,11 +1475,16 @@ public sealed partial class ConnectorFlowTests
                 (foreignExercise, "Rudern Fremd", [("normal", 60m, 8), ("normal", 60m, 8), ("normal", 60m, 8)]));
         }
         await SeedBodyGoalAsync(owner, BodyGoalKind.Cut, Today.AddDays(-40), endedAtUtc: null);
-        // An ended cut of the other account counts neither for it nor for the owner.
+        // The other account has an active bulk; its ended cut counts neither for it nor for the owner.
         await SeedBodyGoalAsync(other, BodyGoalKind.Cut, Today.AddDays(-60), endedAtUtc: DateTime.UtcNow.AddDays(-50));
+        await SeedBodyGoalAsync(other, BodyGoalKind.Bulk, Today.AddDays(-45), endedAtUtc: null);
 
-        using (JsonDocument cut = await AnalysisOfAsync(app, "owner@example.test"))
+        (JsonDocument cut, JsonDocument cutContext) = await AnalysisOfAsync(app, "owner@example.test", "Rudern Eigen");
+        using (cut)
+        using (cutContext)
         {
+            Assert.AreEqual("Cut", cutContext.RootElement.GetProperty("bodyGoal").GetString());
+            Assert.AreEqual("Holding", cutContext.RootElement.GetProperty("analysis").GetProperty("status").GetString());
             JsonElement root = cut.RootElement;
             Assert.AreEqual("training-analysis-v3", root.GetProperty("algorithmVersion").GetString());
             Assert.AreEqual("Cut", root.GetProperty("bodyGoal").GetString());
@@ -1496,17 +1501,30 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual("Im Cut: 60 kg mit 8 Wdh. halten. Mehr Wdh. sind ein Plus.", hold.GetProperty("text").GetString());
         }
 
-        using JsonDocument none = await AnalysisOfAsync(app, "other@example.test");
-        Assert.AreEqual("training-analysis-v3", none.RootElement.GetProperty("algorithmVersion").GetString());
-        Assert.AreEqual(JsonValueKind.Null, none.RootElement.GetProperty("bodyGoal").ValueKind);
-        JsonElement foreign = none.RootElement.GetProperty("exercises").EnumerateArray().Single();
-        Assert.AreEqual(foreignExercise, foreign.GetProperty("exerciseId").GetGuid());
-        Assert.AreEqual("Stagnating", foreign.GetProperty("status").GetString());
-        Assert.AreEqual("ChangeStimulus", foreign.GetProperty("recommendation").GetProperty("kind").GetString());
+        (JsonDocument bulk, JsonDocument bulkContext) = await AnalysisOfAsync(app, "other@example.test", "Rudern Fremd");
+        using (bulk)
+        using (bulkContext)
+        {
+            Assert.AreEqual("training-analysis-v3", bulk.RootElement.GetProperty("algorithmVersion").GetString());
+            Assert.AreEqual("Bulk", bulk.RootElement.GetProperty("bodyGoal").GetString());
+            JsonElement foreign = bulk.RootElement.GetProperty("exercises").EnumerateArray().Single();
+            Assert.AreEqual(foreignExercise, foreign.GetProperty("exerciseId").GetGuid());
+            Assert.AreEqual("Stagnating", foreign.GetProperty("status").GetString());
+            Assert.AreEqual("ChangeStimulus", foreign.GetProperty("recommendation").GetProperty("kind").GetString());
+            // The context names the considered goal even when the recommendation is not Hold.
+            Assert.AreEqual("Bulk", bulkContext.RootElement.GetProperty("bodyGoal").GetString());
+            JsonElement recommendation = bulkContext.RootElement.GetProperty("analysis").GetProperty("recommendation");
+            Assert.AreEqual("ChangeStimulus", recommendation.GetProperty("kind").GetString());
+            Assert.AreEqual(JsonValueKind.Null, recommendation.GetProperty("bodyGoal").ValueKind);
+        }
     }
 
-    /// <summary>Connects the assistant of <paramref name="email"/> and reads its training analysis.</summary>
-    private async Task<JsonDocument> AnalysisOfAsync(WebApplication app, string email)
+    /// <summary>
+    /// Connects the assistant of <paramref name="email"/> and reads its training analysis and the context of
+    /// <paramref name="exercise"/>.
+    /// </summary>
+    private async Task<(JsonDocument Analysis, JsonDocument Context)> AnalysisOfAsync(
+        WebApplication app, string email, string exercise)
     {
         using var authenticator = new SoftwarePasskeyAuthenticator();
         using HttpClient appClient = CreateClient(app);
@@ -1518,7 +1536,9 @@ public sealed partial class ConnectorFlowTests
         string description = tools.Single(tool => tool.Name == "get_training_analysis").Description;
         Assert.Contains("-10 %", description);
         Assert.Contains("training-analysis-v3", description);
-        return await JsonAsync(mcp, "get_training_analysis", []);
+        JsonDocument analysis = await JsonAsync(mcp, "get_training_analysis", []);
+        JsonDocument context = await JsonAsync(mcp, "get_exercise_context", new Dictionary<string, object?> { ["name"] = exercise });
+        return (analysis, context);
     }
 
     private async Task SeedBodyGoalAsync(Guid userId, BodyGoalKind kind, DateOnly startDate, DateTime? endedAtUtc)
