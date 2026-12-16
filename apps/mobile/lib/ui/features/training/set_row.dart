@@ -61,6 +61,16 @@ class SetFieldFocus {
   }
 }
 
+/// Beendet eine laufende Eingabe in einem Zahlenfeld des Trainings: Das Feld
+/// speichert seinen Text und gibt den Fokus ab, die Tastatur schließt. Ohne
+/// fokussiertes Zahlenfeld passiert nichts.
+Future<void> endSetFieldInput() async {
+  final focused = FocusManager.instance.primaryFocus;
+  if (focused is! SetFieldFocusNode) return;
+  focused.unfocus();
+  await WidgetsBinding.instance.endOfFrame;
+}
+
 /// Spaltenmaße des Satzrasters. Kopfzeile und Satzzeilen teilen sie, damit
 /// „KG“ und „WDH.“ genau über ihren Feldern stehen.
 abstract final class SetGrid {
@@ -486,22 +496,30 @@ class _SetNumber extends StatelessWidget {
         if (section.isNotEmpty) section,
     ];
     final hint = 'Satz $label: Art, Notiz, Duplizieren, Entfernen';
-    return CupertinoMenuAnchor(
-      menuChildren: [
-        for (var i = 0; i < sections.length; i++) ...[
-          if (i > 0) const CupertinoMenuDivider(),
-          for (final item in sections[i]) _menuEntry(item),
+    // Eigener Scope: Ohne Fokus darin fordert das Menü beim Öffnen keinen
+    // Fokus an (`FocusScopeNode.setFirstFocus`). Ein Zahlenfeld behält so
+    // Fokus und Tastatur, und die Liste wird nicht höher. Am Ende der Liste
+    // federte sie sonst zurück, und das Menü schlösse sich beim Scrollen
+    // (#1108).
+    return FocusScope(
+      child: CupertinoMenuAnchor(
+        menuChildren: [
+          for (var i = 0; i < sections.length; i++) ...[
+            if (i > 0) const CupertinoMenuDivider(),
+            for (final item in sections[i]) _menuEntry(item),
+          ],
         ],
-      ],
-      builder: (context, controller, _) => GainerPressable(
-        onTap: () => controller.isOpen ? controller.close() : controller.open(),
-        semanticLabel: 'Satzmenü',
-        semanticHint: hasNote ? '$hint; mit Notiz' : hint,
-        effect: GainerPressEffect.dim,
-        child: SizedBox(
-          width: SetGrid.sideWidth,
-          height: _rowHeight,
-          child: Center(child: _withBadge(context, _face(context))),
+        builder: (context, controller, _) => GainerPressable(
+          onTap: () =>
+              controller.isOpen ? controller.close() : controller.open(),
+          semanticLabel: 'Satzmenü',
+          semanticHint: hasNote ? '$hint; mit Notiz' : hint,
+          effect: GainerPressEffect.dim,
+          child: SizedBox(
+            width: SetGrid.sideWidth,
+            height: _rowHeight,
+            child: Center(child: _withBadge(context, _face(context))),
+          ),
         ),
       ),
     );
@@ -580,9 +598,17 @@ class _SetNumber extends StatelessWidget {
 
   Widget _menuEntry(GainerMenuItem item) {
     final iconColor = item.destructive ? colors.destructive : null;
+    final onPressed = item.onPressed;
     return CupertinoMenuItem(
       key: item.key,
-      onPressed: item.onPressed,
+      // Erst endet eine laufende Eingabe wie beim Statusfeld; sonst schriebe
+      // das Feld beim späteren Verlassen seinen Text über die Änderung.
+      onPressed: onPressed == null
+          ? null
+          : () async {
+              await endSetFieldInput();
+              onPressed();
+            },
       isDestructiveAction: item.destructive,
       subtitle: item.subtitle == null ? null : Text(item.subtitle!),
       trailing: item.icon == null ? null : Icon(item.icon, color: iconColor),
