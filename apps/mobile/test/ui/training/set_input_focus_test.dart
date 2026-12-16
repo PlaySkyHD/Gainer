@@ -56,6 +56,19 @@ void _expectKeyboardOpen(WidgetTester tester, Finder field) {
   );
 }
 
+/// Satzmenü an der Nummer von Satz [label].
+Finder _setMenu(String label) => find
+    .byWidgetPredicate(
+      (widget) =>
+          widget is Semantics &&
+          widget.properties.label == 'Satzmenü' &&
+          (widget.properties.hint ?? '').startsWith('Satz $label:'),
+    )
+    .first;
+
+/// Satzart-Eintrag „Dropsatz“ im offenen Satzmenü.
+final _dropsetEntry = find.text('Dropsatz');
+
 /// Ob die Satzzeile [set] als erfasst erscheint (Haken und Tönung).
 bool _shownRecorded(WidgetTester tester, int set) =>
     tester.widget<SetRow>(find.byKey(ValueKey('set-$set'))).recorded;
@@ -510,6 +523,79 @@ void main() {
         final set = await storedSet(tester, id);
         expect(set.weightKg, 95);
         expect(set.repetitions, 8);
+        await finish(tester);
+      });
+    });
+
+    // #1108: Das Satzmenü nahm dem Feld den Fokus, die Liste wurde höher und
+    // federte am Ende zurück, und Flutter schloss das Menü beim Scrollen.
+    group('Satzmenü bei laufender Eingabe', () {
+      /// Öffnet das Training mit Satz 3 von 3 offen, fokussiert dessen Feld
+      /// [field] bei offener Tastatur und tippt auf die Satznummer „3“.
+      Future<String> openMenuWhileTyping(
+        WidgetTester tester, {
+        int field = 0,
+        String? text,
+      }) async {
+        final id = await open(tester, [_bench(sets: 3, done: 2)]);
+        showKeyboard(tester);
+        if (text == null) {
+          await tester.ensureVisible(_field(2, field));
+          await tester.tap(_field(2, field));
+          await settle(tester);
+        } else {
+          await type(tester, _field(2, field), text);
+        }
+        _expectKeyboardOpen(tester, _field(2, field));
+        // Die Liste steht am Ende: Würde sie höher, federte sie zurück.
+        final list = Scrollable.of(tester.element(_field(2, field))).position;
+        list.jumpTo(list.maxScrollExtent);
+        await settle(tester);
+        expect(list.pixels, list.maxScrollExtent);
+        await tester.tap(_setMenu('3'));
+        await settle(tester);
+        return id;
+      }
+
+      testWidgets('Menü am letzten Satz bleibt bei offener Tastatur offen', (
+        tester,
+      ) async {
+        await openMenuWhileTyping(tester);
+
+        expect(_dropsetEntry, findsOneWidget);
+        _expectKeyboardOpen(tester, _field(2, 0));
+        await finish(tester);
+      });
+
+      testWidgets('Eintrag beendet die Eingabe und wirkt auf den getippten '
+          'Wert', (tester) async {
+        final id = await openMenuWhileTyping(tester, field: 1, text: '8');
+
+        await tester.tap(_dropsetEntry);
+        await settle(tester);
+
+        final set = (await storedWorkout(
+          tester,
+          harness,
+          id,
+        ))!.exercises.single.sets[2];
+        expect(set.setType, SetType.dropset);
+        expect(set.repetitions, 8);
+        expect(_focusOf(tester, _field(2, 1)).hasFocus, isFalse);
+        expect(tester.testTextInput.isVisible, isFalse);
+        await finish(tester);
+      });
+
+      testWidgets('Menü ohne Auswahl schließen lässt das Feld fokussiert', (
+        tester,
+      ) async {
+        await openMenuWhileTyping(tester);
+
+        await tester.tap(_setMenu('3'));
+        await settle(tester);
+
+        expect(_dropsetEntry, findsNothing);
+        _expectKeyboardOpen(tester, _field(2, 0));
         await finish(tester);
       });
     });
