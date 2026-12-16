@@ -14,4 +14,4 @@
 
 - [x] 3.1 `flutter analyze`, `dart format --set-exit-if-changed lib test`, Komplexitätsprüfung und `Verify-Mobile.ps1 -Phase FlutterChecks`
 - [x] 3.2 Betroffene Tests über `scripts/affected_flutter_tests.py`; bestehende Satzmenü-Tests grün
-- [ ] 3.3 Goldens geprüft (Diff unter `lib/ui/`), erwartet unverändert
+- [x] 3.3 Goldens geprüft (Diff unter `lib/ui/`), erwartet unverändert
