@@ -5,6 +5,9 @@ import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/domain/models/training/muscle_ai.dart';
 import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
+import 'package:gainer_mobile/ui/features/training/muscle_ai_sheet.dart';
 
 import 'muscle_map_test_support.dart';
 import 'training_plans_test_support.dart';
@@ -174,5 +177,149 @@ void main() {
     );
 
     expect(find.byKey(const ValueKey('exercise-muscle-ai')), findsNothing);
+  });
+
+  group('eigene Antwort an der Servergrenze (UTF-16 nach Trim)', () {
+    // 💪 zählt in Flutter als ein Graphem, auf dem Server als zwei Einheiten.
+    const emoji = '💪';
+    final over = '${'a' * 299}$emoji';
+    final atLimit = '${'a' * 298}$emoji';
+    const hintKey = ValueKey('muscle-ai-answer-length');
+    const sendKey = ValueKey('muscle-ai-send');
+    const answerKey = ValueKey('muscle-ai-answer');
+
+    Future<_FakeService> openQuestion(
+      WidgetTester tester, {
+      double textScale = 1,
+    }) async {
+      final service = _FakeService([
+        const MuscleAiQuestion(
+          question: 'Welcher Griff?',
+          options: ['Eng', 'Weit'],
+        ),
+        const MuscleAiSuggestion(
+          primary: [Muscle.lats],
+          secondary: [],
+          explanation: 'Latissimus.',
+        ),
+      ]);
+      usePhoneSize(tester);
+      await tester.pumpWidget(
+        trainingTestApp(
+          textScale: textScale,
+          home: Builder(
+            builder: (context) => CupertinoButton(
+              key: const ValueKey('open-sheet'),
+              onPressed: () => showMuscleAiSheet(
+                context,
+                service: service,
+                name: 'Rudern Maschine',
+                kind: ExerciseKind.strength,
+              ),
+              child: const Text('Öffnen'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('open-sheet')));
+      await settle(tester);
+      expect(find.text('Welcher Griff?'), findsOneWidget);
+      return service;
+    }
+
+    GainerPillButton send(WidgetTester tester) =>
+        tester.widget<GainerPillButton>(find.byKey(sendKey));
+
+    testWidgets('301 Einheiten bleiben stehen, Senden ist gesperrt', (
+      tester,
+    ) async {
+      final service = await openQuestion(tester);
+
+      await tester.enterText(find.byKey(answerKey), over);
+      await tester.pump();
+
+      expect(
+        tester
+            .widget<CupertinoTextField>(find.byKey(answerKey))
+            .controller!
+            .text,
+        over,
+      );
+      expect(find.text('301 / 300, bitte kürzen'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(hintKey));
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel('301 von 300 Zeichen, bitte kürzen'),
+        findsOneWidget,
+      );
+      final hint = tester.widget<Text>(
+        find.descendant(of: find.byKey(hintKey), matching: find.byType(Text)),
+      );
+      final colors = GainerDesign.colorsOf(tester.element(find.byKey(hintKey)));
+      expect(hint.style!.color, colors.destructive);
+      expect(send(tester).onPressed, isNull);
+
+      await tester.tap(find.byKey(sendKey), warnIfMissed: false);
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await settle(tester);
+      expect(service.calls, hasLength(1));
+      expect(find.text('Welcher Griff?'), findsOneWidget);
+    });
+
+    testWidgets('300 Einheiten lassen sich senden', (tester) async {
+      final service = await openQuestion(tester);
+
+      await tester.enterText(find.byKey(answerKey), '  $atLimit  ');
+      await tester.pump();
+      expect(find.text('300 / 300'), findsOneWidget);
+      expect(send(tester).onPressed, isNotNull);
+
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await settle(tester);
+      expect(service.calls, hasLength(2));
+      expect(service.calls.last.single.answer, atLimit);
+    });
+
+    testWidgets('Zähler erst ab 80 % in Sekundärfarbe', (tester) async {
+      await openQuestion(tester);
+
+      await tester.enterText(find.byKey(answerKey), 'a' * 239);
+      await tester.pump();
+      expect(find.textContaining('/ 300'), findsNothing);
+
+      await tester.enterText(find.byKey(answerKey), 'a' * 240);
+      await tester.pump();
+      expect(find.text('240 / 300'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(hintKey));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('240 von 300 Zeichen'), findsOneWidget);
+      final hint = tester.widget<Text>(find.text('240 / 300'));
+      final colors = GainerDesign.colorsOf(tester.element(find.byKey(hintKey)));
+      expect(hint.style!.color, colors.secondaryText);
+      expect(send(tester).onPressed, isNotNull);
+    });
+
+    testWidgets('Antwortfeld wächst bis vier Zeilen und sendet per Taste', (
+      tester,
+    ) async {
+      await openQuestion(tester);
+      final field = tester.widget<CupertinoTextField>(find.byKey(answerKey));
+      expect(field.maxLength, isNull);
+      expect(field.minLines, 1);
+      expect(field.maxLines, 4);
+      expect(field.textInputAction, TextInputAction.send);
+    });
+
+    testWidgets('Textgröße 2: Antwort über der Grenze läuft nicht über', (
+      tester,
+    ) async {
+      await openQuestion(tester, textScale: 2);
+      await tester.enterText(find.byKey(answerKey), over);
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(sendKey));
+      await tester.pumpAndSettle();
+      expect(find.text('301 / 300, bitte kürzen'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

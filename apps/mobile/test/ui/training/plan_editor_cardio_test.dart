@@ -4,6 +4,8 @@ import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/training/cardio_block.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/plan_editor_screen.dart';
 
@@ -252,4 +254,112 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('Intensitätshinweis an der Grenze (UTF-16 nach Trim)', () {
+    // 💪 zählt in Flutter als ein Graphem, auf dem Server als zwei Einheiten.
+    const emoji = '💪';
+    const intensityKey = ValueKey('cardio-block-intensity');
+    const hintKey = ValueKey('cardio-block-intensity-length');
+    const doneKey = ValueKey('cardio-block-done');
+
+    Future<TrainingPlanModel> openNewBlock(
+      WidgetTester tester, {
+      double textScale = 1,
+    }) async {
+      final plan = await seedPlanWith(tester);
+      await pumpEditor(tester, plan.planId, textScale: textScale);
+      await reveal(tester, find.byKey(const ValueKey('plan-add-cardio')));
+      await tester.tap(find.byKey(const ValueKey('plan-add-cardio')));
+      await settle(tester);
+      return plan;
+    }
+
+    GainerPillButton done(WidgetTester tester) =>
+        tester.widget<GainerPillButton>(find.byKey(doneKey));
+
+    testWidgets('201 Einheiten bleiben stehen, Fertig ist gesperrt', (
+      tester,
+    ) async {
+      await openNewBlock(tester);
+      final over = '${'a' * 199}$emoji';
+
+      await tester.enterText(find.byKey(intensityKey), ' $over ');
+      await tester.pump();
+
+      expect(
+        tester
+            .widget<CupertinoTextField>(find.byKey(intensityKey))
+            .controller!
+            .text,
+        ' $over ',
+      );
+      expect(find.text('201 / 200, bitte kürzen'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('201 von 200 Zeichen, bitte kürzen'),
+        findsOneWidget,
+      );
+      final colors = GainerDesign.colorsOf(tester.element(find.byKey(hintKey)));
+      expect(
+        tester.widget<Text>(find.text('201 / 200, bitte kürzen')).style!.color,
+        colors.destructive,
+      );
+      expect(done(tester).onPressed, isNull);
+
+      await tester.ensureVisible(find.byKey(doneKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(doneKey), warnIfMissed: false);
+      await settle(tester);
+      expect(find.byKey(doneKey), findsOneWidget);
+    });
+
+    testWidgets('200 Einheiten lassen Fertig zu', (tester) async {
+      final plan = await openNewBlock(tester);
+      final atLimit = '${'a' * 198}$emoji';
+
+      await tester.enterText(find.byKey(intensityKey), atLimit);
+      await tester.pump();
+      expect(find.text('200 / 200'), findsOneWidget);
+      expect(done(tester).onPressed, isNotNull);
+
+      await tapInSheet(tester, find.byKey(doneKey));
+      expect(find.byKey(doneKey), findsNothing);
+      await save(tester);
+      final block = (await stored(tester, plan.planId)).cardioBlocks.single;
+      expect(block.intensity, atLimit);
+    });
+
+    testWidgets('Zähler erst ab 80 % in Sekundärfarbe', (tester) async {
+      await openNewBlock(tester);
+
+      await tester.enterText(find.byKey(intensityKey), 'a' * 159);
+      await tester.pump();
+      expect(find.textContaining('/ 200'), findsNothing);
+
+      await tester.enterText(find.byKey(intensityKey), 'a' * 160);
+      await tester.pump();
+      expect(find.text('160 / 200'), findsOneWidget);
+      expect(find.bySemanticsLabel('160 von 200 Zeichen'), findsOneWidget);
+      final colors = GainerDesign.colorsOf(tester.element(find.byKey(hintKey)));
+      expect(
+        tester.widget<Text>(find.text('160 / 200')).style!.color,
+        colors.secondaryText,
+      );
+      expect(
+        tester.widget<CupertinoTextField>(find.byKey(intensityKey)).maxLength,
+        isNull,
+      );
+    });
+
+    testWidgets('Textgröße 2: Hinweis über der Grenze läuft nicht über', (
+      tester,
+    ) async {
+      await openNewBlock(tester, textScale: 2);
+      await tester.enterText(find.byKey(intensityKey), '${'a' * 199}$emoji');
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(doneKey));
+      await tester.pumpAndSettle();
+      expect(find.text('201 / 200, bitte kürzen'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

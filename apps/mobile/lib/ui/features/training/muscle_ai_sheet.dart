@@ -35,6 +35,9 @@ Future<MuscleAiSuggestion?> showMuscleAiSheet(
   );
 }
 
+/// Höchstlänge einer eigenen Antwort, wie der Server sie prüft (UTF-16).
+const _maxAnswerLength = 300;
+
 /// Verständliche Meldung für Fehler der KI-Anfrage.
 String muscleAiErrorMessage(Object error) {
   if (error is ApiException) {
@@ -136,6 +139,7 @@ class _MuscleAiSheetState extends State<_MuscleAiSheet> {
   void _answer(String question, String answer) {
     final text = answer.trim();
     if (text.isEmpty) return;
+    if (GainerLengthHint.isOverLimit(text.length, _maxAnswerLength)) return;
     _turns.add(MuscleAiTurn(question: question, answer: text));
     _answerController.clear();
     _ask();
@@ -225,11 +229,13 @@ class _MuscleAiSheetState extends State<_MuscleAiSheet> {
           key: const ValueKey('muscle-ai-answer'),
           controller: _answerController,
           placeholder: 'Oder eigene Antwort',
-          maxLength: 300,
           placeholderStyle: GainerTypography.body.copyWith(
             color: colors.placeholderText,
           ),
           style: GainerTypography.body.copyWith(color: colors.primaryText),
+          minLines: 1,
+          maxLines: 4,
+          textInputAction: TextInputAction.send,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
           decoration: BoxDecoration(
             color: colors.surface,
@@ -237,12 +243,36 @@ class _MuscleAiSheetState extends State<_MuscleAiSheet> {
           ),
           onSubmitted: (value) => _answer(question, value),
         ),
-        const SizedBox(height: GainerSpacing.xs),
-        GainerPillButton(
-          key: const ValueKey('muscle-ai-send'),
-          label: 'Antworten',
-          expand: true,
-          onPressed: () => _answer(question, _answerController.text),
+        ListenableBuilder(
+          listenable: _answerController,
+          builder: (context, _) {
+            // Wie der Server nach Trim in UTF-16-Einheiten; zu lange Antworten
+            // bleiben stehen, nur Senden ist gesperrt.
+            final count = serverTextLength(_answerController.text);
+            final tooLong = GainerLengthHint.isOverLimit(
+              count,
+              _maxAnswerLength,
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                GainerLengthHint(
+                  key: const ValueKey('muscle-ai-answer-length'),
+                  count: count,
+                  limit: _maxAnswerLength,
+                ),
+                const SizedBox(height: GainerSpacing.xs),
+                GainerPillButton(
+                  key: const ValueKey('muscle-ai-send'),
+                  label: 'Antworten',
+                  expand: true,
+                  onPressed: tooLong
+                      ? null
+                      : () => _answer(question, _answerController.text),
+                ),
+              ],
+            );
+          },
         ),
       ],
       final MuscleAiSuggestion suggestion => _suggestion(
