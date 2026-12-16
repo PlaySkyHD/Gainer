@@ -57,6 +57,16 @@ public sealed class UnitEnergyFixtureTests
         Assert.IsFalse(UnitEnergyMethods.IsEstimate(UnitEnergyMethods.Imported));
     }
 
+    [TestMethod]
+    public void EveryKnownMethodIsEitherMeasuredOrAnEstimate()
+    {
+        foreach (string method in UnitEnergyMethods.Known)
+        {
+            Assert.AreNotEqual(
+                UnitEnergyMethods.IsMeasured(method), UnitEnergyMethods.IsEstimate(method), method);
+        }
+    }
+
     private static UnitEnergyInput Input(JsonElement input)
     {
         string kind = input.GetProperty("kind").GetString()!;

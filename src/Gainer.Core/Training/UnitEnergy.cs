@@ -22,6 +22,12 @@ public static class UnitEnergyMethods
 
     /// <summary>True for the methods <see cref="UnitEnergy"/> estimates; the others are measured or entered.</summary>
     public static bool IsEstimate(string? value) => value is Power or HeartRate or Speed or Met;
+
+    /// <summary>
+    /// True for measured or entered energy; a share page without body weight treats every other method as an
+    /// estimate, even one it does not know (#943).
+    /// </summary>
+    public static bool IsMeasured(string? value) => value is Manual or Watch or Imported;
 }
 
 /// <summary>Energy, method and algorithm of a unit; all null without energy.</summary>

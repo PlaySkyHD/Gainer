@@ -86,9 +86,12 @@ public sealed record SharedEnergy(decimal Kcal, string Method)
             ? new SharedEnergy(value, name)
             : null;
 
-    /// <summary>The stored energy is an estimate that <see cref="Visible" /> leaves out.</summary>
+    /// <summary>
+    /// The stored energy is one that <see cref="Visible" /> leaves out: without body weight only measured or entered
+    /// energy stays, any other method counts as an estimate (#943).
+    /// </summary>
     public static bool IsHidden(decimal? kcal, string? method, bool withBodyWeight) =>
-        kcal is not null && !withBodyWeight && UnitEnergyMethods.IsEstimate(method);
+        kcal is not null && !withBodyWeight && !UnitEnergyMethods.IsMeasured(method);
 }
 
 /// <summary>
