@@ -81,7 +81,7 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
             : new ExerciseAlternativesSnapshot(exercise, ExerciseAlternatives.Rank(exercise, catalog, limit));
     }
 
-    /// <summary>Check-ins, workouts and factors of a bounded period; the caller owns the transaction.</summary>
+    /// <summary>Check-ins, workouts, factors and the active body goal of a bounded period; the caller owns the transaction.</summary>
     private async Task<AnalysisInputs> AnalysisInputsAsync(
         TrendPeriod period,
         DateOnly today,
@@ -101,7 +101,13 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
             .Where(item => item.LocalDate == today)
             .Select(item => item.SleepMinutes)
             .FirstOrDefaultAsync(cancellationToken);
-        return new AnalysisInputs(workouts, checkIns, factors, new AnalysisDay(timeZone, period, today, sleepMinutes));
+        List<AnalysisBodyGoal> goals = await context.BodyGoals.AsNoTracking()
+            .Where(item => item.EndedAtUtc == null && item.StartDate <= today)
+            .Select(item => new AnalysisBodyGoal(item.Kind, item.StartDate, item.EndedAtUtc))
+            .ToListAsync(cancellationToken);
+        return new AnalysisInputs(
+            workouts, checkIns, factors,
+            new AnalysisDay(timeZone, period, today, sleepMinutes, TrainingAnalysis.ActiveBodyGoal(goals, today)));
     }
 
     /// <summary>Base catalog and the user's own exercises, archived ones included as in the app.</summary>
@@ -137,7 +143,8 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
             .ToList();
     }
 
-    private sealed record AnalysisDay(TimeZoneInfo TimeZone, TrendPeriod Period, DateOnly Today, int? SleepMinutes);
+    private sealed record AnalysisDay(
+        TimeZoneInfo TimeZone, TrendPeriod Period, DateOnly Today, int? SleepMinutes, BodyGoalKind? BodyGoal);
 
     private sealed record AnalysisInputs(
         List<TrainingWorkoutInput> Workouts,
@@ -146,7 +153,9 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
         AnalysisDay Day)
     {
         public TrainingAnalysisSnapshot Compute(ExerciseCatalogIndex catalog) => TrainingAnalysis.WithSleepBrake(
-            TrainingAnalysis.Compute(Workouts, CheckIns, Factors, Day.TimeZone, Day.Period, Day.Today, catalog),
+            TrainingAnalysis.Compute(
+                Workouts, CheckIns, Factors, Day.TimeZone, Day.Period, Day.Today,
+                new TrainingAnalysisOptions(catalog, Day.BodyGoal)),
             Day.SleepMinutes);
     }
 

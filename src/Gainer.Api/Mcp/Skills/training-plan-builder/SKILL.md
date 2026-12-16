@@ -50,7 +50,7 @@ Summarise the needs in two or three sentences, then propose:
 - one Gainer plan per workout type ("Ganzkörper A", "Ganzkörper B"), each with exercises in order (multi-joint and priority first), warm-up and working sets, and the rep range and RIR in the entry notes ("8–12 Wdh., 2 RIR"), because plans have no field for them; cardio before or after the strength part (for example 5 minutes easy on the cross trainer as a warm-up) as cardio blocks, not as note text;
 - weekly sets per muscle (10–20 as the standard, fewer when time is short), checked against the user's limits and other sports;
 - the training rhythm: weekly with fixed weekdays, or a cycle (for example A, rest, B, rest), with hard sessions for the same muscle about 48 hours apart; without fixed training days propose a sequence ("Reihenfolge": the plans in order, no dates, Gainer shows only which plan is next), optionally with a weekly goal of training days;
-- how to progress (double progression) and when to review (after about 4–6 weeks, from `get_training_analysis`);
+- how to progress (double progression; in a cut, holding weight and reps is the default, as Gainer recommends with `Hold`) and when to review (after about 4–6 weeks, from `get_training_analysis`);
 - a minimal version for busy weeks.
 
 Show it as a compact table per workout. Name exercises the user can find: check them with `search_exercises`, and replace disliked or painful ones with `get_exercise_alternatives`. Mark your own judgement and the derivations as such. Then ask whether to save it as shown or what to change.

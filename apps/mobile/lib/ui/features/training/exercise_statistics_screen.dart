@@ -858,8 +858,8 @@ class _ContextBody extends StatelessWidget {
           ],
         ),
         if (analysis != null &&
-            analysis.status != ExerciseProgressStatus.progressing &&
-            analysis.status != ExerciseProgressStatus.insufficientData) ...[
+            (analysis.status == ExerciseProgressStatus.stagnating ||
+                analysis.status == ExerciseProgressStatus.regressing)) ...[
           const SizedBox(height: GainerSpacing.m),
           AnalysisCausesSection(causes: analysis.causes),
         ],

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Gainer.Core.BodyTracking;
 using Gainer.Core.Insights;
 using Gainer.Core.Training;
 using ModelContextProtocol;
@@ -27,7 +28,8 @@ public sealed class GainerExerciseTools(
         "range is in the recommendation); the last sessions of the period, newest first (day, working sets, best " +
         "estimated one-rep max, volume); its training analysis of the period exactly as in get_training_analysis " +
         "(status, trend, fatigue, recommendation with alternatives, causes) but without SessionDetails, which " +
-        "RecentSessions replaces (null without a session in the period); " +
+        "RecentSessions replaces (null without a session in the period); BodyGoal, the active body goal the analysis " +
+        "considered as in get_training_analysis (null without one); " +
         "and per muscle of the exercise its share of the muscle's weekly working sets over the period (all " +
         "exercises, secondary muscles count half as on the muscle map; SharePercent rounded to two decimals, null " +
         "without sets). Pass exerciseId or name. A name (at most 160 characters) is compared after trimming, ignoring " +
@@ -77,7 +79,10 @@ public sealed class GainerExerciseTools(
             context.MuscleShares
                 .Select(share => new MuscleShareResult(
                     share.Muscle, share.Role, Round(share.ExerciseSetsPerWeek), Round(share.MuscleSetsPerWeek), share.SharePercent))
-                .ToList());
+                .ToList())
+        {
+            BodyGoal = context.BodyGoal,
+        };
     }
 
     [McpServerTool(Name = "get_exercise_alternatives", Title = "Übungsalternativen", ReadOnly = true, Idempotent = true,
@@ -236,7 +241,11 @@ public sealed record ExerciseContextResult(
     IReadOnlyList<ExercisePlanUseResult> Plans,
     IReadOnlyList<ContextSessionResult> RecentSessions,
     ExerciseAnalysisResult? Analysis,
-    IReadOnlyList<MuscleShareResult> MuscleShares);
+    IReadOnlyList<MuscleShareResult> MuscleShares)
+{
+    /// <summary>Active body goal the analysis considered (Maintain, Cut, Bulk); null without an active goal.</summary>
+    public BodyGoalKind? BodyGoal { get; init; }
+}
 
 public sealed record ContextExerciseResult(
     Guid ExerciseId,

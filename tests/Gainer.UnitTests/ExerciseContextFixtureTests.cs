@@ -76,7 +76,7 @@ public sealed class ExerciseContextFixtureTests
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ExerciseAlternatives.Rank(target, [], -1));
         TrainingAnalysisSnapshot empty = TrainingAnalysis.Compute(
             [], [], new Dictionary<Guid, ExerciseFactorInput>(), LocalDays.Default, TrendPeriod.FourWeeks,
-            new DateOnly(2026, 11, 25), ExerciseCatalogIndex.Of([target]));
+            new DateOnly(2026, 11, 25), new TrainingAnalysisOptions(ExerciseCatalogIndex.Of([target])));
         ExerciseCatalogIndex catalog = ExerciseCatalogIndex.Of([target]);
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ExerciseContext.Build(empty, target, catalog, [], -1));
         ExerciseContextSnapshot context = ExerciseContext.Build(empty, target, catalog, [], ExerciseContext.DefaultSessions);

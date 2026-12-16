@@ -27,7 +27,7 @@ Derivation from ACSM 2009 and Plotkin 2022; no trial tests double progression as
 | Smallest jump too big (e.g. 2 kg → 10 % on a light dumbbell) | Add reps, a set, or slower increases in range |
 | RIR much lower than planned on every set (grinding, form breaks) | Keep or reduce load; check sleep and fatigue first |
 
-Gainer's own recommendation follows the same pattern: `IncreaseWeight` when all top sets reach the top of the range, `IncreaseReps` inside the range, `KeepWeight` below it. Gainer picks the range from the best top set (3–5, 6–12 or 13–20) and the step from the weights the user logs (at most 2.5 kg). With 6 h of sleep or less in today's check-in Gainer turns `IncreaseWeight` into `KeepWeight` (field `SleepMinutes`), and a deload is rounded down to the step; the rules carry the version `training-analysis-v2`. These are app rules, not research thresholds. Present Gainer's recommendation first.
+Gainer's own recommendation follows the same pattern: `IncreaseWeight` when all top sets reach the top of the range, `IncreaseReps` inside the range, `KeepWeight` below it. Gainer picks the range from the best top set (3–5, 6–12 or 13–20) and the step from the weights the user logs (at most 2.5 kg). With 6 h of sleep or less in today's check-in Gainer turns `IncreaseWeight` into `KeepWeight` (field `SleepMinutes`), and a deload is rounded down to the step. With the body goal maintain or cut a plateau is `Holding`, a decline of less than 10 % e1RM without fatigue gives `Hold` instead of a deload, and in a cut `Hold` replaces `IncreaseReps`: in an energy deficit lean-mass gains shrink markedly while strength gains differ little (Murphy & Koehler 2022, see `comeback-concurrent-recomp.md`), so keeping strength and muscle is the realistic aim of a diet phase. The -10 % limit is a conservative Gainer heuristic. The rules carry the version `training-analysis-v3`. These are app rules, not research thresholds. Present Gainer's recommendation first.
 
 ## 3. Effort: how close to failure
 
@@ -80,7 +80,7 @@ Tell the user: big early gains are normal, progress slows clearly after 1–2 ye
 
 ## 7. Plateaus: check before changing
 
-No study defines a stall, that is how many sessions without progress should trigger a change. Gainer's own rule (Stagnating within ±2.5 % e1RM; ChangeStimulus after 4 sessions without a new best e1RM) is a sensible app rule, not a research threshold.
+No study defines a stall, that is how many sessions without progress should trigger a change. Gainer's own rule (Stagnating within ±2.5 % e1RM; ChangeStimulus after 4 sessions without a new best e1RM; `Holding` without ChangeStimulus under the body goals maintain and cut) is a sensible app rule, not a research threshold.
 
 Checklist, in this order (Derivation; technique is not covered by the report and is a practical default):
 

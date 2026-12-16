@@ -75,6 +75,7 @@ class WorkoutViewModel extends ChangeNotifier {
   TrainingPreferenceValues _settings = const TrainingPreferenceValues();
   List<DailyCheckIn> _checkIns = const [];
   List<CatalogExercise> _catalog = const [];
+  List<BodyGoal> _bodyGoals = const [];
   TrainingRestSettings _trainingPresets = TrainingRestSettings.defaults;
   StreamSubscription<StoredTrainingRestSettings>? _trainingPresetsSubscription;
   TrainingAnalysis? _analysis;
@@ -84,6 +85,7 @@ class WorkoutViewModel extends ChangeNotifier {
     List<Workout> diary,
     List<DailyCheckIn> checkIns,
     List<CatalogExercise> catalog,
+    List<BodyGoal> bodyGoals,
     LocalDay today,
   })?
   _analyzedInputs;
@@ -246,6 +248,7 @@ class WorkoutViewModel extends ChangeNotifier {
         identical(inputs.diary, _diary) &&
         identical(inputs.checkIns, _checkIns) &&
         identical(inputs.catalog, _catalog) &&
+        identical(inputs.bodyGoals, _bodyGoals) &&
         inputs.today == today) {
       return _analysis;
     }
@@ -253,6 +256,7 @@ class WorkoutViewModel extends ChangeNotifier {
       diary: _diary,
       checkIns: _checkIns,
       catalog: _catalog,
+      bodyGoals: _bodyGoals,
       today: today,
     );
     try {
@@ -262,6 +266,7 @@ class WorkoutViewModel extends ChangeNotifier {
         catalog: _catalog,
         period: TrendPeriod.threeMonths,
         today: today,
+        options: TrainingAnalysisOptions(bodyGoals: _bodyGoals),
       );
     } catch (_) {
       // Ohne Analyse zeigt das Training die Werte vom letzten Mal.
@@ -572,7 +577,8 @@ class WorkoutViewModel extends ChangeNotifier {
 
   /// Verlauf, Stammnotizen und Einstellungen. Fehler lassen das Training
   /// bedienbar, nur die jeweilige Zusatzinformation fehlt: ohne Check-ins
-  /// rechnet der Vorschlag ohne Körpergewicht und Schlaf, ohne gespeicherte
+  /// rechnet der Vorschlag ohne Körpergewicht und Schlaf, ohne Körperziele
+  /// wie im Aufbau, ohne gespeicherte
   /// Trainingsvorgaben gelten die Standardwerte, ohne Mobility-Katalog zeigen
   /// die Einträge einen neutralen Namen, ohne Cardio-Einheiten zählt nur der
   /// Haken von Hand.
@@ -584,6 +590,10 @@ class WorkoutViewModel extends ChangeNotifier {
     await _tryLoad(() async {
       final checkIns = await repository.readCheckIns();
       if (!_disposed) _checkIns = checkIns;
+    });
+    await _tryLoad(() async {
+      final goals = await repository.readBodyGoals();
+      if (!_disposed) _bodyGoals = goals;
     });
     await _tryLoad(() async {
       final stored = await activeWorkout.restSettings?.read();

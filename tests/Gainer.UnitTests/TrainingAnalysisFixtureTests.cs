@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Gainer.Core.BodyTracking;
 using Gainer.Core.Insights;
 using Gainer.Core.Training;
 using static Gainer.UnitTests.ContractFixture;
@@ -35,7 +36,9 @@ public sealed class TrainingAnalysisFixtureTests
             foreach (JsonElement exercise in Case(FileName, (string)name[0]).GetProperty("expected").GetProperty("exercises").EnumerateArray())
             {
                 seen.Add(exercise.GetProperty("status").GetString()!);
-                seen.Add(exercise.GetProperty("recommendation").GetProperty("kind").GetString()!);
+                JsonElement recommendation = exercise.GetProperty("recommendation");
+                seen.Add(recommendation.GetProperty("kind").GetString()!);
+                if (recommendation.GetProperty("holdReason").GetString() is { } reason) seen.Add(reason);
                 foreach (JsonElement signal in exercise.GetProperty("fatigueSignals").EnumerateArray())
                 {
                     seen.Add(signal.GetProperty("kind").GetString()!);
@@ -50,6 +53,7 @@ public sealed class TrainingAnalysisFixtureTests
         foreach (string value in Enum.GetNames<ExerciseProgressStatus>()
                      .Concat(Enum.GetNames<FatigueSignalKind>())
                      .Concat(Enum.GetNames<RecommendationKind>())
+                     .Concat(Enum.GetNames<HoldReason>())
                      .Concat(Enum.GetNames<AnalysisCauseKind>()))
         {
             Assert.Contains(Camel(value), seen);
@@ -99,15 +103,25 @@ public sealed class TrainingAnalysisFixtureTests
             .Where(item => Date(item.GetProperty("localDate")) == today)
             .Select(item => OptionalInt(item, "sleepMinutes"))
             .FirstOrDefault();
+        AnalysisBodyGoal[] goals = fixtureCase.TryGetProperty("bodyGoals", out JsonElement bodyGoals)
+            ? bodyGoals.EnumerateArray()
+                .Select(item => new AnalysisBodyGoal(
+                    Enum.Parse<BodyGoalKind>(item.GetProperty("kind").GetString()!, ignoreCase: true),
+                    Date(item.GetProperty("startDate")),
+                    OptionalUtc(item, "endedAtUtc")))
+                .ToArray()
+            : [];
+        var options = new TrainingAnalysisOptions(
+            ExerciseCatalogIndex.Of(Catalog(fixtureCase, ids)), TrainingAnalysis.ActiveBodyGoal(goals, today));
         return TrainingAnalysis.WithSleepBrake(
-            TrainingAnalysis.Compute(
-                workouts, checkIns, factors, timeZone, period, today, ExerciseCatalogIndex.Of(Catalog(fixtureCase, ids))),
+            TrainingAnalysis.Compute(workouts, checkIns, factors, timeZone, period, today, options),
             sleepMinutes);
     }
 
     private static JsonObject ToJson(TrainingAnalysisSnapshot analysis, FixtureNames ids) => new()
     {
         ["algorithmVersion"] = analysis.AlgorithmVersion,
+        ["bodyGoal"] = analysis.BodyGoal is { } goal ? Camel(goal.ToString()) : null,
         ["start"] = Iso(analysis.Start),
         ["exercises"] = new JsonArray(analysis.Exercises.Select(item => (JsonNode)ExerciseJson(item, ids)).ToArray()),
         ["overall"] = new JsonObject
@@ -178,6 +192,8 @@ public sealed class TrainingAnalysisFixtureTests
             ["weightStepKg"] = Round(item.Recommendation.WeightStepKg),
             ["weightChangePercent"] = Round(item.Recommendation.WeightChangePercent),
             ["sleepMinutes"] = item.Recommendation.SleepMinutes,
+            ["bodyGoal"] = item.Recommendation.BodyGoal is { } goal ? Camel(goal.ToString()) : null,
+            ["holdReason"] = item.Recommendation.HoldReason is { } reason ? Camel(reason.ToString()) : null,
             ["text"] = item.Recommendation.Text,
             ["alternatives"] = new JsonArray(
                 item.Recommendation.Alternatives.Select(alternative => (JsonNode)AlternativeJson(alternative, ids)).ToArray()),

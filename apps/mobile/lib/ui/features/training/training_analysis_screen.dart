@@ -33,6 +33,7 @@ String analysisStatusLabel(ExerciseProgressStatus status) => switch (status) {
   ExerciseProgressStatus.stagnating => 'Stagniert',
   ExerciseProgressStatus.regressing => 'Sinkt',
   ExerciseProgressStatus.insufficientData => 'Zu wenig Daten',
+  ExerciseProgressStatus.holding => 'Gehalten',
 };
 
 String recommendationLabel(RecommendationKind kind) => switch (kind) {
@@ -41,6 +42,7 @@ String recommendationLabel(RecommendationKind kind) => switch (kind) {
   RecommendationKind.keepWeight => 'Gewicht halten',
   RecommendationKind.deload => 'Deload',
   RecommendationKind.changeStimulus => 'Reiz wechseln',
+  RecommendationKind.hold => 'Halten',
 };
 
 const _fatigueLabel = 'Ermüdung';
@@ -237,7 +239,8 @@ class AnalysisStatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final color = switch (status) {
-      ExerciseProgressStatus.progressing => colors.accent,
+      ExerciseProgressStatus.progressing ||
+      ExerciseProgressStatus.holding => colors.accent,
       ExerciseProgressStatus.stagnating => colors.warning,
       ExerciseProgressStatus.regressing => colors.destructive,
       ExerciseProgressStatus.insufficientData => colors.secondaryText,

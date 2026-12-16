@@ -8,8 +8,11 @@ public static class InsightAlgorithmVersions
     public const string TrainingVolume = "training-volume-v2";
     public const string EstimatedOneRepMax = "e1rm-epley-v2";
 
-    /// <summary>v2: deload rounded down to the step and the sleep brake; v1 was the unversioned behavior.</summary>
-    public const string TrainingAnalysis = "training-analysis-v2";
+    /// <summary>
+    /// v3: status and recommendation follow the active body goal (Holding, Hold); v2: deload rounded down to the step and
+    /// the sleep brake; v1 was the unversioned behavior.
+    /// </summary>
+    public const string TrainingAnalysis = "training-analysis-v3";
 }
 
 public sealed record WeightPoint(DateOnly Date, decimal WeightKg);
