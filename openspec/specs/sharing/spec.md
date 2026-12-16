@@ -653,7 +653,7 @@ Das Detail einer Cardio-Einheit mit Strecke oder Distanz SHALL in der Werkzeugle
 
 ### Requirement: Geschätzte Energie nur mit Körpergewicht
 
-Zeigt eine Seite kein Körpergewicht (Schalter aus, bei Cardio immer), MUST ihre Momentaufnahme bei Training, Tag, Woche und Cardio keine geschätzte Energie (Methoden `power`, `heartRate`, `speed`, `met`) enthalten, weil sie linear vom Körpergewicht abhängt. Gemessene und eingetragene Energie (`watch`, `imported`, `manual`) SHALL bleiben. Eine Energiesumme, die eine ausgeblendete Schätzung enthielte, MUST ganz fehlen. In „Einheiten“ steht dann „ausgeblendet“.
+Zeigt eine Seite kein Körpergewicht (Schalter aus, bei Cardio immer), MUST ihre Momentaufnahme bei Training, Tag, Woche und Cardio nur gemessene oder eingetragene Energie (Methoden `watch`, `imported`, `manual`) enthalten. Jede andere Methode gilt als Schätzung (heute `power`, `heartRate`, `speed`, `met`) und MUST fehlen, weil sie linear vom Körpergewicht abhängt. Eine Energiesumme, die eine ausgeblendete Schätzung enthielte, MUST ganz fehlen. In „Einheiten“ steht dann „ausgeblendet“.
 
 #### Scenario: Krafttraining mit Schätzung ohne Körpergewicht
 - **GIVEN** ein Krafttraining mit 295 kcal, Methode `met`
