@@ -700,7 +700,7 @@ Fehlt auf einer Seite geschätzte Energie wegen des Körpergewichts, MUST der Fu
 
 ### Requirement: Makroziele nur mit Körpergewicht
 
-Zeigt eine Seite kein Körpergewicht, MUST ihre Momentaufnahme bei Tag, Woche und Monat für jeden Tag, dessen Ziel nicht von Hand gesetzt ist, nur das kcal-Ziel enthalten, weil Eiweiß-, Kohlenhydrat- und Fettziel eines berechneten Ziels vom Körpergewicht abhängen. Ist die Herkunft unbekannt, gilt das Ziel als berechnet. Ein von Hand gesetztes Ziel SHALL seine Makroziele behalten. Gegessene Kalorien und Makros SHALL bleiben.
+Zeigt eine Seite kein Körpergewicht, MUST ihre Momentaufnahme bei Tag, Woche und Monat für jeden Tag nur das kcal-Ziel enthalten, auch bei einem von Hand gesetzten Ziel, weil Eiweiß-, Kohlenhydrat- und Fettziel eines berechneten Ziels vom Körpergewicht abhängen und ein im Editor geändertes berechnetes Ziel sie behalten kann. Gegessene Kalorien und Makros SHALL bleiben.
 
 #### Scenario: Berechnetes Ziel im Gewichtszweig des Fettziels
 - **GIVEN** ein Tag mit einem berechneten Ziel von 2.000 kcal mit 180 g Eiweiß, 158 g Kohlenhydraten und 72 g Fett, also 0,8 g Fett je kg bei 90 kg und mehr als 0,25 · 2.000 kcal / 9 kcal je g ≈ 56 g
@@ -715,7 +715,7 @@ Zeigt eine Seite kein Körpergewicht, MUST ihre Momentaufnahme bei Tag, Woche un
 #### Scenario: Von Hand gesetztes Ziel
 - **GIVEN** ein Tag mit einem von Hand gesetzten Ziel von 2.500 kcal mit 160 g Eiweiß
 - **WHEN** Nutzer A einen Link ohne Körpergewicht erstellt
-- **THEN** enthält die Momentaufnahme das Eiweißziel 160 g, und die Kennzahl Eiweiß nennt „Ziel mindestens 160 g“
+- **THEN** enthält die Momentaufnahme das kcal-Ziel 2.500, aber kein Eiweißziel
 
 ### Requirement: Makroziele im Zeitraum
 
@@ -724,7 +724,7 @@ Bei Woche und Monat SHALL jeder Tag seinem eigenen Ziel folgen. Hat ein erfasste
 #### Scenario: Woche mit gemischten Zielen
 - **GIVEN** eine Woche mit zwei erfassten Tagen: Montag mit einem von Hand gesetzten Ziel von 2.500 kcal mit 160 g Eiweiß, Dienstag mit einem berechneten Ziel von 2.000 kcal mit 180 g Eiweiß
 - **WHEN** Nutzer A die Woche ohne Körpergewicht teilt
-- **THEN** enthält der Montag sein Eiweißziel, der Dienstag nur 2.000 kcal, das mittlere Ziel nur 2.250 kcal, „Kurz erklärt“ nennt kein Eiweißziel, und „Makros je Tag“ zeigt den Strich nur am Montag
+- **THEN** enthalten Montag und Dienstag nur ihr kcal-Ziel, das mittlere Ziel nur 2.250 kcal, „Kurz erklärt“ nennt kein Eiweißziel, und „Makros je Tag“ zeigt keinen Strich am Ziel
 
 #### Scenario: Monat mit berechnetem Ziel
 - **GIVEN** ein Monat, dessen erfasste Tage ein berechnetes Ziel von 2.000 kcal mit 180 g Eiweiß haben
@@ -743,4 +743,4 @@ Fehlen auf einer Seite Makroziele wegen des Körpergewichts, MUST der Fuß „Ma
 #### Scenario: Fuß eines Tages mit von Hand gesetztem Ziel
 - **GIVEN** ein Tag mit einem von Hand gesetzten Ziel
 - **WHEN** Nutzer A ihn ohne Körpergewicht teilt
-- **THEN** nennt der Fuß „Makroziele“ nicht
+- **THEN** nennt der Fuß „Makroziele“
