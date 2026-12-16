@@ -120,7 +120,7 @@ public sealed class SharePeriodSources(
 
     /// <summary>A logged day; its target follows <see cref="SharedMacros.VisibleTarget" /> like a shared day (#931).</summary>
     private static SharePeriodNutritionDay NutritionDay(NutritionDayResult day, bool withBodyWeight) =>
-        new SharePeriodNutritionDay(
+        new(
             day.Date,
             new SharedMacros(
                 day.Totals.Kilocalories,
