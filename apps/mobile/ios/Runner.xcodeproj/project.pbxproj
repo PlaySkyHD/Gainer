@@ -80,6 +80,7 @@
 		F90000000000000000000106 /* WatchOutdoorRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000004 /* WatchOutdoorRecorder.swift */; };
 		F90000000000000000000107 /* WatchRecordingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000005 /* WatchRecordingStore.swift */; };
 		F90000000000000000000108 /* WatchRecordingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000006 /* WatchRecordingViews.swift */; };
+		F90000000000000000000109 /* WatchRecordingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000005 /* WatchRecordingStore.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -356,6 +357,7 @@
 				F40000000000000000000501 /* GainerWatchScreen.swift */,
 				F40000000000000000000520 /* GainerWatchSetDraft.swift */,
 				F90000000000000000000002 /* GainerWatchRecording.swift */,
+				F90000000000000000000005 /* WatchRecordingStore.swift */,
 				F90000000000000000000001 /* GpsTrackFilter.swift */,
 			);
 			path = Shared;
@@ -381,7 +383,6 @@
 				F40000000000000000000008 /* WatchPhoneLink.swift */,
 				F40000000000000000000009 /* WatchViews.swift */,
 				F90000000000000000000006 /* WatchRecordingViews.swift */,
-				F90000000000000000000005 /* WatchRecordingStore.swift */,
 				F90000000000000000000004 /* WatchOutdoorRecorder.swift */,
 				F4000000000000000000000A /* GainerWatch Assets.xcassets */,
 				F4000000000000000000000B /* GainerWatch Info.plist */,
@@ -637,6 +638,7 @@
 				F40000000000000000000511 /* GainerWatchScreen.swift in Sources */,
 				F40000000000000000000521 /* GainerWatchSetDraft.swift in Sources */,
 				F90000000000000000000103 /* GainerWatchRecording.swift in Sources */,
+				F90000000000000000000109 /* WatchRecordingStore.swift in Sources */,
 				F90000000000000000000101 /* GpsTrackFilter.swift in Sources */,
 				F40000000000000000000102 /* NativeWatchConnectivity.swift in Sources */,
 				F40000000000000000000103 /* NativeHeartRateVariability.swift in Sources */,

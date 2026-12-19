@@ -30,6 +30,7 @@ class WatchRecordingImporter {
   final bool Function() _isActive;
 
   Future<int>? _running;
+  bool _again = false;
   StreamSubscription<void>? _available;
   AppLifecycleListener? _lifecycle;
   bool _activated = false;
@@ -50,16 +51,30 @@ class WatchRecordingImporter {
     unawaited(run());
   }
 
-  /// Ein Lauf; läuft schon einer, liefert dies dessen Ergebnis: die Zahl neu
-  /// angelegter Einheiten. Wirft nie; der nächste Auslöser versucht es erneut.
+  /// Ein Lauf; läuft schon einer, merkt er einen Nachlauf vor (eine Datei kann
+  /// nach dessen Lesen angekommen sein) und liefert dessen Ergebnis: die Zahl
+  /// neu angelegter Einheiten. Wirft nie; der nächste Auslöser versucht es
+  /// erneut.
   Future<int> run() {
     final running = _running;
-    if (running != null) return running;
-    final next = _run().catchError((Object _) => 0);
+    if (running != null) {
+      _again = true;
+      return running;
+    }
+    final next = _runUntilSettled();
     _running = next;
     return next.whenComplete(() {
       if (identical(_running, next)) _running = null;
     });
+  }
+
+  Future<int> _runUntilSettled() async {
+    var imported = 0;
+    do {
+      _again = false;
+      imported += await _run().catchError((Object _) => 0);
+    } while (_again && _canRun);
+    return imported;
   }
 
   Future<void> dispose() async {

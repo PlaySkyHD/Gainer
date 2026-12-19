@@ -265,7 +265,8 @@ final class WatchOutdoorRecorder: NSObject, ObservableObject {
     if value.isLongEnough(at: now) {
       keep()
     } else {
-      save()
+      // Bis zur Antwort bleibt die Datei offen: Endet die App vorher, verwirft `restore` die
+      // kurze Einheit, statt sie ohne Entscheidung zu übergeben.
       phase = .shortQuestion
     }
   }
@@ -320,8 +321,14 @@ final class WatchOutdoorRecorder: NSObject, ObservableObject {
 
   // MARK: - Sicherung und Übergabe
 
+  /// Schreibt den Stand; eine laufende Aufzeichnung gilt damit bis jetzt als gesichert, damit
+  /// ein Abbruch nie vor einer schon gespeicherten Pause endet.
   private func save() {
-    guard let value = recording else { return }
+    guard var value = recording else { return }
+    if !value.isFinished {
+      value.markCheckpoint(at: Date())
+      recording = value
+    }
     store?.save(value)
   }
 
@@ -406,14 +413,14 @@ extension WatchOutdoorRecorder: HKLiveWorkoutBuilderDelegate {
   nonisolated func workoutBuilder(
     _ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>
   ) {
-    var latest: (bpm: Int, at: Date)?
-    if collectedTypes.contains(HKQuantityType(.heartRate)),
-      let statistics = workoutBuilder.statistics(for: HKQuantityType(.heartRate)),
-      let quantity = statistics.mostRecentQuantity()
-    {
+    let latest: (bpm: Int, at: Date)? = {
+      guard collectedTypes.contains(HKQuantityType(.heartRate)),
+        let statistics = workoutBuilder.statistics(for: HKQuantityType(.heartRate)),
+        let quantity = statistics.mostRecentQuantity()
+      else { return nil }
       let bpm = Int(quantity.doubleValue(for: Self.bpmUnit).rounded())
-      latest = (bpm, statistics.mostRecentQuantityDateInterval()?.end ?? Date())
-    }
+      return (bpm, statistics.mostRecentQuantityDateInterval()?.end ?? Date())
+    }()
     let energy = workoutBuilder.statistics(for: HKQuantityType(.activeEnergyBurned))?
       .sumQuantity()?.doubleValue(for: .kilocalorie())
     let distances = [HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling)]

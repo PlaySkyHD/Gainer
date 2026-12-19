@@ -26,6 +26,7 @@ readonly -a SOURCES=(
   "$SHARED_DIR/GainerWatchSetDraft.swift"
   "$SHARED_DIR/GpsTrackFilter.swift"
   "$SHARED_DIR/GainerWatchRecording.swift"
+  "$SHARED_DIR/WatchRecordingStore.swift"
 )
 readonly -a TESTS=(
   "$TESTS_DIR/WatchScreenTests.swift"

@@ -12,6 +12,9 @@ struct GainerWatchRecording: Codable, Equatable {
   static let checkpointIntervalMs: Int64 = 10_000
   /// Pulswerte außerhalb verwirft die Uhr wie das iPhone.
   static let heartRateRange = 25...250
+  /// Grenzen, die das iPhone prüft (`CardioPause.maxPauses`, `WatchRecording.maxDuration`).
+  static let maxPauses = 200
+  static let maxDurationMs: Int64 = 24 * 60 * 60 * 1000
 
   var schemaVersion = GainerWatchRecording.currentSchemaVersion
   /// UUID; wird die Session-ID der Cardio-Einheit.
@@ -124,8 +127,9 @@ struct GainerWatchRecording: Codable, Equatable {
     }
   }
 
+  /// Ab 200 Pausen pausiert die Uhr nicht mehr, sonst nähme das iPhone die Einheit nicht an.
   mutating func pause(at date: Date) {
-    guard !isFinished, !isPaused else { return }
+    guard !isFinished, !isPaused, pauses.count < Self.maxPauses else { return }
     pausedAtMs = GpsTrackFilter.milliseconds(date)
   }
 
@@ -136,11 +140,19 @@ struct GainerWatchRecording: Codable, Equatable {
     resumedAtMs = nowMs
   }
 
-  /// Beendet die Aufzeichnung; eine offene Pause endet mit ihr.
+  /// Beendet die Aufzeichnung. In einer Pause endet sie wie am iPhone zum Pausenbeginn; nach
+  /// höchstens 24 h. Pausen nach dem Ende entfallen, eine darüber hinausreichende endet mit ihm,
+  /// damit das iPhone die Einheit immer annimmt.
   mutating func finish(at date: Date) {
     guard !isFinished else { return }
-    let endMs = max(GpsTrackFilter.milliseconds(date), startedAtMs + 1000)
-    if let pausedAtMs { closePause(pausedAtMs: pausedAtMs, endMs: endMs) }
+    var endMs = pausedAtMs ?? GpsTrackFilter.milliseconds(date)
+    endMs = min(max(endMs, startedAtMs + 1000), startedAtMs + Self.maxDurationMs)
+    pausedAtMs = nil
+    let endSeconds = (endMs - startedAtMs) / 1000
+    pauses = pauses.compactMap { pause in
+      let end = min(pause[1], endSeconds)
+      return end > pause[0] ? [pause[0], end] : nil
+    }
     endedAtMs = endMs
     checkpointAtMs = endMs
   }

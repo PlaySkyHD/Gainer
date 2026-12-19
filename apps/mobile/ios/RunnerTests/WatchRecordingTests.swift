@@ -66,15 +66,39 @@ final class WatchRecordingTests: XCTestCase {
     XCTAssertFalse(value.isPaused)
   }
 
-  func testActiveSecondsAndFinishClosesPause() {
+  func testFinishInPauseEndsAtPauseStartLikeIPhone() {
     var value = recording()
     value.pause(at: at(30))
     XCTAssertEqual(value.activeSeconds(at: at(50)), 30)
     value.finish(at: at(90))
-    XCTAssertEqual(value.pauses, [[30, 90]])
-    XCTAssertEqual(value.endedAtMs, value.startedAtMs + 90_000)
+    XCTAssertEqual(value.pauses, [])
+    XCTAssertEqual(value.endedAtMs, value.startedAtMs + 30_000)
     XCTAssertEqual(value.activeSeconds(at: at(500)), 30)
     XCTAssertFalse(value.isLongEnough(at: at(500)))
+  }
+
+  /// Review #845 C1: Abbruch kurz nach dem Fortsetzen, die Pause liegt nach der letzten Sicherung.
+  func testInterruptionAfterResumeDropsPausesAfterEnd() {
+    var value = recording()
+    value.pause(at: at(40))
+    value.resume(at: at(50))
+    value.markCheckpoint(at: at(100))
+    value.pause(at: at(103))
+    value.resume(at: at(108))
+    value.finishAfterInterruption()
+    XCTAssertEqual(value.endedAtMs, value.startedAtMs + 100_000)
+    XCTAssertEqual(value.pauses, [[40, 50]])
+  }
+
+  func testFinishCapsDurationAndPauseCount() {
+    var value = recording()
+    for index in 0..<GainerWatchRecording.maxPauses + 1 {
+      value.pause(at: at(Double(index * 10 + 1)))
+      value.resume(at: at(Double(index * 10 + 5)))
+    }
+    XCTAssertEqual(value.pauses.count, GainerWatchRecording.maxPauses)
+    value.finish(at: at(30 * 60 * 60))
+    XCTAssertEqual(value.endedAtMs, value.startedAtMs + GainerWatchRecording.maxDurationMs)
   }
 
   func testInterruptedRecordingEndsAtCheckpoint() {
@@ -176,5 +200,54 @@ final class WatchRecordingTests: XCTestCase {
     XCTAssertEqual(screen.summaryValue.value, "0,3")
     XCTAssertEqual(screen.summaryLine, "1:30 · Ø 5:00 /km")
     XCTAssertEqual(screen.tempoText, "–")
+  }
+}
+
+/// Dateien der Uhr (#845) in einem eigenen Temp-Ordner.
+final class WatchRecordingStoreTests: XCTestCase {
+  private var directory: URL!
+  private var store: WatchRecordingStore!
+  private let id = "6F9619FF-8B86-D011-B42D-00C04FC964FF"
+
+  override func setUp() {
+    super.setUp()
+    directory = FileManager.default.temporaryDirectory
+      .appendingPathComponent(UUID().uuidString, isDirectory: true)
+    store = WatchRecordingStore(directory: directory)
+  }
+
+  override func tearDown() {
+    try? FileManager.default.removeItem(at: directory)
+    super.tearDown()
+  }
+
+  private func recording() -> GainerWatchRecording {
+    GainerWatchRecording(
+      id: id, activityType: "Walking", startedAt: Date(timeIntervalSince1970: 1_800_000_000),
+      trackRecorded: false)
+  }
+
+  func testSaveLoadAndDeleteUseLowercasedId() throws {
+    XCTAssertTrue(store.save(recording()))
+    XCTAssertEqual(store.loadAll().map(\.id), [id])
+    XCTAssertEqual(
+      store.fileURL(for: id)?.lastPathComponent, "6f9619ff-8b86-d011-b42d-00c04fc964ff.json")
+    store.delete(id.lowercased())
+    XCTAssertEqual(store.loadAll(), [])
+  }
+
+  func testUnreadableFilesAreSkippedAndKept() throws {
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let broken = directory.appendingPathComponent("broken.json")
+    try Data("{".utf8).write(to: broken)
+    XCTAssertTrue(store.save(recording()))
+    XCTAssertEqual(store.loadAll().count, 1)
+    XCTAssertTrue(FileManager.default.fileExists(atPath: broken.path))
+  }
+
+  func testSaveRejectsIdThatIsNoUuid() {
+    var value = recording()
+    value.id = "../outside"
+    XCTAssertFalse(store.save(value))
   }
 }
