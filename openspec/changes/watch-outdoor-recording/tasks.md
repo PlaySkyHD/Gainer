@@ -11,6 +11,7 @@
 - [x] 2.2 `WatchRecordingStore` und Übergabe per `transferFile`, Empfang der Bestätigung in `WatchPhoneLink`; `WatchPhoneLink.apply` beendet keine eigene Aufzeichnung; Prüfung: `swiftc -parse`, CI
 - [x] 2.3 Ansichten laut Entwurf (Leerlauf mit Start und wartenden Einheiten, Standort aus, Hauptseite, Pause, Steuerseite, kurze Einheit, Ende), Haptik und Ansage; Anzeige-Modell `GainerWatchRecordingScreen` mit Tests in `RunnerTests/WatchRecordingTests.swift` über `scripts/check_shared_swift.sh`; Views: CI „iOS Simulator build“
 - [x] 2.4 Watch-`Info.plist` (Standorttext, `UIBackgroundModes` `location`, Health-Texte) und `PrivacyInfo.xcprivacy` (genauer Standort); neue Dateien in `Runner.xcodeproj/project.pbxproj`; Prüfung: `python3 scripts/check_ios_sources.py`, XML-Prüfung mit Python `plistlib`
+- [x] 2.5 Grenzen der Uhraufzeichnung: Ende in der Pause zum Pausenbeginn, höchstens 24 h, ab 200 Pausen kein „Pause“ (`canPause`), kurze Einheit bleibt bis „Speichern“ offen und wird nach Neustart verworfen; Tests in `RunnerTests/WatchRecordingTests.swift` über `scripts/check_shared_swift.sh`
 
 ## 3. iPhone nativ und Pigeon
 

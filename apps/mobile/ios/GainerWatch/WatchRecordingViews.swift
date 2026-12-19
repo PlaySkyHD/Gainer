@@ -127,7 +127,7 @@ struct WatchRecordingSessionView: View {
               Label("Fortsetzen", systemImage: "play.fill")
             }
             .buttonStyle(.bordered)
-          } else {
+          } else if recording.canPause {
             Button {
               page = .main
               recorder.pause()

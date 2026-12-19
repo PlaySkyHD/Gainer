@@ -97,6 +97,9 @@ final class WatchRecordingTests: XCTestCase {
       value.resume(at: at(Double(index * 10 + 5)))
     }
     XCTAssertEqual(value.pauses.count, GainerWatchRecording.maxPauses)
+    XCTAssertFalse(value.canPause)
+    value.pause(at: at(5000))
+    XCTAssertFalse(value.isPaused)
     value.finish(at: at(30 * 60 * 60))
     XCTAssertEqual(value.endedAtMs, value.startedAtMs + GainerWatchRecording.maxDurationMs)
   }

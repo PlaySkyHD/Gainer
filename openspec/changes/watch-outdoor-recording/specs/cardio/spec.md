@@ -138,6 +138,25 @@ Die Uhr MUST eine Aufzeichnung mindestens alle 10 s sichern und eine beendete ü
 - **WHEN** die Uhr den Leerlauf zeigt
 - **THEN** steht dort „2 Einheiten warten aufs iPhone“
 
+### Requirement: Grenzen der Uhraufzeichnung
+
+Endet eine Aufzeichnung auf der Uhr in einer Pause, MUST der Pausenbeginn als Ende gelten, wie am iPhone. Als Ende MUST die Uhr höchstens 24 h nach dem Start speichern. Ab 200 Pausen MUST sie „Pause“ nicht mehr anbieten. Eine kurze Aufzeichnung ohne Antwort auf „Speichern“ oder „Verwerfen“ MUST sie nach einem Neustart der App verwerfen, statt sie zu übergeben.
+
+#### Scenario: Beenden in der Pause
+- **GIVEN** eine Aufzeichnung auf der Uhr, pausiert seit 30:00
+- **WHEN** der Nutzer bei 34:00 „Beenden“ tippt
+- **THEN** endet die Einheit bei 30:00 ohne Pause am Ende
+
+#### Scenario: 200 Pausen
+- **GIVEN** eine Aufzeichnung auf der Uhr mit 200 abgeschlossenen Pausen
+- **WHEN** der Nutzer die Steuerseite öffnet
+- **THEN** fehlt „Pause“, und die Aufzeichnung läuft mit Puls und Energie weiter
+
+#### Scenario: Kurze Einheit und Neustart
+- **GIVEN** eine Aufzeichnung von 30 s, die Uhr fragt „Speichern“ oder „Verwerfen“
+- **WHEN** die App vor einer Antwort endet und neu startet
+- **THEN** ist die Aufzeichnung verworfen, und das iPhone erhält sie nicht
+
 ### Requirement: Uhraufzeichnung im iPhone
 
 Das iPhone MUST eine übertragene Aufzeichnung auch im Hintergrund annehmen und beim Start, bei Rückkehr und nach Empfang mit angemeldetem Konto als Cardio-Einheit mit ihrer ID anlegen: wie eine iPhone-Aufzeichnung berechnet (Distanz, Splits, Höhe, Bestzeiten aus der Strecke; Puls je 5 s), ohne Quelle, Energie mit Herkunft „Apple Watch“. Danach MUST es sie bestätigen. Eine bekannte oder gelöschte ID MUST es nur bestätigen, eine unlesbare weder anlegen noch bestätigen.

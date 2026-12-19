@@ -38,6 +38,7 @@ Motivation: siehe proposal.md. Ausführliches Refinement mit Belegen: Issue #845
 ### 3. Speicher und Übergabe über Dateien
 
 - Uhr: `Application Support/gainer-watch-recordings/<id>.json`, atomar alle 10 s und bei jedem Zustandswechsel. Eine Datei ohne `endedAtMs` ohne laufende Sitzung schließt die App beim Start mit `checkpointAtMs` ab (unter 60 s aktiv: verwerfen).
+- Grenzen wie das iPhone sie prüft: Jede Sicherung setzt `checkpointAtMs`; das Ende kappt Pausen darauf, liegt in einer Pause beim Pausenbeginn und höchstens 24 h nach dem Start; ab 200 Pausen gibt es kein „Pause“. Eine kurze Einheit bleibt bis „Speichern“ offen und wird nach einem Neustart verworfen.
 - Übergabe: `WCSession.transferFile(url, metadata: ["gainer.watch.recording": id])` für jede beendete Datei, die nicht in `outstandingFileTransfers` steht; Auslöser Ende, Aktivierung, Erreichbarkeit, Rückkehr der App. Bestätigung: `transferUserInfo(["gainer.watch.ack": id])` vom iPhone; die Uhr löscht dann die Datei.
 - iPhone: `session(_:didReceive file:)` prüft die ID (UUID) und verschiebt synchron nach `Application Support/gainer-watch-inbox/<id>.json`; danach `watchRecordingsAvailable` an Dart. `takeWatchRecordings` liest alle Eingangsdateien als JSON-Strings; `confirmWatchRecording(id)` löscht die Datei und sendet die Bestätigung.
 

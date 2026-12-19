@@ -240,8 +240,10 @@ final class WatchOutdoorRecorder: NSObject, ObservableObject {
   // MARK: - Pause und Ende
 
   func pause() {
-    guard phase == .recording, var value = recording, !value.isPaused else { return }
+    guard phase == .recording, var value = recording, value.canPause else { return }
     value.pause(at: Date())
+    // Nur eine angenommene Pause hält die Sitzung an, sonst fehlten Puls und Energie.
+    guard value.isPaused else { return }
     recording = value
     session?.pause()
     save()

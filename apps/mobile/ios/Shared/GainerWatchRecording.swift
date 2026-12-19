@@ -128,8 +128,10 @@ struct GainerWatchRecording: Codable, Equatable {
   }
 
   /// Ab 200 Pausen pausiert die Uhr nicht mehr, sonst nähme das iPhone die Einheit nicht an.
+  var canPause: Bool { !isFinished && !isPaused && pauses.count < Self.maxPauses }
+
   mutating func pause(at date: Date) {
-    guard !isFinished, !isPaused, pauses.count < Self.maxPauses else { return }
+    guard canPause else { return }
     pausedAtMs = GpsTrackFilter.milliseconds(date)
   }
 
