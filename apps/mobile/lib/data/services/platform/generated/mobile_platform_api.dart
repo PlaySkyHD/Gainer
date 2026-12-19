@@ -3975,6 +3975,47 @@ class MobilePlatformApi {
         .cast<PlatformWatchCommand>();
   }
 
+  /// Aufzeichnungen der Uhr im Eingang als JSON, je Datei ein Eintrag (#845).
+  /// Sie bleiben bis [confirmWatchRecording] liegen.
+  Future<List<String>> takeWatchRecordings() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.takeWatchRecordings$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return (pigeonVar_replyValue! as List<Object?>).cast<String>();
+  }
+
+  /// Löscht die Aufzeichnung [id] aus dem Eingang und bestätigt sie der Uhr,
+  /// die sie dann löscht.
+  Future<void> confirmWatchRecording(String id) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.confirmWatchRecording$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[id],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
   /// Fragt die Standortfreigabe „Beim Verwenden“ an (Dialog nur, solange iOS
   /// noch nicht gefragt hat) und liefert danach den Stand wie
   /// [locationAuthorization].
@@ -4261,6 +4302,47 @@ abstract class MobileWatchFlutterApi {
         pigeonVar_channel.setMessageHandler((Object? message) async {
           try {
             await api.watchCommandsAvailable();
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+  }
+}
+
+/// Meldet neue Aufzeichnungen der Uhr im Eingang (#845); Dart holt sie mit
+/// `takeWatchRecordings`.
+abstract class MobileWatchRecordingFlutterApi {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  Future<void> watchRecordingsAvailable();
+
+  static void setUp(
+    MobileWatchRecordingFlutterApi? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) {
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty
+        ? '.$messageChannelSuffix'
+        : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.gainer_mobile.MobileWatchRecordingFlutterApi.watchRecordingsAvailable$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          try {
+            await api.watchRecordingsAvailable();
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);

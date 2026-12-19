@@ -23,6 +23,7 @@ import '../../models/api/feedback_api_models.dart';
 import '../../models/local/local_mutation.dart';
 import '../../repositories/body/body_repository.dart';
 import '../../repositories/cardio/cardio_repository.dart';
+import '../../repositories/cardio/watch_recording_importer.dart';
 import '../../repositories/health/cardio_health_exporter.dart';
 import '../../repositories/health/check_in_health_coordinator.dart';
 import '../../repositories/health/daily_activity_repository.dart';
@@ -69,6 +70,7 @@ import '../../services/platform/pigeon_native_features_platform.dart';
 import '../../services/platform/pigeon_watch_platform.dart';
 import '../../services/platform/platform_ports.dart';
 import '../../services/platform/watch_platform.dart';
+import '../../services/platform/watch_recording_platform.dart';
 import '../platform/pigeon_passkey_platform.dart';
 import '../platform/pigeon_pending_handover_secret_store.dart';
 import '../platform/pigeon_secure_session_platform.dart';
@@ -1177,6 +1179,18 @@ class MobileAuthController extends ChangeNotifier
     );
     activeWorkout.onWorkoutFinished = healthWorkoutExport?.afterUserFinished;
     cardioSession.onSessionFinished = healthWorkoutExport?.afterUserFinished;
+    // Aufzeichnungen der Uhr (#845) wie am iPhone beendete Einheiten. Der
+    // Import läuft ohne Nutzeraktion, deshalb sichert er nur automatisch und
+    // fragt nie nach Health-Berechtigungen.
+    final watchRecordings = switch (watch) {
+      final WatchRecordingPlatform platform => WatchRecordingImporter(
+        platform: platform,
+        cardio: cardio,
+        onImported: healthWorkoutExport?.run,
+        isActive: scopeActive,
+      ),
+      _ => null,
+    };
     nextScope = AccountScope(
       session: session,
       generation: generation,
@@ -1228,6 +1242,7 @@ class MobileAuthController extends ChangeNotifier
         isSessionActive: scopeActive,
       ),
     );
+    nextScope.watchRecordings = watchRecordings;
     account = nextScope;
     nextScope.nativeLifecycle.activate();
     // Zählt die Vordergrundphasen ab sofort mit: Verlässt der Nutzer die App
@@ -1245,6 +1260,7 @@ class MobileAuthController extends ChangeNotifier
         if (scopeActive()) {
           nextScope.healthImport?.activate();
           nextScope.healthWorkoutExport?.activate();
+          nextScope.watchRecordings?.activate();
         }
       }),
     );
@@ -1593,6 +1609,10 @@ class AccountScope {
   /// Apple Watch der laufenden Einheit; null ohne Watch-Unterstützung.
   final WatchSessionCoordinator? watchSession;
 
+  /// Übernahme der Aufzeichnungen der Uhr (#845); null ohne Uhr. Wird direkt
+  /// nach dem Anlegen gesetzt, damit der Konstruktor nicht weiter wächst.
+  WatchRecordingImporter? watchRecordings;
+
   /// Automatisches Sichern von Trainings in Apple Health; null ohne Apple
   /// Health.
   final HealthWorkoutAutoExporter? healthWorkoutExport;
@@ -1729,6 +1749,7 @@ class AccountScope {
     await trainingLiveActivity.dispose();
     await healthImport?.dispose();
     await watchSession?.dispose();
+    await watchRecordings?.dispose();
     await healthWorkoutExport?.dispose();
     await healthWeight?.dispose();
     await cardioSession.close();

@@ -18,6 +18,14 @@ extension GainerMobilePlatform {
     NativeWatchConnectivity.shared.takeCommands()
   }
 
+  func takeWatchRecordings() async throws -> [String] {
+    NativeWatchConnectivity.shared.takeRecordings()
+  }
+
+  func confirmWatchRecording(id: String) async throws {
+    NativeWatchConnectivity.shared.confirmRecording(id)
+  }
+
   func readLatestHeartRateVariability(
     sinceUtcEpochMilliseconds: Int64
   ) async throws -> PlatformHeartRateVariability? {

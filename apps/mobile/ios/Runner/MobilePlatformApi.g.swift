@@ -2361,6 +2361,12 @@ protocol MobilePlatformApi {
   func updateWatchState(state: PlatformWatchState) async throws
   /// Liefert und leert die Befehle der Uhr, die noch nicht verarbeitet sind.
   func takeWatchCommands() async throws -> [PlatformWatchCommand]
+  /// Aufzeichnungen der Uhr im Eingang als JSON, je Datei ein Eintrag (#845).
+  /// Sie bleiben bis [confirmWatchRecording] liegen.
+  func takeWatchRecordings() async throws -> [String]
+  /// Löscht die Aufzeichnung [id] aus dem Eingang und bestätigt sie der Uhr,
+  /// die sie dann löscht.
+  func confirmWatchRecording(id: String) async throws
   /// Fragt die Standortfreigabe „Beim Verwenden“ an (Dialog nur, solange iOS
   /// noch nicht gefragt hat) und liefert danach den Stand wie
   /// [locationAuthorization].
@@ -3565,6 +3571,42 @@ class MobilePlatformApiSetup {
     } else {
       takeWatchCommandsChannel.setMessageHandler(nil)
     }
+    /// Aufzeichnungen der Uhr im Eingang als JSON, je Datei ein Eintrag (#845).
+    /// Sie bleiben bis [confirmWatchRecording] liegen.
+    let takeWatchRecordingsChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.takeWatchRecordings\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      takeWatchRecordingsChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.takeWatchRecordings()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      takeWatchRecordingsChannel.setMessageHandler(nil)
+    }
+    /// Löscht die Aufzeichnung [id] aus dem Eingang und bestätigt sie der Uhr,
+    /// die sie dann löscht.
+    let confirmWatchRecordingChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.confirmWatchRecording\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      confirmWatchRecordingChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let idArg = args[0] as! String
+        Task { @MainActor in
+          do {
+            try await api.confirmWatchRecording(id: idArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      confirmWatchRecordingChannel.setMessageHandler(nil)
+    }
     /// Fragt die Standortfreigabe „Beim Verwenden“ an (Dialog nur, solange iOS
     /// noch nicht gefragt hat) und liefert danach den Stand wie
     /// [locationAuthorization].
@@ -3811,6 +3853,45 @@ class MobileWatchFlutterApi: MobileWatchFlutterApiProtocol {
   @MainActor func watchCommandsAvailable() async throws {
     return try await withCheckedThrowingContinuation { continuation in
       let channelName: String = "dev.flutter.pigeon.gainer_mobile.MobileWatchFlutterApi.watchCommandsAvailable\(messageChannelSuffix)"
+      let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+      channel.sendMessage(nil) { response in
+        guard let listResponse = response as? [Any?] else {
+          continuation.resume(throwing: createConnectionError(withChannelName: channelName))
+          return
+        }
+        if listResponse.count > 1 {
+          let code: String = listResponse[0] as! String
+          let message: String? = nilOrValue(listResponse[1])
+          let details: String? = nilOrValue(listResponse[2])
+          continuation.resume(throwing: PigeonError(code: code, message: message, details: details))
+        } else {
+          continuation.resume()
+        }
+      }
+    }
+  }
+}
+
+/// Meldet neue Aufzeichnungen der Uhr im Eingang (#845); Dart holt sie mit
+/// `takeWatchRecordings`.
+///
+/// Generated protocol from Pigeon that represents Flutter messages that can be called from Swift.
+protocol MobileWatchRecordingFlutterApiProtocol {
+  @MainActor func watchRecordingsAvailable() async throws
+}
+class MobileWatchRecordingFlutterApi: MobileWatchRecordingFlutterApiProtocol {
+  private let binaryMessenger: FlutterBinaryMessenger
+  private let messageChannelSuffix: String
+  init(binaryMessenger: FlutterBinaryMessenger, messageChannelSuffix: String = "") {
+    self.binaryMessenger = binaryMessenger
+    self.messageChannelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+  }
+  var codec: MobilePlatformApiPigeonCodec {
+    return MobilePlatformApiPigeonCodec.shared
+  }
+  @MainActor func watchRecordingsAvailable() async throws {
+    return try await withCheckedThrowingContinuation { continuation in
+      let channelName: String = "dev.flutter.pigeon.gainer_mobile.MobileWatchRecordingFlutterApi.watchRecordingsAvailable\(messageChannelSuffix)"
       let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
       channel.sendMessage(nil) { response in
         guard let listResponse = response as? [Any?] else {

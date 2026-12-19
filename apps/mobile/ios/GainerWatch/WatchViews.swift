@@ -1,16 +1,30 @@
 import Accessibility
 import SwiftUI
 
-/// Spiegelt die laufende iPhone-Einheit. Die Uhr bietet keinen eigenen Start an. Was sie je
-/// Zustand zeigt, entscheidet `GainerWatchScreen`; die Views hier zeichnen nur.
+/// Eine eigene Aufzeichnung der Uhr (#845) hat Vorrang; sonst spiegelt die Uhr die laufende
+/// iPhone-Einheit, und im Leerlauf bietet sie den Start draußen an. Was sie je iPhone-Zustand
+/// zeigt, entscheidet `GainerWatchScreen`; die Views hier zeichnen nur.
 struct WatchRootView: View {
   @ObservedObject var link: WatchPhoneLink
   @ObservedObject var workout: WatchWorkoutManager
+  @ObservedObject var recorder: WatchOutdoorRecorder
   /// Neu gesetzt am Ende einer Pause, damit die Anzeige ohne neuen Zustand umschaltet.
   @State private var tick = Date()
+  @Environment(\.scenePhase) private var scenePhase
 
   var body: some View {
-    if let screen = GainerWatchScreen.make(
+    content
+      .onChange(of: scenePhase) { _, phase in
+        // Rückkehr in die App: noch nicht übertragene Einheiten erneut senden.
+        if phase == .active { link.sendPendingRecordings() }
+      }
+  }
+
+  @ViewBuilder
+  private var content: some View {
+    if recorder.phase != .idle {
+      WatchRecordingRootView(recorder: recorder)
+    } else if let screen = GainerWatchScreen.make(
       state: link.state, phoneReachable: link.isReachable, workoutRunning: workout.isRunning,
       heartRate: workout.heartRate, now: max(tick, Date()), setDraft: link.setDraft)
     {
@@ -20,13 +34,15 @@ struct WatchRootView: View {
           turn: { link.turn($0, crown: $1) }, step: { link.step($0, by: $1) })
       ) { link.perform($0) }
       .task(id: screen.refreshAt) { await refresh(at: screen.refreshAt) }
-    } else {
+    } else if workout.isRunning {
       ScrollView {
         VStack(alignment: .leading, spacing: 8) {
-          WatchIdleView(isRunning: workout.isRunning, close: { workout.finish() })
+          WatchIdleView(close: { workout.finish() })
         }
         .frame(maxWidth: .infinity, alignment: .leading)
       }
+    } else {
+      WatchStartView(recorder: recorder)
     }
   }
 
@@ -566,20 +582,13 @@ struct WatchFooter: View {
   }
 }
 
+/// Die Workout-Sitzung der Uhr läuft noch, auf dem iPhone aber keine Einheit mehr.
 struct WatchIdleView: View {
-  let isRunning: Bool
   let close: @MainActor () -> Void
 
   var body: some View {
-    if isRunning {
-      Text("Keine Einheit auf dem iPhone").font(.headline)
-      Button("Schließen") { close() }
-    } else {
-      Text("Gainer").font(.headline)
-      Text("Starte Cardio, Training oder eine Ruhemessung auf dem iPhone.")
-        .font(.footnote)
-        .foregroundStyle(.secondary)
-    }
+    Text("Keine Einheit auf dem iPhone").font(.headline)
+    Button("Schließen") { close() }
   }
 }
 

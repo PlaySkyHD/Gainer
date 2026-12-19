@@ -55,9 +55,10 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
     ]
   }
 
-  /// Startet die Sitzung mit der Konfiguration vom iPhone; eine laufende bleibt bestehen.
+  /// Startet die Sitzung mit der Konfiguration vom iPhone; eine laufende bleibt bestehen, ebenso
+  /// eine eigene Aufzeichnung der Uhr (#845): watchOS führt nur eine Workout-Sitzung.
   func start(_ configuration: HKWorkoutConfiguration) {
-    guard session == nil else { return }
+    guard session == nil, !WatchOutdoorRecorder.shared.isRecording else { return }
     Task {
       // Ohne Erlaubnis liefert die Sitzung keinen Puls. Die einzige Anfrage der Uhr; watchOS
       // zeigt das Blatt nur, solange ein Typ aus `GainerHealthTypes` noch nicht entschieden ist.
@@ -89,7 +90,9 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
   }
 
   private func begin(_ configuration: HKWorkoutConfiguration) {
-    guard session == nil, HKHealthStore.isHealthDataAvailable() else { return }
+    guard session == nil, !WatchOutdoorRecorder.shared.isRecording,
+      HKHealthStore.isHealthDataAvailable()
+    else { return }
     do {
       let session = try HKWorkoutSession(healthStore: healthStore, configuration: configuration)
       let start = Date()

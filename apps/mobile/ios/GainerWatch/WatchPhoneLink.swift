@@ -21,13 +21,27 @@ private final class WatchPhoneBridge: NSObject, WCSessionDelegate {
     onMain { link in
       link.reachabilityChanged(reachable)
       if let state { link.apply(state) }
+      link.sendPendingRecordings()
     }
   }
 
   func sessionReachabilityDidChange(_ session: WCSession) {
     let reachable = session.isReachable
-    onMain { $0.reachabilityChanged(reachable) }
+    onMain { link in
+      link.reachabilityChanged(reachable)
+      link.sendPendingRecordings()
+    }
   }
+
+  /// Bestätigung des iPhones für eine Aufzeichnung der Uhr (#845).
+  func session(_: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+    guard let id = userInfo[GainerWatchWire.recordingAckKey] as? String else { return }
+    onMain { _ in WatchOutdoorRecorder.shared.acknowledge(id) }
+  }
+
+  /// Eine gescheiterte Übertragung sendet der nächste Anlass erneut (Aktivierung, Erreichbarkeit,
+  /// Rückkehr in die App).
+  func session(_: WCSession, didFinish _: WCSessionFileTransfer, error _: Error?) {}
 
   func session(_: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
     guard let state = GainerWatchWire.decode(GainerWatchState.self, from: applicationContext) else { return }
@@ -102,6 +116,21 @@ final class WatchPhoneLink: ObservableObject {
         // Zustand des iPhones und tippt bei Bedarf noch einmal.
       })
     return true
+  }
+
+  /// Überträgt jede beendete, unbestätigte Aufzeichnung der Uhr (#845), die nicht schon unterwegs
+  /// ist. `transferFile` stellt im Hintergrund zu, auch ohne erreichbares iPhone.
+  func sendPendingRecordings() {
+    guard activated, WCSession.isSupported() else { return }
+    let session = WCSession.default
+    guard session.activationState == .activated else { return }
+    let outstanding = Set(
+      session.outstandingFileTransfers.compactMap {
+        $0.file.metadata?[GainerWatchWire.recordingKey] as? String
+      })
+    for file in WatchOutdoorRecorder.shared.pendingFiles() where !outstanding.contains(file.id) {
+      session.transferFile(file.url, metadata: [GainerWatchWire.recordingKey: file.id])
+    }
   }
 
   /// Führt eine Aktion der Anzeige aus. Befehle an das iPhone wirken dort wie die Tasten der

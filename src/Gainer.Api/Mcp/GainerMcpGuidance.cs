@@ -20,8 +20,9 @@ public static class GainerMcpGuidance
         one afterwards (log_cardio_session). Without them, point the user to the Gainer app. Rest presets are the
         durations the timer starts with, not measured rests; the switches next to them (suggestions as placeholders,
         suggestion hint) are app settings for the running workout, not training data. Cardio sessions are recorded in
-        the app or imported from Apple Health (watch workouts, source healthKit); log one afterwards (source manual) only
-        when it did not reach Gainer that way, and correct an overlapping session with update_cardio_session instead.
+        the app (on the iPhone, or outdoors on the Apple Watch) or imported from Apple Health (watch workouts, source
+        healthKit); log one afterwards (source manual) only when it did not reach Gainer that way, and correct an
+        overlapping session with update_cardio_session instead.
         Cardio blocks of a training plan are set through save_training_plan and ticked off with log_workout or
         update_workout. Apple Health also supplies daily steps, active energy and body weight (a check-in with only the
         weight on days without one), which reach Gainer when the app opens. Outdoor sessions recorded with GPS carry
