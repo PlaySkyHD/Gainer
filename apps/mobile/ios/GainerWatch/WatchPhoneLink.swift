@@ -39,9 +39,11 @@ private final class WatchPhoneBridge: NSObject, WCSessionDelegate {
     onMain { _ in WatchOutdoorRecorder.shared.acknowledge(id) }
   }
 
-  /// Eine gescheiterte Übertragung sendet der nächste Anlass erneut (Aktivierung, Erreichbarkeit,
-  /// Rückkehr in die App).
-  func session(_: WCSession, didFinish _: WCSessionFileTransfer, error _: Error?) {}
+  func session(_: WCSession, didFinish _: WCSessionFileTransfer, error _: Error?) {
+    // Nichts zu tun: Eine gescheiterte Übertragung sendet der nächste Anlass erneut (Aktivierung,
+    // Erreichbarkeit, Rückkehr in die App); ein sofortiger Neuversuch liefe bei dauerhaftem Fehler
+    // in eine Schleife.
+  }
 
   func session(_: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
     guard let state = GainerWatchWire.decode(GainerWatchState.self, from: applicationContext) else { return }

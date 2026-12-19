@@ -109,11 +109,10 @@ final class WatchOutdoorRecorder: NSObject, ObservableObject {
       GpsTrackFilter.gpsActivityTypes.contains(activityType)
     else { return }
     let manager = locationManager ?? makeLocationManager()
-    switch manager.authorizationStatus {
-    case .notDetermined:
+    if manager.authorizationStatus == .notDetermined {
       pendingStart = activityType
       manager.requestWhenInUseAuthorization()
-    default:
+    } else {
       decideStart(activityType, manager: manager)
     }
   }

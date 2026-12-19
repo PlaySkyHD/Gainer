@@ -435,18 +435,18 @@ struct GainerWatchRecordingScreen: Equatable {
     let hasTrack = recording.trackRecorded && recording.pointCount > 0
     let distance = hasTrack ? GainerWatchRecordingText.kilometers(live.distanceMeters) : "–"
     let cycling = recording.isCycling
-    let tempo =
-      !hasTrack
-      ? "–"
-      : cycling
-        ? GainerWatchRecordingText.speed(live.speedKmh)
-        : GainerWatchRecordingText.pace(live.paceSecondsPerKm)
-    let average =
-      !hasTrack
-      ? "Ø –"
-      : cycling
-        ? "Ø \(GainerWatchRecordingText.speed(live.averageSpeedKmh)) km/h"
-        : "Ø \(GainerWatchRecordingText.pace(live.averagePaceSecondsPerKm)) /km"
+    let tempo: String
+    let average: String
+    if !hasTrack {
+      tempo = "–"
+      average = "Ø –"
+    } else if cycling {
+      tempo = GainerWatchRecordingText.speed(live.speedKmh)
+      average = "Ø \(GainerWatchRecordingText.speed(live.averageSpeedKmh)) km/h"
+    } else {
+      tempo = GainerWatchRecordingText.pace(live.paceSecondsPerKm)
+      average = "Ø \(GainerWatchRecordingText.pace(live.averagePaceSecondsPerKm)) /km"
+    }
     let footer = GainerWatchScreen.footer(
       heartRate: heartRate, energyKcal: recording.activeEnergyKcal, distanceMeters: nil)
     let active = recording.activeSeconds(at: now)
