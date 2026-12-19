@@ -2,10 +2,16 @@ import 'dart:async';
 
 import 'generated/mobile_platform_api.dart';
 import 'watch_platform.dart';
+import 'watch_recording_platform.dart';
 
-/// [WatchPlatform] über Pigeon. Die Rückmeldung neuer Befehle meldet sich
-/// erst beim ersten Zuhörer an.
-class PigeonWatchPlatform implements WatchPlatform, MobileWatchFlutterApi {
+/// [WatchPlatform] und [WatchRecordingPlatform] über Pigeon. Die Rückmeldungen
+/// neuer Befehle und Aufzeichnungen melden sich erst beim ersten Zuhörer an.
+class PigeonWatchPlatform
+    implements
+        WatchPlatform,
+        WatchRecordingPlatform,
+        MobileWatchFlutterApi,
+        MobileWatchRecordingFlutterApi {
   PigeonWatchPlatform({MobilePlatformApi? api})
     : _api = api ?? MobilePlatformApi();
 
@@ -14,8 +20,24 @@ class PigeonWatchPlatform implements WatchPlatform, MobileWatchFlutterApi {
     onListen: () => MobileWatchFlutterApi.setUp(this),
   );
 
+  late final StreamController<void> _recordings = StreamController.broadcast(
+    onListen: () => MobileWatchRecordingFlutterApi.setUp(this),
+  );
+
   @override
   Stream<void> get commandsAvailable => _commands.stream;
+
+  @override
+  Stream<void> get recordingsAvailable => _recordings.stream;
+
+  @override
+  Future<void> watchRecordingsAvailable() async => _recordings.add(null);
+
+  @override
+  Future<List<String>> takeRecordings() => _api.takeWatchRecordings();
+
+  @override
+  Future<void> confirm(String id) => _api.confirmWatchRecording(id);
 
   @override
   Future<void> watchCommandsAvailable() async => _commands.add(null);

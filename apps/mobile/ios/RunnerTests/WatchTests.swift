@@ -577,3 +577,48 @@ final class WatchStateProgressTests: XCTestCase {
     XCTAssertNil(commands.first?.weightKg)
   }
 }
+
+/// Eingang für Aufzeichnungen der Uhr (#845); keine echten Standortdaten.
+final class WatchRecordingInboxTests: XCTestCase {
+  private var directory: URL!
+  private var inbox: WatchRecordingInbox!
+  private let id = "6F9619FF-8B86-D011-B42D-00C04FC964FF"
+
+  override func setUp() {
+    super.setUp()
+    directory = FileManager.default.temporaryDirectory
+      .appendingPathComponent(UUID().uuidString, isDirectory: true)
+    inbox = WatchRecordingInbox(directory: directory.appendingPathComponent("inbox"))
+  }
+
+  override func tearDown() {
+    try? FileManager.default.removeItem(at: directory)
+    super.tearDown()
+  }
+
+  private func source(_ text: String) throws -> URL {
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let url = directory.appendingPathComponent(UUID().uuidString)
+    try Data(text.utf8).write(to: url)
+    return url
+  }
+
+  func testAcceptMovesFileAndReplacesEarlierDelivery() throws {
+    XCTAssertTrue(inbox.accept(try source("{\"a\":1}"), id: id))
+    XCTAssertTrue(inbox.accept(try source("{\"a\":2}"), id: id))
+    XCTAssertEqual(inbox.pendingJSON(), ["{\"a\":2}"])
+    XCTAssertEqual(
+      inbox.fileURL(for: id)?.lastPathComponent, "6f9619ff-8b86-d011-b42d-00c04fc964ff.json")
+  }
+
+  func testAcceptRejectsIdThatIsNoUuid() throws {
+    XCTAssertFalse(inbox.accept(try source("{}"), id: "../outside"))
+    XCTAssertEqual(inbox.pendingJSON(), [])
+  }
+
+  func testRemoveEmptiesInbox() throws {
+    inbox.accept(try source("{}"), id: id)
+    inbox.remove(id)
+    XCTAssertEqual(inbox.pendingJSON(), [])
+  }
+}

@@ -19,8 +19,15 @@ SHARED = "apps/mobile/ios/Shared"
 TESTS = "apps/mobile/ios/RunnerTests"
 FOUNDATION_ONLY = "import Foundation\n\nstruct Value {}\n"
 TEST_ONLY = "import XCTest\n@testable import Runner\n\nfinal class T: XCTestCase {}\n"
-LISTED_SOURCES = ("GainerWatchContracts.swift", "GainerWatchScreen.swift", "GainerWatchSetDraft.swift")
-LISTED_TESTS = ("WatchScreenTests.swift", "WatchSetDraftTests.swift")
+LISTED_SOURCES = (
+    "GainerWatchContracts.swift",
+    "GainerWatchScreen.swift",
+    "GainerWatchSetDraft.swift",
+    "GpsTrackFilter.swift",
+    "GainerWatchRecording.swift",
+    "WatchRecordingStore.swift",
+)
+LISTED_TESTS = ("WatchScreenTests.swift", "WatchSetDraftTests.swift", "WatchRecordingTests.swift")
 SUMMARY = (
     "Test Suite 'All tests' passed at 2026-12-14 08:00:00.000\n"
     "\t Executed 66 tests, with 0 failures (0 unexpected) in 0.016 (0.016) seconds\n"

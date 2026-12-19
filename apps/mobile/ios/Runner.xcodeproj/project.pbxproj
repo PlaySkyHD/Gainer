@@ -72,6 +72,15 @@
 		F4000000000000000000010B /* Assets.xcassets in GainerWatch Resources */ = {isa = PBXBuildFile; fileRef = F4000000000000000000000A /* GainerWatch Assets.xcassets */; };
 		F4000000000000000000010C /* PrivacyInfo.xcprivacy in GainerWatch Resources */ = {isa = PBXBuildFile; fileRef = F4000000000000000000000D /* GainerWatch PrivacyInfo.xcprivacy */; };
 		F4000000000000000000010D /* GainerWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = F4000000000000000000000E /* GainerWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		F90000000000000000000101 /* GpsTrackFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000001 /* GpsTrackFilter.swift */; };
+		F90000000000000000000102 /* GpsTrackFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000001 /* GpsTrackFilter.swift */; };
+		F90000000000000000000103 /* GainerWatchRecording.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000002 /* GainerWatchRecording.swift */; };
+		F90000000000000000000104 /* GainerWatchRecording.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000002 /* GainerWatchRecording.swift */; };
+		F90000000000000000000105 /* WatchRecordingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000003 /* WatchRecordingTests.swift */; };
+		F90000000000000000000106 /* WatchOutdoorRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000004 /* WatchOutdoorRecorder.swift */; };
+		F90000000000000000000107 /* WatchRecordingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000005 /* WatchRecordingStore.swift */; };
+		F90000000000000000000108 /* WatchRecordingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000006 /* WatchRecordingViews.swift */; };
+		F90000000000000000000109 /* WatchRecordingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000005 /* WatchRecordingStore.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -207,6 +216,12 @@
 		F4000000000000000000000C /* GainerWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GainerWatch.entitlements; sourceTree = "<group>"; };
 		F4000000000000000000000D /* GainerWatch PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		F4000000000000000000000E /* GainerWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GainerWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F90000000000000000000001 /* GpsTrackFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GpsTrackFilter.swift; sourceTree = "<group>"; };
+		F90000000000000000000002 /* GainerWatchRecording.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GainerWatchRecording.swift; sourceTree = "<group>"; };
+		F90000000000000000000003 /* WatchRecordingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRecordingTests.swift; sourceTree = "<group>"; };
+		F90000000000000000000004 /* WatchOutdoorRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchOutdoorRecorder.swift; sourceTree = "<group>"; };
+		F90000000000000000000005 /* WatchRecordingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRecordingStore.swift; sourceTree = "<group>"; };
+		F90000000000000000000006 /* WatchRecordingViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRecordingViews.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -238,6 +253,7 @@
 				F40000000000000000000005 /* WatchTests.swift */,
 				F40000000000000000000502 /* WatchScreenTests.swift */,
 				F40000000000000000000523 /* WatchSetDraftTests.swift */,
+				F90000000000000000000003 /* WatchRecordingTests.swift */,
 			);
 			path = RunnerTests;
 			sourceTree = "<group>";
@@ -340,6 +356,9 @@
 				F40000000000000000000011 /* GainerHealthTypes.swift */,
 				F40000000000000000000501 /* GainerWatchScreen.swift */,
 				F40000000000000000000520 /* GainerWatchSetDraft.swift */,
+				F90000000000000000000002 /* GainerWatchRecording.swift */,
+				F90000000000000000000005 /* WatchRecordingStore.swift */,
+				F90000000000000000000001 /* GpsTrackFilter.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -363,6 +382,8 @@
 				F40000000000000000000007 /* WatchWorkoutManager.swift */,
 				F40000000000000000000008 /* WatchPhoneLink.swift */,
 				F40000000000000000000009 /* WatchViews.swift */,
+				F90000000000000000000006 /* WatchRecordingViews.swift */,
+				F90000000000000000000004 /* WatchOutdoorRecorder.swift */,
 				F4000000000000000000000A /* GainerWatch Assets.xcassets */,
 				F4000000000000000000000B /* GainerWatch Info.plist */,
 				F4000000000000000000000C /* GainerWatch.entitlements */,
@@ -577,6 +598,7 @@
 				F40000000000000000000105 /* WatchTests.swift in Sources */,
 				F40000000000000000000513 /* WatchScreenTests.swift in Sources */,
 				F40000000000000000000524 /* WatchSetDraftTests.swift in Sources */,
+				F90000000000000000000105 /* WatchRecordingTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -615,6 +637,9 @@
 				F40000000000000000000111 /* GainerHealthTypes.swift in Sources */,
 				F40000000000000000000511 /* GainerWatchScreen.swift in Sources */,
 				F40000000000000000000521 /* GainerWatchSetDraft.swift in Sources */,
+				F90000000000000000000103 /* GainerWatchRecording.swift in Sources */,
+				F90000000000000000000109 /* WatchRecordingStore.swift in Sources */,
+				F90000000000000000000101 /* GpsTrackFilter.swift in Sources */,
 				F40000000000000000000102 /* NativeWatchConnectivity.swift in Sources */,
 				F40000000000000000000103 /* NativeHeartRateVariability.swift in Sources */,
 				F40000000000000000000104 /* GainerMobilePlatform+Watch.swift in Sources */,
@@ -655,10 +680,15 @@
 				F40000000000000000000107 /* WatchWorkoutManager.swift in Sources */,
 				F40000000000000000000108 /* WatchPhoneLink.swift in Sources */,
 				F40000000000000000000109 /* WatchViews.swift in Sources */,
+				F90000000000000000000108 /* WatchRecordingViews.swift in Sources */,
+				F90000000000000000000107 /* WatchRecordingStore.swift in Sources */,
+				F90000000000000000000106 /* WatchOutdoorRecorder.swift in Sources */,
 				F4000000000000000000010A /* GainerWatchContracts.swift in Sources */,
 				F40000000000000000000112 /* GainerHealthTypes.swift in Sources */,
 				F40000000000000000000512 /* GainerWatchScreen.swift in Sources */,
 				F40000000000000000000522 /* GainerWatchSetDraft.swift in Sources */,
+				F90000000000000000000104 /* GainerWatchRecording.swift in Sources */,
+				F90000000000000000000102 /* GpsTrackFilter.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

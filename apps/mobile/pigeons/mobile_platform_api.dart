@@ -850,6 +850,16 @@ abstract class MobilePlatformApi {
   @async
   List<PlatformWatchCommand> takeWatchCommands();
 
+  /// Aufzeichnungen der Uhr im Eingang als JSON, je Datei ein Eintrag (#845).
+  /// Sie bleiben bis [confirmWatchRecording] liegen.
+  @async
+  List<String> takeWatchRecordings();
+
+  /// Löscht die Aufzeichnung [id] aus dem Eingang und bestätigt sie der Uhr,
+  /// die sie dann löscht.
+  @async
+  void confirmWatchRecording(String id);
+
   /// Fragt die Standortfreigabe „Beim Verwenden“ an (Dialog nur, solange iOS
   /// noch nicht gefragt hat) und liefert danach den Stand wie
   /// [locationAuthorization].
@@ -917,6 +927,14 @@ abstract class MobileRouteFlutterApi {
 abstract class MobileWatchFlutterApi {
   @async
   void watchCommandsAvailable();
+}
+
+/// Meldet neue Aufzeichnungen der Uhr im Eingang (#845); Dart holt sie mit
+/// `takeWatchRecordings`.
+@FlutterApi()
+abstract class MobileWatchRecordingFlutterApi {
+  @async
+  void watchRecordingsAvailable();
 }
 
 /// Apple Watch für Gainer: gekoppelt, Watch-App installiert, gerade erreichbar.

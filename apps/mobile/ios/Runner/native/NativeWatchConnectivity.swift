@@ -53,6 +53,75 @@ private final class WatchSessionBridge: NSObject, WCSessionDelegate {
     guard let decoded = GainerWatchWire.decode(GainerWatchMessage.self, from: message) else { return }
     onMain { $0.receive(decoded) }
   }
+
+  /// Aufzeichnung der Uhr (#845). Die Datei muss hier synchron verschoben werden, sonst löscht
+  /// das System sie nach der Rückkehr.
+  func session(_: WCSession, didReceive file: WCSessionFile) {
+    guard let id = file.metadata?[GainerWatchWire.recordingKey] as? String,
+      WatchRecordingInbox.applicationSupport()?.accept(file.fileURL, id: id) == true
+    else { return }
+    onMain { $0.recordingsArrived() }
+  }
+}
+
+/// Eingang für Aufzeichnungen der Uhr (#845) unter `Application Support/gainer-watch-inbox`.
+/// Der Dateiname ist die ID als UUID in Kleinbuchstaben; andere IDs bekommen keine Datei, damit
+/// kein Pfad aus der Eingabe entsteht. Eine Datei bleibt, bis Dart sie bestätigt.
+struct WatchRecordingInbox {
+  /// Größere Dateien liest Dart nicht (24 h Strecke bei 1 Hz liegen weit darunter).
+  static let maxFileBytes = 20 * 1024 * 1024
+
+  let directory: URL
+
+  static func applicationSupport() -> WatchRecordingInbox? {
+    guard
+      let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)
+        .first
+    else { return nil }
+    return WatchRecordingInbox(
+      directory: base.appendingPathComponent("gainer-watch-inbox", isDirectory: true))
+  }
+
+  func fileURL(for id: String) -> URL? {
+    guard let uuid = UUID(uuidString: id) else { return nil }
+    return directory.appendingPathComponent(uuid.uuidString.lowercased() + ".json", isDirectory: false)
+  }
+
+  /// Verschiebt [source] in den Eingang und ersetzt eine frühere Zustellung derselben ID.
+  @discardableResult
+  func accept(_ source: URL, id: String) -> Bool {
+    guard let target = fileURL(for: id) else { return false }
+    let manager = FileManager.default
+    do {
+      try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+      if manager.fileExists(atPath: target.path) { try manager.removeItem(at: target) }
+      try manager.moveItem(at: source, to: target)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  /// Inhalt aller Eingangsdateien als UTF-8-Text; zu große oder unlesbare Dateien fehlen.
+  func pendingJSON() -> [String] {
+    guard
+      let urls = try? FileManager.default.contentsOfDirectory(
+        at: directory, includingPropertiesForKeys: nil)
+    else { return [] }
+    return urls.filter { $0.pathExtension == "json" }
+      .sorted { $0.lastPathComponent < $1.lastPathComponent }
+      .compactMap { url in
+        guard let data = try? Data(contentsOf: url), data.count <= Self.maxFileBytes else {
+          return nil
+        }
+        return String(data: data, encoding: .utf8)
+      }
+  }
+
+  func remove(_ id: String) {
+    guard let url = fileURL(for: id) else { return }
+    try? FileManager.default.removeItem(at: url)
+  }
 }
 
 /// Delegate der von der Uhr gespiegelten Workout-Sitzung. Rückrufe kommen auf einer
@@ -124,6 +193,7 @@ final class NativeWatchConnectivity {
   private lazy var healthStore = HKHealthStore()
   private weak var monitor: NativeHeartRateMonitor?
   private var flutterApi: MobileWatchFlutterApiProtocol?
+  private var recordingFlutterApi: MobileWatchRecordingFlutterApiProtocol?
   private var pending: [PendingCommand] = []
   private var state = GainerWatchState.idle
   private var activated = false
@@ -159,6 +229,7 @@ final class NativeWatchConnectivity {
 
   func attach(binaryMessenger: FlutterBinaryMessenger) {
     flutterApi = MobileWatchFlutterApi(binaryMessenger: binaryMessenger)
+    recordingFlutterApi = MobileWatchRecordingFlutterApi(binaryMessenger: binaryMessenger)
     activate()
   }
 
@@ -226,7 +297,25 @@ final class NativeWatchConnectivity {
     return fresh.map(\.command)
   }
 
+  /// Aufzeichnungen der Uhr im Eingang (#845).
+  func takeRecordings() -> [String] {
+    WatchRecordingInbox.applicationSupport()?.pendingJSON() ?? []
+  }
+
+  /// Dart hat die Aufzeichnung angelegt oder kannte sie schon: Eingang leeren und der Uhr
+  /// bestätigen. Geht die Bestätigung verloren, sendet die Uhr erneut, und Dart bestätigt wieder.
+  func confirmRecording(_ id: String) {
+    guard GainerWatchRecording.isValidId(id) else { return }
+    WatchRecordingInbox.applicationSupport()?.remove(id)
+    session?.transferUserInfo([GainerWatchWire.recordingAckKey: id])
+  }
+
   // MARK: - Rückrufe
+
+  fileprivate func recordingsArrived() {
+    let api = recordingFlutterApi
+    Task { try? await api?.watchRecordingsAvailable() }
+  }
 
   fileprivate func sessionStateChanged() {
     sendState()

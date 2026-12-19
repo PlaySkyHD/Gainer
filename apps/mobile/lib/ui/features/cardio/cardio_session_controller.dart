@@ -8,6 +8,7 @@ import '../../../data/services/platform/platform_ports.dart';
 import '../../../data/services/platform/watch_platform.dart';
 import '../../../domain/models/cardio/cardio_analysis.dart';
 import '../../../domain/models/cardio/cardio_draft.dart';
+import '../../../domain/models/cardio/cardio_finish.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/cardio/gps_track.dart';
@@ -1015,64 +1016,21 @@ class CardioSessionController extends ChangeNotifier {
   ({CardioSession saved, GpsTrack? track}) _finishedSession(
     CardioDraft current,
     DateTime endedAt,
-  ) {
-    final heartRate = CardioBucketer.finish(current, endedAt);
-    final track = _finishedTrack(current, endedAt);
-    final analysis = track == null
-        ? null
-        : GpsTrackAnalysis.of(
-            track: track,
-            pauses: current.pauses,
-            activityType: current.activityType,
-            heartRateBpm: heartRate,
-            sampleIntervalSeconds: current.sampleIntervalSeconds,
-          );
-    final saved = CardioSession(
-      sessionId: current.sessionId,
-      activityType: current.activityType,
-      startedAtUtc: current.startedAtUtc,
-      endedAtUtc: endedAt,
-      // Vorlage: Zone der längsten Phase, damit Tagebuch und Statistik passen.
-      targetZone: current.phases.isEmpty
-          ? current.targetZone
-          : longestPhaseZone(current.phases),
-      templateName: current.templateName,
-      phases: current.phases,
-      pauses: current.pauses,
-      sampleIntervalSeconds: current.sampleIntervalSeconds,
-      heartRateBpm: heartRate,
-      rrIntervalsMs: current.rrIntervalsMs,
-      sensorName: current.sensorName ?? _status.sensorName,
-      distanceKm: analysis?.distanceKm ?? _measuredDistanceKm(current),
-      energyKcal: current.watchMetrics?.roundedEnergyKcal,
-      energyMethod: current.watchMetrics?.roundedEnergyKcal == null
-          ? null
-          : UnitEnergyMethod.watch,
-      createdAtUtc: endedAt,
-      updatedAtUtc: endedAt,
-      trackStats: analysis == null
-          ? null
-          : CardioTrackStats(
-              elevationGainM: analysis.elevationGainM,
-              elevationLossM: analysis.elevationLossM,
-              splits: analysis.splits,
-              bestEfforts: analysis.bestEfforts,
-            ),
-    );
-    return (saved: saved, track: track);
-  }
+  ) => CardioFinish.build(
+    current,
+    endedAt,
+    track: _trackUntil(current, endedAt),
+    sensorName: _status.sensorName,
+  );
 
-  /// Gelesene Punkte bis zum Ende, ausgedünnt; null ohne Strecke oder ohne
-  /// Punkt.
-  GpsTrack? _finishedTrack(CardioDraft current, DateTime endedAt) {
+  /// Gelesene Punkte bis zum Ende; null ohne Strecke.
+  GpsTrack? _trackUntil(CardioDraft current, DateTime endedAt) {
     final recorder = _track;
     if (recorder == null || recorder.sessionId != current.sessionId) {
       return null;
     }
     final endOffsetMs = endedAt.difference(current.startedAtUtc).inMilliseconds;
-    final points = recorder.trackUntil(endOffsetMs);
-    if (points.isEmpty) return null;
-    return GpsTrackThinning.thin(points, current.pauses, GpsTrack.maxPoints);
+    return recorder.trackUntil(endOffsetMs);
   }
 
   /// Gemessene Distanz der Uhr in km (#831); null ohne. Mit Strecke (#823)

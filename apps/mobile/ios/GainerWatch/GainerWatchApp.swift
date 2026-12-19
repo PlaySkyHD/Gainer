@@ -8,16 +8,22 @@ struct GainerWatchApp: App {
 
   var body: some Scene {
     WindowGroup {
-      WatchRootView(link: WatchPhoneLink.shared, workout: WatchWorkoutManager.shared)
+      WatchRootView(
+        link: WatchPhoneLink.shared, workout: WatchWorkoutManager.shared,
+        recorder: WatchOutdoorRecorder.shared)
     }
   }
 }
 
-/// Die Uhr startet nie selbst eine Einheit: Workout-Sitzungen entstehen nur, wenn das
-/// iPhone die App mit einer Konfiguration startet, oder nach einem Absturz als Wiederaufnahme.
+/// Workout-Sitzungen entstehen, wenn das iPhone die App mit einer Konfiguration startet, wenn
+/// der Nutzer auf der Uhr eine Outdoor-Einheit startet (#845), oder nach einem Absturz als
+/// Wiederaufnahme. Eine offene Aufzeichnung der Uhr übernimmt ihre Sitzung selbst.
 final class WatchAppDelegate: NSObject, WKApplicationDelegate {
   func applicationDidFinishLaunching() {
-    Task { @MainActor in WatchPhoneLink.shared.activate() }
+    Task { @MainActor in
+      WatchPhoneLink.shared.activate()
+      WatchOutdoorRecorder.shared.restore()
+    }
   }
 
   func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
@@ -30,6 +36,8 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
   func handleActiveWorkoutRecovery() {
     Task { @MainActor in
       WatchPhoneLink.shared.activate()
+      // Gehört die Sitzung einer Aufzeichnung der Uhr, übernimmt `restore` sie.
+      guard !WatchOutdoorRecorder.shared.hasOpenRecording else { return }
       WatchWorkoutManager.shared.recover()
     }
   }

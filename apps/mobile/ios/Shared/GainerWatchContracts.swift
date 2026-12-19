@@ -5,6 +5,10 @@ import Foundation
 enum GainerWatchWire {
   static let payloadKey = "gainer.watch.v1"
   static let schemaVersion = 1
+  /// Metadaten-Schlüssel einer übertragenen Aufzeichnung (`transferFile`, #845): ihre ID.
+  static let recordingKey = "gainer.watch.recording"
+  /// User-Info-Schlüssel der Bestätigung des iPhones (`transferUserInfo`): die ID.
+  static let recordingAckKey = "gainer.watch.ack"
 
   static func encode<T: Encodable>(_ value: T) -> [String: Any]? {
     guard let data = encodeData(value) else { return nil }

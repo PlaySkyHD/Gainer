@@ -33,8 +33,8 @@ public sealed class GainerCardioTools(
         "(average treadmill incline in percent, null when not given or not a treadmill session), energy in " +
         "kcal, note and source: null when recorded in Gainer, healthKit when imported from Apple Health, manual when " +
         "logged afterwards by an assistant (log_cardio_session), with sourceName naming the recording app or device " +
-        "(e.g. Apple Watch, Garmin Connect) or the connected app that logged it, hasTrack (true when the phone " +
-        "recorded a GPS track outdoors; the distance then comes from the track) and elevationGainM (climb of the track in " +
+        "(e.g. Apple Watch, Garmin Connect) or the connected app that logged it, hasTrack (true when Gainer " +
+        "recorded a GPS track outdoors on the phone or the Apple Watch; the distance then comes from the track) and elevationGainM (climb of the track in " +
         "metres, null without altitudes or track). Defaults to the last 30 days; at most 366 days. Use " +
         "get_cardio_session for the series, splits and best efforts. " + GainerMcpTools.WorkoutEnergyDescription)]
     public async Task<CardioSessionListResult> ListCardioSessions(
@@ -283,7 +283,7 @@ public sealed record CardioSessionResult(
     string? EnergyMethod = null,
     CardioStravaResult? Strava = null)
 {
-    /// <summary>True when the phone recorded a GPS track; the track may not be uploaded yet.</summary>
+    /// <summary>True when Gainer recorded a GPS track on the phone or the Apple Watch; the track may not be uploaded yet.</summary>
     public bool HasTrack { get; init; }
     public int? ElevationGainM { get; init; }
     public int? ElevationLossM { get; init; }
