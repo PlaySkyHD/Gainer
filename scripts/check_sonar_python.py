@@ -23,9 +23,10 @@ tuple literal (Ruff C402) or a call of tuple or of a module function annotated t
 Sonar also knows tuple returns from typeshed (divmod, str.partition); here such calls are reported.
 python:S3516: a function with at least two return statements of its own (not counting nested
 functions, lambdas and classes), all returning the same literal other than None, also under a unary
-operator, whose body ends with return and contains no raise. Narrower than SonarPython
-InvariantReturnCheck, which works on the control flow graph: a raise exit stops its finding, and
-variables with one binding or an if/else ending in returns also count there, but not here.
+operator, whose body ends with return and contains no raise. Literals compare by source text, as
+Sonar compares tokens (0x10 and 0o20 differ); Ellipsis never counts. SonarPython InvariantReturnCheck
+works on the control flow graph: a raise exit stops its finding, and variables with one binding or an
+if/else ending in returns also count there, but not here. Unreachable returns count here, not there.
 
 Sonar resolves types; this script approximates them by names and the imports of the file. A class
 counts as TestCase when a base, directly or through classes of the same file, is named TestCase
@@ -35,6 +36,7 @@ exit 2 for a path outside the working and temp directories (Sonar S8707).
 """
 
 import ast
+import importlib.util
 import os
 import sys
 import tempfile
@@ -85,6 +87,7 @@ COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 DEFERRED = (ast.Lambda, ast.FunctionDef, ast.AsyncFunctionDef)
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 SCOPES = (*DEFERRED, ast.ClassDef)
+LITERAL_TYPES = (int, float, complex, str, bytes)
 
 
 def import_bindings(node: ast.Import | ast.ImportFrom) -> Iterator[tuple[str, str]]:
@@ -166,36 +169,35 @@ def own_statements(function: ast.FunctionDef | ast.AsyncFunctionDef) -> list[ast
     return nodes
 
 
-def literal_key(value: ast.expr | None) -> tuple[object, ...] | None:
-    """Comparable key of a literal other than None, also under a unary operator; None for anything else.
+def literal_key(text: str, value: ast.expr | None) -> tuple[object, ...] | None:
+    """Unary operator and source text of a number, string, bytes or bool literal; None for anything else.
 
-    The length of the source span separates spellings such as 0x1 and 1, which Sonar compares by token."""
+    Sonar compares literal tokens, so the same value in another spelling (0x10, 0o20) is no match."""
     operator: type[ast.unaryop] | None = None
     if isinstance(value, ast.UnaryOp):
         operator, value = type(value.op), value.operand
-    if not isinstance(value, ast.Constant) or value.value is None or value.end_col_offset is None:
+    if not isinstance(value, ast.Constant) or not isinstance(value.value, LITERAL_TYPES):
         return None
-    if value.end_lineno != value.lineno:
-        return None
-    return operator, type(value.value), value.value, value.end_col_offset - value.col_offset
+    return operator, ast.get_source_segment(text, value)
 
 
-def returns_same_literal(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+def returns_same_literal(text: str, function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
     """S3516: at least two own returns of one literal, a final return and no raise."""
     if not isinstance(function.body[-1], ast.Return):
         return False
     nodes = own_statements(function)
     if any(isinstance(node, ast.Raise) for node in nodes):
         return False
-    keys = [literal_key(node.value) for node in nodes if isinstance(node, ast.Return)]
+    keys = [literal_key(text, node.value) for node in nodes if isinstance(node, ast.Return)]
     return len(keys) > 1 and keys[0] is not None and all(key == keys[0] for key in keys)
 
 
 class Module:
     """One parsed file with the name resolution the rules need."""
 
-    def __init__(self, tree: ast.Module) -> None:
+    def __init__(self, tree: ast.Module, text: str = "") -> None:
         self.tree = tree
+        self.text = text
         self.imports = imported_names(tree)
         self.parents = parents_of(tree)
         self.testcases = testcase_classes(tree, self.imports)
@@ -373,7 +375,7 @@ class Module:
 
     def s3516(self) -> Iterator[tuple[int, str]]:
         for node in ast.walk(self.tree):
-            if isinstance(node, FUNCTIONS) and returns_same_literal(node):
+            if isinstance(node, FUNCTIONS) and returns_same_literal(self.text, node):
                 yield node.lineno, f"function always returns the same value ({S3516})"
 
     def has_ancestor(self, node: ast.AST, kinds: tuple[type[ast.AST], ...]) -> bool:
@@ -393,7 +395,8 @@ def findings(source: str | bytes) -> list[tuple[int, str]]:
         tree = ast.parse(source)
     except (SyntaxError, ValueError):
         return []
-    module = Module(tree)
+    text = importlib.util.decode_source(source) if isinstance(source, bytes) else source
+    module = Module(tree, text)
     return sorted([*module.s5778(), *module.s3358(), *module.s5899(), *module.s7494(), *module.s3516()])
 
 

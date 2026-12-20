@@ -189,7 +189,8 @@ class CheckSonarPythonTest(unittest.TestCase):
             "return None": "def f(x):\n    if x:\n        return None\n    return None\n",
             "raise in body": "def f(x):\n    if x:\n        raise ValueError\n    if x > 1:\n        return 2\n    return 2\n",
             "nested function": "def f(x):\n    def g():\n        return 2\n\n    return 2\n",
-            "other spelling": "def f(x):\n    if x:\n        return 0x1\n    return 1\n",
+            "other spelling": "def f(x):\n    if x:\n        return 0x10\n    return 0o20\n",
+            "ellipsis": "def f(x):\n    if x:\n        return ...\n    return ...\n",
         }
         for name, source in cases.items():
             with self.subTest(name):
