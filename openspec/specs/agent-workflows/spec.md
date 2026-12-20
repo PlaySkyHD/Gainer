@@ -903,7 +903,7 @@ Lässt sich erwartetes Fremdwerkzeug-Verhalten im Refinement nicht belegen, SHAL
 - **THEN** bleibt die Frage offen, das Issue erhält nicht `ready` und enthält keinen Vermerk „vom Implementierer zu belegen“
 
 ### Requirement: Python-Sonar-Regeln für Agent-Skripte
-Die Sonar-Liste in `.agents/instructions/agent-config.instructions.md` SHALL neben S3776 die in Agent-Skripten beobachteten Regeln `pythonsecurity:S8705`, `python:S6353`, `python:S1192`, `python:S8786`/`python:S6019`, `python:S2190` und `python:S3516` je mit konkreter Abhilfe nennen. Verweise auf Vorbilder SHALL auf Code zeigen, der auf `main` existiert. Die Abhilfen SHALL Rekursion mit klarem Abbruch, benötigte Rückgabewerte und verschiedene CLI-Exitcodes nicht verbieten.
+`.agents/instructions/agent-config.instructions.md` SHALL neben S3776 die in Agent-Skripten beobachteten Regeln `pythonsecurity:S8705`, `python:S6353`, `python:S1192`, `python:S8786`/`python:S6019` und `python:S2190` in ihrer Sonar-Liste und `python:S3516` bei `scripts/check_sonar_python.py` je mit konkreter Abhilfe nennen. Vorbilder SHALL auf Code auf `main` zeigen. Die Abhilfen SHALL Rekursion mit klarem Abbruch, benötigte Rückgabewerte und verschiedene CLI-Exitcodes nicht verbieten.
 
 #### Scenario: Agent schreibt ein Python-Skript mit Git-Aufruf und Regex
 - **GIVEN** ein Agent bearbeitet eine Datei unter `scripts/**` oder `.agents/skills/*/scripts/*.py`
@@ -918,7 +918,7 @@ Die Sonar-Liste in `.agents/instructions/agent-config.instructions.md` SHALL neb
 #### Scenario: Agent schreibt einen SessionStart-Hook mit Warnpfad
 - **GIVEN** ein Agent schreibt einen Hook, dessen `main` im Warn- und im Normalpfad denselben Wert zurückgibt und dessen Rückgabe niemand auswertet
 - **WHEN** die Instruction `agent-config` geladen wird
-- **THEN** nennt ihre Sonar-Liste die Regel S3516 mit der Abhilfe `main` ohne Wert-Rückgabe, Aufruf nur über `main()` und Subprozess-Prüfung auf Exit 0, Vorbild `main` in `.agents/hooks/stale_checkout_notice.py`, und hält fest, dass benötigte Rückgabewerte und unterschiedliche CLI-Exitcodes erhalten bleiben
+- **THEN** nennt ihr Punkt zu `scripts/lint.sh` die von `scripts/check_sonar_python.py` geprüfte Regel S3516 mit der Abhilfe `main` ohne Wert-Rückgabe, Aufruf nur über `main()` und Subprozess-Prüfung auf Exit 0, Vorbild `main` in `.agents/hooks/stale_checkout_notice.py`, und hält fest, dass benötigte Rückgabewerte und unterschiedliche CLI-Exitcodes erhalten bleiben
 
 ### Requirement: Skriptgestütztes Veröffentlichen des Issue-Bodys im Refinement
 Refinement SHALL den Issue-Body über `.agents/skills/refinement/scripts/publish_issue_body.py` mit `--body-file` und `--base-body-file` speichern. Das Skript SHALL vor dem Schreiben den aktuellen Body nach `rstrip()` mit dem Basis-Body vergleichen, bei Abweichung ohne PATCH mit Exit 2 (`conflict`) abbrechen, sonst schreiben, unabhängig zurücklesen und `updated` oder `mismatch` (Exit 1) melden. `refinement` SHALL das Skript in `direct_scripts` deklarieren.
@@ -3889,3 +3889,16 @@ Nennt eine Delta-Anforderung eine Regel, die auch in einer Datei unter `.agents/
 - **GIVEN** ein vollständig geprüfter Vor-Head und eine Prior-Datei
 - **WHEN** der Agent den Brief mit `--merge-of <vor-head>` oder `--fix-of <vor-head>` erzeugt, auch wenn das Skript auf die volle Runde zurückfällt
 - **THEN** enthält der Brief denselben Abschnitt „Rolle“ direkt nach „Ziel“
+
+### Requirement: Lokale Prüfung von Sonar python:S3516
+`scripts/check_sonar_python.py` SHALL `python:S3516` als engere Annäherung an SonarPython `InvariantReturnCheck` melden: eine Funktion, deren eigener Rumpf mindestens zwei `return` mit demselben Literal außer `None` enthält, mit `return` endet und kein `raise` enthält. Die Ausgabe SHALL die Zeile der `def` und die Regel nennen, der Exit-Code ist 1.
+
+#### Scenario: Gleicher Wert auf allen Wegen
+- **GIVEN** die Datei `def f(x):\n    if x:\n        return 2\n    return 2`
+- **WHEN** `scripts/check_sonar_python.py` die Datei prüft
+- **THEN** nennt die Ausgabe die Zeile der `def` und `python:S3516`, und der Exit-Code ist 1
+
+#### Scenario: Verschiedene Werte, Return ohne Wert oder Raise
+- **GIVEN** Funktionen mit `return 1` und `return 2`, mit `return` ohne Wert, mit einem `raise` im Rumpf oder mit einer verschachtelten Funktion, die als einzige einen zweiten gleichen Wert zurückgibt
+- **WHEN** `scripts/check_sonar_python.py` die Datei prüft
+- **THEN** meldet es kein `python:S3516`

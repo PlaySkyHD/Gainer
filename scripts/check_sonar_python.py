@@ -1,4 +1,4 @@
-"""Report the Sonar Python findings S5778, S3358, S5899 and S7494 locally (scripts/lint.sh).
+"""Report the Sonar Python findings S5778, S3358, S5899, S7494 and S3516 locally (scripts/lint.sh).
 
 Usage: check_sonar_python.py <file.py>...
 
@@ -21,6 +21,12 @@ python:S7494: dict(...) whose only argument is a generator expression, unless th
 tuple literal (Ruff C402) or a call of tuple or of a module function annotated to return a tuple
 (SonarPython RewriteCollectionConstructorAsComprehensionCheck). list/set report Ruff C400/C401.
 Sonar also knows tuple returns from typeshed (divmod, str.partition); here such calls are reported.
+python:S3516: a function with at least two return statements of its own (not counting nested
+functions, lambdas and classes), all returning the same literal other than None, also under a unary
+operator, whose body ends with return and contains no raise. Literals compare by source text, as
+Sonar compares tokens (0x10 and 0o20 differ); Ellipsis never counts. SonarPython InvariantReturnCheck
+works on the control flow graph: a raise exit stops its finding, and variables with one binding or an
+if/else ending in returns also count there, but not here. Unreachable returns count here, not there.
 
 Sonar resolves types; this script approximates them by names and the imports of the file. A class
 counts as TestCase when a base, directly or through classes of the same file, is named TestCase
@@ -30,6 +36,7 @@ exit 2 for a path outside the working and temp directories (Sonar S8707).
 """
 
 import ast
+import importlib.util
 import os
 import sys
 import tempfile
@@ -39,6 +46,7 @@ S5778 = "python:S5778"
 S3358 = "python:S3358"
 S5899 = "python:S5899"
 S7494 = "python:S7494"
+S3516 = "python:S3516"
 UNITTEST_METHODS = frozenset(
     {
         *("setUp", "tearDown", "setUpClass", "tearDownClass", "run", "skipTest", "subTest", "debug"),
@@ -78,6 +86,8 @@ CALLABLE_RESOLVERS = frozenset(
 COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 DEFERRED = (ast.Lambda, ast.FunctionDef, ast.AsyncFunctionDef)
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+SCOPES = (*DEFERRED, ast.ClassDef)
+LITERAL_TYPES = (int, float, complex, str, bytes)
 
 
 def import_bindings(node: ast.Import | ast.ImportFrom) -> Iterator[tuple[str, str]]:
@@ -146,11 +156,48 @@ def used_names(method: ast.AST) -> set[str]:
     return used
 
 
+def own_statements(function: ast.FunctionDef | ast.AsyncFunctionDef) -> list[ast.AST]:
+    """Nodes of the function body without nested functions, lambdas and classes (worklist, S2190)."""
+    nodes: list[ast.AST] = []
+    pending: list[ast.AST] = list(function.body)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, SCOPES):
+            continue
+        nodes.append(node)
+        pending.extend(ast.iter_child_nodes(node))
+    return nodes
+
+
+def literal_key(text: str, value: ast.expr | None) -> tuple[object, ...] | None:
+    """Unary operator and source text of a number, string, bytes or bool literal; None for anything else.
+
+    Sonar compares literal tokens, so the same value in another spelling (0x10, 0o20) is no match."""
+    operator: type[ast.unaryop] | None = None
+    if isinstance(value, ast.UnaryOp):
+        operator, value = type(value.op), value.operand
+    if not isinstance(value, ast.Constant) or not isinstance(value.value, LITERAL_TYPES):
+        return None
+    return operator, ast.get_source_segment(text, value)
+
+
+def returns_same_literal(text: str, function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """S3516: at least two own returns of one literal, a final return and no raise."""
+    if not isinstance(function.body[-1], ast.Return):
+        return False
+    nodes = own_statements(function)
+    if any(isinstance(node, ast.Raise) for node in nodes):
+        return False
+    keys = [literal_key(text, node.value) for node in nodes if isinstance(node, ast.Return)]
+    return len(keys) > 1 and keys[0] is not None and all(key == keys[0] for key in keys)
+
+
 class Module:
     """One parsed file with the name resolution the rules need."""
 
-    def __init__(self, tree: ast.Module) -> None:
+    def __init__(self, tree: ast.Module, text: str | None = None) -> None:
         self.tree = tree
+        self.text = text
         self.imports = imported_names(tree)
         self.parents = parents_of(tree)
         self.testcases = testcase_classes(tree, self.imports)
@@ -326,6 +373,14 @@ class Module:
             ):
                 yield node.lineno, f"dict constructor with generator, use a comprehension ({S7494})"
 
+    def s3516(self) -> Iterator[tuple[int, str]]:
+        """Skipped without source text: literals compare by their spelling."""
+        if self.text is None:
+            return
+        for node in ast.walk(self.tree):
+            if isinstance(node, FUNCTIONS) and returns_same_literal(self.text, node):
+                yield node.lineno, f"function always returns the same value ({S3516})"
+
     def has_ancestor(self, node: ast.AST, kinds: tuple[type[ast.AST], ...]) -> bool:
         parent = self.parents.get(node)
         while parent is not None:
@@ -343,8 +398,18 @@ def findings(source: str | bytes) -> list[tuple[int, str]]:
         tree = ast.parse(source)
     except (SyntaxError, ValueError):
         return []
-    module = Module(tree)
-    return sorted([*module.s5778(), *module.s3358(), *module.s5899(), *module.s7494()])
+    module = Module(tree, source_text(source))
+    return sorted([*module.s5778(), *module.s3358(), *module.s5899(), *module.s7494(), *module.s3516()])
+
+
+def source_text(source: str | bytes) -> str | None:
+    """Decoded source, or None where importlib rejects a declaration the interpreter accepts."""
+    if isinstance(source, str):
+        return source
+    try:
+        return importlib.util.decode_source(source)
+    except (SyntaxError, UnicodeDecodeError, LookupError):
+        return None
 
 
 class OutsidePath(Exception):
