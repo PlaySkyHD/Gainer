@@ -202,6 +202,12 @@ class CheckSonarPythonTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn(":3: nested conditional expression (python:S3358)", out)
 
+    def test_declaration_the_decoder_rejects_keeps_other_rules(self):
+        # The interpreter accepts a non-ASCII byte after the coding cookie; importlib's decoder does not.
+        source = b"# coding: latin-1 # \xe9\n" + b"x = 1 if a else 2 if b else 3\n"
+        code, out, _ = self.run_check(source)
+        self.assertEqual((code, out.count("python:S3358")), (1, 1))
+
     def test_unparsable_and_missing_files_are_skipped(self):
         self.assert_clean("def broken(:\n")
         stdout = io.StringIO()

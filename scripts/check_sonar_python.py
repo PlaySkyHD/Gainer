@@ -195,7 +195,7 @@ def returns_same_literal(text: str, function: ast.FunctionDef | ast.AsyncFunctio
 class Module:
     """One parsed file with the name resolution the rules need."""
 
-    def __init__(self, tree: ast.Module, text: str = "") -> None:
+    def __init__(self, tree: ast.Module, text: str | None = None) -> None:
         self.tree = tree
         self.text = text
         self.imports = imported_names(tree)
@@ -374,6 +374,9 @@ class Module:
                 yield node.lineno, f"dict constructor with generator, use a comprehension ({S7494})"
 
     def s3516(self) -> Iterator[tuple[int, str]]:
+        """Skipped without source text: literals compare by their spelling."""
+        if self.text is None:
+            return
         for node in ast.walk(self.tree):
             if isinstance(node, FUNCTIONS) and returns_same_literal(self.text, node):
                 yield node.lineno, f"function always returns the same value ({S3516})"
@@ -395,9 +398,18 @@ def findings(source: str | bytes) -> list[tuple[int, str]]:
         tree = ast.parse(source)
     except (SyntaxError, ValueError):
         return []
-    text = importlib.util.decode_source(source) if isinstance(source, bytes) else source
-    module = Module(tree, text)
+    module = Module(tree, source_text(source))
     return sorted([*module.s5778(), *module.s3358(), *module.s5899(), *module.s7494(), *module.s3516()])
+
+
+def source_text(source: str | bytes) -> str | None:
+    """Decoded source, or None where importlib rejects a declaration the interpreter accepts."""
+    if isinstance(source, str):
+        return source
+    try:
+        return importlib.util.decode_source(source)
+    except (SyntaxError, UnicodeDecodeError, LookupError):
+        return None
 
 
 class OutsidePath(Exception):
