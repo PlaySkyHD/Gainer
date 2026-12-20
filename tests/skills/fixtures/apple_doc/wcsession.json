@@ -1,0 +1,28 @@
+{
+ "schemaVersion": {
+  "major": 0,
+  "minor": 3,
+  "patch": 0
+ },
+ "metadata": {
+  "title": "WCSession"
+ },
+ "primaryContentSections": [],
+ "references": {
+  "doc://com.apple.watchconnectivity/documentation/WatchConnectivity/WCSession/transferCurrentComplicationUserInfo(_:)": {
+   "title": "transferCurrentComplicationUserInfo(_:)",
+   "type": "topic",
+   "url": "/documentation/watchconnectivity/wcsession/transfercurrentcomplicationuserinfo(_:)"
+  },
+  "doc://com.apple.watchconnectivity/documentation/WatchConnectivity/WCSession/transferFile(_:metadata:)": {
+   "title": "transferFile(_:metadata:)",
+   "type": "topic",
+   "url": "/documentation/watchconnectivity/wcsession/transferfile(_:metadata:)"
+  },
+  "doc://com.apple.watchconnectivity/documentation/WatchConnectivity/WCSession/transferUserInfo(_:)": {
+   "title": "transferUserInfo(_:)",
+   "type": "topic",
+   "url": "/documentation/watchconnectivity/wcsession/transferuserinfo(_:)"
+  }
+ }
+}
