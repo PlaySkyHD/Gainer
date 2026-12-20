@@ -15,6 +15,18 @@ on:
         description: Commit to deploy (must be reachable from main)
         type: string
         required: true
+    # GitHub passes no secret to a called workflow unless the caller names it, not even the
+    # secrets of the production environment that the rollout job uses; a missing one is empty.
+    # Required, so actionlint rejects a caller that does not pass them.
+    secrets:
+      VPS_HOST:
+        required: true
+      VPS_USER:
+        required: true
+      VPS_SSH_KEY:
+        required: true
+      VPS_KNOWN_HOSTS:
+        required: true
 
 permissions:
   contents: read
