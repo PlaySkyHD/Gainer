@@ -2,7 +2,7 @@
 
 ## 1. Prüfung
 
-- [x] 1.1 Regressionstests in `tests/skills/test_check_sonar_python.py`: Treffer für `missing()` aus `93735dc0` und das Beispiel aus dem Issue; kein Treffer bei verschiedenen Werten, `return` ohne Wert, `return None`, verschachtelter Funktion, `raise` im Rumpf und abweichender Literal-Schreibweise (`0x1`/`1`). Rot vor der Umsetzung beobachten.
+- [x] 1.1 Regressionstests in `tests/skills/test_check_sonar_python.py`: Treffer für `missing()` aus `93735dc0` und das Beispiel aus dem Issue; kein Treffer bei verschiedenen Werten, `return` ohne Wert, `return None`, verschachtelter Funktion, `raise` im Rumpf abweichender Literal-Schreibweise gleicher Länge (`0x10`/`0o20`) und Ellipsis. Rot vor der Umsetzung beobachten.
 - [x] 1.2 `S3516` und Methode `s3516` in `scripts/check_sonar_python.py`, Docstring erweitern; Tests grün.
 
 ## 2. Instruction und Nachweise
