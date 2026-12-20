@@ -362,6 +362,17 @@ def goal_section(args, base, head):
     return lines
 
 
+def role_section():
+    return [
+        "",
+        "## Rolle",
+        "",
+        "Du bist der Reviewer dieser Runde. Du startest keine weiteren Reviewer, Subagents oder `delegate_task` "
+        "und führst den Ablauf aus `code-review/SKILL.md` nicht aus; er beschreibt den Aufrufer. "
+        "Du änderst keine versionierten Dateien.",
+    ]
+
+
 def scope_section(base, head, changed, notes):
     lines = [
         "",
@@ -561,7 +572,7 @@ def report_section(head, check=None, notes=None):
 def build_brief(args, root, base, head, changed, prior, notes=None, check=None):
     notes = notes or {}
     recheck = check if check is not None and check.reason is None else None
-    lines = goal_section(args, base, head)
+    lines = goal_section(args, base, head) + role_section()
     if isinstance(recheck, FixCheck):
         lines += fix_section(base, head, recheck)
     elif recheck is not None:

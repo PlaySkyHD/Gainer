@@ -41,6 +41,20 @@ def cli_args(base, head, level):
     return ["--base", base, "--head", head, "--level", level]
 
 
+def assert_role_follows_goal(test, brief):
+    """Every brief variant names the reviewer's role directly after the goal (#1128)."""
+    sections = brief.split("\n## ")
+    test.assertTrue(sections[1].startswith("Ziel\n"), sections[1])
+    test.assertTrue(sections[2].startswith("Rolle\n"), sections[2])
+    for text in (
+        "Du bist der Reviewer dieser Runde.",
+        "keine weiteren Reviewer, Subagents oder `delegate_task`",
+        "führst den Ablauf aus `code-review/SKILL.md` nicht aus",
+        "keine versionierten Dateien",
+    ):
+        test.assertIn(text, sections[2])
+
+
 class InstructionMatchingTests(unittest.TestCase):
     """Matching against the real .agents/instructions of this repository."""
 
@@ -193,6 +207,11 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         self.assertIn(f"Lies jede Datei der Dateiliste am Head `{self.head}`", result.stdout)
         self.assertIn(f"gelesen am Head `{self.head}`", result.stdout)
         self.assertIn("höchstens 3", result.stdout)
+
+    def test_full_round_names_the_reviewer_role_after_the_goal(self):
+        result = self.brief(self.base, self.head, LOW)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        assert_role_follows_goal(self, result.stdout)
 
     def test_report_format_asks_for_other_sites_of_the_same_cause(self):
         result = self.brief(self.base, self.head, LOW)
@@ -465,6 +484,7 @@ class MergeRecheckTests(unittest.TestCase):
         self.assertIn("- `.agents/instructions/code-review.instructions.md` (Abdeckung aus Vor-Head übernommen)", brief)
         self.assertIn("Runde 1: Task task-1", brief)
         self.assertIn(f"Task- oder Subagent-ID der Runde am Vor-Head `{prior_head}`", brief)
+        assert_role_follows_goal(self, brief)
 
     def test_append_conflict_in_main_spec_limits_delta_to_the_spec(self):
         prior_head = self.branch(
@@ -538,6 +558,7 @@ class MergeRecheckTests(unittest.TestCase):
                 self.assertIn(FULL_SCOPE, brief)
                 self.assertIn("Lies jede Datei der Dateiliste", brief)
                 self.assertNotIn(MERGE_SECTION, brief)
+                assert_role_follows_goal(self, brief)
 
     def test_merge_of_without_prior_fails(self):
         prior_head = self.branch({OWN_FILE: "pr\n"}, {MAIN_ONLY: "m\n"})
@@ -590,6 +611,7 @@ class FixRecheckTests(unittest.TestCase):
         self.assertIn("„im Diff geprüft“", report)
         self.assertIn(f"Task- oder Subagent-ID der Runde am Vor-Head `{self.prior_head}`", brief)
         self.assertIn("Runde 1: Task task-1", brief)
+        assert_role_follows_goal(self, brief)
 
     def test_empty_fix_commit_has_empty_delta(self):
         self.git("commit", "-q", "--allow-empty", "-m", "empty")
@@ -603,6 +625,7 @@ class FixRecheckTests(unittest.TestCase):
             self.assertIn(FIX_NOT_POSSIBLE + reason, brief)
             self.assertIn(FULL_SCOPE, brief)
             self.assertNotIn(FIX_SECTION, brief)
+            assert_role_follows_goal(self, brief)
 
     def test_violated_precondition_falls_back_to_full_round(self):
         self.assert_full_round(self.prior_head, self.prior_head, "Vor-Head ist gleich dem Head")
