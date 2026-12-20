@@ -301,20 +301,19 @@ def arguments(argv: list[str] | None) -> tuple[str, re.Pattern[str] | None]:
     return normalize(args.path), pattern
 
 
-def missing(path: str, fetch: Fetch, sleep: Callable[[float], None]) -> int:
-    """Exit 2 for a path without JSON, also when the parent page cannot be read."""
+def report_missing(path: str, fetch: Fetch, sleep: Callable[[float], None]) -> None:
+    """Explain a path without JSON, also when the parent page cannot be read."""
     print(f"Kein JSON für {path}.", file=sys.stderr)
     try:
         found = suggestions(path, fetch, sleep)
     except FetchError as error:
         print(f"Elternseite nicht lesbar: {error}", file=sys.stderr)
-        return 2
+        return
     if found:
         print("Passende Pfade der Elternseite:", file=sys.stderr)
         print("\n".join(found))
     else:
         print("Keine passende Referenz auf der Elternseite.", file=sys.stderr)
-    return 2
 
 
 def main(
@@ -331,7 +330,8 @@ def main(
         print(f"Abruf fehlgeschlagen: {error}", file=sys.stderr)
         return 1
     if data is None:
-        return missing(path, fetch, sleep)
+        report_missing(path, fetch, sleep)
+        return 2
     lines = render(data)
     print("\n".join(grep(lines, pattern) if pattern else lines))
     return 0
