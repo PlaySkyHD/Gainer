@@ -88,6 +88,12 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     with:
       ref: ${{ needs.validate.outputs.sha }}
+    # Named, not inherited: the rollout job with the production environment gets only these.
+    secrets:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+      VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
 
   ios:
     name: Upload app to TestFlight
@@ -103,6 +109,16 @@ jobs:
       marketing_version: ${{ needs.validate.outputs.marketing_version }}
       ref: ${{ needs.validate.outputs.sha }}
       release_notes: ${{ needs.validate.outputs.app_notes }}
+    # Named, not inherited: the jobs with the ios-beta environment get only what is passed here.
+    secrets:
+      IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64 }}
+      IOS_DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_PASSWORD }}
+      IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+      IOS_WIDGET_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_WIDGET_PROVISIONING_PROFILE_BASE64 }}
+      IOS_WATCH_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_WATCH_PROVISIONING_PROFILE_BASE64 }}
+      APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
 
   # Not a dependency of publish: the upload is done, a failure here leaves the run red but the
   # release is still published. The text is then entered by hand (deploy/RUNBOOK.md, "Release").

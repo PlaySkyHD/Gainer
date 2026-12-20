@@ -82,8 +82,9 @@ on:
       # ci.yml passes it for the app analysis.
       SONAR_TOKEN:
         required: false
-      # Secrets of the environment ios-beta: the jobs with that environment read them from it, so
-      # callers pass none. Declared so actionlint knows every secret name this workflow reads.
+      # Secrets of the environment ios-beta. GitHub resolves a secret the caller does not pass to an
+      # empty string, even in a job with that environment, so release.yml and testflight-refresh.yml
+      # pass them by name; ci.yml passes none because it neither signs nor uploads.
       IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64:
         required: false
       IOS_DISTRIBUTION_CERTIFICATE_PASSWORD:
