@@ -15,6 +15,7 @@ network or server error after bounded retries. Only the standard library; the pa
 """
 
 import argparse
+import http.client
 import json
 import re
 import sys
@@ -30,6 +31,15 @@ HTTP_TIMEOUT = 20
 RETRIES = 2
 NOT_FOUND = (404, 410)
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+TRANSPORT_ERRORS = (OSError, http.client.HTTPException)
+ITEM_LISTS = {
+    "parameters": "parameters",
+    "possibleValues": "values",
+    "properties": "items",
+    "restParameters": "items",
+    "restResponses": "items",
+}
+IGNORED_SECTIONS = ("mentions",)
 
 Fetch = Callable[[str], tuple[int | None, bytes]]
 
@@ -44,13 +54,20 @@ def urllib_fetch(url: str) -> tuple[int | None, bytes]:
         with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT) as response:  # noqa: S310 (fixed https host)
             return response.status, response.read()
     except urllib.error.HTTPError as error:
-        return error.code, error.read()
-    except OSError:
+        return error.code, error_body(error)
+    except TRANSPORT_ERRORS:
         return None, b""
 
 
+def error_body(error: urllib.error.HTTPError) -> bytes:
+    try:
+        return error.read()
+    except TRANSPORT_ERRORS:
+        return b""
+
+
 def normalize(path: str) -> str:
-    path = re.split(r"[?#]", path.strip(), maxsplit=1)[0]
+    path = urllib.parse.unquote(re.split(r"[?#]", path.strip(), maxsplit=1)[0])
     path = path.removeprefix("https://developer.apple.com").removeprefix("/")
     path = path.removeprefix("tutorials/data/").removeprefix("documentation/")
     return path.removesuffix(".json").strip("/")
@@ -155,30 +172,59 @@ def attribute(attr: dict[str, Any]) -> str:
 
 
 def entry(item: dict[str, Any], refs: dict[str, Any]) -> str:
-    name = str(item.get("name", ""))
+    label = str(item.get("name") or f"{item.get('status', '')} {item.get('reason', '')}".strip())
+    kind = inline(item.get("type"), refs).strip()
+    if kind:
+        label += f" ({kind})"
     if item.get("required") is True:
-        name += " (required)"
+        label += " (required)"
     attrs = [attribute(a) for a in item.get("attributes") or [] if isinstance(a, dict)]
     if attrs:
-        name += f" [{'; '.join(attrs)}]"
-    return f"- {name}: {joined(item.get('content'), refs)}"
+        label += f" [{'; '.join(attrs)}]"
+    text = joined(item.get("content"), refs)
+    return f"- {label}: {text}" if text else f"- {label}"
+
+
+def tokens(sec: dict[str, Any]) -> str:
+    return "".join(str(t.get("text", "")) for t in sec.get("tokens") or [] if isinstance(t, dict))
+
+
+def details(sec: dict[str, Any]) -> list[str]:
+    value = (sec.get("details") or {}).get("value") or []
+    shown = []
+    for kind in value if isinstance(value, list) else []:
+        if isinstance(kind, dict):
+            base = str(kind.get("baseType", "")).strip()
+            shown.append(f"[{base}]" if kind.get("arrayMode") else base)
+    return [f"Typ: {', '.join(shown)}"] if shown else []
+
+
+def rest_body(sec: dict[str, Any], title: str, refs: dict[str, Any]) -> list[str]:
+    body = inline(sec.get("bodyContentType"), refs).strip()
+    lines = [f"## {title}", f"Typ: {body} ({sec.get('mimeType', '')})"]
+    lines.extend(blocks(sec.get("content"), refs))
+    return lines + [entry(item, refs) for item in sec.get("parameters") or [] if isinstance(item, dict)]
 
 
 def section(sec: dict[str, Any], refs: dict[str, Any]) -> list[str]:
-    kind = sec.get("kind")
+    """Plain text of one primaryContentSections entry; an unknown kind is named, not dropped silently."""
+    kind = str(sec.get("kind"))
+    title = sec.get("title") or kind[:1].upper() + kind[1:]
     if kind == "content":
         return blocks(sec.get("content"), refs)
     if kind == "declarations":
-        return [
-            "Deklaration: " + "".join(str(t.get("text", "")) for t in decl.get("tokens", []) if isinstance(t, dict))
-            for decl in sec.get("declarations", [])
-            if isinstance(decl, dict)
-        ]
-    items = {"parameters": "parameters", "possibleValues": "values", "properties": "items"}.get(str(kind))
-    if items is None:
+        return [f"Deklaration: {tokens(decl)}" for decl in sec.get("declarations", []) if isinstance(decl, dict)]
+    if kind == "details":
+        return details(sec)
+    if kind == "restEndpoint":
+        return [f"{title}: {tokens(sec)}"]
+    if kind == "restBody":
+        return rest_body(sec, title, refs)
+    if kind in ITEM_LISTS:
+        return [f"## {title}"] + [entry(item, refs) for item in sec.get(ITEM_LISTS[kind], []) if isinstance(item, dict)]
+    if kind in IGNORED_SECTIONS:
         return []
-    title = sec.get("title") or ("Parameters" if kind == "parameters" else str(kind))
-    return [f"## {title}"] + [entry(item, refs) for item in sec.get(items, []) if isinstance(item, dict)]
+    return [f"## {title} (Abschnitt {kind} nicht ausgegeben)"]
 
 
 def platforms(metadata: dict[str, Any]) -> str:
@@ -255,13 +301,20 @@ def arguments(argv: list[str] | None) -> tuple[str, re.Pattern[str] | None]:
     return normalize(args.path), pattern
 
 
-def report_missing(path: str, found: list[str]) -> None:
+def missing(path: str, fetch: Fetch, sleep: Callable[[float], None]) -> int:
+    """Exit 2 for a path without JSON, also when the parent page cannot be read."""
     print(f"Kein JSON für {path}.", file=sys.stderr)
+    try:
+        found = suggestions(path, fetch, sleep)
+    except FetchError as error:
+        print(f"Elternseite nicht lesbar: {error}", file=sys.stderr)
+        return 2
     if found:
         print("Passende Pfade der Elternseite:", file=sys.stderr)
         print("\n".join(found))
     else:
         print("Keine passende Referenz auf der Elternseite.", file=sys.stderr)
+    return 2
 
 
 def main(
@@ -274,12 +327,11 @@ def main(
         return 1
     try:
         data = get_json(path, fetch, sleep)
-        if data is None:
-            report_missing(path, suggestions(path, fetch, sleep))
-            return 2
     except FetchError as error:
         print(f"Abruf fehlgeschlagen: {error}", file=sys.stderr)
         return 1
+    if data is None:
+        return missing(path, fetch, sleep)
     lines = render(data)
     print("\n".join(grep(lines, pattern) if pattern else lines))
     return 0

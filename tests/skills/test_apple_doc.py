@@ -1,10 +1,12 @@
 """scripts/apple_doc.py (#1126): Apple documentation JSON as text, offline against saved responses."""
 
 import contextlib
+import http.client
 import io
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "apple_doc"
@@ -149,6 +151,58 @@ class AppleDocTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(server.calls, [])
         self.assertIn("--grep", err)
+
+    def test_prints_rest_endpoint_parameters_body_and_responses(self):
+        path = "appstoreconnectapi/patch-v1-apps-_id_"
+        server = FakeServer({url(path): fixture("rest.json")})
+
+        code, out, _ = server.run(path)
+
+        self.assertEqual(code, 0)
+        lines = out.splitlines()
+        self.assertIn("URL: PATCH https://api.appstoreconnect.apple.com/v1/apps/{id}", lines)
+        self.assertIn("## Path Parameters", lines)
+        self.assertTrue(any(line.startswith("- id (string) (required): An opaque resource ID") for line in lines))
+        self.assertTrue(
+            any(
+                line.startswith("- fields[apps] ([string]) [allowedValues=accessibilityUrl, name, bundleId]: ")
+                for line in lines
+            )
+        )
+        self.assertIn("Typ: AppUpdateRequest (application/json)", lines)
+        self.assertIn("- 200 OK (AppResponse)", lines)
+        self.assertEqual(lines[-1], "## Future Section (Abschnitt unknownKind nicht ausgegeben)")
+
+    def test_unreadable_parent_keeps_exit_2(self):
+        child = "watchconnectivity/wcsession/transferfile"
+        server = FakeServer({url("watchconnectivity/wcsession"): (503, b"")})
+
+        code, out, err = server.run(child)
+
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertIn("Kein JSON für watchconnectivity/wcsession/transferfile", err)
+        self.assertIn("Elternseite nicht lesbar", err)
+
+    def test_encoded_url_is_decoded_once(self):
+        path = "watchconnectivity/wcsession/transferfile(_:metadata:)"
+        server = FakeServer({url(path): fixture("wkbackgroundmodes.json")})
+
+        code, _, _ = server.run(
+            "https://developer.apple.com/documentation/watchconnectivity/wcsession/transferfile%28_%3Ametadata%3A%29"
+        )
+
+        self.assertEqual(code, 0)
+        self.assertEqual(server.calls, [url(path)])
+
+    def test_aborted_response_counts_as_network_error(self):
+        response = MagicMock()
+        response.__enter__.return_value.read.side_effect = http.client.IncompleteRead(b"{")
+
+        with patch.object(apple_doc.urllib.request, "urlopen", return_value=response):
+            result = apple_doc.urllib_fetch(url(WK_PATH))
+
+        self.assertEqual(result, (None, b""))
 
 
 if __name__ == "__main__":

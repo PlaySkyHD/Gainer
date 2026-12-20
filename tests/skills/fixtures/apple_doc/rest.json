@@ -1,0 +1,217 @@
+{
+ "metadata": {
+  "title": "Modify an app",
+  "roleHeading": "Web Service Endpoint",
+  "platforms": [
+   {
+    "introducedAt": "1.2",
+    "name": "App Store Connect API"
+   }
+  ]
+ },
+ "abstract": [
+  {
+   "text": "Update app information, including bundle ID, primary locale, price schedule, and global availability.",
+   "type": "text"
+  }
+ ],
+ "primaryContentSections": [
+  {
+   "kind": "restEndpoint",
+   "title": "URL",
+   "tokens": [
+    {
+     "kind": "method",
+     "text": "PATCH"
+    },
+    {
+     "kind": "text",
+     "text": " "
+    },
+    {
+     "kind": "baseURL",
+     "text": "https://api.appstoreconnect.apple.com/"
+    },
+    {
+     "kind": "path",
+     "text": "v1/apps/"
+    },
+    {
+     "kind": "parameter",
+     "text": "{id}"
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "attributes": [],
+     "content": [
+      {
+       "inlineContent": [
+        {
+         "text": "An opaque resource ID that uniquely identifies the resource. Obtain the app resource ID from the ",
+         "type": "text"
+        },
+        {
+         "identifier": "doc://com.apple.appstoreconnectapi/documentation/AppStoreConnectAPI/GET-v1-apps",
+         "isActive": true,
+         "type": "reference"
+        },
+        {
+         "text": " response.",
+         "type": "text"
+        }
+       ],
+       "type": "paragraph"
+      }
+     ],
+     "name": "id",
+     "required": true,
+     "type": [
+      {
+       "kind": "text",
+       "text": "string"
+      }
+     ]
+    }
+   ],
+   "kind": "restParameters",
+   "source": "path",
+   "title": "Path Parameters"
+  },
+  {
+   "kind": "restParameters",
+   "source": "query",
+   "title": "Query Parameters",
+   "items": [
+    {
+     "attributes": [
+      {
+       "kind": "allowedValues",
+       "values": [
+        "accessibilityUrl",
+        "name",
+        "bundleId"
+       ]
+      }
+     ],
+     "content": [
+      {
+       "inlineContent": [
+        {
+         "text": "Fields to return for included related types.",
+         "type": "text"
+        }
+       ],
+       "type": "paragraph"
+      }
+     ],
+     "name": "fields[apps]",
+     "required": false,
+     "type": [
+      {
+       "kind": "text",
+       "text": "[string]"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "bodyContentType": [
+    {
+     "identifier": "doc://com.apple.appstoreconnectapi/documentation/AppStoreConnectAPI/AppUpdateRequest",
+     "kind": "typeIdentifier",
+     "preciseIdentifier": "data:app_store_connect_api:AppUpdateRequest",
+     "text": "AppUpdateRequest"
+    }
+   ],
+   "content": [
+    {
+     "inlineContent": [
+      {
+       "text": "",
+       "type": "text"
+      }
+     ],
+     "type": "paragraph"
+    }
+   ],
+   "kind": "restBody",
+   "mimeType": "application/json",
+   "parameters": [],
+   "title": "HTTP Body"
+  },
+  {
+   "items": [
+    {
+     "content": [
+      {
+       "inlineContent": [
+        {
+         "text": "",
+         "type": "text"
+        }
+       ],
+       "type": "paragraph"
+      }
+     ],
+     "mimeType": "application/json",
+     "reason": "OK",
+     "status": 200,
+     "type": [
+      {
+       "identifier": "doc://com.apple.appstoreconnectapi/documentation/AppStoreConnectAPI/AppResponse",
+       "kind": "typeIdentifier",
+       "preciseIdentifier": "data:app_store_connect_api:AppResponse",
+       "text": "AppResponse"
+      }
+     ]
+    },
+    {
+     "content": [
+      {
+       "inlineContent": [
+        {
+         "text": "",
+         "type": "text"
+        }
+       ],
+       "type": "paragraph"
+      }
+     ],
+     "mimeType": "application/json",
+     "reason": "Bad Request",
+     "status": 400,
+     "type": [
+      {
+       "identifier": "doc://com.apple.appstoreconnectapi/documentation/AppStoreConnectAPI/ErrorResponse",
+       "kind": "typeIdentifier",
+       "preciseIdentifier": "data:app_store_connect_api:ErrorResponse",
+       "text": "ErrorResponse"
+      }
+     ]
+    }
+   ],
+   "kind": "restResponses",
+   "title": "Response Codes"
+  },
+  {
+   "kind": "mentions",
+   "mentions": [
+    "doc://com.apple.appstoreconnectapi/documentation/AppStoreConnectAPI/app-store-connect-api-4-0-release-notes"
+   ]
+  },
+  {
+   "kind": "unknownKind",
+   "title": "Future Section"
+  }
+ ],
+ "references": {
+  "doc://com.apple.appstoreconnectapi/documentation/AppStoreConnectAPI/GET-v1-apps": {
+   "title": "List apps",
+   "url": "/documentation/appstoreconnectapi/get-v1-apps"
+  }
+ }
+}
