@@ -1,7 +1,7 @@
-"""Findings of scripts/check_sonar_python.py for Sonar python:S5778, S3358 (#1055), S5899 and S7494 (#1078, #1081).
+"""Findings of scripts/check_sonar_python.py for Sonar python:S5778, S3358 (#1055), S5899, S7494 (#1078, #1081), S3516 (#1131).
 
 The regression cases are the Sonar findings at 899479a (#521), 6c1832f6 (PR #1054), 61d60758 (PR #1052),
-b8ab8fc9 (PR #1056, S5899) and 5ee694d1 (PR #1076, S7494).
+b8ab8fc9 (PR #1056, S5899), 5ee694d1 (PR #1076, S7494) and 93735dc0 (PR #1130, S3516).
 """
 
 import contextlib
@@ -166,6 +166,30 @@ class CheckSonarPythonTest(unittest.TestCase):
             "annotated tuple function": "def pair(x) -> tuple[str, str]:\n    pass\n\n\ndict(pair(x) for x in xs)\n",
             "imported dict": "from x import dict\n\ndict(f(x) for x in xs)\n",
             "list and set (Ruff C400/C401)": "list(f(x) for x in xs)\nset(f(x) for x in xs)\n",
+        }
+        for name, source in cases.items():
+            with self.subTest(name):
+                self.assert_clean(source)
+
+    def test_same_literal_on_every_return_is_a_finding(self):
+        # missing() in scripts/apple_doc.py at 93735dc0 (PR #1130).
+        missing = (
+            "def missing(path, fetch):\n    print(path)\n    try:\n        found = fetch(path)\n"
+            "    except OSError:\n        return 2\n    if found:\n        print(found)\n    return 2\n"
+        )
+        negative = "\n\nasync def g(x):\n    if x:\n        return -1\n    return -1\n"
+        code, out, _ = self.run_check(missing + negative)
+        self.assertEqual(code, 1)
+        self.assertRegex(out, r":1: function always returns the same value \(python:S3516\)\n.*:12: .*S3516\)\n$")
+
+    def test_different_or_empty_returns_are_no_finding(self):
+        cases = {
+            "different values": "def f(x):\n    if x:\n        return 1\n    return 2\n",
+            "return without value": "def f(x):\n    if x:\n        return\n    return 2\n",
+            "return None": "def f(x):\n    if x:\n        return None\n    return None\n",
+            "raise in body": "def f(x):\n    if x:\n        raise ValueError\n    if x > 1:\n        return 2\n    return 2\n",
+            "nested function": "def f(x):\n    def g():\n        return 2\n\n    return 2\n",
+            "other spelling": "def f(x):\n    if x:\n        return 0x1\n    return 1\n",
         }
         for name, source in cases.items():
             with self.subTest(name):

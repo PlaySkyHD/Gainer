@@ -1,4 +1,4 @@
-"""Report the Sonar Python findings S5778, S3358, S5899 and S7494 locally (scripts/lint.sh).
+"""Report the Sonar Python findings S5778, S3358, S5899, S7494 and S3516 locally (scripts/lint.sh).
 
 Usage: check_sonar_python.py <file.py>...
 
@@ -21,6 +21,11 @@ python:S7494: dict(...) whose only argument is a generator expression, unless th
 tuple literal (Ruff C402) or a call of tuple or of a module function annotated to return a tuple
 (SonarPython RewriteCollectionConstructorAsComprehensionCheck). list/set report Ruff C400/C401.
 Sonar also knows tuple returns from typeshed (divmod, str.partition); here such calls are reported.
+python:S3516: a function with at least two return statements of its own (not counting nested
+functions, lambdas and classes), all returning the same literal other than None, also under a unary
+operator, whose body ends with return and contains no raise. Narrower than SonarPython
+InvariantReturnCheck, which works on the control flow graph: a raise exit stops its finding, and
+variables with one binding or an if/else ending in returns also count there, but not here.
 
 Sonar resolves types; this script approximates them by names and the imports of the file. A class
 counts as TestCase when a base, directly or through classes of the same file, is named TestCase
@@ -39,6 +44,7 @@ S5778 = "python:S5778"
 S3358 = "python:S3358"
 S5899 = "python:S5899"
 S7494 = "python:S7494"
+S3516 = "python:S3516"
 UNITTEST_METHODS = frozenset(
     {
         *("setUp", "tearDown", "setUpClass", "tearDownClass", "run", "skipTest", "subTest", "debug"),
@@ -78,6 +84,7 @@ CALLABLE_RESOLVERS = frozenset(
 COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 DEFERRED = (ast.Lambda, ast.FunctionDef, ast.AsyncFunctionDef)
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+SCOPES = (*DEFERRED, ast.ClassDef)
 
 
 def import_bindings(node: ast.Import | ast.ImportFrom) -> Iterator[tuple[str, str]]:
@@ -144,6 +151,44 @@ def used_names(method: ast.AST) -> set[str]:
         elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in ("self", "cls"):
             used.add(node.attr)
     return used
+
+
+def own_statements(function: ast.FunctionDef | ast.AsyncFunctionDef) -> list[ast.AST]:
+    """Nodes of the function body without nested functions, lambdas and classes (worklist, S2190)."""
+    nodes: list[ast.AST] = []
+    pending: list[ast.AST] = list(function.body)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, SCOPES):
+            continue
+        nodes.append(node)
+        pending.extend(ast.iter_child_nodes(node))
+    return nodes
+
+
+def literal_key(value: ast.expr | None) -> tuple[object, ...] | None:
+    """Comparable key of a literal other than None, also under a unary operator; None for anything else.
+
+    The length of the source span separates spellings such as 0x1 and 1, which Sonar compares by token."""
+    operator: type[ast.unaryop] | None = None
+    if isinstance(value, ast.UnaryOp):
+        operator, value = type(value.op), value.operand
+    if not isinstance(value, ast.Constant) or value.value is None or value.end_col_offset is None:
+        return None
+    if value.end_lineno != value.lineno:
+        return None
+    return operator, type(value.value), value.value, value.end_col_offset - value.col_offset
+
+
+def returns_same_literal(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """S3516: at least two own returns of one literal, a final return and no raise."""
+    if not isinstance(function.body[-1], ast.Return):
+        return False
+    nodes = own_statements(function)
+    if any(isinstance(node, ast.Raise) for node in nodes):
+        return False
+    keys = [literal_key(node.value) for node in nodes if isinstance(node, ast.Return)]
+    return len(keys) > 1 and keys[0] is not None and all(key == keys[0] for key in keys)
 
 
 class Module:
@@ -326,6 +371,11 @@ class Module:
             ):
                 yield node.lineno, f"dict constructor with generator, use a comprehension ({S7494})"
 
+    def s3516(self) -> Iterator[tuple[int, str]]:
+        for node in ast.walk(self.tree):
+            if isinstance(node, FUNCTIONS) and returns_same_literal(node):
+                yield node.lineno, f"function always returns the same value ({S3516})"
+
     def has_ancestor(self, node: ast.AST, kinds: tuple[type[ast.AST], ...]) -> bool:
         parent = self.parents.get(node)
         while parent is not None:
@@ -344,7 +394,7 @@ def findings(source: str | bytes) -> list[tuple[int, str]]:
     except (SyntaxError, ValueError):
         return []
     module = Module(tree)
-    return sorted([*module.s5778(), *module.s3358(), *module.s5899(), *module.s7494()])
+    return sorted([*module.s5778(), *module.s3358(), *module.s5899(), *module.s7494(), *module.s3516()])
 
 
 class OutsidePath(Exception):
