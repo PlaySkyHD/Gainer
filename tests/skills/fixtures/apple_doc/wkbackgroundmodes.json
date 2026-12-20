@@ -1,0 +1,144 @@
+{
+ "schemaVersion": {
+  "major": 0,
+  "minor": 3,
+  "patch": 0
+ },
+ "metadata": {
+  "title": "WKBackgroundModes",
+  "roleHeading": "Property List Key",
+  "platforms": [
+   {
+    "introducedAt": "3.0",
+    "name": "watchOS"
+   }
+  ]
+ },
+ "abstract": [
+  {
+   "text": "The services a watchOS app provides that require it to continue running in the background.",
+   "type": "text"
+  }
+ ],
+ "primaryContentSections": [
+  {
+   "kind": "possibleValues",
+   "title": "Possible Values",
+   "values": [
+    {
+     "content": [
+      {
+       "inlineContent": [
+        {
+         "text": "Allows an active workout session to run in the background.",
+         "type": "text"
+        }
+       ],
+       "type": "paragraph"
+      }
+     ],
+     "name": "workout-processing"
+    },
+    {
+     "content": [
+      {
+       "inlineContent": [
+        {
+         "text": "Enables extended runtime sessions for brief activities focusing on health or emotional well-being.",
+         "type": "text"
+        }
+       ],
+       "type": "paragraph"
+      }
+     ],
+     "name": "self-care"
+    }
+   ]
+  },
+  {
+   "content": [
+    {
+     "anchor": "Discussion",
+     "level": 2,
+     "text": "Discussion",
+     "type": "heading"
+    },
+    {
+     "inlineContent": [
+      {
+       "text": "To add this key to the Information Property List, enable your WatchKit extension’s Background Modes capability in Xcode.",
+       "type": "text"
+      }
+     ],
+     "type": "paragraph"
+    },
+    {
+     "content": [
+      {
+       "inlineContent": [
+        {
+         "text": "",
+         "type": "text"
+        },
+        {
+         "text": " ",
+         "type": "text"
+        },
+        {
+         "text": "You can only enable one of the extended runtime session modes (",
+         "type": "text"
+        },
+        {
+         "code": "self-care",
+         "type": "codeVoice"
+        },
+        {
+         "text": ", ",
+         "type": "text"
+        },
+        {
+         "code": "mindfulness",
+         "type": "codeVoice"
+        },
+        {
+         "text": ", ",
+         "type": "text"
+        },
+        {
+         "code": "physical-therapy",
+         "type": "codeVoice"
+        },
+        {
+         "text": ", or ",
+         "type": "text"
+        },
+        {
+         "code": "alarm",
+         "type": "codeVoice"
+        },
+        {
+         "text": "). However, you can enable both an extended runtime session mode and the ",
+         "type": "text"
+        },
+        {
+         "code": "workout-processing",
+         "type": "codeVoice"
+        },
+        {
+         "text": " mode. If you set the background modes using Xcode’s Signing & Capabilities tab, Xcode ensures that these values are set properly.",
+         "type": "text"
+        }
+       ],
+       "type": "paragraph"
+      }
+     ],
+     "name": "Important",
+     "style": "important",
+     "type": "aside"
+    }
+   ],
+   "kind": "content"
+  }
+ ],
+ "references": {}
+}

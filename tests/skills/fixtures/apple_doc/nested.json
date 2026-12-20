@@ -1,0 +1,20 @@
+{
+ "metadata": {"title": "ExampleRequest", "roleHeading": "Object", "platforms": [{"name": "iOS", "introducedAt": "17.0", "deprecatedAt": "18.0", "beta": true}]},
+ "abstract": [{"type": "text", "text": ["A request ", "body."]}],
+ "primaryContentSections": [
+  {"kind": "declarations", "declarations": [{"tokens": [{"kind": "keyword", "text": "object"}, {"kind": "text", "text": " "}, {"kind": "identifier", "text": "ExampleRequest"}]}]},
+  {"kind": "properties", "title": "Properties", "items": [
+   {"name": "mode", "required": true, "attributes": [{"kind": "allowedValues", "values": ["FAST", "SLOW"]}], "content": [{"type": "paragraph", "inlineContent": [{"type": "text", "text": "The mode, see "}, {"type": "reference", "identifier": "doc://example/documentation/Example/Mode", "isActive": true}, {"type": "text", "text": "."}]}]},
+   {"name": "note", "required": false, "attributes": [], "content": [{"type": "paragraph", "inlineContent": [{"type": "codeVoice", "code": "nil"}, {"type": "text", "text": " omits it."}]}]}
+  ]},
+  {"kind": "content", "content": [
+   {"type": "heading", "level": 2, "text": "Discussion"},
+   {"type": "paragraph", "inlineContent": [{"type": "emphasis", "inlineContent": [{"type": "text", "text": "Send it once."}]}, {"type": "text", "text": " Retry on error."}]},
+   {"type": "unorderedList", "items": [{"content": [{"type": "paragraph", "inlineContent": [{"type": "text", "text": "First item."}]}]}]},
+   {"type": "codeListing", "syntax": "json", "code": ["{", "  \"mode\": \"FAST\"", "}"]},
+   {"type": "aside", "style": "note", "name": "Note", "content": [{"type": "paragraph", "inlineContent": [{"type": "reference", "identifier": "doc://example/documentation/Example/Unknown"}]}]}
+  ]},
+  {"kind": "mentions", "mentions": ["doc://example/documentation/Example/Changelog"]}
+ ],
+ "references": {"doc://example/documentation/Example/Mode": {"title": "Mode", "url": "/documentation/example/mode"}}
+}
