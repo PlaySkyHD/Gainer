@@ -4,7 +4,7 @@ In PR #1146 (Issue #1135) erhielten Claude und Codex denselben Review-Brief mit 
 
 ## What Changes
 
-- `review_brief.py`: Mit `--issue <n>` folgt auf „Rolle“ ein Abschnitt „Akzeptanzkriterien“. Der Reviewer liest `gh issue view <n> --comments` und bestätigt jedes Kriterium einzeln mit Datei und Zeile im Diff oder meldet es als Befund. In Merge- oder Fix-Nachprüfung gilt das nur für vom Delta-Scope berührte Kriterien. Das Berichtsformat verlangt eine Zeile je Kriterium. Ohne `--issue` fehlt beides.
+- `review_brief.py`: Mit `--issue <n>` folgt auf „Rolle“ ein Abschnitt „Akzeptanzkriterien“. Der Reviewer liest `gh issue view <n> --json body,comments` und bestätigt jedes Kriterium einzeln mit Datei und Zeile im Diff oder meldet es als Befund. In Merge- oder Fix-Nachprüfung gilt das nur für vom Delta-Scope berührte Kriterien. Das Berichtsformat verlangt eine Zeile je Kriterium. Ohne `--issue` fehlt beides.
 - `code-review.instructions.md`, „Was ein Befund ist“: neue Zeile für ein nicht oder nur teilweise erfülltes Akzeptanzkriterium (Schweregrad Wichtig).
 
 Non-Goals: Das Skript ruft kein `gh` auf; keine Änderung an Merge-Gate oder `code-review/SKILL.md`.

@@ -1,6 +1,6 @@
 ## 1. Tests
 
-- [x] 1.1 In `tests/skills/test_review_brief.py` Tests ergänzen: mit `--issue` steht „## Akzeptanzkriterien“ direkt nach „Rolle“ mit `gh issue view <n> --comments` und die Berichtszeile je Kriterium; ohne `--issue` fehlen beide; gültige `--fix-of`- und `--merge-of`-Nachprüfung nennen die Delta-Einschränkung; Rückfall auf die volle Runde nennt den vollen Text. Vor dem Fix rot beobachten.
+- [x] 1.1 In `tests/skills/test_review_brief.py` Tests ergänzen: mit `--issue` steht „## Akzeptanzkriterien“ direkt nach „Rolle“ mit `gh issue view <n> --json body,comments` und die Berichtszeile je Kriterium; ohne `--issue` fehlen beide; gültige `--fix-of`- und `--merge-of`-Nachprüfung nennen die Delta-Einschränkung; Rückfall auf die volle Runde nennt den vollen Text. Vor dem Fix rot beobachten.
 
 ## 2. Umsetzung
 

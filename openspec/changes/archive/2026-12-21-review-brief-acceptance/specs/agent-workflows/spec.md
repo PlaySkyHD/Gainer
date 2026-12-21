@@ -1,12 +1,12 @@
 ## ADDED Requirements
 
 ### Requirement: Akzeptanzkriterien im Review-Brief
-Mit `--issue <n>` SHALL `review_brief.py` in jeder Variante direkt nach „Rolle“ einen Abschnitt „Akzeptanzkriterien“ ausgeben: Der Reviewer liest `gh issue view <n> --comments` und bestätigt jedes Akzeptanzkriterium einzeln mit Datei und Zeile im Diff oder meldet es als Befund; ein Pauschalsatz genügt nicht. In Merge- oder Fix-Nachprüfung gilt das nur für vom Delta-Scope berührte Kriterien. Das Berichtsformat SHALL je Kriterium eine Zeile verlangen. Ohne `--issue` fehlt der Abschnitt.
+Mit `--issue <n>` SHALL `review_brief.py` in jeder Variante direkt nach „Rolle“ einen Abschnitt „Akzeptanzkriterien“ ausgeben: Der Reviewer liest `gh issue view <n> --json body,comments` und bestätigt jedes Akzeptanzkriterium einzeln mit Datei und Zeile oder meldet es als Befund; ein Pauschalsatz genügt nicht. In Merge- oder Fix-Nachprüfung gilt das nur für vom Delta-Scope berührte Kriterien. Das Berichtsformat SHALL je Kriterium eine Zeile verlangen. Ohne `--issue` fehlt der Abschnitt.
 
 #### Scenario: Volle Runde mit Issue
 - **GIVEN** eine beliebige Basis und ein beliebiger Head
 - **WHEN** der Agent den Brief mit `review_brief.py --base <basis> --head <head> --level low --issue <n>` erzeugt
-- **THEN** folgt auf „Rolle“ der Abschnitt „Akzeptanzkriterien“ mit `gh issue view <n> --comments`, und das Berichtsformat verlangt je Akzeptanzkriterium Datei und Zeile oder einen Befund
+- **THEN** folgt auf „Rolle“ der Abschnitt „Akzeptanzkriterien“ mit `gh issue view <n> --json body,comments`, und das Berichtsformat verlangt je Akzeptanzkriterium Datei und Zeile oder einen Befund
 
 #### Scenario: Brief ohne Issue
 - **GIVEN** eine beliebige Basis und ein beliebiger Head
