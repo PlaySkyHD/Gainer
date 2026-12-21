@@ -513,7 +513,6 @@ class _SpecimenState extends State<_Specimen> {
       onWeightChanged: (_) {},
       onRepetitionsChanged: (_) {},
       onRirChanged: (_) {},
-      onLabelTap: null,
       onNotesTap: () {},
       menuSections: const [],
       recorded: recorded,

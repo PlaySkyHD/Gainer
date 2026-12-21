@@ -273,7 +273,7 @@ void main() {
                 onWeightChanged: (_) {},
                 onRepetitionsChanged: (_) {},
                 onRirChanged: (_) {},
-                onLabelTap: () {},
+                status: SetStatusActions(applyPrevious: () {}),
                 onNotesTap: () {},
                 menuSections: const [],
               ),
