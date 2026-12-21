@@ -24,10 +24,11 @@ def draft(tag=VERSION, body=NOTES, is_draft=True, release_id=7):
 
 
 class FakeApi:
-    def __init__(self, tags=("v0.2.0",), releases=None, fail=None):
+    def __init__(self, tags=("v0.2.0",), releases=None, fail=None, tag_status=None):
         self.tags = list(tags)
         self.releases = [draft()] if releases is None else releases
         self.fail = fail
+        self.tag_status = tag_status
         self.calls = []
         self.tag_shas = {}
 
@@ -46,6 +47,10 @@ class FakeApi:
             page = int(endpoint.rsplit("page=", 1)[1])
             return self.releases[(page - 1) * 100 : page * 100]
         if method == "POST" and endpoint.endswith("/git/refs"):
+            if self.tag_status:
+                raise OSError(
+                    f"GitHub API POST {endpoint} failed: gh: Resource not accessible (HTTP {self.tag_status})"
+                )
             tag = payload["ref"].removeprefix("refs/tags/")
             self.tags.append(tag)
             self.tag_shas[tag] = payload["sha"]
@@ -196,6 +201,24 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertIn("points to", out)
         self.assertEqual([], [c for c in api.calls if c[0] != "GET"])
+
+    def test_tag_refused_for_workflow_changes_names_cause_and_way(self):
+        for status in (403, 404):
+            with self.subTest(status=status):
+                api = FakeApi(tag_status=status)
+                code, out = run_guard(api, "--publish", "--release-id", "7")
+                self.assertEqual(1, code)
+                self.assertIn(release_guard.TAG_REFUSED_HINT, out)
+                self.assertIn(".github/workflows/", out)
+                self.assertIn(f"HTTP {status}", out)
+                self.assertEqual(["POST"], [m for m, _, _ in api.calls if m != "GET"])
+
+    def test_other_tag_error_keeps_generic_message(self):
+        api = FakeApi(tag_status=502)
+        code, out = run_guard(api, "--publish", "--release-id", "7")
+        self.assertEqual(1, code)
+        self.assertIn("HTTP 502", out)
+        self.assertNotIn(".github/workflows/", out)
 
     def test_fails_when_release_stays_draft(self):
         api = FakeApi()

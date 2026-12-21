@@ -70,6 +70,18 @@ jobs:
           fi
           printf 'sha=%s\n' "$REQUESTED_SHA" >> "$GITHUB_OUTPUT"
 
+      # GITHUB_TOKEN may not create a tag on a commit whose workflow files differ from main (#1135).
+      # Only a warning: main can still change before publish, and the skill creates the tag then.
+      - name: Warn when publish cannot create the tag
+        shell: bash
+        env:
+          SHA: ${{ steps.revision.outputs.sha }}
+        run: |
+          set -euo pipefail
+          if ! git diff --quiet "$SHA" origin/main -- .github/workflows/; then
+            echo '::warning::The release commit differs from main under .github/workflows/. publish will probably not be allowed to create the tag; the release skill or deploy/RUNBOOK.md (Release) then creates it with an operator token.'
+          fi
+
       - name: Check version, tags and draft release notes
         id: guard
         shell: bash

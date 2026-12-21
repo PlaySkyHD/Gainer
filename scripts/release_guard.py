@@ -22,6 +22,9 @@ TAG_REF = "refs/tags/"
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 BASE_VERSION = (0, 1, 0)  # pubspec.yaml version used by the manual uploads before the first release
 SKILL_HINT = "Prepare the release with the agent skill 'release'."
+# The agent skill 'release' recognises this text in the failed publish log.
+TAG_REFUSED_HINT = "GITHUB_TOKEN may not create the tag"
+TAG_REFUSED_STATUS = re.compile(r"\(HTTP 40[34]\)")
 
 
 class GuardError(Exception):
@@ -113,13 +116,29 @@ def tag_target(request, repo, version):
     return None
 
 
+def create_tag(request, repo, version, sha):
+    try:
+        request("POST", f"repos/{repo}/git/refs", {"ref": TAG_REF + version, "sha": sha})
+    except OSError as error:
+        if not TAG_REFUSED_STATUS.search(str(error)):
+            raise
+        # GitHub refuses refs whose commit differs from the default branch under .github/workflows/
+        # for tokens without the workflows permission, which GITHUB_TOKEN cannot get (#1135).
+        raise GuardError(
+            f"{TAG_REFUSED_HINT} {version}: {sha} probably differs from the default branch under "
+            f".github/workflows/. Create the tag with an operator token (gh api -X POST "
+            f"repos/{repo}/git/refs -f ref={TAG_REF}{version} -f sha={sha}), then re-run only this job. "
+            f"See deploy/RUNBOOK.md, section Release. {error}"
+        ) from error
+
+
 def publish(request, repo, version, sha, release_id):
     if not parse_version(version) or not SHA.fullmatch(sha) or not release_id.isdigit():
         raise GuardError("Invalid version, SHA or release id for publishing.")
     # A rerun of this job after a partial publish finds the tag already on the SHA.
     existing = tag_target(request, repo, version)
     if existing is None:
-        request("POST", f"repos/{repo}/git/refs", {"ref": TAG_REF + version, "sha": sha})
+        create_tag(request, repo, version, sha)
     elif existing != sha:
         raise GuardError(f"The tag {version} already exists and points to {existing}, not {sha}.")
     request("PATCH", f"repos/{repo}/releases/{release_id}", {"draft": False})
