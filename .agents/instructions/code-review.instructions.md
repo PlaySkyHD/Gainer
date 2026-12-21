@@ -15,6 +15,7 @@ Antworte auf Deutsch. Prüfe zuerst den Diff, dann den betroffenen Code drumheru
 - Sync-Risiken: fehlende Basisversion, nicht idempotente Mutation, falsch gemeldeter Konflikt, Outbox ohne atomaren Fachstand.
 - Vertragsbrüche zwischen API, App und `contracts/openapi`.
 - Fehlende Tests für neues Verhalten oder einen Bugfix.
+- Ein Akzeptanzkriterium des verknüpften Issues, das der Diff nicht oder nur teilweise erfüllt (Schweregrad Wichtig).
 - Eine neue Ansicht, Kennzahl oder Datenart, die der MCP-Server (`src/Gainer.Api/Mcp/`) nicht liefert, eine Eingabe der App ohne Schreib-Tool, die nicht unter die Ausnahmen in `backend.instructions.md` („MCP-Connector“) fällt, oder Server und App, die dieselbe Kennzahl verschieden rechnen.
 - Ein Fix in Repository oder ViewModel, dessen Aufrufer (Controller, Screen) eigene Logik hat und nicht mitgetestet ist. Handelt der Aufrufer bei Erfolg (Sheet schließen, navigieren, bestätigen), muss ein Guard, der still zurückkehrt, das Ergebnis melden (z. B. `Future<bool>`); sonst behandelt die UI ihn als Erfolg.
 - Geänderte Datenverarbeitung, bei der weder Issue noch Diff die Prüfung von Datenschutzerklärung und Privacy Manifesten nach [refinement-readiness.md](../skills/refinement-readiness.md#designphase-im-refinement) belegen, oder eine nachweislich falsche Erklärungs- oder Manifestangabe. Kosmetische Manifest-Diffs sind kein Befund.

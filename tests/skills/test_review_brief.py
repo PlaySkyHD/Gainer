@@ -55,6 +55,21 @@ def assert_role_follows_goal(test, brief):
         test.assertIn(text, sections[2])
 
 
+ACCEPTANCE = "## Akzeptanzkriterien\n"
+ACCEPTANCE_REPORT = "- Je Akzeptanzkriterium"
+DELTA_ONLY = "das der Delta-Scope berührt"
+
+
+def acceptance_of(test, brief, issue):
+    """With --issue the acceptance section follows the role and the report asks per criterion (#1147)."""
+    sections = brief.split("\n## ")
+    test.assertTrue(sections[3].startswith("Akzeptanzkriterien\n"), sections[3])
+    test.assertIn(f"`gh issue view {issue} --json body,comments`", sections[3])
+    report = brief.split("## Berichtsformat", 1)[1].split("\n## ", 1)[0]
+    test.assertIn(ACCEPTANCE_REPORT, report)
+    return sections[3]
+
+
 class InstructionMatchingTests(unittest.TestCase):
     """Matching against the real .agents/instructions of this repository."""
 
@@ -212,6 +227,17 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         result = self.brief(self.base, self.head, LOW)
         self.assertEqual(result.returncode, 0, result.stderr)
         assert_role_follows_goal(self, result.stdout)
+
+    def test_issue_adds_acceptance_section_and_report_line(self):
+        result = self.brief(self.base, self.head, LOW, "--issue", "7")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn(DELTA_ONLY, acceptance_of(self, result.stdout, 7))
+
+    def test_without_issue_no_acceptance_section(self):
+        result = self.brief(self.base, self.head, LOW)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn(ACCEPTANCE, result.stdout)
+        self.assertNotIn(ACCEPTANCE_REPORT, result.stdout)
 
     def test_report_format_asks_for_other_sites_of_the_same_cause(self):
         result = self.brief(self.base, self.head, LOW)
@@ -560,6 +586,13 @@ class MergeRecheckTests(unittest.TestCase):
                 self.assertNotIn(MERGE_SECTION, brief)
                 assert_role_follows_goal(self, brief)
 
+    def test_merge_recheck_limits_acceptance_to_the_delta(self):
+        prior_head = self.branch({OWN_FILE: "pr\n"}, {MAIN_ONLY: "m\n"})
+        self.merge_main()
+        brief = self.brief(prior_head, "HEAD", "--issue", "7", PRIOR, str(self.prior))
+        self.assertIn(MERGE_SECTION, brief)
+        self.assertIn(DELTA_ONLY, acceptance_of(self, brief, 7))
+
     def test_merge_of_without_prior_fails(self):
         prior_head = self.branch({OWN_FILE: "pr\n"}, {MAIN_ONLY: "m\n"})
         self.merge_main()
@@ -643,6 +676,16 @@ class FixRecheckTests(unittest.TestCase):
         second_fix = self.merge.write_commit({OWN_FILE: "fix 2\n"}, "fix 2")
         self.git("branch", "-f", "main", first_fix)
         self.assert_full_round(self.prior_head, second_fix, "Merge-Basis weicht von der des Vor-Heads ab")
+
+    def test_acceptance_follows_the_round_kind(self):
+        self.merge.write_commit({OWN_FILE: "fixed\n"}, "fix")
+        cases = {"HEAD": True, self.prior_head: False}
+        for head, delta_only in cases.items():
+            with self.subTest(head=head):
+                result = self.script(head, FIX_OF, self.prior_head, PRIOR, str(self.merge.prior), "--issue", "7")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                section = acceptance_of(self, result.stdout, 7)
+                self.assertEqual(DELTA_ONLY in section, delta_only)
 
     def test_missing_prior_or_merge_of_fails(self):
         cases = {
