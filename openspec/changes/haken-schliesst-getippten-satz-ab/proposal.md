@@ -6,7 +6,7 @@ Seit #816 gilt ein eingetippter Satz erst als erfasst, wenn das Feld den Fokus v
 
 - Das Statusfeld eines Satzes, den eine laufende Eingabe vollständig gemacht hat, ist tippbar. Der Tipp verlässt das Feld und erfasst den Satz über denselben Abschluss wie ein Feldwechsel: genau einmal Haptik, Ansage, Haken, Tönung und Pausenvorwahl bzw. Autostart.
 - VoiceOver liest dort „Satz n, abhaken“ als Taste.
-- Leere oder unvollständige Zeilen (Vorwert übernehmen oder nur Anzeige) und erfasste Sätze (wieder öffnen) bleiben unverändert.
+- Leere oder unvollständige Zeilen (Vorwert übernehmen oder nur Anzeige) und erfasste Sätze (wieder öffnen) bleiben unverändert. Würde ein angezeigter Platzhalter ein leeres Feld füllen (etwa optionales Zusatzgewicht), übernimmt der Tipp weiterhin den Vorwert.
 
 Non-Goals: Tipp außerhalb beendet die Eingabe allgemein; Erfassen schon während des Tippens.
 

@@ -660,6 +660,41 @@ void main() {
       await finish(tester);
     });
 
+    testWidgets('optionales Zusatzgewicht: Platzhalter im leeren Kg-Feld '
+        'hat Vorrang vor dem Abhaken', (tester) async {
+      WorkoutBlock pullUps(LoggedSet set) => WorkoutBlock(
+        workoutExerciseId: 'pull-ups',
+        sourceExerciseId: 'pull-ups-source',
+        exerciseNameSnapshot: 'Klimmzüge',
+        exerciseTypeSnapshot: ExerciseKind.bodyweightLoaded,
+        sets: [set],
+      );
+      await tester.runAsync(
+        () => harness.seedWorkout(
+          title: 'Pull',
+          start: DateTime.utc(2026, 10, 10, 8),
+          end: DateTime.utc(2026, 10, 10, 9),
+          blocks: [
+            pullUps(
+              const LoggedSet(setId: 'before-0', weightKg: 10, repetitions: 8),
+            ),
+          ],
+        ),
+      );
+      final id = await open(tester, [pullUps(const LoggedSet(setId: 'set-0'))]);
+      await type(tester, _field(0, 1), '10');
+      expect(active.pendingSetId, 'set-0');
+
+      await tester.tap(status(0));
+      await settle(tester);
+
+      expect(_shownRecorded(tester, 0), isTrue);
+      final stored = await storedWorkout(tester, harness, id);
+      expect(stored!.exercises.single.sets[0].weightKg, 10);
+      expect(stored.exercises.single.sets[0].repetitions, 10);
+      await finish(tester);
+    });
+
     testWidgets('VoiceOver liest „Satz 1, abhaken“ nur bei vollständigem, '
         'getipptem Satz', (tester) async {
       final semantics = tester.ensureSemantics();
