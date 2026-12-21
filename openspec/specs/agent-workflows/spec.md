@@ -3920,3 +3920,17 @@ Hält `pr-delivery` einen Nachweis nach Merge als offen fest und kann ihn der Ag
 - **GIVEN** ein offener Nachweis besteht aus `gh run view <run-id> --log` und einer Prüfung auf dem VPS
 - **WHEN** `pr-delivery` ihn nach dem Merge mit der offenen Markierung festhält
 - **THEN** übernimmt es keinen Befehl in den Issue-Body, und der ganze Nachweis bleibt Betreiberaufgabe, bis jemand seine Ergebniszeile kommentiert
+
+### Requirement: Satzvollständigkeit je Übungstyp in Mobile-Regeln prüfen
+`.agents/instructions/mobile.instructions.md`, Abschnitt „Aufbau“, SHALL direkt nach der Vorwert-Regel verlangen, dass Verhalten, das an einem vollständigen Satz hängt (Haken, Statusfeld, Pausenvorwahl, „Als Nächstes“), für jeden `ExerciseKind` gegen `isSetRecorded` in `lib/domain/models/training/workout_rules.dart` geprüft wird. Die Regel SHALL nennen, welche Typen schon mit Wdh. vollständig sind, und SHALL der Vorwert-Regel nicht widersprechen.
+
+#### Scenario: Feature knüpft eine Anzeige an den vollständigen Satz
+- **GIVEN** ein Feature zeigt eine Aktion in der Satzzeile nur bei unvollständigem Satz
+- **WHEN** der Agent den Regelpunkt befolgt
+- **THEN** prüft er die Aktion für `strength`, `assisted`, `bodyweightLoaded` und `bodyweightOnly` gegen `isSetRecorded`
+- **AND** berücksichtigt, dass `bodyweightLoaded` und `bodyweightOnly` schon mit Wdh. vollständig sind und ein vollständiger `bodyweightLoaded`-Satz im leeren Kg-Feld noch einen Gewichts-Platzhalter zeigen kann
+
+#### Scenario: Regel ist auffindbar
+- **GIVEN** `.agents/instructions/mobile.instructions.md`
+- **WHEN** `git grep -n 'isSetRecorded' -- .agents/instructions/mobile.instructions.md` läuft
+- **THEN** trifft es genau den Regelpunkt im Abschnitt „Aufbau“ direkt nach der Vorwert-Regel
