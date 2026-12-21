@@ -2,7 +2,7 @@
 
 ## 1. Regel
 
-- [x] 1.1 `pr-delivery/SKILL.md` Schritt 9 um die Pflicht ergänzen, den Lesebefehl eines offenen, ganz oder teilweise lesend ausführbaren Nachweises wörtlich mit `<run-id>` in den Abschnitt „Nachweis nach Merge“ des Issue-Bodys aufzunehmen.
+- [x] 1.1 `pr-delivery/SKILL.md` Schritt 9 um die Pflicht ergänzen, den Lesebefehl eines offenen, vollständig lesend ausführbaren Nachweises wörtlich mit `<run-id>` in den Abschnitt „Nachweis nach Merge“ des Issue-Bodys aufzunehmen.
 
 ## 2. Nachweise
 
