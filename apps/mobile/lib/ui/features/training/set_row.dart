@@ -140,6 +140,25 @@ class SetGridHeader extends StatelessWidget {
   }
 }
 
+/// Aktionen des Statusfelds einer Satzzeile, in dieser Rangfolge: Ein Tipp
+/// löst die erste vorhandene aus.
+class SetStatusActions {
+  const SetStatusActions({this.applyPrevious, this.complete, this.reopen});
+
+  /// Keine Aktion: Das Statusfeld ist nur Anzeige.
+  static const none = SetStatusActions();
+
+  /// Übernimmt den Vorwert in leere Felder.
+  final VoidCallback? applyPrevious;
+
+  /// Schließt die laufende Eingabe eines durch Tippen vollständigen Satzes
+  /// ab und erfasst ihn (#1137).
+  final VoidCallback? complete;
+
+  /// Öffnet einen erfassten Satz wieder, solange nur die Vorwerte drinstehen.
+  final VoidCallback? reopen;
+}
+
 /// Eintrag im Satzmenü, Zeilenaktion am aktuellen Satz und Titel des
 /// Editors einer Satznotiz.
 const setNoteTitle = 'Notiz zum Satz';
@@ -175,10 +194,9 @@ class SetRow extends StatelessWidget {
     required this.onWeightChanged,
     required this.onRepetitionsChanged,
     required this.onRirChanged,
-    required this.onLabelTap,
     required this.onNotesTap,
     required this.menuSections,
-    this.onReopen,
+    this.status = SetStatusActions.none,
     this.previous,
     this.placeholder,
     this.recorded = false,
@@ -212,13 +230,8 @@ class SetRow extends StatelessWidget {
   final ValueChanged<int?> onRepetitionsChanged;
   final ValueChanged<double?> onRirChanged;
 
-  /// Übernimmt den Vorwert. null, wenn es nichts zu übernehmen gibt: Dann ist
-  /// der Status nur Anzeige.
-  final VoidCallback? onLabelTap;
-
-  /// Öffnet einen erfassten Satz wieder, solange nur die Vorwerte drinstehen.
-  /// null: Der Haken ist nur Anzeige. [onLabelTap] hat Vorrang.
-  final VoidCallback? onReopen;
+  /// Aktionen des Statusfelds rechts; ohne Aktion ist es nur Anzeige.
+  final SetStatusActions status;
   final VoidCallback onNotesTap;
 
   /// Einträge des Satzmenüs, das als Pull-down an der Satznummer aufgeht.
@@ -336,8 +349,7 @@ class SetRow extends StatelessWidget {
           recorded: recorded,
           current: current,
           group: checkGroup,
-          onTap: onLabelTap,
-          onReopen: onReopen,
+          actions: status,
         ),
       ],
     );
@@ -624,24 +636,23 @@ class _SetNumber extends StatelessWidget {
 /// - aktueller Satz: 2-pt-Rahmen in Textfarbe, sonst in Steuerfarbe
 ///
 /// Gibt es einen Vorwert, der leere Felder füllen würde, übernimmt ein Tipp
-/// ihn. Ein erfasster Satz mit genau den Vorwerten öffnet sich per Tipp
-/// wieder; sonst ist der Status nur Anzeige.
+/// ihn. Ist der Satz durch Tippen vollständig, aber die Eingabe noch offen,
+/// hakt ein Tipp ihn ab (#1137). Ein erfasster Satz mit genau den Vorwerten
+/// öffnet sich per Tipp wieder; sonst ist der Status nur Anzeige.
 class _SetStatus extends StatefulWidget {
   const _SetStatus({
     required this.label,
     required this.recorded,
     required this.current,
     required this.group,
-    required this.onTap,
-    required this.onReopen,
+    required this.actions,
   });
 
   final String label;
   final bool recorded;
   final bool current;
   final Object? group;
-  final VoidCallback? onTap;
-  final VoidCallback? onReopen;
+  final SetStatusActions actions;
 
   /// Füllen von unten.
   static const fill = Duration(milliseconds: 140);
@@ -682,8 +693,8 @@ class _SetStatusState extends State<_SetStatus>
 
   @override
   Widget build(BuildContext context) {
-    final tap = widget.onTap;
-    final reopen = widget.onReopen;
+    final tap = widget.actions.applyPrevious;
+    final reopen = widget.actions.reopen;
     final label = widget.label;
     final icon = SizedBox(
       width: SetGrid.sideWidth,
@@ -696,6 +707,15 @@ class _SetStatusState extends State<_SetStatus>
       ),
     );
     final state = widget.recorded ? ', erfasst' : '';
+    final complete = widget.actions.complete;
+    if (tap == null && complete != null) {
+      return GainerPressable(
+        onTap: complete,
+        semanticLabel: 'Satz $label, abhaken',
+        effect: GainerPressEffect.dim,
+        child: icon,
+      );
+    }
     if (tap == null && reopen != null) {
       return GainerPressable(
         onTap: reopen,

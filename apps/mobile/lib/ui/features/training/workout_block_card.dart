@@ -277,14 +277,21 @@ class WorkoutBlockCard extends StatelessWidget {
           viewModel.setRir(blockId, set.setId, rir, typing: true),
       onInputSettled: () => viewModel.settleSet(set.setId),
       recorded: recorded,
-      onLabelTap: _canApplyPrevious(set, shown)
-          ? () => _applyPrevious(context, set.setId)
-          : null,
-      onReopen:
-          recorded &&
-              _canReopen(set, [shown, before], block.exerciseTypeSnapshot)
-          ? () => _reopen(context, set.setId)
-          : null,
+      status: SetStatusActions(
+        applyPrevious: _canApplyPrevious(set, shown)
+            ? () => _applyPrevious(context, set.setId)
+            : null,
+        complete:
+            viewModel.pendingSetId == set.setId &&
+                isSetRecorded(set, block.exerciseTypeSnapshot)
+            ? () => _complete(set.setId)
+            : null,
+        reopen:
+            recorded &&
+                _canReopen(set, [shown, before], block.exerciseTypeSnapshot)
+            ? () => _reopen(context, set.setId)
+            : null,
+      ),
       onNotesTap: () => _editSetNotes(context, set),
       menuSections: _setMenu(context, index, labels[index]),
       current: set.setId == _currentSetId,
@@ -369,6 +376,15 @@ class WorkoutBlockCard extends StatelessWidget {
       );
     }
     return null;
+  }
+
+  /// Hakt einen durch Tippen vollständigen Satz ab (#1137): Das Verlassen
+  /// des Feldes speichert den Text und schließt die Eingabe ab, mit genau
+  /// einer Rückmeldung. Hatte kein Feld mehr den Fokus, schließt
+  /// [WorkoutViewModel.settleSet] sie direkt ab.
+  Future<void> _complete(String setId) async {
+    await _settledSet(setId);
+    viewModel.settleSet(setId);
   }
 
   /// Bestätigt die Übernahme nur, wenn sie gespeichert ist. Macht sie den
