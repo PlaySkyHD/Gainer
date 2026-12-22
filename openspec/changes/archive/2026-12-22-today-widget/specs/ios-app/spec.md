@@ -22,7 +22,7 @@ Die App SHALL ein Widget „Heute“ für den Home-Bildschirm (klein, mittel) un
 #### Scenario: Abgebrochener Sync
 - **GIVEN** ein Sync hat neue Mahlzeiten von heute schon übernommen
 - **WHEN** er danach mit einem Fehler abbricht
-- **THEN** zeigt das Widget die übernommenen Werte
+- **THEN** zeigt das Widget die übernommenen Werte; beim Sync nach „Lokalen Stand erzwingen“ erst nach dem Schließen von „Sync & Gerät“ oder der Rückkehr in die App
 
 #### Scenario: Neuer Tag ohne geöffnete App
 - **GIVEN** der letzte Stand ist von gestern und enthält für heute den Plan „Rücken“

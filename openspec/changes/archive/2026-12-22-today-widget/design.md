@@ -28,6 +28,7 @@ Die Widget-Extension liest bisher keine gemeinsamen Daten. `NativeExtensionSnaps
 
 ## Risks / Trade-offs
 
+- [Sync nach „Lokalen Stand erzwingen“] → Er läuft an der Kontositzung vorbei; das Widget wird erst beim Schließen von „Sync & Gerät“ oder bei der Rückkehr in die App aktuell. Vom Nutzer am 23.12.2026 akzeptiert, Folge-Issue #1166.
 - [Zeitzonenwechsel ohne geöffnete App] → Bis zum nächsten Laden gelten die vorberechneten Mitternachten; beim Öffnen der App schreibt der Publisher neu, sobald sich eine der nächsten sieben Mitternachten verschoben hat, auch bei gleichem Tag und Inhalt. Der UTC-Versatz allein genügt nicht: Santiago und Buenos Aires haben am 4. April 2026 tagsüber denselben, aber verschiedene nächste Mitternachten.
 - [Liest die App die Trainings nicht, etwa bei einem Datenbankfehler] → Sie schreibt keinen falschen Stand, der alte bleibt bis zum nächsten Auslöser.
 
