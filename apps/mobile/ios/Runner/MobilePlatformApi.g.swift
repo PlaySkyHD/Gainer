@@ -577,6 +577,141 @@ struct PlatformLiveActivityDetail: Hashable, CustomStringConvertible {
   }
 }
 
+/// Ein Tag des Widgets „Heute“ mit lokalem Datum (`JJJJ-MM-TT`).
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct PlatformTodayDay: Hashable, CustomStringConvertible {
+  var localDate: String
+  var planText: String
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PlatformTodayDay? {
+    let localDate = pigeonVar_list[0] as! String
+    let planText = pigeonVar_list[1] as! String
+
+    return PlatformTodayDay(
+      localDate: localDate,
+      planText: planText
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      localDate,
+      planText,
+    ]
+  }
+  static func == (lhs: PlatformTodayDay, rhs: PlatformTodayDay) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.localDate, rhs.localDate) && MobilePlatformApiPigeonInternal.deepEquals(lhs.planText, rhs.planText)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PlatformTodayDay")
+    MobilePlatformApiPigeonInternal.deepHash(value: localDate, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: planText, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PlatformTodayDay(localDate: \(String(describing: localDate)), planText: \(String(describing: planText)))"
+  }
+}
+
+/// Stand des Widgets „Heute“; die Zahlen gelten für den ersten Tag. Ohne
+/// [valuesVisible] sind [days] leer und alle Zahlen null.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct PlatformTodaySnapshot: Hashable, CustomStringConvertible {
+  var schemaVersion: Int64
+  var generation: Int64
+  var updatedAtUtcEpochMilliseconds: Int64
+  var valuesVisible: Bool
+  var days: [PlatformTodayDay]
+  var weekDone: Int64? = nil
+  var weekGoal: Int64? = nil
+  var energyTargetKcal: Int64? = nil
+  var energyEatenKcal: Int64? = nil
+  var proteinTargetGrams: Int64? = nil
+  var proteinEatenGrams: Int64? = nil
+  var proteinComplete: Bool? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PlatformTodaySnapshot? {
+    let schemaVersion = pigeonVar_list[0] as! Int64
+    let generation = pigeonVar_list[1] as! Int64
+    let updatedAtUtcEpochMilliseconds = pigeonVar_list[2] as! Int64
+    let valuesVisible = pigeonVar_list[3] as! Bool
+    let days = pigeonVar_list[4] as! [PlatformTodayDay]
+    let weekDone: Int64? = nilOrValue(pigeonVar_list[5])
+    let weekGoal: Int64? = nilOrValue(pigeonVar_list[6])
+    let energyTargetKcal: Int64? = nilOrValue(pigeonVar_list[7])
+    let energyEatenKcal: Int64? = nilOrValue(pigeonVar_list[8])
+    let proteinTargetGrams: Int64? = nilOrValue(pigeonVar_list[9])
+    let proteinEatenGrams: Int64? = nilOrValue(pigeonVar_list[10])
+    let proteinComplete: Bool? = nilOrValue(pigeonVar_list[11])
+
+    return PlatformTodaySnapshot(
+      schemaVersion: schemaVersion,
+      generation: generation,
+      updatedAtUtcEpochMilliseconds: updatedAtUtcEpochMilliseconds,
+      valuesVisible: valuesVisible,
+      days: days,
+      weekDone: weekDone,
+      weekGoal: weekGoal,
+      energyTargetKcal: energyTargetKcal,
+      energyEatenKcal: energyEatenKcal,
+      proteinTargetGrams: proteinTargetGrams,
+      proteinEatenGrams: proteinEatenGrams,
+      proteinComplete: proteinComplete
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      schemaVersion,
+      generation,
+      updatedAtUtcEpochMilliseconds,
+      valuesVisible,
+      days,
+      weekDone,
+      weekGoal,
+      energyTargetKcal,
+      energyEatenKcal,
+      proteinTargetGrams,
+      proteinEatenGrams,
+      proteinComplete,
+    ]
+  }
+  static func == (lhs: PlatformTodaySnapshot, rhs: PlatformTodaySnapshot) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.schemaVersion, rhs.schemaVersion) && MobilePlatformApiPigeonInternal.deepEquals(lhs.generation, rhs.generation) && MobilePlatformApiPigeonInternal.deepEquals(lhs.updatedAtUtcEpochMilliseconds, rhs.updatedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.valuesVisible, rhs.valuesVisible) && MobilePlatformApiPigeonInternal.deepEquals(lhs.days, rhs.days) && MobilePlatformApiPigeonInternal.deepEquals(lhs.weekDone, rhs.weekDone) && MobilePlatformApiPigeonInternal.deepEquals(lhs.weekGoal, rhs.weekGoal) && MobilePlatformApiPigeonInternal.deepEquals(lhs.energyTargetKcal, rhs.energyTargetKcal) && MobilePlatformApiPigeonInternal.deepEquals(lhs.energyEatenKcal, rhs.energyEatenKcal) && MobilePlatformApiPigeonInternal.deepEquals(lhs.proteinTargetGrams, rhs.proteinTargetGrams) && MobilePlatformApiPigeonInternal.deepEquals(lhs.proteinEatenGrams, rhs.proteinEatenGrams) && MobilePlatformApiPigeonInternal.deepEquals(lhs.proteinComplete, rhs.proteinComplete)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PlatformTodaySnapshot")
+    MobilePlatformApiPigeonInternal.deepHash(value: schemaVersion, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: generation, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: updatedAtUtcEpochMilliseconds, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: valuesVisible, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: days, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: weekDone, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: weekGoal, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: energyTargetKcal, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: energyEatenKcal, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: proteinTargetGrams, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: proteinEatenGrams, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: proteinComplete, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PlatformTodaySnapshot(schemaVersion: \(String(describing: schemaVersion)), generation: \(String(describing: generation)), updatedAtUtcEpochMilliseconds: \(String(describing: updatedAtUtcEpochMilliseconds)), valuesVisible: \(String(describing: valuesVisible)), days: \(String(describing: days)), weekDone: \(String(describing: weekDone)), weekGoal: \(String(describing: weekGoal)), energyTargetKcal: \(String(describing: energyTargetKcal)), energyEatenKcal: \(String(describing: energyEatenKcal)), proteinTargetGrams: \(String(describing: proteinTargetGrams)), proteinEatenGrams: \(String(describing: proteinEatenGrams)), proteinComplete: \(String(describing: proteinComplete)))"
+  }
+}
+
 /// Neutraler Zustand der Trainings-Live-Activity. Restzeiten werden aus dem
 /// Zielzeitpunkt berechnet, nicht hochgezählt.
 ///
@@ -2075,42 +2210,46 @@ private class MobilePlatformApiPigeonCodecReader: FlutterStandardReader {
     case 139:
       return PlatformLiveActivityDetail.fromList(self.readValue() as! [Any?])
     case 140:
-      return PlatformLiveActivityState.fromList(self.readValue() as! [Any?])
+      return PlatformTodayDay.fromList(self.readValue() as! [Any?])
     case 141:
-      return PlatformRoute.fromList(self.readValue() as! [Any?])
+      return PlatformTodaySnapshot.fromList(self.readValue() as! [Any?])
     case 142:
-      return PlatformHeartRateSensor.fromList(self.readValue() as! [Any?])
+      return PlatformLiveActivityState.fromList(self.readValue() as! [Any?])
     case 143:
-      return PlatformHeartRateSample.fromList(self.readValue() as! [Any?])
+      return PlatformRoute.fromList(self.readValue() as! [Any?])
     case 144:
-      return PlatformCardioPhase.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateSensor.fromList(self.readValue() as! [Any?])
     case 145:
-      return PlatformCardioMonitoringConfig.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateSample.fromList(self.readValue() as! [Any?])
     case 146:
-      return PlatformHeartRateStatus.fromList(self.readValue() as! [Any?])
+      return PlatformCardioPhase.fromList(self.readValue() as! [Any?])
     case 147:
-      return PlatformCardioExport.fromList(self.readValue() as! [Any?])
+      return PlatformCardioMonitoringConfig.fromList(self.readValue() as! [Any?])
     case 148:
-      return PlatformGpsTrackStatus.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateStatus.fromList(self.readValue() as! [Any?])
     case 149:
-      return PlatformCompletedWorkoutExport.fromList(self.readValue() as! [Any?])
+      return PlatformCardioExport.fromList(self.readValue() as! [Any?])
     case 150:
-      return PlatformPasskeyRegistration.fromList(self.readValue() as! [Any?])
+      return PlatformGpsTrackStatus.fromList(self.readValue() as! [Any?])
     case 151:
-      return PlatformPasskeyAssertion.fromList(self.readValue() as! [Any?])
+      return PlatformCompletedWorkoutExport.fromList(self.readValue() as! [Any?])
     case 152:
-      return PlatformDictationState.fromList(self.readValue() as! [Any?])
+      return PlatformPasskeyRegistration.fromList(self.readValue() as! [Any?])
     case 153:
-      return PlatformWatchAvailability.fromList(self.readValue() as! [Any?])
+      return PlatformPasskeyAssertion.fromList(self.readValue() as! [Any?])
     case 154:
-      return PlatformWatchZone.fromList(self.readValue() as! [Any?])
+      return PlatformDictationState.fromList(self.readValue() as! [Any?])
     case 155:
-      return PlatformWatchState.fromList(self.readValue() as! [Any?])
+      return PlatformWatchAvailability.fromList(self.readValue() as! [Any?])
     case 156:
-      return PlatformWatchSetInput.fromList(self.readValue() as! [Any?])
+      return PlatformWatchZone.fromList(self.readValue() as! [Any?])
     case 157:
-      return PlatformWatchCommand.fromList(self.readValue() as! [Any?])
+      return PlatformWatchState.fromList(self.readValue() as! [Any?])
     case 158:
+      return PlatformWatchSetInput.fromList(self.readValue() as! [Any?])
+    case 159:
+      return PlatformWatchCommand.fromList(self.readValue() as! [Any?])
+    case 160:
       return PlatformHeartRateVariability.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -2153,62 +2292,68 @@ private class MobilePlatformApiPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? PlatformLiveActivityDetail {
       super.writeByte(139)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformLiveActivityState {
+    } else if let value = value as? PlatformTodayDay {
       super.writeByte(140)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformRoute {
+    } else if let value = value as? PlatformTodaySnapshot {
       super.writeByte(141)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateSensor {
+    } else if let value = value as? PlatformLiveActivityState {
       super.writeByte(142)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateSample {
+    } else if let value = value as? PlatformRoute {
       super.writeByte(143)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioPhase {
+    } else if let value = value as? PlatformHeartRateSensor {
       super.writeByte(144)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioMonitoringConfig {
+    } else if let value = value as? PlatformHeartRateSample {
       super.writeByte(145)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateStatus {
+    } else if let value = value as? PlatformCardioPhase {
       super.writeByte(146)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioExport {
+    } else if let value = value as? PlatformCardioMonitoringConfig {
       super.writeByte(147)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformGpsTrackStatus {
+    } else if let value = value as? PlatformHeartRateStatus {
       super.writeByte(148)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCompletedWorkoutExport {
+    } else if let value = value as? PlatformCardioExport {
       super.writeByte(149)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformPasskeyRegistration {
+    } else if let value = value as? PlatformGpsTrackStatus {
       super.writeByte(150)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformPasskeyAssertion {
+    } else if let value = value as? PlatformCompletedWorkoutExport {
       super.writeByte(151)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformDictationState {
+    } else if let value = value as? PlatformPasskeyRegistration {
       super.writeByte(152)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchAvailability {
+    } else if let value = value as? PlatformPasskeyAssertion {
       super.writeByte(153)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchZone {
+    } else if let value = value as? PlatformDictationState {
       super.writeByte(154)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchState {
+    } else if let value = value as? PlatformWatchAvailability {
       super.writeByte(155)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchSetInput {
+    } else if let value = value as? PlatformWatchZone {
       super.writeByte(156)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchCommand {
+    } else if let value = value as? PlatformWatchState {
       super.writeByte(157)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateVariability {
+    } else if let value = value as? PlatformWatchSetInput {
       super.writeByte(158)
+      super.writeValue(value.toList())
+    } else if let value = value as? PlatformWatchCommand {
+      super.writeByte(159)
+      super.writeValue(value.toList())
+    } else if let value = value as? PlatformHeartRateVariability {
+      super.writeByte(160)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -2276,6 +2421,7 @@ protocol MobilePlatformApi {
   func writeSleep(bedtimeUtcEpochMilliseconds: Int64, wakeUtcEpochMilliseconds: Int64, syncIdentifier: String) async throws -> PlatformHealthWriteStatus
   func exportCompletedWorkout(export: PlatformCompletedWorkoutExport) async throws -> PlatformWorkoutExportResult
   func publishNeutralExtensionSnapshot(schemaVersion: Int64, generation: Int64, updatedAtUtcEpochMilliseconds: Int64, availableRoutes: [String]) async throws
+  func publishTodaySnapshot(snapshot: PlatformTodaySnapshot) async throws
   func clearExtensionSnapshot(minimumGeneration: Int64) async throws
   func startLiveActivity(state: PlatformLiveActivityState) async throws -> Bool
   func updateLiveActivity(state: PlatformLiveActivityState) async throws -> Bool
@@ -2917,6 +3063,23 @@ class MobilePlatformApiSetup {
       }
     } else {
       publishNeutralExtensionSnapshotChannel.setMessageHandler(nil)
+    }
+    let publishTodaySnapshotChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.publishTodaySnapshot\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      publishTodaySnapshotChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let snapshotArg = args[0] as! PlatformTodaySnapshot
+        Task { @MainActor in
+          do {
+            try await api.publishTodaySnapshot(snapshot: snapshotArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      publishTodaySnapshotChannel.setMessageHandler(nil)
     }
     let clearExtensionSnapshotChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.clearExtensionSnapshot\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {

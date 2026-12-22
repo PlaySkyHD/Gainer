@@ -332,6 +332,28 @@ final class GainerMobilePlatform: MobilePlatformApi {
     try extensionSnapshots.publish(snapshot)
   }
 
+  func publishTodaySnapshot(snapshot: PlatformTodaySnapshot) async throws {
+    func int(_ value: Int64?) -> Int? { value.map { Int(clamping: $0) } }
+    try extensionSnapshots.publish(
+      GainerTodaySnapshot(
+        schemaVersion: Int(clamping: snapshot.schemaVersion),
+        generation: Int(clamping: snapshot.generation),
+        updatedAtUtcEpochMilliseconds: snapshot.updatedAtUtcEpochMilliseconds,
+        valuesVisible: snapshot.valuesVisible,
+        days: snapshot.days.map {
+          GainerTodaySnapshot.Day(localDate: $0.localDate, planText: $0.planText)
+        },
+        weekDone: int(snapshot.weekDone),
+        weekGoal: int(snapshot.weekGoal),
+        energyTargetKcal: int(snapshot.energyTargetKcal),
+        energyEatenKcal: int(snapshot.energyEatenKcal),
+        proteinTargetGrams: int(snapshot.proteinTargetGrams),
+        proteinEatenGrams: int(snapshot.proteinEatenGrams),
+        proteinComplete: snapshot.proteinComplete
+      )
+    )
+  }
+
   func clearExtensionSnapshot(minimumGeneration: Int64) async throws {
     guard minimumGeneration <= Int64(Int.max), minimumGeneration >= 0 else {
       throw NativeExtensionSnapshotError.invalidSnapshot

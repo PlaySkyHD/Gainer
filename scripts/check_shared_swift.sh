@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Typprüft und testet den geteilten Foundation-only-Swift-Code der Watch unter Linux.
+# Typprüft und testet den geteilten Foundation-only-Swift-Code unter Linux.
 #
 # Die Dateien in SOURCES (aus apps/mobile/ios/Shared) und TESTS (aus
 # apps/mobile/ios/RunnerTests) werden als SwiftPM-Paket mit Target "Runner" und
@@ -24,6 +24,7 @@ readonly -a SOURCES=(
   "$SHARED_DIR/GainerWatchContracts.swift"
   "$SHARED_DIR/GainerWatchScreen.swift"
   "$SHARED_DIR/GainerWatchSetDraft.swift"
+  "$SHARED_DIR/GainerTodaySnapshot.swift"
   "$SHARED_DIR/GpsTrackFilter.swift"
   "$SHARED_DIR/GainerWatchRecording.swift"
   "$SHARED_DIR/WatchRecordingStore.swift"
@@ -32,6 +33,7 @@ readonly -a TESTS=(
   "$TESTS_DIR/WatchScreenTests.swift"
   "$TESTS_DIR/WatchSetDraftTests.swift"
   "$TESTS_DIR/WatchRecordingTests.swift"
+  "$TESTS_DIR/TodaySnapshotTests.swift"
 )
 readonly SOURCE_MODULES="Foundation"
 readonly TEST_MODULES="XCTest Runner"

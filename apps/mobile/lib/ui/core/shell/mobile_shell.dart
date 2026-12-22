@@ -45,6 +45,7 @@ import 'mobile_tab_scaffold.dart';
 import 'more_account_panel.dart';
 import 'sync_now_section.dart';
 import 'sync_status_banner.dart';
+import 'widgets_more_section.dart';
 
 /// Öffnet „Sync & Gerät“ aus dem Mehr-Menü oder dem Konflikthinweis, aber
 /// nur einmal: Der Hinweis liegt über den Tabs und bliebe sonst über einer
@@ -427,8 +428,8 @@ class _MoreScreen extends StatelessWidget {
   void _push(BuildContext context, WidgetBuilder builder) =>
       Navigator.of(context).push(CupertinoPageRoute<void>(builder: builder));
 
-  /// Gruppen nach Aufgabe: Daten, Cardio und Gesundheit, Verbindungen,
-  /// Konto, App, Info, Rechtliches; das Abmelden steht als eigene Gruppe am
+  /// Gruppen nach Aufgabe: Daten, Cardio und Gesundheit, Widgets,
+  /// Verbindungen, Konto, App, Info, Rechtliches; das Abmelden steht als eigene Gruppe am
   /// Ende.
   List<Widget> _moreSections(BuildContext context) => [
     const SizedBox(height: GainerSpacing.l),
@@ -507,6 +508,8 @@ class _MoreScreen extends StatelessWidget {
         ),
       ],
     ),
+    const SizedBox(height: GainerSpacing.l),
+    WidgetsMoreSection(publisher: account.nativeLifecycle.todayWidget),
     const SizedBox(height: GainerSpacing.l),
     GainerGroupedSection(
       header: 'Verbindungen',

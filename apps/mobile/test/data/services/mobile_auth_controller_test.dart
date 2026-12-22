@@ -21,6 +21,7 @@ import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_a
 import 'package:gainer_mobile/data/services/platform/pigeon_native_features_platform.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
+import 'package:gainer_mobile/domain/models/widget/today_widget_snapshot.dart';
 import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
 
 import '../../support/fake_health_platform.dart';
@@ -1401,6 +1402,13 @@ class _FakeNativeFeatures extends PigeonNativeFeaturesPlatform {
 
   @override
   Future<void> stopMonitoring(String sessionId) async => _monitoring = null;
+
+  @override
+  Future<void> publishToday(
+    TodayWidgetSnapshot snapshot, {
+    required int generation,
+    required DateTime updatedAtUtc,
+  }) async {}
 
   @override
   Future<void> publish(NeutralExtensionSnapshot snapshot) async {}

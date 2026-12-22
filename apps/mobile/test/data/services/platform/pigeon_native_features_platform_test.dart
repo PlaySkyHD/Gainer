@@ -37,6 +37,7 @@ class _FakeMobilePlatformApi extends MobilePlatformApi {
     syncVersion: 1,
   );
   final List<(int, int, int, List<String>)> snapshots = [];
+  final List<PlatformTodaySnapshot> todaySnapshots = [];
   final List<(String, PlatformLiveActivityState)> liveActivityCalls = [];
   final List<String> endedActivities = [];
   int clearedSnapshots = 0;
@@ -191,6 +192,10 @@ class _FakeMobilePlatformApi extends MobilePlatformApi {
     updatedAtUtcEpochMilliseconds,
     availableRoutes,
   ));
+
+  @override
+  Future<void> publishTodaySnapshot(PlatformTodaySnapshot snapshot) async =>
+      todaySnapshots.add(snapshot);
 
   @override
   Future<void> clearExtensionSnapshot(int minimumGeneration) async {

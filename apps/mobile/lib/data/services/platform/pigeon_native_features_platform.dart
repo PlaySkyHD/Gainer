@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../../domain/models/cardio/cardio_draft.dart';
 import '../../../domain/models/cardio/gps_track.dart';
 import '../../../domain/models/training/watch_metrics.dart';
+import '../../../domain/models/widget/today_widget_snapshot.dart';
 import '../native/rest_timer_alert_port.dart';
 import 'generated/mobile_platform_api.dart';
 import 'gps_track_platform.dart';
@@ -320,6 +321,33 @@ class PigeonNativeFeaturesPlatform
       snapshot.availableRoutes.toList(growable: false)..sort(),
     );
   }
+
+  @override
+  Future<void> publishToday(
+    TodayWidgetSnapshot snapshot, {
+    required int generation,
+    required DateTime updatedAtUtc,
+  }) => _api.publishTodaySnapshot(
+    PlatformTodaySnapshot(
+      schemaVersion: 1,
+      generation: generation,
+      updatedAtUtcEpochMilliseconds: updatedAtUtc
+          .toUtc()
+          .millisecondsSinceEpoch,
+      valuesVisible: snapshot.valuesVisible,
+      days: [
+        for (final day in snapshot.days)
+          PlatformTodayDay(localDate: day.localDate, planText: day.planText),
+      ],
+      weekDone: snapshot.week?.done,
+      weekGoal: snapshot.week?.goal,
+      energyTargetKcal: snapshot.energyTargetKcal,
+      energyEatenKcal: snapshot.energyEatenKcal,
+      proteinTargetGrams: snapshot.proteinTargetGrams,
+      proteinEatenGrams: snapshot.proteinEatenGrams,
+      proteinComplete: snapshot.proteinComplete,
+    ),
+  );
 
   @override
   Future<void> clear({required int minimumGeneration}) =>

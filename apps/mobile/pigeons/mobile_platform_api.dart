@@ -129,6 +129,46 @@ class PlatformLiveActivityDetail {
   final String? targetText;
 }
 
+/// Ein Tag des Widgets „Heute“ mit lokalem Datum (`JJJJ-MM-TT`).
+class PlatformTodayDay {
+  const PlatformTodayDay({required this.localDate, required this.planText});
+
+  final String localDate;
+  final String planText;
+}
+
+/// Stand des Widgets „Heute“; die Zahlen gelten für den ersten Tag. Ohne
+/// [valuesVisible] sind [days] leer und alle Zahlen null.
+class PlatformTodaySnapshot {
+  const PlatformTodaySnapshot({
+    required this.schemaVersion,
+    required this.generation,
+    required this.updatedAtUtcEpochMilliseconds,
+    required this.valuesVisible,
+    required this.days,
+    this.weekDone,
+    this.weekGoal,
+    this.energyTargetKcal,
+    this.energyEatenKcal,
+    this.proteinTargetGrams,
+    this.proteinEatenGrams,
+    this.proteinComplete,
+  });
+
+  final int schemaVersion;
+  final int generation;
+  final int updatedAtUtcEpochMilliseconds;
+  final bool valuesVisible;
+  final List<PlatformTodayDay> days;
+  final int? weekDone;
+  final int? weekGoal;
+  final int? energyTargetKcal;
+  final int? energyEatenKcal;
+  final int? proteinTargetGrams;
+  final int? proteinEatenGrams;
+  final bool? proteinComplete;
+}
+
 /// Neutraler Zustand der Trainings-Live-Activity. Restzeiten werden aus dem
 /// Zielzeitpunkt berechnet, nicht hochgezählt.
 class PlatformLiveActivityState {
@@ -682,6 +722,9 @@ abstract class MobilePlatformApi {
     int updatedAtUtcEpochMilliseconds,
     List<String> availableRoutes,
   );
+
+  @async
+  void publishTodaySnapshot(PlatformTodaySnapshot snapshot);
 
   @async
   void clearExtensionSnapshot(int minimumGeneration);

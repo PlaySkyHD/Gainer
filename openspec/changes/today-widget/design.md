@@ -23,6 +23,8 @@ Die Widget-Extension liest bisher keine gemeinsamen Daten. `NativeExtensionSnaps
 - **Start ohne Konto löscht ebenfalls.** Endet die Sitzung, während die App nicht läuft (gesperrt, widerrufen, Absturz beim Abmelden), gibt es keinen Konto-Scope, der aufräumt. Bisher lagen dort nur neutrale Daten.
 - **Schalter** in den Metadaten des `LocalSyncStore`, je Konto und Gerät. Scheitert das Schreiben in die App Group, stellt die App die alte Wahl wieder her und meldet den Fehler.
 - **Timeline:** ein Eintrag jetzt und je einer zu jeder folgenden lokalen Mitternacht. Zur nächsten Mitternacht fragt iOS neu an; so gilt nach einem Zeitzonenwechsel wieder der lokale Tag, und die übrigen Einträge sichern ab, falls iOS später lädt.
+- **Runder Sperrbildschirm:** Der Bogen trägt unten „kcal“, über dem Ziel „über“, damit die Zahl eindeutig bleibt. Ausgeblendet passt nur „Gainer öffnen“ hinein; VoiceOver nennt beides.
+- **Von iOS ausgeblendet:** Ist die Ansicht wegen `privacySensitive` geschwärzt, nennt auch das VoiceOver-Label keine Werte.
 
 ## Risks / Trade-offs
 

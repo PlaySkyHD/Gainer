@@ -32,6 +32,7 @@ import 'package:gainer_mobile/data/services/auth/sync_foreground_scheduler.dart'
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/native/native_feature_lifecycle_coordinator.dart';
 import 'package:gainer_mobile/data/services/native/rest_timer_alert_port.dart';
+import 'package:gainer_mobile/data/services/native/today_widget_publisher.dart';
 import 'package:gainer_mobile/data/services/native/training_live_activity_coordinator.dart';
 import 'package:gainer_mobile/data/services/platform/pigeon_native_features_platform.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
@@ -44,6 +45,7 @@ import 'package:gainer_mobile/domain/models/training/mobility_exercise.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
+import 'package:gainer_mobile/domain/models/widget/today_widget_snapshot.dart';
 import 'package:gainer_mobile/ui/core/shell/mobile_shell.dart';
 import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
 import 'package:gainer_mobile/ui/features/body/health/health_review_view_model.dart';
@@ -361,6 +363,10 @@ Future<UiDesignFixture> createUiDesignFixture({
       snapshots: native,
       haptics: native,
       isSessionActive: isActive,
+      todayWidget: TodayWidgetPublisher(
+        training: trainingLog,
+        nutrition: nutritionRepository,
+      ),
     ),
   );
   await account.syncStatusLoaded;
@@ -828,6 +834,13 @@ class _FixtureNativeFeatures
     syncIdentifier: 'fixture',
     syncVersion: 1,
   );
+
+  @override
+  Future<void> publishToday(
+    TodayWidgetSnapshot snapshot, {
+    required int generation,
+    required DateTime updatedAtUtc,
+  }) async {}
 
   @override
   Future<void> publish(NeutralExtensionSnapshot snapshot) async {}

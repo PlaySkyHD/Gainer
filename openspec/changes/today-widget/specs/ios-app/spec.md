@@ -20,7 +20,7 @@ Die App SHALL ein Widget „Heute“ für den Home-Bildschirm (klein, mittel) un
 - **THEN** ist der neue Stand spätestens zwei Sekunden später oder beim Verlassen der App geschrieben
 
 #### Scenario: Neuer Tag ohne geöffnete App
-- **GIVEN** der letzte Stand ist von gestern und morgen war „Rücken“ geplant
+- **GIVEN** der letzte Stand ist von gestern und enthält für heute den Plan „Rücken“
 - **WHEN** Mitternacht nach der lokalen Zeit des iPhones vorbei ist
 - **THEN** zeigt das Widget „Rücken“ ohne Kalorien und Protein
 

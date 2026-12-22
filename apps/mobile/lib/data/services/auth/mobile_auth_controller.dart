@@ -59,7 +59,9 @@ import '../../services/api/api_client.dart';
 import '../../services/api/api_session_service.dart';
 import '../../services/local/local_database.dart';
 import '../../services/local/pending_handover_secret_store.dart';
+import '../../services/native/extension_snapshot_generation.dart';
 import '../../services/native/native_feature_lifecycle_coordinator.dart';
+import '../../services/native/today_widget_publisher.dart';
 import '../../services/native/training_live_activity_coordinator.dart';
 import '../../services/native/watch_session_coordinator.dart';
 import '../../services/platform/health_activity_platform.dart';
@@ -270,6 +272,27 @@ class MobileAuthController extends ChangeNotifier
           state == MobileAuthState.offlineKnownUser);
 
   Future<void> initialize() async {
+    await _restoreAtStartup();
+    if (account == null && !_disposed) unawaited(_clearExtensionSnapshots());
+  }
+
+  /// Endete die Sitzung, während die App nicht lief (gesperrt, widerrufen,
+  /// Absturz beim Abmelden), gibt es keinen Konto-Scope, der die Stände der
+  /// Widgets entfernt. Meldet sich gleich danach jemand an, ist dessen
+  /// Generation höher, und das Löschen wird abgewiesen.
+  Future<void> _clearExtensionSnapshots() async {
+    final database = _installationDatabase;
+    if (database == null) return;
+    try {
+      await snapshots.clear(
+        minimumGeneration: await ExtensionSnapshotGeneration(database).next(),
+      );
+    } catch (_) {
+      // Widgets sind optional; der nächste Start versucht es erneut.
+    }
+  }
+
+  Future<void> _restoreAtStartup() async {
     try {
       _installationDatabase = await installationDatabaseFactory();
       final api = _newApi();
@@ -1240,6 +1263,10 @@ class MobileAuthController extends ChangeNotifier
         snapshots: snapshots,
         haptics: haptics,
         isSessionActive: scopeActive,
+        todayWidget: TodayWidgetPublisher(
+          training: training,
+          nutrition: nutrition,
+        ),
       ),
     );
     nextScope.watchRecordings = watchRecordings;
@@ -1638,6 +1665,7 @@ class AccountScope {
   Future<void> refreshSyncStatus() async {
     if (!isSessionActive()) return;
     await _syncStatusTracker.refreshPending();
+    nativeLifecycle.onSyncFinished();
     // „Sync & Gerät“ zieht und löst Konflikte am Profil vorbei auf.
     await personalData.refresh();
   }
@@ -1705,6 +1733,7 @@ class AccountScope {
     final report = await sync.synchronize(takeOverWriting: takeOverWriting);
     if (!isSessionActive()) return report;
     await _syncStatusTracker.recordRun(report, DateTime.now());
+    nativeLifecycle.onSyncFinished();
     // Ein vollständiger Pull bestätigt den Profilstand; die Übernahme der
     // alten Werte geht danach weiter.
     await personalData.onSyncFinished(pulled: report.pullCompleted);

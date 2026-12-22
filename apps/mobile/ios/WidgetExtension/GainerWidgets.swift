@@ -98,6 +98,262 @@ private struct GainerCheckInWidget: Widget {
   }
 }
 
+private struct GainerTodayEntry: TimelineEntry {
+  let date: Date
+  let content: GainerTodayContent
+}
+
+private struct GainerTodayProvider: TimelineProvider {
+  func placeholder(in _: Context) -> GainerTodayEntry {
+    GainerTodayEntry(date: .now, content: .sample)
+  }
+
+  func getSnapshot(in context: Context, completion: @escaping (GainerTodayEntry) -> Void) {
+    // Die Galerie zeigt feste Beispielwerte, nie echte Daten.
+    let now = Date.now
+    let content = context.isPreview ? .sample : GainerTodayContent.at(now, snapshot: Self.read())
+    completion(GainerTodayEntry(date: now, content: content))
+  }
+
+  func getTimeline(in _: Context, completion: @escaping (Timeline<GainerTodayEntry>) -> Void) {
+    let now = Date.now
+    let entries = GainerTodayContent.timeline(from: now, snapshot: Self.read())
+      .map { GainerTodayEntry(date: $0.date, content: $0.content) }
+    completion(
+      Timeline(entries: entries, policy: .after(GainerTodayContent.nextMidnight(after: now)))
+    )
+  }
+
+  private static func read() -> GainerTodaySnapshot? {
+    let defaults = UserDefaults(suiteName: GainerNeutralExtensionSnapshot.appGroupIdentifier)
+    return GainerTodaySnapshot.decode(defaults?.data(forKey: GainerTodaySnapshot.defaultsKey))
+  }
+}
+
+/// Widget „Heute“: Plan, Kalorien und Protein. VoiceOver liest es als ein Element.
+private struct GainerTodayView: View {
+  let content: GainerTodayContent
+  @Environment(\.widgetFamily) private var family
+  @Environment(\.redactionReasons) private var redactionReasons
+
+  var body: some View {
+    layout
+      .containerBackground(Color("GainerSurface"), for: .widget)
+      .widgetURL(
+        GainerExtensionURL.route(
+          family == .accessoryCircular ? .nutrition : .training, source: "widget"
+        )
+      )
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(accessibilityLabel)
+  }
+
+  @ViewBuilder private var layout: some View {
+    switch family {
+    case .accessoryCircular: GainerTodayCircularView(content: content)
+    case .accessoryRectangular: GainerTodayRectangularView(content: content)
+    case .systemMedium: GainerTodayMediumView(content: content)
+    default: GainerTodaySmallView(content: content)
+    }
+  }
+
+  /// Blendet iOS die Werte aus, nennt VoiceOver sie auch nicht.
+  private var accessibilityLabel: String {
+    redactionReasons.contains(.privacy)
+      ? "Heute. \(GainerTodayContent.hiddenText)" : content.accessibilityLabel
+  }
+}
+
+/// Spalte „HEUTE“ mit Plan und Kalorien; klein allein, mittel als linke Hälfte.
+private struct GainerTodaySmallView: View {
+  let content: GainerTodayContent
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text("HEUTE")
+        .font(.caption2.weight(.semibold))
+        .foregroundStyle(Color("GainerSecondaryText"))
+      switch content {
+      case .openApp:
+        headline(GainerTodayContent.openAppText)
+        Spacer(minLength: 0)
+      case .hidden:
+        headline(GainerTodayContent.hiddenText)
+        Spacer(minLength: 0)
+        caption(GainerTodayContent.openAppText)
+      case .plan(let plan):
+        headline(plan.text).privacySensitive()
+        Spacer(minLength: 0)
+      case .today(let plan, let values):
+        headline(plan.text).privacySensitive()
+        Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 0) {
+          Text(values.energyValue)
+            .font(.title.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(Color("GainerPrimaryText"))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+          caption(values.energyUnit)
+        }
+        .privacySensitive()
+        .layoutPriority(1)
+      }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+
+  private func headline(_ text: String) -> some View {
+    Text(text)
+      .font(.headline)
+      .foregroundStyle(Color("GainerPrimaryText"))
+      .lineLimit(2)
+  }
+
+  private func caption(_ text: String) -> some View {
+    Text(text)
+      .font(.caption)
+      .foregroundStyle(Color("GainerSecondaryText"))
+      .lineLimit(1)
+      .minimumScaleFactor(0.7)
+  }
+}
+
+/// Links der Plan (öffnet Training), rechts Woche und Protein (öffnet Ernährung).
+private struct GainerTodayMediumView: View {
+  let content: GainerTodayContent
+
+  var body: some View {
+    if case .today(_, let values) = content {
+      HStack(alignment: .top, spacing: 16) {
+        Link(destination: GainerExtensionURL.route(.training, source: "widget")) {
+          GainerTodaySmallView(content: content)
+        }
+        Link(destination: GainerExtensionURL.route(.nutrition, source: "widget")) {
+          nutrition(values)
+        }
+      }
+    } else {
+      GainerTodaySmallView(content: content)
+    }
+  }
+
+  private func nutrition(_ values: GainerTodayValues) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      if let week = values.weekLine {
+        line(week)
+      }
+      Spacer(minLength: 0)
+      line(values.proteinLine)
+      if let fraction = values.proteinFraction {
+        ProgressView(value: fraction)
+          .progressViewStyle(.linear)
+          .tint(Color("GainerPrimaryText"))
+      }
+    }
+    .privacySensitive()
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .contentShape(Rectangle())
+  }
+
+  private func line(_ text: String) -> some View {
+    Text(text)
+      .font(.subheadline)
+      .monospacedDigit()
+      .foregroundStyle(Color("GainerPrimaryText"))
+      .lineLimit(1)
+      .minimumScaleFactor(0.7)
+  }
+}
+
+/// Kalorienbogen auf dem Sperrbildschirm. An Folgetagen steht dort nur der Plan.
+private struct GainerTodayCircularView: View {
+  let content: GainerTodayContent
+
+  var body: some View {
+    switch content {
+    case .openApp, .hidden: text(GainerTodayContent.openAppText)
+    case .plan(let plan): text(plan.text).privacySensitive()
+    case .today(_, let values):
+      Gauge(value: values.energyFraction) {
+        Text(values.energyExceeded ? "über" : "kcal")
+      } currentValueLabel: {
+        Text(values.energyValue)
+          .monospacedDigit()
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+      }
+      .gaugeStyle(.accessoryCircular)
+      .privacySensitive()
+    }
+  }
+
+  private func text(_ value: String) -> some View {
+    ZStack {
+      AccessoryWidgetBackground()
+      Text(value)
+        .font(.caption2.weight(.medium))
+        .multilineTextAlignment(.center)
+        .lineLimit(2)
+        .minimumScaleFactor(0.7)
+        .padding(6)
+    }
+    .clipShape(Circle())
+  }
+}
+
+private struct GainerTodayRectangularView: View {
+  let content: GainerTodayContent
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 1) {
+      switch content {
+      case .openApp:
+        headline(GainerTodayContent.openAppText)
+      case .hidden:
+        headline(GainerTodayContent.hiddenText)
+        details(GainerTodayContent.openAppText)
+      case .plan(let plan):
+        headline(plan.line).privacySensitive()
+      case .today(let plan, let values):
+        headline(plan.line).privacySensitive()
+        details("\(values.energyLine) · \(values.proteinRest)").privacySensitive()
+      }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+  }
+
+  private func headline(_ text: String) -> some View {
+    Text(text)
+      .font(.headline)
+      .lineLimit(2)
+      .widgetAccentable()
+  }
+
+  /// Die Zahlen gehen einem langen Plannamen vor.
+  private func details(_ text: String) -> some View {
+    Text(text)
+      .font(.caption)
+      .monospacedDigit()
+      .lineLimit(2)
+      .minimumScaleFactor(0.7)
+      .layoutPriority(1)
+  }
+}
+
+private struct GainerTodayWidget: Widget {
+  let kind = "GainerTodayWidget"
+
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: kind, provider: GainerTodayProvider()) { entry in
+      GainerTodayView(content: entry.content)
+    }
+    .configurationDisplayName("Heute")
+    .description("Plan, übrige Kalorien und Protein von heute.")
+    .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
+  }
+}
+
 private struct GainerWorkoutLiveActivity: Widget {
   let kind = "GainerWorkoutLiveActivity"
 
@@ -788,6 +1044,7 @@ struct GainerWidgetBundle: WidgetBundle {
   var body: some Widget {
     GainerTrainingWidget()
     GainerCheckInWidget()
+    GainerTodayWidget()
     GainerWorkoutLiveActivity()
     GainerCardioLiveActivity()
   }
