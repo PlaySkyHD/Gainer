@@ -590,6 +590,7 @@ Unter „Mehr“ SHALL der Schalter „Werte im Widget zeigen“ stehen, standar
 - **GIVEN** das Widget zeigt Werte und das Konto wird gesperrt, während die App nicht läuft
 - **WHEN** die App das nächste Mal startet und kein Konto öffnet
 - **THEN** entfernt sie den Stand aus dem gemeinsamen Speicher
+
 ### Requirement: Mitteilung öffnet den passenden Bereich
 
 Tippt der Nutzer auf eine Erinnerung, SHALL die App nach Prüfung der Sitzung Training, das Check-in-Formular von heute oder die Übersicht von heute öffnen und dabei nichts speichern. Ein laufendes Training MUST aktiv bleiben.
