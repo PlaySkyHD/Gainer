@@ -21,8 +21,8 @@ class DayHintViewModel extends ChangeNotifier {
   DayHintViewModel({
     required this.source,
     required this.activeWorkout,
-    required LocalDay Function() today,
-  }) : _today = today {
+    required this._today,
+  }) : _wasRunning = activeWorkout.active != null {
     activeWorkout.addListener(_onActiveWorkout);
   }
 
@@ -44,7 +44,7 @@ class DayHintViewModel extends ChangeNotifier {
   _AnalysisKey? _analyzedKey;
   TrainingAnalysis? _analysis;
   int _loads = 0;
-  late bool _wasRunning = _running;
+  bool _wasRunning;
   bool _disposed = false;
 
   bool get _running => activeWorkout.active != null;
