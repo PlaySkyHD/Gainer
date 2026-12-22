@@ -23,11 +23,17 @@ LISTED_SOURCES = (
     "GainerWatchContracts.swift",
     "GainerWatchScreen.swift",
     "GainerWatchSetDraft.swift",
+    "GainerTodaySnapshot.swift",
     "GpsTrackFilter.swift",
     "GainerWatchRecording.swift",
     "WatchRecordingStore.swift",
 )
-LISTED_TESTS = ("WatchScreenTests.swift", "WatchSetDraftTests.swift", "WatchRecordingTests.swift")
+LISTED_TESTS = (
+    "WatchScreenTests.swift",
+    "WatchSetDraftTests.swift",
+    "WatchRecordingTests.swift",
+    "TodaySnapshotTests.swift",
+)
 SUMMARY = (
     "Test Suite 'All tests' passed at 2026-12-14 08:00:00.000\n"
     "\t Executed 66 tests, with 0 failures (0 unexpected) in 0.016 (0.016) seconds\n"
