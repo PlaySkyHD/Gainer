@@ -42,7 +42,7 @@ class CalendarOnboarding {
 class FirstStepsViewModel extends ChangeNotifier {
   FirstStepsViewModel({required this.firstSteps, required this.personalData}) {
     firstSteps.phase.addListener(_onPhase);
-    personalData.state.addListener(_onChanged);
+    personalData.state.addListener(_onPersonalData);
   }
 
   final FirstSteps firstSteps;
@@ -98,8 +98,16 @@ class FirstStepsViewModel extends ChangeNotifier {
     // Nach einem Lesefehler bleibt der letzte bekannte Stand stehen.
     _failed = progress == null;
     _progress = progress ?? _progress;
-    _onChanged();
+    // Endgültig nur mit gerade gelesenen Haken.
+    if (!_failed && _allDone) {
+      // Meldet sich über [_onPhase].
+      await firstSteps.finish();
+      return;
+    }
+    notifyListeners();
   }
+
+  bool get _allDone => visible && done.length == FirstStep.values.length;
 
   void _onPhase() {
     notifyListeners();
@@ -107,10 +115,12 @@ class FirstStepsViewModel extends ChangeNotifier {
     if (_active) load();
   }
 
-  void _onChanged() {
-    if (visible && done.length == FirstStep.values.length) {
-      // Meldet sich über [_onPhase].
-      firstSteps.finish();
+  /// Fehlten nur noch die persönlichen Daten, prüft [load] die übrigen Haken
+  /// noch einmal: Während die Übersicht verdeckt war, können sich Daten
+  /// geändert haben.
+  void _onPersonalData() {
+    if (_allDone) {
+      load();
       return;
     }
     notifyListeners();
@@ -120,7 +130,7 @@ class FirstStepsViewModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     firstSteps.phase.removeListener(_onPhase);
-    personalData.state.removeListener(_onChanged);
+    personalData.state.removeListener(_onPersonalData);
     super.dispose();
   }
 }

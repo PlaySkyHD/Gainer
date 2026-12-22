@@ -151,6 +151,29 @@ void main() {
     expect(firstSteps.phase.value, FirstStepsPhase.done);
   });
 
+  testWidgets('beendet sich nicht mit einem veralteten Haken', (tester) async {
+    late String planId;
+    await pump(
+      tester,
+      before: () async {
+        planId = (await harness.plan('Push')).planId;
+        await harness.checkIn(calendarToday);
+        await harness.target(from: '2026-10-01');
+      },
+    );
+    // Ein anderer Tab archiviert den Plan; die Übersicht lädt erst beim
+    // nächsten Anzeigen neu.
+    await tester.runAsync(() async {
+      await harness.repository.archivePlan(planId);
+      await saveProfileValues(personalData, _profile);
+    });
+    await settle(tester);
+
+    expect(firstSteps.phase.value, FirstStepsPhase.active);
+    expect(open(tester, FirstStep.personalData), isFalse);
+    expect(open(tester, FirstStep.plan), isTrue);
+  });
+
   testWidgets('Gewicht und Plan öffnen ihre Wege', (tester) async {
     await pump(tester);
     await tester.tap(_step(FirstStep.weight));
