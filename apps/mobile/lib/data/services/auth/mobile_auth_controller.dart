@@ -37,6 +37,7 @@ import '../../repositories/insights/observed_expenditure_source.dart';
 import '../../repositories/nutrition/api_nutrition_online_provider.dart';
 import '../../repositories/nutrition/bls_food_catalog.dart';
 import '../../repositories/nutrition/nutrition_repository.dart';
+import '../../repositories/onboarding/first_steps.dart';
 import '../../repositories/privacy/ai_consent_repository.dart';
 import '../../repositories/privacy/health_consent_repository.dart';
 import '../../repositories/profile/personal_data.dart';
@@ -1620,6 +1621,14 @@ class AccountScope {
   /// Automatische Übernahme des Gewichts aus Apple Health.
   final HealthWeightSync? healthWeight;
 
+  /// „Erste Schritte“ für ein neues Konto auf diesem Gerät (#1153).
+  late final FirstSteps firstSteps = FirstSteps(
+    store: store,
+    training: training,
+    body: bodyViewModel.repository,
+    nutrition: nutritionViewModel.repository,
+  );
+
   /// Öffentliche Teilen-Links dieses Kontos; nur online, nicht im Sync. Ein
   /// gemeinsamer Stand, damit „Mehr“ die Zahl aktiver Links kennt.
   late final ShareLinkRepository shareLinks = ApiShareLinkRepository(
@@ -1705,6 +1714,10 @@ class AccountScope {
     final report = await sync.synchronize(takeOverWriting: takeOverWriting);
     if (!isSessionActive()) return report;
     await _syncStatusTracker.recordRun(report, DateTime.now());
+    // Vor dem Profil und vor dem Gewicht aus Apple Health: Sonst blitzte der
+    // Hinweis auf fehlende Daten auf, und ein neues Konto mit Waage gälte als
+    // bestehend.
+    await firstSteps.onSyncFinished(pulled: report.pullCompleted);
     // Ein vollständiger Pull bestätigt den Profilstand; die Übernahme der
     // alten Werte geht danach weiter.
     await personalData.onSyncFinished(pulled: report.pullCompleted);
@@ -1744,6 +1757,7 @@ class AccountScope {
 
   Future<void> dispose({bool closeApi = true}) async {
     await _localCommitSubscription.cancel();
+    firstSteps.dispose();
     await personalData.dispose();
     _syncStatusTracker.dispose();
     await trainingLiveActivity.dispose();

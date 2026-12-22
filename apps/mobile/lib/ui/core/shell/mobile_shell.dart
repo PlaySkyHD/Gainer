@@ -20,6 +20,8 @@ import '../../features/appearance/appearance_more_section.dart';
 import '../../features/body/body_screen.dart';
 import '../../features/body/health/health_review_screen.dart';
 import '../../features/calendar/calendar_screen.dart';
+import '../../features/calendar/first_steps_view_model.dart'
+    show CalendarOnboarding;
 import '../../features/cardio/cardio_feature.dart';
 import '../../features/cardio/cardio_live_screen.dart';
 import '../../features/cardio/cardio_settings_screen.dart';
@@ -213,9 +215,17 @@ class MobileShell extends StatelessWidget {
                   account.syncStatus,
                   account.activeWorkout,
                 ]),
-                personalData: account.personalData,
-                onOpenPersonalData: () =>
-                    openPersonalData(context, account.personalData),
+                onboarding: CalendarOnboarding(
+                  personalData: account.personalData,
+                  openPersonalData: () =>
+                      openPersonalData(context, account.personalData),
+                  firstSteps: account.firstSteps,
+                  openGoalEditor: () {
+                    account.bodyViewModel.requestGoalEditor();
+                    model.selectTab(MobileArea.body.index);
+                  },
+                  calculator: account.bodyViewModel.energyCalculator,
+                ),
                 weekReview: _weekReviewOf(account),
                 shareLinks: _shareLinksOf(controller, account),
               ),

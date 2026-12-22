@@ -1,5 +1,4 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
@@ -96,7 +95,7 @@ void main() {
     await openPage(tester);
     await tester.runAsync(
       () => harness.database.customStatement(
-        "CREATE TRIGGER fail_insert BEFORE INSERT ON local_outbox WHEN "
+        'CREATE TRIGGER fail_insert BEFORE INSERT ON local_outbox WHEN '
         "NEW.aggregate_type = 'training-schedule' "
         "BEGIN SELECT RAISE(ABORT, 'kaputt'); END",
       ),

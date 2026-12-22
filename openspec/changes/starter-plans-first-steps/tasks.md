@@ -11,5 +11,5 @@
 
 ## 3. Karte „Erste Schritte“
 
-- [ ] 3.1 Merker und Entscheidung nach dem ersten Pull. Prüfung: `test/data/onboarding/first_steps_test.dart` (leeres und bestehendes Konto, Neustart, zweites Konto, fehlschlagendes Speichern).
-- [ ] 3.2 Karte, Haken, Wege und Hinweiskarte. Prüfung: `test/ui/calendar/first_steps_card_test.dart` (Haken aus Daten, ×, vierter Haken, Hinweiskarte, Zieleditor, eine Signaltaste, große Schrift, VoiceOver, Golden).
+- [x] 3.1 Merker und Entscheidung nach dem ersten Pull. Prüfung: `test/data/onboarding/first_steps_test.dart` (leeres und bestehendes Konto, Neustart, zweites Konto, fehlschlagendes Speichern).
+- [x] 3.2 Karte, Haken, Wege und Hinweiskarte. Prüfung: `test/ui/calendar/first_steps_card_test.dart` (Haken aus Daten, ×, vierter Haken, Hinweiskarte, Zieleditor, eine Signaltaste, große Schrift, VoiceOver, Golden).
