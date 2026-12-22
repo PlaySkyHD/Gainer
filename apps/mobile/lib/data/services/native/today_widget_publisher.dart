@@ -19,7 +19,9 @@ class TodayWidgetPublisher {
     required this.training,
     required this.nutrition,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+    Duration Function()? utcOffset,
+  }) : _clock = clock ?? DateTime.now,
+       _utcOffset = utcOffset ?? (() => DateTime.now().timeZoneOffset);
 
   /// Schalter „Werte im Widget zeigen“, je Konto auf diesem Gerät.
   static const visibleKey = 'today-widget-values-visible';
@@ -32,6 +34,7 @@ class TodayWidgetPublisher {
   final TrainingLogRepository training;
   final NutritionRepository nutrition;
   final DateTime Function() _clock;
+  final Duration Function() _utcOffset;
 
   final ValueNotifier<bool> _valuesVisible = ValueNotifier(true);
   Future<void> Function(TodayWidgetSnapshot snapshot)? _write;
@@ -40,6 +43,11 @@ class TodayWidgetPublisher {
   Timer? _midnight;
   Future<void> _queue = Future<void>.value();
   TodayWidgetSnapshot? _published;
+
+  /// UTC-Versatz beim letzten Schreiben. Das Widget rechnet seine
+  /// Mitternachten nur beim Laden aus; nach einem Zonenwechsel muss es auch
+  /// bei gleichem Inhalt neu laden.
+  Duration? _publishedOffset;
   bool _closed = false;
 
   /// Steht die gespeicherte oder eine neue Wahl schon in [valuesVisible]?
@@ -133,11 +141,13 @@ class TodayWidgetPublisher {
     final write = _write;
     final next = visible ? await _build() : TodayWidgetSnapshot.hidden;
     if (_closed || write == null) return;
-    if (next != _published) {
+    final offset = _utcOffset();
+    if (next != _published || offset != _publishedOffset) {
       // Scheitert das Schreiben, ist der Stand in der App Group unbekannt.
       _published = null;
       await write(next);
       _published = next;
+      _publishedOffset = offset;
     }
     if (!_closed) _scheduleMidnight();
   }

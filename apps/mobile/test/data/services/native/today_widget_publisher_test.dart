@@ -24,6 +24,7 @@ void main() {
   late TodayWidgetPublisher publisher;
   late List<TodayWidgetSnapshot> written;
   Object? writeError;
+  var offset = Duration.zero;
 
   setUp(() async {
     harness = await CalendarHarness.create();
@@ -33,6 +34,7 @@ void main() {
       training: harness.repository,
       nutrition: harness.nutrition,
       clock: () => harness.training.now,
+      utcOffset: () => offset,
     );
   });
 
@@ -171,6 +173,17 @@ void main() {
     harness.training.now = DateTime(2026, 10, 23, 0, 0, 1).toUtc();
     await Future<void>.delayed(const Duration(milliseconds: 1600));
     expect(written.last.days.first.localDate, '2026-10-23');
+  });
+
+  test('nach einem Zonenwechsel schreibt er gleichen Inhalt erneut', () async {
+    await start();
+    await publisher.refresh();
+    expect(written, hasLength(1));
+    // Das Widget muss die Mitternachten der neuen Zone berechnen.
+    offset += const Duration(hours: 6);
+    await publisher.refresh();
+    expect(written, hasLength(2));
+    expect(written.last, written.first);
   });
 
   test('ausgeblendet liegen weder Plan noch Werte vor', () async {
