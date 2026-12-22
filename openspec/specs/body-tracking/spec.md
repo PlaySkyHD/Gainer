@@ -445,10 +445,10 @@ Die App SHALL alle Angaben über die Person auf der Seite „Persönliche Daten�
 
 ### Requirement: Hinweis bei fehlenden persönlichen Daten
 
-Fehlen einem bestätigten Profilstand Pflichtangaben, SHALL die App die Seite einmal je Konto von selbst als Vollbild mit „Später“ öffnen, nie während eines Trainings, einer Cardio-Einheit oder eines anderen Vollbilds, dann beim nächsten Wechsel zur Übersicht. Danach MUST die Übersicht oben eine einzeilige Karte mit den fehlenden Feldern zeigen. Ein unbekannter Profilstand MUST keine fehlenden Angaben melden.
+Fehlen einem bestätigten Profilstand Pflichtangaben, SHALL die App die Seite einmal je Konto als Vollbild mit „Später“ öffnen, nie während Training, Cardio-Einheit oder eines anderen Vollbilds, dann beim nächsten Wechsel zur Übersicht. Danach MUST die Übersicht oben eine einzeilige Karte mit den fehlenden Feldern zeigen, solange dort nicht „Erste Schritte“ steht. Ein unbekannter Profilstand MUST keine fehlenden Angaben melden.
 
 #### Scenario: Einmal nach der Anmeldung
-- **GIVEN** ein Konto mit leerem Profil, der Pull ist abgeschlossen
+- **GIVEN** ein Konto mit beendetem Training und leerem Profil, der Pull ist abgeschlossen
 - **WHEN** die Übersicht erscheint und der Nutzer „Später“ tippt
 - **THEN** öffnet sich die Seite genau einmal, und die Übersicht zeigt „Persönliche Daten fehlen: Geburtsdatum, Größe, Geschlecht“
 
@@ -466,6 +466,11 @@ Fehlen einem bestätigten Profilstand Pflichtangaben, SHALL die App die Seite ei
 - **GIVEN** das Gerät startet offline und kennt noch keinen Profilstand
 - **WHEN** die Übersicht erscheint
 - **THEN** erscheinen weder Seite noch Karte
+
+#### Scenario: Neues Konto
+- **GIVEN** die Übersicht zeigt „Erste Schritte“ und Pflichtangaben fehlen
+- **WHEN** der Nutzer × tippt
+- **THEN** erscheint die einzeilige Karte, die vorher gefehlt hat
 
 ### Requirement: Übernahme lokaler persönlicher Daten
 

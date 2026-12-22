@@ -1558,6 +1558,10 @@ class NutritionRepository {
   Future<NutritionTargetVersion?> currentTargets() async =>
       (await _readTargetSchedule())?.targetOn(_dateString(clock()));
 
+  /// Ob es irgendein Ernährungsziel gibt, berechnet oder von Hand.
+  Future<bool> hasTargets() async =>
+      (await _readTargetSchedule())?.versions.isNotEmpty ?? false;
+
   /// Erste Version der berechneten Zielphase von heute
   /// ([RecalculationHints.phaseStart]); null ohne berechnetes Ziel.
   Future<NutritionTargetVersion?> calculatedPhaseStart() async {

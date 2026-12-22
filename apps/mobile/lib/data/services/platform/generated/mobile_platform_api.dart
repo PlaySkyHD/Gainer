@@ -124,6 +124,9 @@ enum PlatformWorkoutWriteAccess { notDetermined, denied, authorized }
 /// und `dark` erzwingen den Modus (Mehr › Darstellung).
 enum PlatformInterfaceStyle { unspecified, light, dark }
 
+/// Erlaubnis für Mitteilungen, ohne nachzufragen gelesen.
+enum PlatformNotificationPermission { notDetermined, denied, authorized }
+
 class PlatformHealthCheck {
   PlatformHealthCheck({required this.available});
 
@@ -161,6 +164,102 @@ class PlatformHealthCheck {
   @override
   String toString() {
     return 'PlatformHealthCheck(available: $available)';
+  }
+}
+
+/// Eine Erinnerung zur Ortszeit, ohne Zeitzone. [id] ist stabil je Art und
+/// Tag (`training.2026-10-24`), [destination] ein Ziel wie in `GainerRoute`.
+class PlatformReminder {
+  PlatformReminder({
+    required this.id,
+    required this.destination,
+    required this.title,
+    required this.body,
+    required this.year,
+    required this.month,
+    required this.day,
+    required this.hour,
+    required this.minute,
+  });
+
+  String id;
+
+  String destination;
+
+  String title;
+
+  String body;
+
+  int year;
+
+  int month;
+
+  int day;
+
+  int hour;
+
+  int minute;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      id,
+      destination,
+      title,
+      body,
+      year,
+      month,
+      day,
+      hour,
+      minute,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PlatformReminder decode(Object result) {
+    result as List<Object?>;
+    return PlatformReminder(
+      id: result[0]! as String,
+      destination: result[1]! as String,
+      title: result[2]! as String,
+      body: result[3]! as String,
+      year: result[4]! as int,
+      month: result[5]! as int,
+      day: result[6]! as int,
+      hour: result[7]! as int,
+      minute: result[8]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PlatformReminder || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(id, other.id) &&
+        _deepEquals(destination, other.destination) &&
+        _deepEquals(title, other.title) &&
+        _deepEquals(body, other.body) &&
+        _deepEquals(year, other.year) &&
+        _deepEquals(month, other.month) &&
+        _deepEquals(day, other.day) &&
+        _deepEquals(hour, other.hour) &&
+        _deepEquals(minute, other.minute);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PlatformReminder(id: $id, destination: $destination, title: $title, body: $body, year: $year, month: $month, day: $day, hour: $hour, minute: $minute)';
   }
 }
 
@@ -2567,89 +2666,95 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is PlatformInterfaceStyle) {
       buffer.putUint8(132);
       writeValue(buffer, value.index);
-    } else if (value is PlatformHealthCheck) {
+    } else if (value is PlatformNotificationPermission) {
       buffer.putUint8(133);
-      writeValue(buffer, value.encode());
-    } else if (value is PlatformCapturedImage) {
+      writeValue(buffer, value.index);
+    } else if (value is PlatformHealthCheck) {
       buffer.putUint8(134);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformBodyMassSample) {
+    } else if (value is PlatformReminder) {
       buffer.putUint8(135);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformBodyCompositionSample) {
+    } else if (value is PlatformCapturedImage) {
       buffer.putUint8(136);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformSleepWindow) {
+    } else if (value is PlatformBodyMassSample) {
       buffer.putUint8(137);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWorkoutExportResult) {
+    } else if (value is PlatformBodyCompositionSample) {
       buffer.putUint8(138);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformLiveActivityDetail) {
+    } else if (value is PlatformSleepWindow) {
       buffer.putUint8(139);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformTodayDay) {
+    } else if (value is PlatformWorkoutExportResult) {
       buffer.putUint8(140);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformTodaySnapshot) {
+    } else if (value is PlatformLiveActivityDetail) {
       buffer.putUint8(141);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformLiveActivityState) {
+    } else if (value is PlatformTodayDay) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformRoute) {
+    } else if (value is PlatformTodaySnapshot) {
       buffer.putUint8(143);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateSensor) {
+    } else if (value is PlatformLiveActivityState) {
       buffer.putUint8(144);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateSample) {
+    } else if (value is PlatformRoute) {
       buffer.putUint8(145);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCardioPhase) {
+    } else if (value is PlatformHeartRateSensor) {
       buffer.putUint8(146);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCardioMonitoringConfig) {
+    } else if (value is PlatformHeartRateSample) {
       buffer.putUint8(147);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateStatus) {
+    } else if (value is PlatformCardioPhase) {
       buffer.putUint8(148);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCardioExport) {
+    } else if (value is PlatformCardioMonitoringConfig) {
       buffer.putUint8(149);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformGpsTrackStatus) {
+    } else if (value is PlatformHeartRateStatus) {
       buffer.putUint8(150);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCompletedWorkoutExport) {
+    } else if (value is PlatformCardioExport) {
       buffer.putUint8(151);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformPasskeyRegistration) {
+    } else if (value is PlatformGpsTrackStatus) {
       buffer.putUint8(152);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformPasskeyAssertion) {
+    } else if (value is PlatformCompletedWorkoutExport) {
       buffer.putUint8(153);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformDictationState) {
+    } else if (value is PlatformPasskeyRegistration) {
       buffer.putUint8(154);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchAvailability) {
+    } else if (value is PlatformPasskeyAssertion) {
       buffer.putUint8(155);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchZone) {
+    } else if (value is PlatformDictationState) {
       buffer.putUint8(156);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchState) {
+    } else if (value is PlatformWatchAvailability) {
       buffer.putUint8(157);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchSetInput) {
+    } else if (value is PlatformWatchZone) {
       buffer.putUint8(158);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchCommand) {
+    } else if (value is PlatformWatchState) {
       buffer.putUint8(159);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateVariability) {
+    } else if (value is PlatformWatchSetInput) {
       buffer.putUint8(160);
+      writeValue(buffer, value.encode());
+    } else if (value is PlatformWatchCommand) {
+      buffer.putUint8(161);
+      writeValue(buffer, value.encode());
+    } else if (value is PlatformHeartRateVariability) {
+      buffer.putUint8(162);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -2674,60 +2779,67 @@ class _PigeonCodec extends StandardMessageCodec {
         final value = readValue(buffer) as int?;
         return value == null ? null : PlatformInterfaceStyle.values[value];
       case 133:
-        return PlatformHealthCheck.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null
+            ? null
+            : PlatformNotificationPermission.values[value];
       case 134:
-        return PlatformCapturedImage.decode(readValue(buffer)!);
+        return PlatformHealthCheck.decode(readValue(buffer)!);
       case 135:
-        return PlatformBodyMassSample.decode(readValue(buffer)!);
+        return PlatformReminder.decode(readValue(buffer)!);
       case 136:
-        return PlatformBodyCompositionSample.decode(readValue(buffer)!);
+        return PlatformCapturedImage.decode(readValue(buffer)!);
       case 137:
-        return PlatformSleepWindow.decode(readValue(buffer)!);
+        return PlatformBodyMassSample.decode(readValue(buffer)!);
       case 138:
-        return PlatformWorkoutExportResult.decode(readValue(buffer)!);
+        return PlatformBodyCompositionSample.decode(readValue(buffer)!);
       case 139:
-        return PlatformLiveActivityDetail.decode(readValue(buffer)!);
+        return PlatformSleepWindow.decode(readValue(buffer)!);
       case 140:
-        return PlatformTodayDay.decode(readValue(buffer)!);
+        return PlatformWorkoutExportResult.decode(readValue(buffer)!);
       case 141:
-        return PlatformTodaySnapshot.decode(readValue(buffer)!);
+        return PlatformLiveActivityDetail.decode(readValue(buffer)!);
       case 142:
-        return PlatformLiveActivityState.decode(readValue(buffer)!);
+        return PlatformTodayDay.decode(readValue(buffer)!);
       case 143:
-        return PlatformRoute.decode(readValue(buffer)!);
+        return PlatformTodaySnapshot.decode(readValue(buffer)!);
       case 144:
-        return PlatformHeartRateSensor.decode(readValue(buffer)!);
+        return PlatformLiveActivityState.decode(readValue(buffer)!);
       case 145:
-        return PlatformHeartRateSample.decode(readValue(buffer)!);
+        return PlatformRoute.decode(readValue(buffer)!);
       case 146:
-        return PlatformCardioPhase.decode(readValue(buffer)!);
+        return PlatformHeartRateSensor.decode(readValue(buffer)!);
       case 147:
-        return PlatformCardioMonitoringConfig.decode(readValue(buffer)!);
+        return PlatformHeartRateSample.decode(readValue(buffer)!);
       case 148:
-        return PlatformHeartRateStatus.decode(readValue(buffer)!);
+        return PlatformCardioPhase.decode(readValue(buffer)!);
       case 149:
-        return PlatformCardioExport.decode(readValue(buffer)!);
+        return PlatformCardioMonitoringConfig.decode(readValue(buffer)!);
       case 150:
-        return PlatformGpsTrackStatus.decode(readValue(buffer)!);
+        return PlatformHeartRateStatus.decode(readValue(buffer)!);
       case 151:
-        return PlatformCompletedWorkoutExport.decode(readValue(buffer)!);
+        return PlatformCardioExport.decode(readValue(buffer)!);
       case 152:
-        return PlatformPasskeyRegistration.decode(readValue(buffer)!);
+        return PlatformGpsTrackStatus.decode(readValue(buffer)!);
       case 153:
-        return PlatformPasskeyAssertion.decode(readValue(buffer)!);
+        return PlatformCompletedWorkoutExport.decode(readValue(buffer)!);
       case 154:
-        return PlatformDictationState.decode(readValue(buffer)!);
+        return PlatformPasskeyRegistration.decode(readValue(buffer)!);
       case 155:
-        return PlatformWatchAvailability.decode(readValue(buffer)!);
+        return PlatformPasskeyAssertion.decode(readValue(buffer)!);
       case 156:
-        return PlatformWatchZone.decode(readValue(buffer)!);
+        return PlatformDictationState.decode(readValue(buffer)!);
       case 157:
-        return PlatformWatchState.decode(readValue(buffer)!);
+        return PlatformWatchAvailability.decode(readValue(buffer)!);
       case 158:
-        return PlatformWatchSetInput.decode(readValue(buffer)!);
+        return PlatformWatchZone.decode(readValue(buffer)!);
       case 159:
-        return PlatformWatchCommand.decode(readValue(buffer)!);
+        return PlatformWatchState.decode(readValue(buffer)!);
       case 160:
+        return PlatformWatchSetInput.decode(readValue(buffer)!);
+      case 161:
+        return PlatformWatchCommand.decode(readValue(buffer)!);
+      case 162:
         return PlatformHeartRateVariability.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -3042,6 +3154,88 @@ class MobilePlatformApi {
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
       <Object?>[workoutId],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  Future<PlatformNotificationPermission> notificationPermission() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.notificationPermission$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as PlatformNotificationPermission;
+  }
+
+  /// Neue Generation der Erinnerungen; Aufrufe mit älteren bleiben wirkungslos.
+  Future<int> beginReminderSession() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.beginReminderSession$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as int;
+  }
+
+  /// Ersetzt alle geplanten Erinnerungen. Zugestellte bleiben nur mit einer
+  /// Id aus [keepDelivered]. Andere Mitteilungen bleiben unberührt.
+  Future<void> replaceReminders(
+    int generation,
+    List<PlatformReminder> reminders,
+    List<String> keepDelivered,
+  ) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.replaceReminders$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[generation, reminders, keepDelivered],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// Beendet die Generation und entfernt alle Erinnerungen.
+  Future<void> clearReminders(int generation) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.clearReminders$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[generation],
     );
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(

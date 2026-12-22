@@ -19,6 +19,7 @@ import 'package:gainer_mobile/data/repositories/privacy/ai_consent_repository.da
 import 'package:gainer_mobile/data/repositories/privacy/health_consent_repository.dart';
 import 'package:gainer_mobile/data/repositories/profile/personal_data.dart';
 import 'package:gainer_mobile/data/repositories/profile/profile_repository.dart';
+import 'package:gainer_mobile/data/repositories/reminders/reminder_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_repository.dart';
 import 'package:gainer_mobile/data/repositories/timer/rest_timer_store.dart';
@@ -31,6 +32,7 @@ import 'package:gainer_mobile/data/services/auth/mobile_auth_controller.dart';
 import 'package:gainer_mobile/data/services/auth/sync_foreground_scheduler.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/native/native_feature_lifecycle_coordinator.dart';
+import 'package:gainer_mobile/data/services/native/reminder_scheduler.dart';
 import 'package:gainer_mobile/data/services/native/rest_timer_alert_port.dart';
 import 'package:gainer_mobile/data/services/native/today_widget_publisher.dart';
 import 'package:gainer_mobile/data/services/native/training_live_activity_coordinator.dart';
@@ -40,6 +42,7 @@ import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/insights/week_review.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
+import 'package:gainer_mobile/domain/models/reminders/reminder_plan.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
 import 'package:gainer_mobile/domain/models/training/mobility_exercise.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
@@ -369,6 +372,16 @@ Future<UiDesignFixture> createUiDesignFixture({
       ),
     ),
   );
+  account.reminders = ReminderScheduler(
+    platform: _FixtureReminders(),
+    repository: ReminderRepository(
+      training: trainingLog,
+      weekReview: LocalWeekReviewSource(training: trainingLog),
+    ),
+    isActive: isActive,
+    workoutChanges: activeWorkout,
+    activeWorkoutId: () => activeWorkout.active?.workoutId,
+  );
   await account.syncStatusLoaded;
   final controller = MobileAuthController(
     configuration: MobileAppConfiguration(
@@ -404,6 +417,31 @@ class UiDesignFixture {
     await account.dispose();
     controller.dispose();
   }
+}
+
+/// Mitteilungen sind erlaubt; geplant wird im Fixture nichts.
+class _FixtureReminders implements ReminderPlatform {
+  @override
+  Future<NotificationPermission> permission() async =>
+      NotificationPermission.authorized;
+
+  @override
+  Future<bool> requestPermission() async => true;
+
+  @override
+  Future<void> openSettings() async {}
+
+  @override
+  Future<int> beginSession() async => 1;
+
+  @override
+  Future<void> replaceAll({
+    required int generation,
+    required ReminderPlan plan,
+  }) async {}
+
+  @override
+  Future<void> clearAll({required int generation}) async {}
 }
 
 DateTime _today() {

@@ -44,18 +44,20 @@ class CalendarDayView extends StatelessWidget {
     this.liveSteps,
     this.goalWeightKg,
     this.overview,
-    this.activeWorkout,
-    this.onResume,
+    this.running,
+    this.dayHint,
     this.exerciseNamesOf,
     required this.weightUnit,
     super.key,
   });
 
-  /// Aktives Training: Die Karte „Heute“ zeigt dann „Fortsetzen“.
-  final ActiveWorkoutController? activeWorkout;
+  /// Aktives Training und wie es sich öffnen lässt: Die Karte „Heute“ nennt
+  /// es dann als laufend.
+  final ({ActiveWorkoutController controller, VoidCallback onResume})? running;
 
-  /// Öffnet das laufende Training.
-  final VoidCallback? onResume;
+  /// Karte „Heute wichtig“ direkt unter dem Trainingspanel von heute; null
+  /// ohne Hinweis.
+  final Widget? dayHint;
 
   final CalendarDay day;
   final LocalDay today;
@@ -112,7 +114,7 @@ class CalendarDayView extends StatelessWidget {
     if (!_isToday) return _content(context, null);
     // Heute hängen Gewichtskarte und Signaltaste auch am laufenden Training.
     return ListenableBuilder(
-      listenable: Listenable.merge([?dashboard, ?activeWorkout]),
+      listenable: Listenable.merge([?dashboard, ?running?.controller]),
       builder: (context, _) => _content(context, dashboard),
     );
   }
@@ -121,7 +123,7 @@ class CalendarDayView extends StatelessWidget {
   /// eintragen“ tonal.
   bool get _todayHasMainAction => TrainingTodayCard.showsMainAction(
     projection,
-    running: onResume != null && activeWorkout?.active != null,
+    running: running?.controller.active != null,
   );
 
   Widget _content(BuildContext context, ProgressViewModel? dashboard) {
@@ -159,9 +161,10 @@ class CalendarDayView extends StatelessWidget {
     );
   }
 
-  /// Heute von oben nach unten (Spec 9.1): Training, Ernährung, Gewicht,
-  /// Kacheln, Trainingsübersicht. Ohne Signaltaste („Ruhetag“, „erledigt“)
-  /// rückt die Ernährung an die erste Stelle.
+  /// Heute von oben nach unten (Spec 9.1): Training mit dem Tageshinweis,
+  /// Ernährung, Gewicht, Kacheln, Trainingsübersicht. Ohne
+  /// Signaltaste („Ruhetag“, „erledigt“) rückt die Ernährung an die erste
+  /// Stelle.
   List<Widget> _todaySections(ProgressViewModel? dashboard) {
     final mainAction = _todayHasMainAction;
     final card = TrainingTodayCard(
@@ -170,8 +173,8 @@ class CalendarDayView extends StatelessWidget {
       onSetup: onSetup,
       onActions: onActions,
       onSequenceAction: onSequenceAction,
-      activeWorkout: activeWorkout,
-      onResume: onResume,
+      activeWorkout: running?.controller,
+      onResume: running?.onResume,
       layout: TrainingTodayLayout.panel,
       exerciseNamesOf: exerciseNamesOf,
     );
@@ -181,6 +184,7 @@ class CalendarDayView extends StatelessWidget {
     return [
       if (compact) ?nutrition,
       card,
+      ?dayHint,
       ?_trainingSection(),
       if (!compact) ?nutrition,
       if (dashboard != null &&

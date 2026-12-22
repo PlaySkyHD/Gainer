@@ -20,6 +20,8 @@ import '../../features/appearance/appearance_more_section.dart';
 import '../../features/body/body_screen.dart';
 import '../../features/body/health/health_review_screen.dart';
 import '../../features/calendar/calendar_screen.dart';
+import '../../features/calendar/first_steps_view_model.dart'
+    show CalendarOnboarding;
 import '../../features/cardio/cardio_feature.dart';
 import '../../features/cardio/cardio_live_screen.dart';
 import '../../features/cardio/cardio_settings_screen.dart';
@@ -29,6 +31,7 @@ import '../../features/nutrition/nutrition_screen.dart';
 import '../../features/privacy/privacy_screen.dart';
 import '../../features/profile/personal_data_prompt.dart';
 import '../../features/profile/personal_data_screen.dart';
+import '../../features/reminders/reminders_more_section.dart';
 import '../../features/sharing/share_link_feature.dart';
 import '../../features/sharing/share_links_screen.dart';
 import '../../features/strava/strava_screen.dart';
@@ -214,9 +217,17 @@ class MobileShell extends StatelessWidget {
                   account.syncStatus,
                   account.activeWorkout,
                 ]),
-                personalData: account.personalData,
-                onOpenPersonalData: () =>
-                    openPersonalData(context, account.personalData),
+                onboarding: CalendarOnboarding(
+                  personalData: account.personalData,
+                  openPersonalData: () =>
+                      openPersonalData(context, account.personalData),
+                  firstSteps: account.firstSteps,
+                  openGoalEditor: () {
+                    account.bodyViewModel.requestGoalEditor();
+                    model.selectTab(MobileArea.body.index);
+                  },
+                  calculator: account.bodyViewModel.energyCalculator,
+                ),
                 weekReview: _weekReviewOf(account),
                 shareLinks: _shareLinksOf(controller, account),
               ),
@@ -238,6 +249,7 @@ WeekReviewSource _weekReviewOf(AccountScope account) => LocalWeekReviewSource(
   nutrition: account.nutritionViewModel.repository,
   body: account.bodyViewModel.repository,
   cardio: account.cardio,
+  onSeen: account.reminders?.requestRefresh,
 );
 
 /// Teilen-Links des Kontos für Training, Ernährungstag, Wochenrückschau,
@@ -428,7 +440,7 @@ class _MoreScreen extends StatelessWidget {
   void _push(BuildContext context, WidgetBuilder builder) =>
       Navigator.of(context).push(CupertinoPageRoute<void>(builder: builder));
 
-  /// Gruppen nach Aufgabe: Daten, Cardio und Gesundheit, Widgets,
+  /// Gruppen nach Aufgabe: Daten, Cardio und Gesundheit, Mitteilungen, Widgets,
   /// Verbindungen, Konto, App, Info, Rechtliches; das Abmelden steht als
   /// eigene Gruppe am Ende.
   List<Widget> _moreSections(BuildContext context) => [
@@ -509,6 +521,10 @@ class _MoreScreen extends StatelessWidget {
       ],
     ),
     const SizedBox(height: GainerSpacing.l),
+    if (account.reminders case final reminders?) ...[
+      RemindersMoreSection(scheduler: reminders),
+      const SizedBox(height: GainerSpacing.l),
+    ],
     WidgetsMoreSection(publisher: account.nativeLifecycle.todayWidget),
     const SizedBox(height: GainerSpacing.l),
     GainerGroupedSection(

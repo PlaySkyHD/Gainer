@@ -10,6 +10,7 @@ import 'package:gainer_mobile/data/repositories/health/health_weight_sync.dart';
 import 'package:gainer_mobile/data/repositories/insights/insights_repository.dart';
 import 'package:gainer_mobile/data/repositories/insights/week_review_source.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
+import 'package:gainer_mobile/data/repositories/onboarding/first_steps.dart';
 import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
 import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
@@ -23,6 +24,7 @@ import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
 import 'package:gainer_mobile/ui/features/calendar/calendar_screen.dart';
 import 'package:gainer_mobile/ui/features/calendar/calendar_view_model.dart';
+import 'package:gainer_mobile/ui/features/calendar/first_steps_view_model.dart';
 import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
 import 'package:gainer_mobile/ui/features/sharing/share_link_feature.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
@@ -252,6 +254,14 @@ class CalendarHarness {
     cardio: cardio,
   );
 
+  /// Entscheidung und Haken von „Erste Schritte“ über diesen Daten.
+  FirstSteps firstSteps() => FirstSteps(
+    store: training.store,
+    training: repository,
+    body: body,
+    nutrition: nutrition,
+  );
+
   Future<void> dispose() => training.dispose();
 }
 
@@ -380,6 +390,7 @@ Future<void> pumpCalendar(
   ActiveWorkoutController? activeWorkout,
   WeekReviewSource? weekReview,
   ShareLinkFeature? shareLinks,
+  CalendarOnboarding? onboarding,
 }) async {
   final active = activeWorkout ?? ActiveWorkoutController(harness.repository);
   if (activeWorkout == null) addTearDown(active.dispose);
@@ -402,6 +413,7 @@ Future<void> pumpCalendar(
     refresh: refresh,
     weekReview: weekReview,
     shareLinks: shareLinks,
+    onboarding: onboarding,
     clock: clock,
   );
   await tester.pumpWidget(

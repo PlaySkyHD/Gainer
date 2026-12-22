@@ -1182,6 +1182,22 @@ void main() {
       expect(saveCheckIn, findsNothing);
     });
 
+    testWidgets('der angefragte Zieleditor öffnet sich genau einmal', (
+      tester,
+    ) async {
+      final saveGoal = find.byKey(const ValueKey('body-save-goal'));
+      final setup = await _pump(tester);
+      setup.model.requestGoalEditor();
+      await tester.pumpAndSettle();
+      expect(saveGoal, findsOneWidget);
+
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      await tester.runAsync(setup.model.load);
+      await tester.pumpAndSettle();
+      expect(saveGoal, findsNothing);
+    });
+
     testWidgets('ein offener Check-in-Editor verwirft die Anfrage', (
       tester,
     ) async {

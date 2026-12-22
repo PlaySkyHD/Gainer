@@ -139,6 +139,7 @@ final class NativeTimerNotifications {
 /// Zeigt Pausen- und Cardio-Benachrichtigungen auch bei geöffneter App als Banner.
 /// Pausen-Benachrichtigungen kommen dabei ohne Ton, weil die geöffnete App den
 /// gewählten Timerton selbst spielt; Cardio-Benachrichtigungen behalten ihren Ton.
+/// Erinnerungen kommen ebenfalls ohne Ton und öffnen beim Antippen ihren Bereich.
 /// Alle anderen Benachrichtigungen gehen an den zuvor gesetzten Delegate.
 final class TimerNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
   private let previousDelegate: UNUserNotificationCenterDelegate?
@@ -150,6 +151,7 @@ final class TimerNotificationDelegate: NSObject, UNUserNotificationCenterDelegat
   static func presentationOptions(forIdentifier identifier: String) -> UNNotificationPresentationOptions? {
     if identifier.hasPrefix(NativeTimerNotifications.timerIdentifierPrefix) { return [.banner, .list] }
     if identifier.hasPrefix(NativeCardioAlerts.identifierPrefix) { return [.banner, .sound, .list] }
+    if NativeReminders.isReminder(identifier) { return [.banner, .list] }
     return nil
   }
 
@@ -176,6 +178,14 @@ final class TimerNotificationDelegate: NSObject, UNUserNotificationCenterDelegat
     didReceive response: UNNotificationResponse,
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
+    let request = response.notification.request
+    if NativeReminders.isReminder(request.identifier) {
+      if let route = NativeReminders.route(forIdentifier: request.identifier, userInfo: request.content.userInfo) {
+        Task { @MainActor in NativeRouteDispatcher.shared.receive(route) }
+      }
+      completionHandler()
+      return
+    }
     guard let previousDelegate,
       previousDelegate.responds(to: #selector(UNUserNotificationCenterDelegate.userNotificationCenter(_:didReceive:withCompletionHandler:)))
     else {

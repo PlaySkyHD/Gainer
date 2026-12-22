@@ -132,7 +132,7 @@ const parameterBaseline = <String, int>{
   'lib/ui/features/body/check_in_weight_panel.dart CheckInWeightPanel': 8,
   'lib/ui/features/calendar/calendar_day_view.dart CalendarDayView': 21,
   'lib/ui/features/calendar/calendar_month_grid.dart CalendarMonthGrid': 9,
-  'lib/ui/features/calendar/calendar_screen.dart CalendarScreen': 23,
+  'lib/ui/features/calendar/calendar_screen.dart CalendarScreen': 22,
   'lib/ui/features/calendar/calendar_view_model.dart CalendarNutrition': 10,
   'lib/ui/features/calendar/calendar_view_model.dart CalendarNutritionTarget':
       10,

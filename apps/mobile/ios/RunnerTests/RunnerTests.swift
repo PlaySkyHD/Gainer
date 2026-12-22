@@ -690,6 +690,134 @@ class RunnerTests: XCTestCase {
     XCTAssertNil(TimerNotificationDelegate.presentationOptions(forIdentifier: "reminder.weekly"))
   }
 
+  func testReminderShowsBannerWithoutSoundAndOpensItsDestination() {
+    let identifier = "com.gainer.mobile.reminder.week-review.2026-10-26"
+    XCTAssertEqual(TimerNotificationDelegate.presentationOptions(forIdentifier: identifier), [.banner, .list])
+
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    for destination in ["training", "checkIn", "overview"] {
+      let route = NativeReminders.route(forIdentifier: identifier, userInfo: ["destination": destination], now: now)
+      XCTAssertEqual(route?.destination, destination)
+      XCTAssertEqual(route?.source, "notification")
+      XCTAssertEqual(route?.createdAtUtcEpochMilliseconds, 1_800_000_000_000)
+    }
+    XCTAssertNil(NativeReminders.route(forIdentifier: identifier, userInfo: ["destination": "account"]))
+    XCTAssertNil(NativeReminders.route(forIdentifier: identifier, userInfo: [:]))
+    XCTAssertNil(NativeReminders.route(forIdentifier: "com.gainer.mobile.pause.x.1", userInfo: ["destination": "training"]))
+  }
+
+  func testReminderPermissionMapsSystemStatus() {
+    XCTAssertEqual(NativeReminders.permission(for: .notDetermined), .notDetermined)
+    XCTAssertEqual(NativeReminders.permission(for: .denied), .denied)
+    XCTAssertEqual(NativeReminders.permission(for: .authorized), .authorized)
+    XCTAssertEqual(NativeReminders.permission(for: .provisional), .authorized)
+  }
+
+  @MainActor
+  func testRemindersReplaceOnlyOwnEntriesAndUseLocalTime() async throws {
+    let center = FakeLocalNotificationCenter()
+    let reminders = NativeReminders(
+      notificationCenter: center,
+      calendar: { Calendar(identifier: .gregorian) }
+    )
+    let foreign = "com.gainer.mobile.pause.a.1"
+    try await center.add(UNNotificationRequest(identifier: foreign, content: UNNotificationContent(), trigger: nil))
+    let session = reminders.beginSession()
+
+    let plan = [reminder("training.2026-10-24"), reminder("training.2026-10-26")]
+    try await reminders.replaceAll(generation: session, reminders: plan, keepDelivered: [])
+    try await reminders.replaceAll(generation: session, reminders: plan, keepDelivered: [])
+    XCTAssertEqual(center.pending.count, 3)
+
+    let request = try XCTUnwrap(center.pending["com.gainer.mobile.reminder.training.2026-10-24"])
+    XCTAssertEqual(request.content.title, "Heute steht Beine an")
+    XCTAssertEqual(request.content.sound, .default)
+    XCTAssertEqual(request.content.userInfo["destination"] as? String, "training")
+    let trigger = try XCTUnwrap(request.trigger as? UNCalendarNotificationTrigger)
+    XCTAssertFalse(trigger.repeats)
+    XCTAssertNil(trigger.dateComponents.timeZone)
+    XCTAssertEqual(trigger.dateComponents.year, 2026)
+    XCTAssertEqual(trigger.dateComponents.month, 10)
+    XCTAssertEqual(trigger.dateComponents.day, 24)
+    XCTAssertEqual(trigger.dateComponents.hour, 17)
+    XCTAssertEqual(trigger.dateComponents.minute, 5)
+
+    center.deliveredIdentifiers = [
+      foreign,
+      "com.gainer.mobile.reminder.training.2026-10-23",
+      "com.gainer.mobile.reminder.training.2026-10-24",
+    ]
+    try await reminders.replaceAll(
+      generation: session,
+      reminders: [reminder("training.2026-10-26")],
+      keepDelivered: ["training.2026-10-24"]
+    )
+    XCTAssertEqual(Set(center.pending.keys), [foreign, "com.gainer.mobile.reminder.training.2026-10-26"])
+    XCTAssertEqual(center.removedDelivered, ["com.gainer.mobile.reminder.training.2026-10-23"])
+  }
+
+  @MainActor
+  func testRemindersOfEndedSessionStayRemovedAndNeverTouchTheNextSession() async throws {
+    let center = FakeLocalNotificationCenter()
+    let reminders = NativeReminders(notificationCenter: center)
+    let first = reminders.beginSession()
+    try await reminders.replaceAll(generation: first, reminders: [reminder("training.2026-10-24")], keepDelivered: [])
+    center.deliveredIdentifiers = ["com.gainer.mobile.reminder.training.2026-10-23"]
+
+    try await reminders.clearAll(generation: first)
+    XCTAssertTrue(center.pending.isEmpty)
+    XCTAssertEqual(center.removedDelivered, ["com.gainer.mobile.reminder.training.2026-10-23"])
+    try await reminders.replaceAll(generation: first, reminders: [reminder("training.2026-10-24")], keepDelivered: [])
+    XCTAssertTrue(center.pending.isEmpty, "A late plan of the ended session must stay without effect.")
+
+    let second = reminders.beginSession()
+    try await reminders.replaceAll(generation: second, reminders: [reminder("training.2026-10-24")], keepDelivered: [])
+    try await reminders.replaceAll(generation: first, reminders: [], keepDelivered: [])
+    try await reminders.clearAll(generation: first)
+    XCTAssertEqual(center.pending.count, 1)
+  }
+
+  @MainActor
+  func testRemindersClearDuringPlanningLeavesNothingBehind() async throws {
+    let center = FakeLocalNotificationCenter()
+    let reminders = NativeReminders(notificationCenter: center)
+    let session = reminders.beginSession()
+    let plan = (10...28).map { reminder("training.2026-10-\($0)") }
+    let planning = Task { try await reminders.replaceAll(generation: session, reminders: plan, keepDelivered: []) }
+    await Task.yield()
+    try await reminders.clearAll(generation: session)
+    try await planning.value
+    XCTAssertTrue(center.pending.isEmpty)
+  }
+
+  func testReminderDateFollowsTheDeviceCalendar() {
+    var buddhist = Calendar(identifier: .buddhist)
+    buddhist.timeZone = TimeZone(identifier: "Europe/Berlin")!
+    let components = NativeReminders.dateComponents(for: reminder("training.2026-10-24"), calendar: buddhist)
+    XCTAssertEqual(components.year, 2569)
+    XCTAssertEqual(components.month, 10)
+    XCTAssertEqual(components.day, 24)
+    XCTAssertEqual(components.hour, 17)
+    XCTAssertEqual(components.minute, 5)
+    XCTAssertNil(components.timeZone)
+  }
+
+  /// Erinnerung um 17:05 am Tag aus der Id.
+  private func reminder(_ id: String) -> PlatformReminder {
+    let day = id.suffix(10).split(separator: "-").compactMap { Int64($0) }
+    return PlatformReminder(
+      id: id,
+      destination: "training",
+      title: "Heute steht Beine an",
+      body: "Tippe, um dein Training zu öffnen.",
+      year: day[0],
+      month: day[1],
+      day: day[2],
+      hour: 17,
+      minute: 5
+    )
+  }
+
   @MainActor
   func testTimerNotificationAcceptsSoundIdAndKeepsSystemSoundWithoutBundledFile() async throws {
     let suiteName = "NativeTimerNotificationsTests.\(UUID().uuidString)"

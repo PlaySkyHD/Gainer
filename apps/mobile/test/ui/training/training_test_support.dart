@@ -54,6 +54,7 @@ class TrainingHarness {
     MobilityCatalogProvider? mobilityCatalog,
     bool cardio = false,
     UnitEnergyPersonSource? energyPeople,
+    ExerciseCatalogProvider? catalog,
   }) async {
     final database = LocalDatabase(NativeDatabase.memory());
     final store = LocalSyncStore(
@@ -67,7 +68,7 @@ class TrainingHarness {
         : null;
     final repository = TrainingLogRepository(
       store: store,
-      catalog: _NoCatalog(),
+      catalog: catalog ?? _NoCatalog(),
       ids: () => testId(id++),
       clock: () => clock.value,
       muscleSuggestions: muscleSuggestions,

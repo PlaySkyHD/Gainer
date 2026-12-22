@@ -11,6 +11,7 @@ import 'exercise_library_screen.dart';
 import 'plan_editor_screen.dart';
 import 'plan_start.dart';
 import 'schedule_day_actions.dart';
+import 'starter_plans_screen.dart';
 import 'training_plans_view_model.dart';
 import 'training_schedule_sheet.dart';
 import 'training_today_card.dart';
@@ -18,8 +19,9 @@ import 'workout_screen.dart';
 
 /// Pläne-Segment: Karte „Heute“ aus dem Rhythmus (solange ein Training
 /// läuft, nur die kurze Zeile „Läuft: Push“; die Zeit zeigt die Leiste über
-/// der Tableiste), Zeile „Rhythmus“, Planliste mit „Neuer Plan“, Umordnen,
-/// Duplizieren und Archivieren sowie der Katalog.
+/// der Tableiste), Zeile „Rhythmus“, Planliste mit „Neuer Plan“ und
+/// „Startplan wählen“, Umordnen, Duplizieren und Archivieren sowie der
+/// Katalog.
 enum _PlanAction { start, duplicate, archive }
 
 class TrainingPlansSection extends StatefulWidget {
@@ -111,6 +113,15 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
           planId: planId,
         ),
       ),
+    );
+    if (mounted) await _viewModel.load();
+  }
+
+  Future<void> _openStarterPlans() async {
+    await openStarterPlans(
+      context,
+      repository: widget.repository,
+      activeWorkout: widget.activeWorkout,
     );
     if (mounted) await _viewModel.load();
   }
@@ -440,6 +451,18 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
     );
   }
 
+  Widget _starterPlansRow() {
+    return Padding(
+      key: const ValueKey('training-plans-starter'),
+      padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.m),
+      child: GainerTextAction(
+        label: 'Startplan wählen',
+        glyph: CupertinoIcons.square_list,
+        onPressed: _openStarterPlans,
+      ),
+    );
+  }
+
   Widget _buildList(List<TrainingPlanModel> plans) {
     final next = _viewModel.nextPlanId;
     // Bei sehr großer Schrift steht „Als Nächstes“ im Untertitel statt
@@ -472,7 +495,10 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
               longPressLabel: 'Aktionen',
             ),
           ),
+        // Ohne Pläne ist der Startplan der schnellere Anfang.
+        if (plans.isEmpty) _starterPlansRow(),
         _newPlanRow(),
+        if (plans.isNotEmpty) _starterPlansRow(),
       ],
     );
   }
