@@ -388,7 +388,9 @@ class SummaryRecordCard extends StatelessWidget {
   }
 
   String _text(NewRecord record) {
-    final weight = '${formatWeight(record.value, unit)} ${unit.label}';
+    // Gerundet wie im Vergleich darüber: 13,325 kg liegen als double darunter.
+    final shown = roundToTwoDecimals(unit.fromKg(record.value));
+    final weight = '${_formatShown(shown)} ${unit.label}';
     return switch (record.kind) {
       RecordKind.maxWeight => 'Gewicht $weight',
       RecordKind.estimatedOneRepMax => '1RM $weight',

@@ -32,12 +32,12 @@ List<LoggedSet> _sets(String prefix, double kg, int reps, {int count = 3}) => [
     LoggedSet(setId: '$prefix-$i', weightKg: kg, repetitions: reps),
 ];
 
-ComparedSet _set(double kg, int reps) => ComparedSet(
-  SetResult(
-    set: LoggedSet(setId: 's-$kg-$reps', weightKg: kg, repetitions: reps),
-    effectiveWeightKg: kg,
-    repetitions: reps,
-  ),
+ComparedSet _set(double kg, int reps) => ComparedSet(_result(kg, reps));
+
+SetResult _result(double kg, int reps) => SetResult(
+  set: LoggedSet(setId: 's-$kg-$reps', weightKg: kg, repetitions: reps),
+  effectiveWeightKg: kg,
+  repetitions: reps,
 );
 
 ExerciseComparison _comparison(
@@ -270,6 +270,48 @@ void main() {
         find.bySemanticsLabel(
           'Kniebeugen, neuer Rekord, Gewicht 130 Kilogramm, '
           '1RM 156 Kilogramm, Volumen 1.430 Kilogramm',
+        ),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    // 10,25 kg × 9 sind genau 13,325 kg und 70,1 kg × 0,85 genau 59,585 kg,
+    // als double liegen beide knapp darunter.
+    testWidgets('Rekorde runden wie der Vergleich', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final oneRepMax = epleyOneRepMaxKg(10.25, 9);
+      const weight = 70.1 * 0.85;
+      expect(ComparedSet(_result(10.25, 9)).estimatedOneRepMaxKg, 13.33);
+      expect(ComparedSet(_result(weight, 1)).weightKg, 59.59);
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: CupertinoPageScaffold(
+            child: SummaryRecordCard(
+              name: 'Kniebeugen',
+              records: [
+                const NewRecord(
+                  sourceExerciseId: 'squat',
+                  kind: RecordKind.maxWeight,
+                  value: weight,
+                ),
+                NewRecord(
+                  sourceExerciseId: 'squat',
+                  kind: RecordKind.estimatedOneRepMax,
+                  value: oneRepMax,
+                ),
+              ],
+              unit: WeightUnit.kg,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Gewicht 59,59 kg · 1RM 13,33 kg'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+          'Kniebeugen, neuer Rekord, Gewicht 59,59 Kilogramm, '
+          '1RM 13,33 Kilogramm',
         ),
         findsOneWidget,
       );

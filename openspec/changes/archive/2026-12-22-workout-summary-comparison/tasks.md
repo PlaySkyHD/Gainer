@@ -15,7 +15,7 @@
 - [x] 3.1 Karte „Im Vergleich zum letzten Mal“ mit VoiceOver, lbs und großer Schrift. Prüfung: `workout_summary_comparison_test.dart`.
 - [x] 3.2 Rekorde je Übung in einer Karte. Prüfung: `workout_summary_comparison_test.dart`.
 - [x] 3.3 Karte „NÄCHSTES MAL“ mit Schalter aus `ActiveWorkoutController.restSettings`. Prüfung: `workout_summary_comparison_test.dart` (Schlaf, Schalter, zu wenig Daten, Fehler).
-- [ ] 3.4 Golden `workout_summary_light.png` neu. Prüfung: Workflow `goldens.yml` und CI.
+- [x] 3.4 Golden `workout_summary_light.png` neu. Prüfung: Workflow `goldens.yml` und CI.
 
 ## Workflow follow-up
 
