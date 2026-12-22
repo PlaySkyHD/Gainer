@@ -1742,6 +1742,170 @@
       }
     },
     {
+      "name": "gleiches-1rm-ist-kein-rekord",
+      "description": "40 kg × 4 und 42,5 kg × 2 haben beide genau 45,333… kg: kein neuer 1RM-Rekord, obwohl Gewicht × (1 + Wdh. / 30) als double in der letzten Stelle größer ist.",
+      "timeZone": "Europe/Berlin",
+      "includeWarmups": false,
+      "exercises": [
+        {
+          "id": "base-squat",
+          "exerciseType": "strength"
+        }
+      ],
+      "checkIns": [],
+      "workouts": [
+        {
+          "workoutId": "w0",
+          "title": "Beine",
+          "startedAtUtc": "2026-10-01T08:00:00Z",
+          "endedAtUtc": "2026-10-01T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w0-squat",
+              "sourceExerciseId": "base-squat",
+              "exerciseNameSnapshot": "Kniebeuge",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "s1",
+                  "setType": "normal",
+                  "weightKg": 40,
+                  "repetitions": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w1",
+          "title": "Beine",
+          "startedAtUtc": "2026-10-15T08:00:00Z",
+          "endedAtUtc": "2026-10-15T09:05:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-squat",
+              "sourceExerciseId": "base-squat",
+              "exerciseNameSnapshot": "Kniebeuge",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "s1",
+                  "setType": "normal",
+                  "weightKg": 42.5,
+                  "repetitions": 2
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "summary": {
+          "workoutId": "w1",
+          "durationSeconds": 3900,
+          "setCount": 1,
+          "totalRepetitions": 2,
+          "volumeKg": 85,
+          "bestSets": [
+            {
+              "exerciseId": "base-squat",
+              "weightKg": 42.5,
+              "repetitions": 2,
+              "estimatedOneRepMaxKg": 45.33
+            }
+          ],
+          "newRecords": [
+            {
+              "exerciseId": "base-squat",
+              "kind": "maxWeight",
+              "value": 42.5
+            }
+          ]
+        },
+        "workouts": [
+          {
+            "workoutId": "w0",
+            "exercises": [
+              {
+                "workoutExerciseId": "w0-squat",
+                "setCount": 1,
+                "totalRepetitions": 4,
+                "maxRepetitions": 4,
+                "volumeKg": 160,
+                "maxWeightKg": 40,
+                "averageWeightKg": 40,
+                "estimatedOneRepMaxKg": 45.33,
+                "bodyweightKg": null,
+                "bodyweightMissing": false
+              }
+            ]
+          },
+          {
+            "workoutId": "w1",
+            "exercises": [
+              {
+                "workoutExerciseId": "w1-squat",
+                "setCount": 1,
+                "totalRepetitions": 2,
+                "maxRepetitions": 2,
+                "volumeKg": 85,
+                "maxWeightKg": 42.5,
+                "averageWeightKg": 42.5,
+                "estimatedOneRepMaxKg": 45.33,
+                "bodyweightKg": null,
+                "bodyweightMissing": false
+              }
+            ]
+          }
+        ],
+        "exercises": [
+          {
+            "exerciseId": "base-squat",
+            "records": {
+              "maxWeight": [
+                {
+                  "workoutId": "w0",
+                  "value": 40
+                },
+                {
+                  "workoutId": "w1",
+                  "value": 42.5
+                }
+              ],
+              "estimatedOneRepMax": [
+                {
+                  "workoutId": "w0",
+                  "value": 45.33
+                }
+              ],
+              "volume": [
+                {
+                  "workoutId": "w0",
+                  "value": 160
+                }
+              ],
+              "maxRepetitions": [
+                {
+                  "workoutId": "w0",
+                  "value": 4
+                }
+              ]
+            },
+            "repRecords": {
+              "1": 42.5,
+              "3": 40,
+              "5": null,
+              "8": null,
+              "10": null,
+              "12": null
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "zusammenfassung-einfach",
       "description": "Ein erfasster Satz 20 kg × 6: 1 Satz, 6 Wiederholungen, 120 kg Volumen, bester Satz 20 kg × 6; als erstes Training sind alle Werte Rekorde.",
       "timeZone": "Europe/Berlin",

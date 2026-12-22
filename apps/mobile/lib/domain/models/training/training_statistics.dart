@@ -39,11 +39,15 @@ int _toHundredths(double value) {
 /// Servers.
 double roundToTwoDecimals(double value) => _toHundredths(value) / 100;
 
-/// Epley: Gewicht × (1 + Wiederholungen / 30). Eine Wiederholung ist das Gewicht selbst.
+/// Epley: Gewicht × (1 + Wiederholungen / 30). Eine Wiederholung ist das Gewicht
+/// selbst. Auf die achte Nachkommastelle gerundet, damit rechnerisch gleiche 1RM
+/// wie 40 kg × 4 und 42,5 kg × 2 auch als `double` gleich sind.
 double epleyOneRepMaxKg(double weightKg, int repetitions) {
   if (repetitions <= 0) return 0;
-  if (repetitions == 1) return weightKg;
-  return weightKg * (1 + repetitions / 30);
+  final value = repetitions == 1
+      ? weightKg
+      : weightKg * (30 + repetitions) / 30;
+  return _toUnits(value) / _unitsPerOne;
 }
 
 /// Effektives Gewicht eines Satzes. Assistierte Übungen ziehen das
@@ -151,8 +155,7 @@ class ExerciseStats {
     SetResult? best;
     for (final set in sets) {
       if (best == null ||
-          _toUnits(set.estimatedOneRepMaxKg) >
-              _toUnits(best.estimatedOneRepMaxKg)) {
+          set.estimatedOneRepMaxKg > best.estimatedOneRepMaxKg) {
         best = set;
       }
     }
@@ -568,8 +571,7 @@ SetResult _betterSet(SetResult? current, SetResult candidate) =>
 
 /// Ordnung des besten Satzes: 1RM, dann Gewicht, dann Wiederholungen.
 int _compareSets(SetResult a, SetResult b) {
-  final byOneRepMax = _toUnits(a.estimatedOneRepMaxKg)
-      .compareTo(_toUnits(b.estimatedOneRepMaxKg));
+  final byOneRepMax = a.estimatedOneRepMaxKg.compareTo(b.estimatedOneRepMaxKg);
   if (byOneRepMax != 0) return byOneRepMax;
   final byWeight = _toUnits(a.effectiveWeightKg)
       .compareTo(_toUnits(b.effectiveWeightKg));
