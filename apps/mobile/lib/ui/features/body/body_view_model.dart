@@ -99,6 +99,15 @@ class BodyViewModel extends ChangeNotifier {
     return requested;
   }
 
+  /// „Erste Schritte“ ohne Körperziel: Der Check-in-Screen öffnet einmal den
+  /// Zieleditor, der nach dem Sichern den Rechner anbietet.
+  bool goalEditorRequested = false;
+
+  void requestGoalEditor() {
+    goalEditorRequested = true;
+    _notify();
+  }
+
   Future<void> load() => _run(() async {
     // Veröffentlicht die Kontoeinheit; ohne lesbare Einstellungen bleibt kg.
     try {

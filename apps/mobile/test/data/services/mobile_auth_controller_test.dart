@@ -11,6 +11,7 @@ import 'package:gainer_mobile/data/models/api/sync_api_models.dart';
 import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
 import 'package:gainer_mobile/data/models/local/local_mutation.dart';
 import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
+import 'package:gainer_mobile/data/repositories/onboarding/first_steps.dart';
 import 'package:gainer_mobile/data/repositories/profile/profile_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_repository.dart';
@@ -2379,6 +2380,9 @@ void _healthWeightTests() {
       }
 
       expect(await weights(scope), [80.4]);
+      // „Erste Schritte“ entscheidet davor: Ein neues Konto mit Waage bleibt
+      // neu (#1153).
+      expect(scope.firstSteps.phase.value, FirstStepsPhase.active);
     } finally {
       await controller.logout();
       controller.dispose();

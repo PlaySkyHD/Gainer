@@ -217,7 +217,10 @@ class _BodyScreenState extends State<BodyScreen> {
   /// Öffnet den Check-in eines Tages, den der Kalender angefordert hat. Nach
   /// dem Frame, damit der Tab-Wechsel zuerst sichtbar ist.
   void _onCheckInRequest() {
-    if (widget.viewModel.todayCheckInRequested) _scheduleTodayRequest();
+    if (widget.viewModel.todayCheckInRequested ||
+        widget.viewModel.goalEditorRequested) {
+      _scheduleTodayRequest();
+    }
     if (widget.viewModel.requestedCheckInDate == null || _editorOpen) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted || _editorOpen) return;
@@ -229,7 +232,8 @@ class _BodyScreenState extends State<BodyScreen> {
     });
   }
 
-  /// Ob [_onTodayRequest] schon auf das nächste Bild wartet.
+  /// Ob [_onTodayRequest] und [_onGoalRequest] schon auf das nächste Bild
+  /// warten.
   bool _todayRequestScheduled = false;
 
   void _scheduleTodayRequest() {
@@ -238,7 +242,9 @@ class _BodyScreenState extends State<BodyScreen> {
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {
         _todayRequestScheduled = false;
-        if (mounted) _onTodayRequest();
+        if (!mounted) return;
+        _onTodayRequest();
+        _onGoalRequest();
       })
       ..ensureVisualUpdate();
   }
@@ -260,6 +266,22 @@ class _BodyScreenState extends State<BodyScreen> {
       return;
     }
     unawaited(_openCheckIn(model));
+  }
+
+  /// „Erste Schritte“: öffnet den Zieleditor, wie [_onTodayRequest] erst nach
+  /// dem Laden und nur, wenn nichts anderes offen ist.
+  void _onGoalRequest() {
+    final model = widget.viewModel;
+    if (!model.goalEditorRequested) return;
+    if (model.snapshot == null && model.errorMessage == null) return;
+    model.goalEditorRequested = false;
+    if (model.snapshot == null ||
+        _editorOpen ||
+        _goalEditorOpen ||
+        Navigator.of(context, rootNavigator: true).canPop()) {
+      return;
+    }
+    unawaited(_openGoal(model));
   }
 
   @override
