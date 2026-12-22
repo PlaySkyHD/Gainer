@@ -39,7 +39,10 @@ public sealed class GainerTrainingTools(
         Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
     [Description("Summary of one completed workout as on the app's summary screen: duration, counted sets " +
         "(warm-ups and sets without repetitions, or without weight for weighted exercises, do not count), total " +
-        "repetitions, volume in kg × repetitions, best set per exercise (highest estimated one-rep max, Epley), " +
+        "repetitions, volume in kg × repetitions, best set per exercise (highest estimated one-rep max, Epley) " +
+        "with previousBest from the last earlier workout that has a counted set of the exercise (missing the first " +
+        "time), weightChangeKg, repetitionsChange (now minus before) and trend Up, Down or Same by one-rep max, then " +
+        "weight, then repetitions (changes and trend missing when the body weight is known in only one of the two), " +
         "personal records first set in this workout, and the counters the app shows: all completed workouts and those " +
         "in this workout's Monday-to-Sunday week (local days, Europe/Berlin). Weights are effective weights in kg " +
         "including the body weight share. " +
@@ -59,6 +62,7 @@ public sealed class GainerTrainingTools(
         WorkoutHeartRateAnalysis? heartRate = workout is null
             ? null
             : WorkoutHeartRate.Analyze(workout.StartedAtUtc, workout.HeartRate, workout.Exercises);
+        Dictionary<Guid, ExerciseComparison> comparisons = summary.Comparisons.ToDictionary(item => item.ExerciseId);
         return new WorkoutSummaryToolResult(
             data.WorkoutId,
             data.Title,
@@ -71,12 +75,8 @@ public sealed class GainerTrainingTools(
             summary.BestSets
                 .GroupBy(best => best.ExerciseId)
                 .Select(group => TrainingStatistics.BestOf(group)!)
-                .Select(best => new WorkoutBestSetResult(
-                    best.ExerciseId,
-                    data.ExerciseNames.GetValueOrDefault(best.ExerciseId),
-                    TrainingStatistics.RoundForOutput(best.EffectiveWeightKg),
-                    best.Repetitions,
-                    TrainingStatistics.RoundForOutput(best.EstimatedOneRepMaxKg)))
+                .Select(best => BestSet(
+                    best, data.ExerciseNames.GetValueOrDefault(best.ExerciseId), comparisons.GetValueOrDefault(best.ExerciseId)))
                 .ToList(),
             summary.NewRecords
                 .Select(record => new WorkoutRecordResult(
@@ -95,6 +95,24 @@ public sealed class GainerTrainingTools(
             workout?.EnergyKcal,
             workout?.EnergyMethod);
     }
+
+    private static WorkoutBestSetResult BestSet(BestSet best, string? exerciseName, ExerciseComparison? comparison) => new(
+        best.ExerciseId,
+        exerciseName,
+        TrainingStatistics.RoundForOutput(best.EffectiveWeightKg),
+        best.Repetitions,
+        TrainingStatistics.RoundForOutput(best.EstimatedOneRepMaxKg),
+        comparison?.Previous is { } previous
+            ? new WorkoutPreviousBestResult(
+                previous.WorkoutId,
+                previous.StartedAtUtc,
+                previous.Best.WeightKg,
+                previous.Best.Repetitions,
+                previous.Best.EstimatedOneRepMaxKg)
+            : null,
+        comparison?.WeightChangeKg,
+        comparison?.RepetitionsChange,
+        comparison?.Trend);
 
     /// <summary>Means per exercise that has at least one set value; empty without a series.</summary>
     private static List<WorkoutExerciseHeartRateResult> ExerciseHeartRates(
@@ -207,6 +225,18 @@ public sealed record WorkoutExerciseHeartRateResult(
 public sealed record WorkoutBestSetResult(
     Guid ExerciseId,
     string? ExerciseName,
+    decimal WeightKg,
+    int Repetitions,
+    decimal EstimatedOneRepMaxKg,
+    WorkoutPreviousBestResult? PreviousBest = null,
+    decimal? WeightChangeKg = null,
+    int? RepetitionsChange = null,
+    ComparisonTrend? Trend = null);
+
+/// <summary>Best set of the last earlier workout that has a counted set of the exercise.</summary>
+public sealed record WorkoutPreviousBestResult(
+    Guid WorkoutId,
+    DateTime StartedAtUtc,
     decimal WeightKg,
     int Repetitions,
     decimal EstimatedOneRepMaxKg);

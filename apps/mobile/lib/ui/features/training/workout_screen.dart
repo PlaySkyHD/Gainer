@@ -532,6 +532,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       repository: widget.repository,
       workoutId: widget.workoutId,
       cardio: widget.activeWorkout.cardio,
+      restSettings: widget.activeWorkout.restSettings,
     );
     if (!mounted) return;
     if (result == WorkoutSummaryResult.resumed) {

@@ -83,7 +83,6 @@ void main() {
       );
       expect((volume.value, volume.unit), ('120', 'kg'));
       expect(findKennung('Volumen'), findsOneWidget);
-      expect(find.text('Bester Satz'), findsOneWidget);
       expect(find.text('Bankdrücken'), findsOneWidget);
       expect(find.text('20 kg × 6'), findsOneWidget);
       semantics.dispose();
@@ -161,7 +160,7 @@ void main() {
 
     await pumpSummary(tester, workout!.workoutId);
 
-    expect(find.text('Kniebeuge: Neuer Rekord: 1RM 156 kg'), findsOneWidget);
+    expect(find.textContaining('1RM 156 kg'), findsOneWidget);
   });
 
   testWidgets('Training über Mitternacht zählt für die Woche des Starts', (

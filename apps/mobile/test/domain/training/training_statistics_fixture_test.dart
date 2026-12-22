@@ -31,6 +31,60 @@ void main() {
       _verifyCase(testCase);
     });
   }
+
+  for (final item in fixture['comparisonCases'] as List<Object?>) {
+    final testCase = item! as Map<String, Object?>;
+    test('Vergleich ${testCase['name']}', () => _verifyComparison(testCase));
+  }
+}
+
+/// Vergleich mit dem letzten Mal (#1149); die Werte sind schon gerundet und
+/// müssen ohne weitere Rundung übereinstimmen.
+void _verifyComparison(Map<String, Object?> testCase) {
+  final workouts = [
+    for (final item in _list(testCase['workouts']))
+      Workout.fromJson({
+        ...item! as Map<String, Object?>,
+        'previousValueSource': 'exercise',
+      }),
+  ];
+  final summary = summarizeTraining(
+    workouts.singleWhere((item) => item.workoutId == testCase['workoutId']),
+    history: workouts,
+    checkIns: [
+      for (final item in _list(testCase['checkIns']))
+        _checkIn(item! as Map<String, Object?>),
+    ],
+    catalog: [
+      for (final item in _list(testCase['exercises']))
+        _catalogExercise(item! as Map<String, Object?>),
+    ],
+    localDayOf: _localDayOf(testCase['timeZone']! as String),
+  );
+  Map<String, Object?> best(ComparedSet set) => {
+    'weightKg': set.weightKg,
+    'repetitions': set.repetitions,
+    'estimatedOneRepMaxKg': set.estimatedOneRepMaxKg,
+  };
+  expect([
+    for (final item in summary.comparisons)
+      {
+        'exerciseId': item.sourceExerciseId,
+        ...best(item.best),
+        'previous': switch (item.previous) {
+          final previous? => {
+            'workoutId': previous.workoutId,
+            'startedAtUtc':
+                '${previous.startedAtUtc.toIso8601String().split('.').first}Z',
+            ...best(previous.best),
+          },
+          null => null,
+        },
+        'weightChangeKg': item.weightChangeKg,
+        'repetitionsChange': item.repetitionsChange,
+        'trend': item.trend?.name,
+      },
+  ], testCase['expected']);
 }
 
 void _verifyCase(Map<String, Object?> testCase) {

@@ -67,13 +67,21 @@ const _deloadDeclinePercent = -10.0;
 
 /// Optionale Eingaben von [TrainingAnalysis.compute].
 class TrainingAnalysisOptions {
-  const TrainingAnalysisOptions({this.index, this.bodyGoals = const []});
+  const TrainingAnalysisOptions({
+    this.index,
+    this.bodyGoals = const [],
+    this.sleepBrake = true,
+  });
 
   /// Index des Katalogs, wenn der Aufrufer ihn schon gebaut hat.
   final ExerciseCatalogIndex? index;
 
   /// Körperziele des Nutzers; maßgeblich ist [activeBodyGoalKind].
   final List<BodyGoal> bodyGoals;
+
+  /// Ob eine kurze Nacht „Gewicht erhöhen“ bremst. Aus für den Ausblick nach
+  /// dem Training: Die Bremse gilt nur für den Tag des Check-ins.
+  final bool sleepBrake;
 }
 
 /// Ziel, nach dem die Analyse von [today] rechnet: unter den nicht beendeten
@@ -556,7 +564,7 @@ class TrainingAnalysis {
         overall,
         options.index ?? ExerciseCatalogIndex.of(catalog),
         (start: start, today: today),
-        _sleepOn(checkIns, today),
+        options.sleepBrake ? _sleepOn(checkIns, today) : null,
       ),
       overall: overall,
       bodyGoal: goal,

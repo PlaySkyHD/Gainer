@@ -36,21 +36,8 @@ public sealed class TrainingStatisticsFixtureTests
             .Single(item => item.GetProperty("name").GetString() == caseName);
         var ids = new FixtureIds();
         bool includeWarmups = fixtureCase.GetProperty("includeWarmups").GetBoolean();
-        TimeZoneInfo timeZone = TimeZoneInfo.FindSystemTimeZoneById(fixtureCase.GetProperty("timeZone").GetString()!);
-        CheckInWeight[] checkIns = fixtureCase.GetProperty("checkIns").EnumerateArray()
-            .Select(item => new CheckInWeight(
-                DateOnly.ParseExact(item.GetProperty("localDate").GetString()!, "yyyy-MM-dd", CultureInfo.InvariantCulture),
-                item.GetProperty("weightKg").GetDecimal()))
-            .ToArray();
-        Dictionary<Guid, ExerciseFactorInput> factors = fixtureCase.GetProperty("exercises").EnumerateArray()
-            .Select(item => new ExerciseFactorInput(
-                ids.Of(item.GetProperty("id").GetString()!),
-                OptionalDecimal(item, "bodyweightFactor"),
-                OptionalDecimal(item, "weightFactor")))
-            .ToDictionary(item => item.ExerciseId);
-        List<TrainingWorkoutInput> workouts = fixtureCase.GetProperty("workouts").EnumerateArray()
-            .Select(item => ToWorkout(item, ids))
-            .ToList();
+        (TimeZoneInfo timeZone, CheckInWeight[] checkIns, Dictionary<Guid, ExerciseFactorInput> factors,
+            List<TrainingWorkoutInput> workouts) = Inputs(fixtureCase, ids);
 
         JsonElement expected = fixtureCase.GetProperty("expected");
         if (expected.TryGetProperty("workouts", out JsonElement expectedWorkouts))
@@ -99,6 +86,68 @@ public sealed class TrainingStatisticsFixtureTests
             AssertSummary(caseName, expectedSummary, ids, workouts, checkIns, factors, timeZone, includeWarmups);
         }
     }
+
+    public static IEnumerable<object[]> ComparisonCaseNames()
+    {
+        foreach (JsonElement item in LoadFixture().GetProperty("comparisonCases").EnumerateArray())
+        {
+            yield return [item.GetProperty("name").GetString()!];
+        }
+    }
+
+    /// <summary>Vergleich mit dem letzten Mal (#1149); die Werte sind schon gerundet.</summary>
+    [TestMethod]
+    [DynamicData(nameof(ComparisonCaseNames))]
+    public void ComparisonCaseMatchesCalculation(string caseName)
+    {
+        JsonElement fixtureCase = LoadFixture().GetProperty("comparisonCases").EnumerateArray()
+            .Single(item => item.GetProperty("name").GetString() == caseName);
+        var ids = new FixtureIds();
+        (TimeZoneInfo timeZone, CheckInWeight[] checkIns, Dictionary<Guid, ExerciseFactorInput> factors,
+            List<TrainingWorkoutInput> workouts) = Inputs(fixtureCase, ids);
+        Guid workoutId = ids.Of(fixtureCase.GetProperty("workoutId").GetString()!);
+        TrainingSummary summary = TrainingStatistics.Summarize(
+            workouts.Single(item => item.WorkoutId == workoutId), workouts, checkIns, factors, timeZone);
+
+        ExerciseComparison[] expected = fixtureCase.GetProperty("expected").EnumerateArray()
+            .Select(item => new ExerciseComparison(
+                ids.Of(item.GetProperty("exerciseId").GetString()!),
+                ToCompared(item),
+                item.GetProperty("previous") is { ValueKind: JsonValueKind.Object } previous
+                    ? new PreviousBest(
+                        ids.Of(previous.GetProperty("workoutId").GetString()!),
+                        OptionalUtc(previous, "startedAtUtc")!.Value,
+                        ToCompared(previous))
+                    : null,
+                OptionalDecimal(item, "weightChangeKg"),
+                OptionalInt(item, "repetitionsChange"),
+                item.GetProperty("trend").GetString() is { } trend ? Enum.Parse<ComparisonTrend>(trend, ignoreCase: true) : null))
+            .ToArray();
+        Assert.AreSequenceEqual(expected, summary.Comparisons.ToArray());
+    }
+
+    private static ComparedSet ToCompared(JsonElement item) => new(
+        item.GetProperty("weightKg").GetDecimal(),
+        item.GetProperty("repetitions").GetInt32(),
+        item.GetProperty("estimatedOneRepMaxKg").GetDecimal());
+
+    private static (TimeZoneInfo TimeZone, CheckInWeight[] CheckIns, Dictionary<Guid, ExerciseFactorInput> Factors,
+        List<TrainingWorkoutInput> Workouts) Inputs(JsonElement fixtureCase, FixtureIds ids) => (
+        TimeZoneInfo.FindSystemTimeZoneById(fixtureCase.GetProperty("timeZone").GetString()!),
+        fixtureCase.GetProperty("checkIns").EnumerateArray()
+            .Select(item => new CheckInWeight(
+                DateOnly.ParseExact(item.GetProperty("localDate").GetString()!, "yyyy-MM-dd", CultureInfo.InvariantCulture),
+                item.GetProperty("weightKg").GetDecimal()))
+            .ToArray(),
+        fixtureCase.GetProperty("exercises").EnumerateArray()
+            .Select(item => new ExerciseFactorInput(
+                ids.Of(item.GetProperty("id").GetString()!),
+                OptionalDecimal(item, "bodyweightFactor"),
+                OptionalDecimal(item, "weightFactor")))
+            .ToDictionary(item => item.ExerciseId),
+        fixtureCase.GetProperty("workouts").EnumerateArray()
+            .Select(item => ToWorkout(item, ids))
+            .ToList());
 
     private static void AssertBlock(string label, JsonElement expected, BlockStatistics block)
     {
@@ -223,7 +272,10 @@ public sealed class TrainingStatisticsFixtureTests
         return document.RootElement.Clone();
     }
 
-    /// <summary>Ordnet die lesbaren Fixture-IDs stabile Guids zu und zurück.</summary>
+    /// <summary>
+    /// Ordnet die lesbaren Fixture-IDs stabile Guids zu und zurück. IDs, die schon Guids sind, bleiben erhalten, damit
+    /// ihre Reihenfolge bei gleichem Startzeitpunkt wie in der App gilt.
+    /// </summary>
     private sealed class FixtureIds
     {
         private readonly Dictionary<string, Guid> byName = new(StringComparer.Ordinal);
@@ -233,7 +285,7 @@ public sealed class TrainingStatisticsFixtureTests
         {
             if (!byName.TryGetValue(name, out Guid id))
             {
-                id = Guid.NewGuid();
+                id = Guid.TryParse(name, out Guid parsed) ? parsed : Guid.NewGuid();
                 byName[name] = id;
                 byId[id] = name;
             }

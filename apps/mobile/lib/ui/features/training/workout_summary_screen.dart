@@ -1,9 +1,15 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
+import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/german_number_format.dart';
+import '../../../domain/models/timer/training_rest_settings.dart';
+import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/mobility_exercise.dart';
+import '../../../domain/models/training/training_analysis.dart';
+import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/training_statistics.dart';
+import '../../../domain/models/training/training_trends.dart';
 import '../../../domain/models/training/unit_energy.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
@@ -15,6 +21,7 @@ import '../cardio/cardio_feature.dart';
 import '../cardio/cardio_offer_card.dart';
 import 'training_format.dart';
 import 'unit_energy_text.dart';
+import 'workout_summary_cards.dart';
 
 /// Ergebnis der Zusammenfassung: „Fertig“ schließt das Training, „Training
 /// fortsetzen“ öffnet es wieder.
@@ -26,6 +33,7 @@ Future<WorkoutSummaryResult?> openWorkoutSummary(
   required TrainingLogRepository repository,
   required String workoutId,
   CardioFeature? cardio,
+  TrainingRestSettingsSource? restSettings,
 }) {
   return pushSingleInstance<WorkoutSummaryResult>(
     context,
@@ -35,6 +43,7 @@ Future<WorkoutSummaryResult?> openWorkoutSummary(
       repository: repository,
       workoutId: workoutId,
       cardio: cardio,
+      restSettings: restSettings,
     ),
   );
 }
@@ -44,6 +53,7 @@ class WorkoutSummaryScreen extends StatefulWidget {
     required this.repository,
     required this.workoutId,
     this.cardio,
+    this.restSettings,
     this.today,
     super.key,
   });
@@ -59,6 +69,10 @@ class WorkoutSummaryScreen extends StatefulWidget {
   /// öffnet nur nach dem Beenden eines aktiven Trainings, nie für historische.
   final CardioFeature? cardio;
 
+  /// Quelle des Schalters „Vorschläge als Vorwerte“; ohne sie gilt wie im
+  /// Training der Standardwert.
+  final TrainingRestSettingsSource? restSettings;
+
   @override
   State<WorkoutSummaryScreen> createState() => _WorkoutSummaryScreenState();
 }
@@ -70,9 +84,9 @@ class _SummaryData {
     required this.summary,
     required this.counts,
     required this.unit,
-    required this.bodyweightMissing,
-    this.energyWeightMissing = false,
+    required this.weightMissing,
     this.mobilityNames = const {},
+    this.outlook = const [],
   });
 
   final Workout workout;
@@ -80,12 +94,16 @@ class _SummaryData {
   /// Namen der Mobilitätsübungen je Katalog-ID; fehlt der Katalog, ist sie leer.
   final Map<String, String> mobilityNames;
   final TrainingSummary summary;
+
+  /// Empfehlungen für das nächste Mal in Trainingsreihenfolge; leer ohne
+  /// „Vorschläge als Vorwerte“, bei zu wenig Daten und bei Analysefehler.
+  final List<ExerciseOutlook> outlook;
   final WorkoutCounts counts;
   final WeightUnit unit;
-  final bool bodyweightMissing;
 
-  /// Ohne Energie, weil am Tag kein Körpergewicht bekannt ist (#820).
-  final bool energyWeightMissing;
+  /// Fehlendes Körpergewicht: `volume` ohne Körpergewichtsanteile, `energy`
+  /// ohne Energie, weil am Tag keines bekannt ist (#820).
+  final ({bool volume, bool energy}) weightMissing;
 
   String exerciseName(String sourceExerciseId) {
     for (final block in workout.exercises) {
@@ -137,13 +155,59 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
         ),
         counts: workoutCounts(diary, now: workout.startedAtUtc),
         unit: settings.weightUnit,
-        bodyweightMissing: stats.any((stat) => stat.bodyweightMissing),
-        energyWeightMissing: await _isEnergyWeightMissing(workout),
+        weightMissing: (
+          volume: stats.any((stat) => stat.bodyweightMissing),
+          energy: await _isEnergyWeightMissing(workout),
+        ),
+        outlook: await _outlook(workout, diary, checkIns, catalog),
       );
       if (!mounted) return;
       setState(() => _data = data);
     } catch (_) {
       if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  /// Empfehlung der Trainingsanalyse je Übung, gerechnet wie im Training
+  /// (3 Monate, lokaler Starttag), aber mit diesem Training und ohne
+  /// Schlafbremse: Die gilt nur für heute, nicht für das nächste Mal. Fehler
+  /// lassen nur den Ausblick weg.
+  Future<List<ExerciseOutlook>> _outlook(
+    Workout workout,
+    List<Workout> diary,
+    List<DailyCheckIn> checkIns,
+    List<CatalogExercise> catalog,
+  ) async {
+    try {
+      final presets = await widget.restSettings?.read();
+      if (presets?.settings.suggestionsAsPreviousValues == false) {
+        return const [];
+      }
+      final analysis = TrainingAnalysis.compute(
+        diary,
+        checkIns: checkIns,
+        catalog: catalog,
+        period: TrendPeriod.threeMonths,
+        today: localDayOfUtc(workout.startedAtUtc),
+        options: TrainingAnalysisOptions(
+          bodyGoals: await widget.repository.readBodyGoals(),
+          sleepBrake: false,
+        ),
+      );
+      final byExercise = {
+        for (final item in analysis.exercises)
+          if (item.status != ExerciseProgressStatus.insufficientData)
+            item.exerciseId: item.recommendation,
+      };
+      return [
+        for (final id in {
+          for (final block in workout.exercises) block.sourceExerciseId,
+        })
+          if (byExercise[id] case final recommendation?)
+            (sourceExerciseId: id, recommendation: recommendation),
+      ];
+    } catch (_) {
+      return const [];
     }
   }
 
@@ -291,6 +355,25 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
     );
   }
 
+  /// Je Übung mit neuem Rekord eine Karte, in Trainingsreihenfolge.
+  List<Widget> _recordCards(_SummaryData data) {
+    final byExercise = <String, List<NewRecord>>{};
+    for (final record in data.summary.newRecords) {
+      byExercise.putIfAbsent(record.sourceExerciseId, () => []).add(record);
+    }
+    return [
+      for (final MapEntry(key: id, value: records) in byExercise.entries) ...[
+        const SizedBox(height: GainerSpacing.m),
+        SummaryRecordCard(
+          key: ValueKey('summary-records-$id'),
+          name: data.exerciseName(id),
+          records: records,
+          unit: data.unit,
+        ),
+      ],
+    ];
+  }
+
   Widget _list(BuildContext context, _SummaryData data) {
     final colors = GainerDesign.colorsOf(context);
     final summary = data.summary;
@@ -379,9 +462,9 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
               ),
               _EnergyNote(
                 energy: workout.energy,
-                weightMissing: data.energyWeightMissing,
+                weightMissing: data.weightMissing.energy,
               ),
-              if (data.bodyweightMissing) ...[
+              if (data.weightMissing.volume) ...[
                 const SizedBox(height: GainerSpacing.m),
                 Text(
                   'Kein Körpergewicht im Check-in gefunden. Körpergewichtsanteile fehlen in der Zusammenfassung.',
@@ -394,33 +477,16 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
           ),
         ),
         if (widget.cardio case final cardio?) CardioOfferCard(feature: cardio),
-        if (summary.bestSets.isNotEmpty) ...[
+        if (summary.comparisons.isNotEmpty) ...[
           const SizedBox(height: GainerSpacing.m),
-          GainerCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _TableRow(
-                  left: 'Übung',
-                  right: 'Bester Satz',
-                  style: GainerTypography.caption.copyWith(
-                    color: colors.secondaryText,
-                  ),
-                ),
-                for (final best in summary.bestSets) ...[
-                  const SizedBox(height: GainerSpacing.xs),
-                  _TableRow(
-                    left: data.exerciseName(best.sourceExerciseId),
-                    right: _bestSetText(best.set, unit),
-                    style: GainerTypography.label.copyWith(
-                      color: colors.primaryText,
-                    ),
-                  ),
-                ],
-              ],
-            ),
+          SummaryComparisonCard(
+            comparisons: summary.comparisons,
+            nameOf: data.exerciseName,
+            unit: unit,
+            startedAtUtc: workout.startedAtUtc,
           ),
         ],
+        ..._recordCards(data),
         if (workout.mobilityEntries.isNotEmpty) ...[
           const SizedBox(height: GainerSpacing.m),
           _MobilitySummaryCard(
@@ -428,37 +494,12 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
             names: data.mobilityNames,
           ),
         ],
-        if (summary.newRecords.isNotEmpty) ...[
+        if (data.outlook.isNotEmpty) ...[
           const SizedBox(height: GainerSpacing.m),
-          GainerCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final record in summary.newRecords)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
-                    child: Row(
-                      children: [
-                        Icon(
-                          CupertinoIcons.star_fill,
-                          size: 20,
-                          color: colors.accent,
-                        ),
-                        const SizedBox(width: GainerSpacing.xs),
-                        Expanded(
-                          child: Text(
-                            '${data.exerciseName(record.sourceExerciseId)}: Neuer Rekord: ${_recordText(record, unit)}',
-                            style: GainerTypography.label.copyWith(
-                              color: colors.primaryText,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
+          SummaryOutlookCard(
+            outlook: data.outlook,
+            nameOf: data.exerciseName,
+            unit: unit,
           ),
         ],
         const SizedBox(height: GainerSpacing.l),
@@ -568,24 +609,6 @@ class _EnergyNote extends StatelessWidget {
       ),
     );
   }
-}
-
-String _bestSetText(SetResult set, WeightUnit unit) {
-  if (set.effectiveWeightKg <= 0) {
-    return '${formatCount(set.repetitions)} Wdh.';
-  }
-  return '${formatWeight(set.effectiveWeightKg, unit)} ${unit.label} × ${set.repetitions}';
-}
-
-String _recordText(NewRecord record, WeightUnit unit) {
-  final weight = formatWeight(record.value, unit);
-  return switch (record.kind) {
-    RecordKind.estimatedOneRepMax => '1RM $weight ${unit.label}',
-    RecordKind.maxWeight => 'Gewicht $weight ${unit.label}',
-    RecordKind.volume =>
-      'Volumen ${formatStatisticsVolume(record.value, unit)}',
-    RecordKind.maxRepetitions => 'Wdh. ${formatCount(record.value.round())}',
-  };
 }
 
 /// Block „Dehnen & Mobilität“ als Panel mit Kennung (Spec 4.3): Name und

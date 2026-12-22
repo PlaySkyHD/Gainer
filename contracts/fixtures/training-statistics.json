@@ -21,6 +21,8 @@
     "Rekordtypen: maxWeight (maximales Gewicht), estimatedOneRepMax (1RM je Training), volume (Volumen je Training), maxRepetitions (maximale Wiederholungen je Satz im Training).",
     "Wiederholungsrekorde (repRecords): je Übung über alle relevanten Trainings das maximale effektive Gewicht erfasster Sätze mit repetitions >= N, für N in 1, 3, 5, 8, 10, 12; null ohne Satz.",
     "Trainingszusammenfassung: Dauer = endedAtUtc − startedAtUtc in Sekunden; setCount, totalRepetitions und volumeKg über alle Blöcke; bestSets je Übung = Satz mit höchstem geschätztem 1RM (weightKg = effektives Gewicht); newRecords = Rekordereignisse dieses Trainings gegenüber der Historie.",
+    "Vergleich mit dem letzten Mal (comparisonCases): je sourceExerciseId einmal, in Trainingsreihenfolge, nur mit erfasstem Satz außer Aufwärmsätzen. Bester Satz je Training: je Block der Satz mit dem höchsten 1RM (bei Gleichstand der erste), über Blöcke höchstes 1RM, dann Gewicht, dann Wiederholungen; 1RM gelten auf 8 Nachkommastellen als gleich. previous = letztes gezähltes Training vor diesem (startedAtUtc, dann workoutId) mit erfasstem Satz der Übung, sonst null.",
+    "Vergleich: Gewicht und 1RM werden zuerst kaufmännisch auf 2 Nachkommastellen in kg gerundet, danach entstehen weightChangeKg und repetitionsChange (jetzt − zuvor) und trend: 1RM, bei Gleichstand Gewicht, dann Wiederholungen (up, down, same). Ohne previous oder wenn bodyweightMissing in genau einem der beiden Trainings gilt, sind alle drei null.",
     "Rundung: Die Berechnung erfolgt ungerundet; die Ausgabe wird kaufmännisch (Hälfte aufrunden) auf 2 Nachkommastellen gerundet. Die Fixture enthält bereits gerundete Werte; Tests vergleichen gerundete Ist-Werte."
   ],
   "cases": [
@@ -1873,6 +1875,1466 @@
           }
         ]
       }
+    }
+  ],
+  "comparisonCases": [
+    {
+      "name": "beispiele",
+      "description": "Beispieltabelle aus #1149: Änderung und Richtung je Übung.",
+      "timeZone": "Europe/Berlin",
+      "exercises": [
+        {
+          "id": "mehr-gewicht",
+          "exerciseType": "strength"
+        },
+        {
+          "id": "mehr-wiederholungen",
+          "exerciseType": "strength"
+        },
+        {
+          "id": "weniger-wiederholungen",
+          "exerciseType": "strength"
+        },
+        {
+          "id": "mehr-gewicht-weniger-kraft",
+          "exerciseType": "strength"
+        },
+        {
+          "id": "gleich",
+          "exerciseType": "strength"
+        },
+        {
+          "id": "erstes-mal",
+          "exerciseType": "strength"
+        }
+      ],
+      "checkIns": [],
+      "workouts": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-10-10T08:00:00Z",
+          "endedAtUtc": "2026-10-10T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-b0",
+              "sourceExerciseId": "mehr-gewicht",
+              "exerciseNameSnapshot": "mehr-gewicht",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 125,
+                  "repetitions": 6
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-b1",
+              "sourceExerciseId": "mehr-wiederholungen",
+              "exerciseNameSnapshot": "mehr-wiederholungen",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-b1-s0",
+                  "setType": "normal",
+                  "weightKg": 180,
+                  "repetitions": 8
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-b2",
+              "sourceExerciseId": "weniger-wiederholungen",
+              "exerciseNameSnapshot": "weniger-wiederholungen",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-b2-s0",
+                  "setType": "normal",
+                  "weightKg": 40,
+                  "repetitions": 10
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-b3",
+              "sourceExerciseId": "mehr-gewicht-weniger-kraft",
+              "exerciseNameSnapshot": "mehr-gewicht-weniger-kraft",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-b3-s0",
+                  "setType": "normal",
+                  "weightKg": 125,
+                  "repetitions": 10
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-b4",
+              "sourceExerciseId": "gleich",
+              "exerciseNameSnapshot": "gleich",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-b4-s0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 12
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-10-17T08:00:00Z",
+          "endedAtUtc": "2026-10-17T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-b0",
+              "sourceExerciseId": "mehr-gewicht",
+              "exerciseNameSnapshot": "mehr-gewicht",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 130,
+                  "repetitions": 6
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b1",
+              "sourceExerciseId": "mehr-wiederholungen",
+              "exerciseNameSnapshot": "mehr-wiederholungen",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b1-s0",
+                  "setType": "normal",
+                  "weightKg": 180,
+                  "repetitions": 10
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b2",
+              "sourceExerciseId": "weniger-wiederholungen",
+              "exerciseNameSnapshot": "weniger-wiederholungen",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b2-s0",
+                  "setType": "normal",
+                  "weightKg": 40,
+                  "repetitions": 9
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b3",
+              "sourceExerciseId": "mehr-gewicht-weniger-kraft",
+              "exerciseNameSnapshot": "mehr-gewicht-weniger-kraft",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b3-s0",
+                  "setType": "normal",
+                  "weightKg": 130,
+                  "repetitions": 6
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b4",
+              "sourceExerciseId": "gleich",
+              "exerciseNameSnapshot": "gleich",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b4-s0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 12
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b5",
+              "sourceExerciseId": "erstes-mal",
+              "exerciseNameSnapshot": "erstes-mal",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b5-s0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 12
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "workoutId": "w2",
+      "expected": [
+        {
+          "exerciseId": "mehr-gewicht",
+          "weightKg": 130,
+          "repetitions": 6,
+          "estimatedOneRepMaxKg": 156,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "weightKg": 125,
+            "repetitions": 6,
+            "estimatedOneRepMaxKg": 150
+          },
+          "weightChangeKg": 5,
+          "repetitionsChange": 0,
+          "trend": "up"
+        },
+        {
+          "exerciseId": "mehr-wiederholungen",
+          "weightKg": 180,
+          "repetitions": 10,
+          "estimatedOneRepMaxKg": 240,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "weightKg": 180,
+            "repetitions": 8,
+            "estimatedOneRepMaxKg": 228
+          },
+          "weightChangeKg": 0,
+          "repetitionsChange": 2,
+          "trend": "up"
+        },
+        {
+          "exerciseId": "weniger-wiederholungen",
+          "weightKg": 40,
+          "repetitions": 9,
+          "estimatedOneRepMaxKg": 52,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "weightKg": 40,
+            "repetitions": 10,
+            "estimatedOneRepMaxKg": 53.33
+          },
+          "weightChangeKg": 0,
+          "repetitionsChange": -1,
+          "trend": "down"
+        },
+        {
+          "exerciseId": "mehr-gewicht-weniger-kraft",
+          "weightKg": 130,
+          "repetitions": 6,
+          "estimatedOneRepMaxKg": 156,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "weightKg": 125,
+            "repetitions": 10,
+            "estimatedOneRepMaxKg": 166.67
+          },
+          "weightChangeKg": 5,
+          "repetitionsChange": -4,
+          "trend": "down"
+        },
+        {
+          "exerciseId": "gleich",
+          "weightKg": 60,
+          "repetitions": 12,
+          "estimatedOneRepMaxKg": 84,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "weightKg": 60,
+            "repetitions": 12,
+            "estimatedOneRepMaxKg": 84
+          },
+          "weightChangeKg": 0,
+          "repetitionsChange": 0,
+          "trend": "same"
+        },
+        {
+          "exerciseId": "erstes-mal",
+          "weightKg": 60,
+          "repetitions": 12,
+          "estimatedOneRepMaxKg": 84,
+          "previous": null,
+          "weightChangeKg": null,
+          "repetitionsChange": null,
+          "trend": null
+        }
+      ]
+    },
+    {
+      "name": "gleichstand-gewicht-und-wiederholungen",
+      "description": "Gleiches 1RM (84 kg): das höhere Gewicht entscheidet. Ohne Körpergewicht in beiden Trainings sind 1RM und Gewicht 0, die Wiederholungen entscheiden.",
+      "timeZone": "Europe/Berlin",
+      "exercises": [
+        {
+          "id": "bench",
+          "exerciseType": "strength"
+        },
+        {
+          "id": "pullup",
+          "exerciseType": "bodyweightOnly"
+        }
+      ],
+      "checkIns": [],
+      "workouts": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-10-10T08:00:00Z",
+          "endedAtUtc": "2026-10-10T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-b0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 12
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-b1",
+              "sourceExerciseId": "pullup",
+              "exerciseNameSnapshot": "pullup",
+              "exerciseTypeSnapshot": "bodyweightOnly",
+              "sets": [
+                {
+                  "setId": "w1-b1-s0",
+                  "setType": "normal",
+                  "weightKg": null,
+                  "repetitions": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-10-17T08:00:00Z",
+          "endedAtUtc": "2026-10-17T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-b0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 6
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b1",
+              "sourceExerciseId": "pullup",
+              "exerciseNameSnapshot": "pullup",
+              "exerciseTypeSnapshot": "bodyweightOnly",
+              "sets": [
+                {
+                  "setId": "w2-b1-s0",
+                  "setType": "normal",
+                  "weightKg": null,
+                  "repetitions": 12
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "workoutId": "w2",
+      "expected": [
+        {
+          "exerciseId": "bench",
+          "weightKg": 70,
+          "repetitions": 6,
+          "estimatedOneRepMaxKg": 84,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "weightKg": 60,
+            "repetitions": 12,
+            "estimatedOneRepMaxKg": 84
+          },
+          "weightChangeKg": 10,
+          "repetitionsChange": -6,
+          "trend": "up"
+        },
+        {
+          "exerciseId": "pullup",
+          "weightKg": 0,
+          "repetitions": 12,
+          "estimatedOneRepMaxKg": 0,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "weightKg": 0,
+            "repetitions": 10,
+            "estimatedOneRepMaxKg": 0
+          },
+          "weightChangeKg": 0,
+          "repetitionsChange": 2,
+          "trend": "up"
+        }
+      ]
+    },
+    {
+      "name": "uebung-in-zwei-bloecken",
+      "description": "Je Training zählt der beste Satz über alle Blöcke; beim Vorwert gewinnt bei gleichem 1RM der Block mit dem höheren Gewicht.",
+      "timeZone": "Europe/Berlin",
+      "exercises": [
+        {
+          "id": "bench",
+          "exerciseType": "strength"
+        }
+      ],
+      "checkIns": [],
+      "workouts": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-10-10T08:00:00Z",
+          "endedAtUtc": "2026-10-10T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-b0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 12
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-b1",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-b1-s0",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 6
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-10-17T08:00:00Z",
+          "endedAtUtc": "2026-10-17T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-b0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 8
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b1",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b1-s0",
+                  "setType": "normal",
+                  "weightKg": 90,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "workoutId": "w2",
+      "expected": [
+        {
+          "exerciseId": "bench",
+          "weightKg": 90,
+          "repetitions": 5,
+          "estimatedOneRepMaxKg": 105,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "weightKg": 70,
+            "repetitions": 6,
+            "estimatedOneRepMaxKg": 84
+          },
+          "weightChangeKg": 20,
+          "repetitionsChange": -1,
+          "trend": "up"
+        }
+      ]
+    },
+    {
+      "name": "letztes-gezaehltes-training",
+      "description": "Bezug ist w1: danach nur Aufwärmsätze (w2), gelöscht (w3), noch laufend (w4) oder später begonnen (w6).",
+      "timeZone": "Europe/Berlin",
+      "exercises": [
+        {
+          "id": "bench",
+          "exerciseType": "strength"
+        }
+      ],
+      "checkIns": [],
+      "workouts": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-10-10T08:00:00Z",
+          "endedAtUtc": "2026-10-10T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-b0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 60,
+                  "repetitions": 12
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-10-11T08:00:00Z",
+          "endedAtUtc": "2026-10-11T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-b0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b0-s0",
+                  "setType": "warmup",
+                  "weightKg": 80,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w3",
+          "title": "w3",
+          "startedAtUtc": "2026-10-12T08:00:00Z",
+          "endedAtUtc": "2026-10-12T09:00:00Z",
+          "deletedAtUtc": "2026-10-12T10:00:00Z",
+          "exercises": [
+            {
+              "workoutExerciseId": "w3-b0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w3-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 90,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w4",
+          "title": "w4",
+          "startedAtUtc": "2026-10-13T08:00:00Z",
+          "endedAtUtc": null,
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w4-b0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w4-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 95,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w5",
+          "title": "w5",
+          "startedAtUtc": "2026-10-17T08:00:00Z",
+          "endedAtUtc": "2026-10-17T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w5-b0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w5-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 62.5,
+                  "repetitions": 12
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w6",
+          "title": "w6",
+          "startedAtUtc": "2026-10-18T08:00:00Z",
+          "endedAtUtc": "2026-10-18T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w6-b0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w6-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 100,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "workoutId": "w5",
+      "expected": [
+        {
+          "exerciseId": "bench",
+          "weightKg": 62.5,
+          "repetitions": 12,
+          "estimatedOneRepMaxKg": 87.5,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "weightKg": 60,
+            "repetitions": 12,
+            "estimatedOneRepMaxKg": 84
+          },
+          "weightChangeKg": 2.5,
+          "repetitionsChange": 0,
+          "trend": "up"
+        }
+      ]
+    },
+    {
+      "name": "gleicher-startzeitpunkt",
+      "description": "Bei gleichem Start entscheidet die workoutId: 1 liegt vor 2, 3 danach.",
+      "timeZone": "Europe/Berlin",
+      "exercises": [
+        {
+          "id": "bench",
+          "exerciseType": "strength"
+        }
+      ],
+      "checkIns": [],
+      "workouts": [
+        {
+          "workoutId": "00000000-0000-4000-8000-000000000003",
+          "title": "w3",
+          "startedAtUtc": "2026-10-17T08:00:00Z",
+          "endedAtUtc": "2026-10-17T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w3-b0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w3-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 90,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "00000000-0000-4000-8000-000000000002",
+          "title": "w2",
+          "startedAtUtc": "2026-10-17T08:00:00Z",
+          "endedAtUtc": "2026-10-17T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-b0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "00000000-0000-4000-8000-000000000001",
+          "title": "w1",
+          "startedAtUtc": "2026-10-17T08:00:00Z",
+          "endedAtUtc": "2026-10-17T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-b0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 70,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "workoutId": "00000000-0000-4000-8000-000000000002",
+      "expected": [
+        {
+          "exerciseId": "bench",
+          "weightKg": 80,
+          "repetitions": 5,
+          "estimatedOneRepMaxKg": 93.33,
+          "previous": {
+            "workoutId": "00000000-0000-4000-8000-000000000001",
+            "startedAtUtc": "2026-10-17T08:00:00Z",
+            "weightKg": 70,
+            "repetitions": 5,
+            "estimatedOneRepMaxKg": 81.67
+          },
+          "weightChangeKg": 10,
+          "repetitionsChange": 0,
+          "trend": "up"
+        }
+      ]
+    },
+    {
+      "name": "koerpergewicht-fehlt-einseitig",
+      "description": "Ohne Check-in beim letzten Mal gibt es den Vorwert, aber weder Änderung noch Richtung. Kraftübungen ohne Körpergewichtsanteil bleiben vergleichbar.",
+      "timeZone": "Europe/Berlin",
+      "exercises": [
+        {
+          "id": "pullup",
+          "exerciseType": "bodyweightLoaded"
+        },
+        {
+          "id": "bench",
+          "exerciseType": "strength"
+        }
+      ],
+      "checkIns": [
+        {
+          "localDate": "2026-10-15",
+          "weightKg": 80
+        }
+      ],
+      "workouts": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-10-10T08:00:00Z",
+          "endedAtUtc": "2026-10-10T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-b0",
+              "sourceExerciseId": "pullup",
+              "exerciseNameSnapshot": "pullup",
+              "exerciseTypeSnapshot": "bodyweightLoaded",
+              "sets": [
+                {
+                  "setId": "w1-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 10
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-b1",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-b1-s0",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-10-17T08:00:00Z",
+          "endedAtUtc": "2026-10-17T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-b0",
+              "sourceExerciseId": "pullup",
+              "exerciseNameSnapshot": "pullup",
+              "exerciseTypeSnapshot": "bodyweightLoaded",
+              "sets": [
+                {
+                  "setId": "w2-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 10
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b1",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b1-s0",
+                  "setType": "normal",
+                  "weightKg": 80,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "workoutId": "w2",
+      "expected": [
+        {
+          "exerciseId": "pullup",
+          "weightKg": 90,
+          "repetitions": 10,
+          "estimatedOneRepMaxKg": 120,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "weightKg": 10,
+            "repetitions": 10,
+            "estimatedOneRepMaxKg": 13.33
+          },
+          "weightChangeKg": null,
+          "repetitionsChange": null,
+          "trend": null
+        },
+        {
+          "exerciseId": "bench",
+          "weightKg": 80,
+          "repetitions": 5,
+          "estimatedOneRepMaxKg": 93.33,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "weightKg": 80,
+            "repetitions": 5,
+            "estimatedOneRepMaxKg": 93.33
+          },
+          "weightChangeKg": 0,
+          "repetitionsChange": 0,
+          "trend": "same"
+        }
+      ]
+    },
+    {
+      "name": "gewicht-an-der-rundungsgrenze",
+      "description": "Effektives Gewicht mit 4, 5 und 6 in der dritten Nachkommastelle: erst auf 2 Stellen runden, dann abziehen.",
+      "timeZone": "Europe/Berlin",
+      "exercises": [
+        {
+          "id": "gewicht-knapp-unter",
+          "exerciseType": "strength",
+          "bodyweightFactor": 0.54
+        },
+        {
+          "id": "gewicht-genau-auf",
+          "exerciseType": "strength",
+          "bodyweightFactor": 0.85
+        },
+        {
+          "id": "gewicht-knapp-ueber",
+          "exerciseType": "strength",
+          "bodyweightFactor": 0.56
+        }
+      ],
+      "checkIns": [
+        {
+          "localDate": "2026-10-01",
+          "weightKg": 68.6
+        },
+        {
+          "localDate": "2026-10-16",
+          "weightKg": 70.1
+        }
+      ],
+      "workouts": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-10-10T08:00:00Z",
+          "endedAtUtc": "2026-10-10T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-b0",
+              "sourceExerciseId": "gewicht-knapp-unter",
+              "exerciseNameSnapshot": "gewicht-knapp-unter",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 0,
+                  "repetitions": 5
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-b1",
+              "sourceExerciseId": "gewicht-genau-auf",
+              "exerciseNameSnapshot": "gewicht-genau-auf",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-b1-s0",
+                  "setType": "normal",
+                  "weightKg": 0,
+                  "repetitions": 5
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-b2",
+              "sourceExerciseId": "gewicht-knapp-ueber",
+              "exerciseNameSnapshot": "gewicht-knapp-ueber",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-b2-s0",
+                  "setType": "normal",
+                  "weightKg": 0,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-10-17T08:00:00Z",
+          "endedAtUtc": "2026-10-17T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-b0",
+              "sourceExerciseId": "gewicht-knapp-unter",
+              "exerciseNameSnapshot": "gewicht-knapp-unter",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 0,
+                  "repetitions": 5
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b1",
+              "sourceExerciseId": "gewicht-genau-auf",
+              "exerciseNameSnapshot": "gewicht-genau-auf",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b1-s0",
+                  "setType": "normal",
+                  "weightKg": 0,
+                  "repetitions": 5
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b2",
+              "sourceExerciseId": "gewicht-knapp-ueber",
+              "exerciseNameSnapshot": "gewicht-knapp-ueber",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b2-s0",
+                  "setType": "normal",
+                  "weightKg": 0,
+                  "repetitions": 5
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "workoutId": "w2",
+      "expected": [
+        {
+          "exerciseId": "gewicht-knapp-unter",
+          "weightKg": 37.85,
+          "repetitions": 5,
+          "estimatedOneRepMaxKg": 44.16,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "weightKg": 37.04,
+            "repetitions": 5,
+            "estimatedOneRepMaxKg": 43.22
+          },
+          "weightChangeKg": 0.81,
+          "repetitionsChange": 0,
+          "trend": "up"
+        },
+        {
+          "exerciseId": "gewicht-genau-auf",
+          "weightKg": 59.59,
+          "repetitions": 5,
+          "estimatedOneRepMaxKg": 69.52,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "weightKg": 58.31,
+            "repetitions": 5,
+            "estimatedOneRepMaxKg": 68.03
+          },
+          "weightChangeKg": 1.28,
+          "repetitionsChange": 0,
+          "trend": "up"
+        },
+        {
+          "exerciseId": "gewicht-knapp-ueber",
+          "weightKg": 39.26,
+          "repetitions": 5,
+          "estimatedOneRepMaxKg": 45.8,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "weightKg": 38.42,
+            "repetitions": 5,
+            "estimatedOneRepMaxKg": 44.82
+          },
+          "weightChangeKg": 0.84,
+          "repetitionsChange": 0,
+          "trend": "up"
+        }
+      ]
+    },
+    {
+      "name": "1rm-an-der-rundungsgrenze",
+      "description": "1RM 44,044, 44,055 und 44,066 gegen 44,06: gerundet 44,04 (abwärts), 44,06 (Gleichstand, das höhere Gewicht entscheidet) und 44,07 (aufwärts).",
+      "timeZone": "Europe/Berlin",
+      "exercises": [
+        {
+          "id": "unter",
+          "exerciseType": "strength"
+        },
+        {
+          "id": "auf",
+          "exerciseType": "strength"
+        },
+        {
+          "id": "ueber",
+          "exerciseType": "strength"
+        }
+      ],
+      "checkIns": [],
+      "workouts": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-10-10T08:00:00Z",
+          "endedAtUtc": "2026-10-10T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-b0",
+              "sourceExerciseId": "unter",
+              "exerciseNameSnapshot": "unter",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 22.03,
+                  "repetitions": 30
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-b1",
+              "sourceExerciseId": "auf",
+              "exerciseNameSnapshot": "auf",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-b1-s0",
+                  "setType": "normal",
+                  "weightKg": 22.03,
+                  "repetitions": 30
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-b2",
+              "sourceExerciseId": "ueber",
+              "exerciseNameSnapshot": "ueber",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-b2-s0",
+                  "setType": "normal",
+                  "weightKg": 22.03,
+                  "repetitions": 30
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-10-17T08:00:00Z",
+          "endedAtUtc": "2026-10-17T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-b0",
+              "sourceExerciseId": "unter",
+              "exerciseNameSnapshot": "unter",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 40.04,
+                  "repetitions": 3
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b1",
+              "sourceExerciseId": "auf",
+              "exerciseNameSnapshot": "auf",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b1-s0",
+                  "setType": "normal",
+                  "weightKg": 40.05,
+                  "repetitions": 3
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b2",
+              "sourceExerciseId": "ueber",
+              "exerciseNameSnapshot": "ueber",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b2-s0",
+                  "setType": "normal",
+                  "weightKg": 40.06,
+                  "repetitions": 3
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "workoutId": "w2",
+      "expected": [
+        {
+          "exerciseId": "unter",
+          "weightKg": 40.04,
+          "repetitions": 3,
+          "estimatedOneRepMaxKg": 44.04,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "weightKg": 22.03,
+            "repetitions": 30,
+            "estimatedOneRepMaxKg": 44.06
+          },
+          "weightChangeKg": 18.01,
+          "repetitionsChange": -27,
+          "trend": "down"
+        },
+        {
+          "exerciseId": "auf",
+          "weightKg": 40.05,
+          "repetitions": 3,
+          "estimatedOneRepMaxKg": 44.06,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "weightKg": 22.03,
+            "repetitions": 30,
+            "estimatedOneRepMaxKg": 44.06
+          },
+          "weightChangeKg": 18.02,
+          "repetitionsChange": -27,
+          "trend": "up"
+        },
+        {
+          "exerciseId": "ueber",
+          "weightKg": 40.06,
+          "repetitions": 3,
+          "estimatedOneRepMaxKg": 44.07,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "weightKg": 22.03,
+            "repetitions": 30,
+            "estimatedOneRepMaxKg": 44.06
+          },
+          "weightChangeKg": 18.03,
+          "repetitionsChange": -27,
+          "trend": "up"
+        }
+      ]
+    },
+    {
+      "name": "gleiches-1rm-im-block",
+      "description": "297,5 kg × 4 und 289 kg × 5 haben dasselbe 1RM, ebenso 52,5 kg × 4 und 42,5 kg × 12. Im Block zählt der erste Satz; Darstellungsfehler von double und decimal dürfen das nicht ändern.",
+      "timeZone": "Europe/Berlin",
+      "exercises": [
+        {
+          "id": "schwerer-zuerst",
+          "exerciseType": "strength"
+        },
+        {
+          "id": "leichter-zuerst",
+          "exerciseType": "strength"
+        },
+        {
+          "id": "schwerer-zuerst-double",
+          "exerciseType": "strength"
+        },
+        {
+          "id": "leichter-zuerst-double",
+          "exerciseType": "strength"
+        }
+      ],
+      "checkIns": [],
+      "workouts": [
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-10-17T08:00:00Z",
+          "endedAtUtc": "2026-10-17T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-b0",
+              "sourceExerciseId": "schwerer-zuerst",
+              "exerciseNameSnapshot": "schwerer-zuerst",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 297.5,
+                  "repetitions": 4
+                },
+                {
+                  "setId": "w2-b0-s1",
+                  "setType": "normal",
+                  "weightKg": 289,
+                  "repetitions": 5
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b1",
+              "sourceExerciseId": "leichter-zuerst",
+              "exerciseNameSnapshot": "leichter-zuerst",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b1-s0",
+                  "setType": "normal",
+                  "weightKg": 289,
+                  "repetitions": 5
+                },
+                {
+                  "setId": "w2-b1-s1",
+                  "setType": "normal",
+                  "weightKg": 297.5,
+                  "repetitions": 4
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b2",
+              "sourceExerciseId": "schwerer-zuerst-double",
+              "exerciseNameSnapshot": "schwerer-zuerst-double",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b2-s0",
+                  "setType": "normal",
+                  "weightKg": 52.5,
+                  "repetitions": 4
+                },
+                {
+                  "setId": "w2-b2-s1",
+                  "setType": "normal",
+                  "weightKg": 42.5,
+                  "repetitions": 12
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b3",
+              "sourceExerciseId": "leichter-zuerst-double",
+              "exerciseNameSnapshot": "leichter-zuerst-double",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b3-s0",
+                  "setType": "normal",
+                  "weightKg": 42.5,
+                  "repetitions": 12
+                },
+                {
+                  "setId": "w2-b3-s1",
+                  "setType": "normal",
+                  "weightKg": 52.5,
+                  "repetitions": 4
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "workoutId": "w2",
+      "expected": [
+        {
+          "exerciseId": "schwerer-zuerst",
+          "weightKg": 297.5,
+          "repetitions": 4,
+          "estimatedOneRepMaxKg": 337.17,
+          "previous": null,
+          "weightChangeKg": null,
+          "repetitionsChange": null,
+          "trend": null
+        },
+        {
+          "exerciseId": "leichter-zuerst",
+          "weightKg": 289,
+          "repetitions": 5,
+          "estimatedOneRepMaxKg": 337.17,
+          "previous": null,
+          "weightChangeKg": null,
+          "repetitionsChange": null,
+          "trend": null
+        },
+        {
+          "exerciseId": "schwerer-zuerst-double",
+          "weightKg": 52.5,
+          "repetitions": 4,
+          "estimatedOneRepMaxKg": 59.5,
+          "previous": null,
+          "weightChangeKg": null,
+          "repetitionsChange": null,
+          "trend": null
+        },
+        {
+          "exerciseId": "leichter-zuerst-double",
+          "weightKg": 42.5,
+          "repetitions": 12,
+          "estimatedOneRepMaxKg": 59.5,
+          "previous": null,
+          "weightChangeKg": null,
+          "repetitionsChange": null,
+          "trend": null
+        }
+      ]
     }
   ]
 }
