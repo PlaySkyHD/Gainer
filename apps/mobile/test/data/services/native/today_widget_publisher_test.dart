@@ -24,17 +24,18 @@ void main() {
   late TodayWidgetPublisher publisher;
   late List<TodayWidgetSnapshot> written;
   Object? writeError;
-  var offset = Duration.zero;
+  late DateTime Function(int year, int month, int day) localMidnight;
 
   setUp(() async {
     harness = await CalendarHarness.create();
     written = [];
     writeError = null;
+    localMidnight = DateTime.new;
     publisher = TodayWidgetPublisher(
       training: harness.repository,
       nutrition: harness.nutrition,
       clock: () => harness.training.now,
-      utcOffset: () => offset,
+      localMidnight: (year, month, day) => localMidnight(year, month, day),
     );
   });
 
@@ -180,7 +181,22 @@ void main() {
     await publisher.refresh();
     expect(written, hasLength(1));
     // Das Widget muss die Mitternachten der neuen Zone berechnen.
-    offset += const Duration(hours: 6);
+    localMidnight = (year, month, day) =>
+        DateTime(year, month, day).subtract(const Duration(hours: 6));
+    await publisher.refresh();
+    expect(written, hasLength(2));
+    expect(written.last, written.first);
+  });
+
+  test('auch bei gleichem UTC-Versatz zählt die andere Mitternacht', () async {
+    // Am Nachmittag des 4. April 2026 gilt in Santiago und Buenos Aires
+    // UTC−3. In der Nacht stellt nur Chile auf UTC−4 um.
+    harness.training.now = DateTime.utc(2026, 4, 4, 18);
+    localMidnight = (year, month, day) => DateTime.utc(year, month, day, 4);
+    await start();
+    await publisher.refresh();
+    expect(written, hasLength(1));
+    localMidnight = (year, month, day) => DateTime.utc(year, month, day, 3);
     await publisher.refresh();
     expect(written, hasLength(2));
     expect(written.last, written.first);

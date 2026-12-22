@@ -19,9 +19,8 @@ class TodayWidgetPublisher {
     required this.training,
     required this.nutrition,
     DateTime Function()? clock,
-    Duration Function()? utcOffset,
-  }) : _clock = clock ?? DateTime.now,
-       _utcOffset = utcOffset ?? (() => DateTime.now().timeZoneOffset);
+    this.localMidnight = DateTime.new,
+  }) : _clock = clock ?? DateTime.now;
 
   /// Schalter „Werte im Widget zeigen“, je Konto auf diesem Gerät.
   static const visibleKey = 'today-widget-values-visible';
@@ -33,8 +32,10 @@ class TodayWidgetPublisher {
 
   final TrainingLogRepository training;
   final NutritionRepository nutrition;
+
+  /// Beginn eines Tages in der Zone des Geräts; im Test ersetzbar.
+  final DateTime Function(int year, int month, int day) localMidnight;
   final DateTime Function() _clock;
-  final Duration Function() _utcOffset;
 
   final ValueNotifier<bool> _valuesVisible = ValueNotifier(true);
   Future<void> Function(TodayWidgetSnapshot snapshot)? _write;
@@ -44,10 +45,11 @@ class TodayWidgetPublisher {
   Future<void> _queue = Future<void>.value();
   TodayWidgetSnapshot? _published;
 
-  /// UTC-Versatz beim letzten Schreiben. Das Widget rechnet seine
-  /// Mitternachten nur beim Laden aus; nach einem Zonenwechsel muss es auch
-  /// bei gleichem Inhalt neu laden.
-  Duration? _publishedOffset;
+  /// Die nächsten Mitternachten beim letzten Schreiben. Das Widget rechnet sie
+  /// nur beim Laden aus; nach einem Zonenwechsel muss es auch bei gleichem
+  /// Inhalt neu laden. Der UTC-Versatz genügt nicht: Zwei Zonen mit gleichem
+  /// Versatz können vor einer Zeitumstellung verschiedene Mitternachten haben.
+  List<int>? _publishedMidnights;
   bool _closed = false;
 
   /// Steht die gespeicherte oder eine neue Wahl schon in [valuesVisible]?
@@ -141,15 +143,28 @@ class TodayWidgetPublisher {
     final write = _write;
     final next = visible ? await _build() : TodayWidgetSnapshot.hidden;
     if (_closed || write == null) return;
-    final offset = _utcOffset();
-    if (next != _published || offset != _publishedOffset) {
+    final midnights = _nextMidnights();
+    if (next != _published || !listEquals(midnights, _publishedMidnights)) {
       // Scheitert das Schreiben, ist der Stand in der App Group unbekannt.
       _published = null;
       await write(next);
       _published = next;
-      _publishedOffset = offset;
+      _publishedMidnights = midnights;
     }
     if (!_closed) _scheduleMidnight();
+  }
+
+  /// Die Mitternachten der Timeline des Widgets als UTC-Zeitpunkte.
+  List<int> _nextMidnights() {
+    final today = _clock().toLocal();
+    return [
+      for (var day = 1; day <= TodayWidgetSnapshot.dayCount; day++)
+        localMidnight(
+          today.year,
+          today.month,
+          today.day + day,
+        ).millisecondsSinceEpoch,
+    ];
   }
 
   Future<TodayWidgetSnapshot> _build() async {
