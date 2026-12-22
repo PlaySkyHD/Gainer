@@ -7,11 +7,14 @@ import '../../../data/repositories/cardio/cardio_repository.dart';
 import '../../../data/repositories/health/health_body_composition_sync.dart';
 import '../../../data/repositories/health/health_steps_sync.dart';
 import '../../../data/repositories/health/health_weight_sync.dart';
+import '../../../data/repositories/insights/day_hint_source.dart';
 import '../../../data/repositories/insights/week_review_source.dart';
 import '../../../data/repositories/nutrition/nutrition_repository.dart';
 import '../../../data/repositories/profile/personal_data.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
+import '../../../domain/models/training/day_hint.dart';
+import '../../../domain/models/training/training_analysis.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
@@ -28,6 +31,7 @@ import '../sharing/share_link_sheet.dart' show showMonthShareLinkSheet;
 import '../training/active_workout_controller.dart';
 import '../training/plan_start.dart';
 import '../training/schedule_day_actions.dart';
+import '../training/training_analysis_screen.dart';
 import '../training/training_schedule_sheet.dart';
 import '../training/training_statistics_view_model.dart'
     show readStatisticsWeightUnit;
@@ -39,6 +43,8 @@ import 'calendar_day_view.dart';
 import 'calendar_format.dart';
 import 'calendar_month_grid.dart';
 import 'calendar_view_model.dart';
+import 'day_hint_card.dart';
+import 'day_hint_view_model.dart';
 
 /// Nach so langer Zeit im Hintergrund zeigt die Übersicht wieder heute.
 const _returnToTodayAfter = Duration(minutes: 30);
@@ -160,6 +166,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
     ),
     null => null,
   };
+
+  /// Karte „Heute wichtig“ aus den lokalen Trainingsdaten des Kontos.
+  late final DayHintViewModel _dayHint = DayHintViewModel(
+    source: LocalDayHintSource(
+      training: widget.training,
+      restSettings: widget.activeWorkout.restSettings,
+    ),
+    activeWorkout: widget.activeWorkout,
+    today: widget.training.schedule.today,
+  );
+
+  /// Tag, für den [_dayHint] zuletzt geladen wurde.
+  late LocalDay _dayHintDay;
   Timer? _midnight;
   bool _wasVisible = true;
 
@@ -194,6 +213,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
   @override
   void initState() {
     super.initState();
+    _dayHintDay = _viewModel.today;
+    _viewModel.addListener(_onCalendarDay);
     widget.visibility?.addListener(_onVisibility);
     widget.refresh?.addListener(_onRefresh);
     widget.weightSync?.changes.addListener(_onWeightImported);
@@ -237,6 +258,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     _lifecycle.dispose();
     _midnight?.cancel();
     _viewModel.dispose();
+    _dayHint.dispose();
     _weekReview?.dispose();
     super.dispose();
   }
@@ -252,7 +274,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
     ?widget.weightSync?.runIfDue(),
     _refreshGoal(),
     ?_weekReview?.load(),
+    _dayHint.load(),
   ]);
+
+  /// Zählt der Kalender einen neuen Tag als heute (Mitternacht, Rückkehr in
+  /// die App, Zeitzone), braucht auch der Tageshinweis dessen Analyse.
+  void _onCalendarDay() {
+    final today = _viewModel.today;
+    if (today == _dayHintDay) return;
+    _dayHintDay = today;
+    unawaited(_dayHint.load());
+  }
 
   /// Liest das lokal gesicherte Ziel. Ein Fehler lässt das Ziel des
   /// Dashboards stehen, statt das Neuladen abzubrechen.
@@ -289,7 +321,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   /// Neue Gewichte aus Apple Health: nur die Tage neu laden, ohne erneuten
   /// Abgleich.
   void _onWeightImported() {
-    if (mounted) unawaited(_viewModel.load());
+    unawaited(_reload());
   }
 
   /// Zeigt einen angefragten Tag erst nach dem nächsten Bild. Ein Tab-Wechsel
@@ -383,7 +415,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   Future<void> _reload() async {
-    if (mounted) await _viewModel.load();
+    if (mounted) await Future.wait([_viewModel.load(), _dayHint.load()]);
   }
 
   Future<void> _start(String planId) async {
@@ -603,9 +635,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
           const SizedBox.shrink()
       else
         // Die Einheit folgt Änderungen in den Einstellungen sofort.
-        ValueListenableBuilder<WeightUnit>(
-          valueListenable: widget.training.preferences.weightUnit,
-          builder: (context, unit, _) => _dayView(model, day, projection, unit),
+        ListenableBuilder(
+          listenable: Listenable.merge([
+            widget.training.preferences.weightUnit,
+            _dayHint,
+          ]),
+          builder: (context, _) => _dayView(
+            model,
+            day,
+            projection,
+            widget.training.preferences.weightUnit.value,
+          ),
         ),
       // Der Kalender steht unten: Meist interessiert der heutige Tag.
       const SizedBox(height: GainerSpacing.l),
@@ -665,6 +705,48 @@ class _CalendarScreenState extends State<CalendarScreen> {
         },
       );
 
+  /// Karte „Heute wichtig“; null ohne Hinweis. Fehlen die Trainings, gälten
+  /// erledigte Tage als verpasst, daher dann keine Karte.
+  Widget? _dayHintCard(
+    CalendarViewModel model,
+    TrainingScheduleProjection projection,
+    WeightUnit unit,
+  ) {
+    if (model.failedSources.contains(CalendarSource.training)) return null;
+    final hint = _dayHint.hintFor(projection);
+    if (hint == null) return null;
+    return DayHintCard(
+      hint: hint,
+      today: projection.today,
+      weightUnit: unit,
+      onOpen: () => _openDayHint(hint, unit),
+      onDismiss: () {
+        GainerHaptics.selection();
+        unawaited(_dayHint.dismiss(projection.today));
+      },
+    );
+  }
+
+  Future<void> _openDayHint(DayHint hint, WeightUnit unit) => switch (hint) {
+    DeloadHint(:final exercise) ||
+    StagnationHint(:final exercise) => _openExerciseAnalysis(exercise, unit),
+    ShortNightHint() => openTrainingAnalysis(
+      context,
+      repository: widget.training,
+    ),
+    MissedTrainingHint(:final training) => _openActions(training),
+  };
+
+  Future<void> _openExerciseAnalysis(
+    ExerciseAnalysis exercise,
+    WeightUnit unit,
+  ) => Navigator.of(context).push<void>(
+    CupertinoPageRoute<void>(
+      builder: (_) =>
+          TrainingAnalysisExerciseScreen(exercise: exercise, weightUnit: unit),
+    ),
+  );
+
   /// Öffnet den Check-in des gewählten Tages, ersatzweise den Körper-Tab;
   /// null, wenn es keins von beiden gibt.
   VoidCallback? _openCheckIn(CalendarViewModel model) {
@@ -689,8 +771,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     overview: widget.overview,
     weightUnit: unit,
     onStart: _start,
-    activeWorkout: widget.activeWorkout,
-    onResume: _resume,
+    running: (controller: widget.activeWorkout, onResume: _resume),
+    dayHint: _dayHintCard(model, projection, unit),
     onSetup: _openSchedule,
     onActions: _openActions,
     onSequenceAction: _applySequenceAction,
