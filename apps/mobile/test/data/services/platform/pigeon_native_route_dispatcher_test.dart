@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/pigeon_native_route_dispatcher.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
+import 'package:gainer_mobile/domain/models/reminders/reminder_preferences.dart';
 
 class _RouteConsumer implements NativeRouteConsumer {
   final requests = <NativeAppRouteRequest>[];
@@ -83,6 +84,38 @@ void main() {
       expect(consumer.requests.single.source, NativeRouteSource.widget);
     },
   );
+
+  test('a tapped reminder reaches each destination', () async {
+    final consumer = _RouteConsumer();
+    final dispatcher = PigeonNativeRouteDispatcher(
+      consumer: consumer,
+      now: () => DateTime.utc(2026, 10, 12, 10),
+    );
+    addTearDown(dispatcher.dispose);
+    for (final kind in ReminderKind.values) {
+      await dispatcher.dispatchRoute(
+        PlatformRoute(
+          destination: kind.destination,
+          source: 'notification',
+          createdAtUtcEpochMilliseconds: DateTime.utc(
+            2026,
+            10,
+            12,
+            9,
+            59,
+          ).millisecondsSinceEpoch,
+        ),
+      );
+    }
+    expect(consumer.requests.map((request) => request.destination), [
+      NativeAppRoute.training,
+      NativeAppRoute.checkIn,
+      NativeAppRoute.overview,
+    ]);
+    expect(consumer.requests.map((request) => request.source).toSet(), {
+      NativeRouteSource.notification,
+    });
+  });
 
   test('rejects manipulated and expired native routes', () async {
     final dispatcher = PigeonNativeRouteDispatcher(

@@ -33,6 +33,7 @@ private struct GainerWidgetView: View {
     case .training: "Training öffnen"
     case .checkIn: "Check-in öffnen"
     case .nutrition: "Ernährung öffnen"
+    case .overview: "Übersicht öffnen"
     }
   }
 
@@ -41,6 +42,7 @@ private struct GainerWidgetView: View {
     case .training: "figure.strengthtraining.traditional"
     case .checkIn: "scalemass"
     case .nutrition: "fork.knife"
+    case .overview: "square.grid.2x2"
     }
   }
 

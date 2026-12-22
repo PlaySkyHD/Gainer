@@ -22,9 +22,12 @@ import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_a
 import 'package:gainer_mobile/data/services/platform/pigeon_native_features_platform.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
+import 'package:gainer_mobile/domain/models/reminders/reminder_preferences.dart';
+import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
 
 import '../../support/fake_health_platform.dart';
+import 'native/reminder_test_support.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -840,6 +843,133 @@ void main() {
     );
   });
 
+  group('reminders', () {
+    /// Wartet, bis [done] gilt; der Planer arbeitet ohne `await` weiter.
+    Future<void> until(bool Function() done) async {
+      for (var i = 0; i < 1000 && !done(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(done(), isTrue);
+    }
+
+    test('a tapped week review opens today and keeps the workout', () async {
+      final controller = _controller(
+        secure: _MemorySecureSession(),
+        databases: <String, LocalDatabase>{},
+        apiFactory: _FakeApiFactory(),
+      );
+      try {
+        await controller.initialize();
+        await controller.login('a@example.test', 'password');
+        final account = controller.account!;
+        final workout = await account.training.startEmpty(title: 'Push');
+        await account.activeWorkout.load();
+        controller.shell.selectTab(MobileArea.nutrition.index);
+
+        await controller.onRouteRequested(
+          NativeAppRouteRequest(
+            destination: NativeAppRoute.overview,
+            source: NativeRouteSource.notification,
+            createdAtUtc: DateTime.now().toUtc(),
+          ),
+        );
+
+        expect(controller.shell.selectedArea, MobileArea.calendar);
+        expect(
+          controller.shell.takeRequestedCalendarDay(),
+          LocalDay.of(DateTime.now()),
+        );
+        expect(controller.shell.takeRequestedCloseOverlays(), isTrue);
+        expect(controller.shell.takeRequestedWorkout(), isNull);
+        expect(account.activeWorkout.active?.workoutId, workout.workoutId);
+      } finally {
+        await controller.logout();
+        controller.dispose();
+      }
+    });
+
+    test('switching accounts removes the reminders of the first one and '
+        'plans those of the second', () async {
+      final platform = FakeReminderPlatform();
+      final controller = _controller(
+        secure: _MemorySecureSession(),
+        databases: <String, LocalDatabase>{},
+        apiFactory: _FakeApiFactory(),
+        reminders: platform,
+      );
+      try {
+        await controller.initialize();
+        await controller.login('a@example.test', 'password');
+        await controller.account!.reminders!.change(
+          ReminderKind.checkIn,
+          enabled: true,
+        );
+        await until(() => platform.pending.length >= 13);
+        platform.delivered = {'check-in.2026-01-01'};
+
+        await controller.logout();
+        expect(platform.pending, isEmpty);
+        expect(platform.delivered, isEmpty);
+
+        await controller.login('b@example.test', 'password');
+        final reminders = controller.account!.reminders!;
+        await reminders.refreshState();
+        expect(reminders.state.value.preferences.anyEnabled, isFalse);
+        expect(platform.pending, isEmpty);
+      } finally {
+        await controller.logout();
+        controller.dispose();
+      }
+    });
+
+    test('a pull that fails halfway still plans again', () async {
+      final platform = FakeReminderPlatform();
+      final apiFactory = _FakeApiFactory();
+      final controller = _controller(
+        secure: _MemorySecureSession(),
+        databases: <String, LocalDatabase>{},
+        apiFactory: apiFactory,
+        reminders: platform,
+      );
+      try {
+        await controller.initialize();
+        await controller.login('a@example.test', 'password');
+        final account = controller.account!;
+        await account.reminders!.change(ReminderKind.checkIn, enabled: true);
+        await until(() => platform.pending.length >= 13);
+        await account.synchronize();
+        // Alle bisherigen Auslöser sind gesammelt und erledigt.
+        await Future<void>.delayed(const Duration(milliseconds: 2500));
+        final before = platform.replaceCalls;
+
+        apiFactory.pullError = const ApiException(
+          statusCode: 503,
+          code: 'unavailable',
+          message: 'unavailable',
+        );
+        await expectLater(account.synchronize(), throwsA(isA<ApiException>()));
+        await until(() => platform.replaceCalls > before);
+      } finally {
+        await controller.logout();
+        controller.dispose();
+      }
+    });
+
+    test('a start without an account removes left-over reminders', () async {
+      final platform = FakeReminderPlatform()
+        ..pending = {'check-in.2026-01-01'};
+      final controller = _controller(
+        secure: _MemorySecureSession(),
+        databases: <String, LocalDatabase>{},
+        apiFactory: _FakeApiFactory(),
+        reminders: platform,
+      );
+      await controller.initialize();
+      await until(() => platform.pending.isEmpty);
+      controller.dispose();
+    });
+  });
+
   group('native check-in route', () {
     NativeAppRouteRequest route(NativeRouteSource source) =>
         NativeAppRouteRequest(
@@ -851,6 +981,7 @@ void main() {
     for (final source in [
       NativeRouteSource.widget,
       NativeRouteSource.shortcut,
+      NativeRouteSource.notification,
     ]) {
       test('${source.name} asks the check-in tab for today\'s form', () async {
         final controller = _controller(
@@ -1352,6 +1483,7 @@ MobileAuthController _controller({
   Future<LocalDatabase> Function()? installation,
   Future<void> Function(String accountId)? deleter,
   HealthPlatform? health,
+  ReminderPlatform? reminders,
 }) => MobileAuthController(
   passkeys: passkeys ?? _FakePasskeys(),
   health: health,
@@ -1370,7 +1502,7 @@ MobileAuthController _controller({
   // Wie auf dem Gerät: nur die Datenbank dieses Kontos verschwindet.
   accountDatabaseDeleter:
       deleter ?? (accountId) async => databases.remove(accountId),
-);
+)..reminderPlatform = reminders ?? FakeReminderPlatform();
 
 class _MemorySecureSession implements SecureSessionPlatform {
   Uint8List? value;

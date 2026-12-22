@@ -3,7 +3,8 @@ import 'package:flutter/services.dart';
 import 'generated/mobile_platform_api.dart';
 import 'platform_ports.dart';
 
-/// Receives untrusted route requests from widgets, Live Activities and Shortcuts.
+/// Receives untrusted route requests from widgets, Live Activities,
+/// Shortcuts and reminders.
 /// Dispatch waits for the active account session before entering a feature.
 class PigeonNativeRouteDispatcher extends MobileRouteFlutterApi {
   PigeonNativeRouteDispatcher({
@@ -27,12 +28,14 @@ class PigeonNativeRouteDispatcher extends MobileRouteFlutterApi {
       'training' => NativeAppRoute.training,
       'checkIn' => NativeAppRoute.checkIn,
       'nutrition' => NativeAppRoute.nutrition,
+      'overview' => NativeAppRoute.overview,
       _ => throw PlatformException(code: 'invalid_route'),
     };
     final source = switch (route.source) {
       'widget' => NativeRouteSource.widget,
       'liveActivity' => NativeRouteSource.liveActivity,
       'shortcut' => NativeRouteSource.shortcut,
+      'notification' => NativeRouteSource.notification,
       _ => throw PlatformException(code: 'invalid_route_source'),
     };
     final createdAtUtc = DateTime.fromMillisecondsSinceEpoch(

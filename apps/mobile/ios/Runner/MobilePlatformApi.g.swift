@@ -215,6 +215,13 @@ enum PlatformInterfaceStyle: Int, CaseIterable {
   case dark = 2
 }
 
+/// Erlaubnis für Mitteilungen, ohne nachzufragen gelesen.
+enum PlatformNotificationPermission: Int, CaseIterable {
+  case notDetermined = 0
+  case denied = 1
+  case authorized = 2
+}
+
 /// Generated class from Pigeon that represents data sent in messages.
 struct PlatformHealthCheck: Hashable, CustomStringConvertible {
   var available: Bool
@@ -247,6 +254,84 @@ struct PlatformHealthCheck: Hashable, CustomStringConvertible {
 
   public var description: String {
     return "PlatformHealthCheck(available: \(String(describing: available)))"
+  }
+}
+
+/// Eine Erinnerung zur Ortszeit, ohne Zeitzone. [id] ist stabil je Art und
+/// Tag (`training.2026-10-24`), [destination] ein Ziel wie in `GainerRoute`.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct PlatformReminder: Hashable, CustomStringConvertible {
+  var id: String
+  var destination: String
+  var title: String
+  var body: String
+  var year: Int64
+  var month: Int64
+  var day: Int64
+  var hour: Int64
+  var minute: Int64
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PlatformReminder? {
+    let id = pigeonVar_list[0] as! String
+    let destination = pigeonVar_list[1] as! String
+    let title = pigeonVar_list[2] as! String
+    let body = pigeonVar_list[3] as! String
+    let year = pigeonVar_list[4] as! Int64
+    let month = pigeonVar_list[5] as! Int64
+    let day = pigeonVar_list[6] as! Int64
+    let hour = pigeonVar_list[7] as! Int64
+    let minute = pigeonVar_list[8] as! Int64
+
+    return PlatformReminder(
+      id: id,
+      destination: destination,
+      title: title,
+      body: body,
+      year: year,
+      month: month,
+      day: day,
+      hour: hour,
+      minute: minute
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      id,
+      destination,
+      title,
+      body,
+      year,
+      month,
+      day,
+      hour,
+      minute,
+    ]
+  }
+  static func == (lhs: PlatformReminder, rhs: PlatformReminder) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.id, rhs.id) && MobilePlatformApiPigeonInternal.deepEquals(lhs.destination, rhs.destination) && MobilePlatformApiPigeonInternal.deepEquals(lhs.title, rhs.title) && MobilePlatformApiPigeonInternal.deepEquals(lhs.body, rhs.body) && MobilePlatformApiPigeonInternal.deepEquals(lhs.year, rhs.year) && MobilePlatformApiPigeonInternal.deepEquals(lhs.month, rhs.month) && MobilePlatformApiPigeonInternal.deepEquals(lhs.day, rhs.day) && MobilePlatformApiPigeonInternal.deepEquals(lhs.hour, rhs.hour) && MobilePlatformApiPigeonInternal.deepEquals(lhs.minute, rhs.minute)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PlatformReminder")
+    MobilePlatformApiPigeonInternal.deepHash(value: id, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: destination, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: title, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: body, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: year, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: month, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: day, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: hour, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: minute, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PlatformReminder(id: \(String(describing: id)), destination: \(String(describing: destination)), title: \(String(describing: title)), body: \(String(describing: body)), year: \(String(describing: year)), month: \(String(describing: month)), day: \(String(describing: day)), hour: \(String(describing: hour)), minute: \(String(describing: minute)))"
   }
 }
 
@@ -2061,56 +2146,64 @@ private class MobilePlatformApiPigeonCodecReader: FlutterStandardReader {
       }
       return nil
     case 133:
-      return PlatformHealthCheck.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return PlatformNotificationPermission(rawValue: enumResultAsInt)
+      }
+      return nil
     case 134:
-      return PlatformCapturedImage.fromList(self.readValue() as! [Any?])
+      return PlatformHealthCheck.fromList(self.readValue() as! [Any?])
     case 135:
-      return PlatformBodyMassSample.fromList(self.readValue() as! [Any?])
+      return PlatformReminder.fromList(self.readValue() as! [Any?])
     case 136:
-      return PlatformBodyCompositionSample.fromList(self.readValue() as! [Any?])
+      return PlatformCapturedImage.fromList(self.readValue() as! [Any?])
     case 137:
-      return PlatformSleepWindow.fromList(self.readValue() as! [Any?])
+      return PlatformBodyMassSample.fromList(self.readValue() as! [Any?])
     case 138:
-      return PlatformWorkoutExportResult.fromList(self.readValue() as! [Any?])
+      return PlatformBodyCompositionSample.fromList(self.readValue() as! [Any?])
     case 139:
-      return PlatformLiveActivityDetail.fromList(self.readValue() as! [Any?])
+      return PlatformSleepWindow.fromList(self.readValue() as! [Any?])
     case 140:
-      return PlatformLiveActivityState.fromList(self.readValue() as! [Any?])
+      return PlatformWorkoutExportResult.fromList(self.readValue() as! [Any?])
     case 141:
-      return PlatformRoute.fromList(self.readValue() as! [Any?])
+      return PlatformLiveActivityDetail.fromList(self.readValue() as! [Any?])
     case 142:
-      return PlatformHeartRateSensor.fromList(self.readValue() as! [Any?])
+      return PlatformLiveActivityState.fromList(self.readValue() as! [Any?])
     case 143:
-      return PlatformHeartRateSample.fromList(self.readValue() as! [Any?])
+      return PlatformRoute.fromList(self.readValue() as! [Any?])
     case 144:
-      return PlatformCardioPhase.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateSensor.fromList(self.readValue() as! [Any?])
     case 145:
-      return PlatformCardioMonitoringConfig.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateSample.fromList(self.readValue() as! [Any?])
     case 146:
-      return PlatformHeartRateStatus.fromList(self.readValue() as! [Any?])
+      return PlatformCardioPhase.fromList(self.readValue() as! [Any?])
     case 147:
-      return PlatformCardioExport.fromList(self.readValue() as! [Any?])
+      return PlatformCardioMonitoringConfig.fromList(self.readValue() as! [Any?])
     case 148:
-      return PlatformGpsTrackStatus.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateStatus.fromList(self.readValue() as! [Any?])
     case 149:
-      return PlatformCompletedWorkoutExport.fromList(self.readValue() as! [Any?])
+      return PlatformCardioExport.fromList(self.readValue() as! [Any?])
     case 150:
-      return PlatformPasskeyRegistration.fromList(self.readValue() as! [Any?])
+      return PlatformGpsTrackStatus.fromList(self.readValue() as! [Any?])
     case 151:
-      return PlatformPasskeyAssertion.fromList(self.readValue() as! [Any?])
+      return PlatformCompletedWorkoutExport.fromList(self.readValue() as! [Any?])
     case 152:
-      return PlatformDictationState.fromList(self.readValue() as! [Any?])
+      return PlatformPasskeyRegistration.fromList(self.readValue() as! [Any?])
     case 153:
-      return PlatformWatchAvailability.fromList(self.readValue() as! [Any?])
+      return PlatformPasskeyAssertion.fromList(self.readValue() as! [Any?])
     case 154:
-      return PlatformWatchZone.fromList(self.readValue() as! [Any?])
+      return PlatformDictationState.fromList(self.readValue() as! [Any?])
     case 155:
-      return PlatformWatchState.fromList(self.readValue() as! [Any?])
+      return PlatformWatchAvailability.fromList(self.readValue() as! [Any?])
     case 156:
-      return PlatformWatchSetInput.fromList(self.readValue() as! [Any?])
+      return PlatformWatchZone.fromList(self.readValue() as! [Any?])
     case 157:
-      return PlatformWatchCommand.fromList(self.readValue() as! [Any?])
+      return PlatformWatchState.fromList(self.readValue() as! [Any?])
     case 158:
+      return PlatformWatchSetInput.fromList(self.readValue() as! [Any?])
+    case 159:
+      return PlatformWatchCommand.fromList(self.readValue() as! [Any?])
+    case 160:
       return PlatformHeartRateVariability.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -2132,83 +2225,89 @@ private class MobilePlatformApiPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? PlatformInterfaceStyle {
       super.writeByte(132)
       super.writeValue(value.rawValue)
-    } else if let value = value as? PlatformHealthCheck {
+    } else if let value = value as? PlatformNotificationPermission {
       super.writeByte(133)
-      super.writeValue(value.toList())
-    } else if let value = value as? PlatformCapturedImage {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? PlatformHealthCheck {
       super.writeByte(134)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformBodyMassSample {
+    } else if let value = value as? PlatformReminder {
       super.writeByte(135)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformBodyCompositionSample {
+    } else if let value = value as? PlatformCapturedImage {
       super.writeByte(136)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformSleepWindow {
+    } else if let value = value as? PlatformBodyMassSample {
       super.writeByte(137)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWorkoutExportResult {
+    } else if let value = value as? PlatformBodyCompositionSample {
       super.writeByte(138)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformLiveActivityDetail {
+    } else if let value = value as? PlatformSleepWindow {
       super.writeByte(139)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformLiveActivityState {
+    } else if let value = value as? PlatformWorkoutExportResult {
       super.writeByte(140)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformRoute {
+    } else if let value = value as? PlatformLiveActivityDetail {
       super.writeByte(141)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateSensor {
+    } else if let value = value as? PlatformLiveActivityState {
       super.writeByte(142)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateSample {
+    } else if let value = value as? PlatformRoute {
       super.writeByte(143)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioPhase {
+    } else if let value = value as? PlatformHeartRateSensor {
       super.writeByte(144)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioMonitoringConfig {
+    } else if let value = value as? PlatformHeartRateSample {
       super.writeByte(145)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateStatus {
+    } else if let value = value as? PlatformCardioPhase {
       super.writeByte(146)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioExport {
+    } else if let value = value as? PlatformCardioMonitoringConfig {
       super.writeByte(147)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformGpsTrackStatus {
+    } else if let value = value as? PlatformHeartRateStatus {
       super.writeByte(148)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCompletedWorkoutExport {
+    } else if let value = value as? PlatformCardioExport {
       super.writeByte(149)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformPasskeyRegistration {
+    } else if let value = value as? PlatformGpsTrackStatus {
       super.writeByte(150)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformPasskeyAssertion {
+    } else if let value = value as? PlatformCompletedWorkoutExport {
       super.writeByte(151)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformDictationState {
+    } else if let value = value as? PlatformPasskeyRegistration {
       super.writeByte(152)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchAvailability {
+    } else if let value = value as? PlatformPasskeyAssertion {
       super.writeByte(153)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchZone {
+    } else if let value = value as? PlatformDictationState {
       super.writeByte(154)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchState {
+    } else if let value = value as? PlatformWatchAvailability {
       super.writeByte(155)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchSetInput {
+    } else if let value = value as? PlatformWatchZone {
       super.writeByte(156)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchCommand {
+    } else if let value = value as? PlatformWatchState {
       super.writeByte(157)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateVariability {
+    } else if let value = value as? PlatformWatchSetInput {
       super.writeByte(158)
+      super.writeValue(value.toList())
+    } else if let value = value as? PlatformWatchCommand {
+      super.writeByte(159)
+      super.writeValue(value.toList())
+    } else if let value = value as? PlatformHeartRateVariability {
+      super.writeByte(160)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -2250,6 +2349,14 @@ protocol MobilePlatformApi {
   /// Unbekannte IDs fallen auf den Standardton zurück.
   func playTimerSound(soundId: String) async throws
   func cancelPauseNotifications(workoutId: String) async throws
+  func notificationPermission() async throws -> PlatformNotificationPermission
+  /// Neue Generation der Erinnerungen; Aufrufe mit älteren bleiben wirkungslos.
+  func beginReminderSession() async throws -> Int64
+  /// Ersetzt alle geplanten Erinnerungen. Zugestellte bleiben nur mit einer
+  /// Id aus [keepDelivered]. Andere Mitteilungen bleiben unberührt.
+  func replaceReminders(generation: Int64, reminders: [PlatformReminder], keepDelivered: [String]) async throws
+  /// Beendet die Generation und entfernt alle Erinnerungen.
+  func clearReminders(generation: Int64) async throws
   func isHealthDataAvailable() async throws -> Bool
   /// Die einzige Health-Anfrage der App: ein Systemdialog für alle Typen,
   /// die die iPhone-App liest und schreibt (`GainerHealthTypes.swift`). Nur
@@ -2657,6 +2764,76 @@ class MobilePlatformApiSetup {
       }
     } else {
       cancelPauseNotificationsChannel.setMessageHandler(nil)
+    }
+    let notificationPermissionChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.notificationPermission\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      notificationPermissionChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.notificationPermission()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      notificationPermissionChannel.setMessageHandler(nil)
+    }
+    /// Neue Generation der Erinnerungen; Aufrufe mit älteren bleiben wirkungslos.
+    let beginReminderSessionChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.beginReminderSession\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      beginReminderSessionChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.beginReminderSession()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      beginReminderSessionChannel.setMessageHandler(nil)
+    }
+    /// Ersetzt alle geplanten Erinnerungen. Zugestellte bleiben nur mit einer
+    /// Id aus [keepDelivered]. Andere Mitteilungen bleiben unberührt.
+    let replaceRemindersChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.replaceReminders\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      replaceRemindersChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let generationArg = args[0] as! Int64
+        let remindersArg = args[1] as! [PlatformReminder]
+        let keepDeliveredArg = args[2] as! [String]
+        Task { @MainActor in
+          do {
+            try await api.replaceReminders(generation: generationArg, reminders: remindersArg, keepDelivered: keepDeliveredArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      replaceRemindersChannel.setMessageHandler(nil)
+    }
+    /// Beendet die Generation und entfernt alle Erinnerungen.
+    let clearRemindersChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.clearReminders\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      clearRemindersChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let generationArg = args[0] as! Int64
+        Task { @MainActor in
+          do {
+            try await api.clearReminders(generation: generationArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      clearRemindersChannel.setMessageHandler(nil)
     }
     let isHealthDataAvailableChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.isHealthDataAvailable\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {

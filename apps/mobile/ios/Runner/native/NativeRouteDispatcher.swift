@@ -25,6 +25,10 @@ final class NativeRouteDispatcher {
 
   func receive(url: URL, source: String) {
     guard let route = GainerPendingRoute.parse(url: url, source: source) else { return }
+    receive(route)
+  }
+
+  func receive(_ route: GainerPendingRoute) {
     do {
       try snapshotStore.recordRoute(route)
       Task { await dispatchPendingRoute() }

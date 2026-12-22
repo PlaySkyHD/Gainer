@@ -8,6 +8,7 @@ enum GainerRoute: String, CaseIterable, Codable {
   case training
   case checkIn
   case nutrition
+  case overview
 }
 
 struct GainerNeutralExtensionSnapshot: Codable, Equatable {
@@ -48,7 +49,7 @@ struct GainerPendingRoute: Codable, Equatable {
 
   init?(destination: String, source: String, createdAtUtcEpochMilliseconds: Int64) {
     guard GainerRoute(rawValue: destination) != nil,
-      ["widget", "liveActivity", "shortcut"].contains(source),
+      ["widget", "liveActivity", "shortcut", "notification"].contains(source),
       createdAtUtcEpochMilliseconds > 0
     else { return nil }
     self.destination = destination
