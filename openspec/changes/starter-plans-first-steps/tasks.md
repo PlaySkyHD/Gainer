@@ -7,7 +7,7 @@
 
 ## 2. Seite „Startplan wählen“
 
-- [ ] 2.1 Seite mit Auswahl, Vorschau und Übernahme, Einstiege unter „Pläne“. Prüfung: `test/ui/training/starter_plans_screen_test.dart` (Doppeltipp, Fehler, ohne Katalog, vorhandener Rhythmus, 320 pt bei Textgröße 2, VoiceOver, Golden).
+- [x] 2.1 Seite mit Auswahl, Vorschau und Übernahme, Einstiege unter „Pläne“. Prüfung: `test/ui/training/starter_plans_screen_test.dart` (Doppeltipp, Fehler, ohne Katalog, vorhandener Rhythmus, 320 pt bei Textgröße 2, VoiceOver, Golden).
 
 ## 3. Karte „Erste Schritte“
 
