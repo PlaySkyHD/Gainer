@@ -13,24 +13,12 @@ final class NativeExtensionSnapshotStore {
     self.reloadTimelines = reloadTimelines
   }
 
-  static var appGroupIdentifier: String {
-    guard let value = Bundle.main.object(
-      forInfoDictionaryKey: GainerNeutralExtensionSnapshot.appGroupInfoKey
-    ) as? String,
-      value.hasPrefix("group."), !value.contains("$(")
-    else { return GainerNeutralExtensionSnapshot.appGroupFallback }
-    return value
-  }
-
   func publish(_ snapshot: GainerNeutralExtensionSnapshot) throws {
-    guard let defaults = defaultsProvider(Self.appGroupIdentifier) else {
+    guard let defaults = defaultsProvider(GainerNeutralExtensionSnapshot.appGroupIdentifier) else {
       throw NativeExtensionSnapshotError.appGroupUnavailable
     }
 
-    let minimumGeneration = defaults.object(
-      forKey: GainerNeutralExtensionSnapshot.snapshotMinimumGenerationDefaultsKey
-    ) as? Int ?? 0
-    guard snapshot.generation > minimumGeneration else {
+    guard snapshot.generation > minimumGeneration(in: defaults) else {
       throw NativeExtensionSnapshotError.staleGeneration
     }
 
@@ -50,34 +38,63 @@ final class NativeExtensionSnapshotStore {
     reloadTimelines()
   }
 
-  func clear(minimumGeneration: Int) throws {
-    guard let defaults = defaultsProvider(Self.appGroupIdentifier) else {
+  /// Schreibt den Stand des Widgets „Heute“ unter denselben Regeln wie den neutralen: nur mit
+  /// einer Generation über der Sperrgeneration und nicht älter als der vorhandene Stand.
+  func publish(_ snapshot: GainerTodaySnapshot) throws {
+    guard snapshot.isValid else { throw NativeExtensionSnapshotError.invalidSnapshot }
+    guard let defaults = defaultsProvider(GainerNeutralExtensionSnapshot.appGroupIdentifier) else {
       throw NativeExtensionSnapshotError.appGroupUnavailable
     }
-    let currentMinimum = defaults.object(
+    guard snapshot.generation > minimumGeneration(in: defaults),
+      snapshot.generation >= todayGeneration(in: defaults)
+    else { throw NativeExtensionSnapshotError.staleGeneration }
+    defaults.set(try JSONEncoder().encode(snapshot), forKey: GainerTodaySnapshot.defaultsKey)
+    reloadTimelines()
+  }
+
+  private func minimumGeneration(in defaults: UserDefaults) -> Int {
+    defaults.object(
       forKey: GainerNeutralExtensionSnapshot.snapshotMinimumGenerationDefaultsKey
     ) as? Int ?? 0
+  }
+
+  private func todayGeneration(in defaults: UserDefaults) -> Int {
+    GainerTodaySnapshot.decode(defaults.data(forKey: GainerTodaySnapshot.defaultsKey))?
+      .generation ?? 0
+  }
+
+  /// Mit `keepPendingRoute` bleibt ein vorgemerkter Einstieg für die nächste Anmeldung erhalten.
+  func clear(minimumGeneration: Int, keepPendingRoute: Bool = false) throws {
+    guard let defaults = defaultsProvider(GainerNeutralExtensionSnapshot.appGroupIdentifier) else {
+      throw NativeExtensionSnapshotError.appGroupUnavailable
+    }
+    let currentMinimum = self.minimumGeneration(in: defaults)
     let currentSnapshotGeneration = defaults.data(
       forKey: GainerNeutralExtensionSnapshot.snapshotDefaultsKey
     ).flatMap { try? JSONDecoder().decode(GainerNeutralExtensionSnapshot.self, from: $0) }
       .map(\.generation) ?? 0
-    guard minimumGeneration > max(currentMinimum, currentSnapshotGeneration) else {
+    guard minimumGeneration
+      > max(currentMinimum, currentSnapshotGeneration, todayGeneration(in: defaults))
+    else {
       throw NativeExtensionSnapshotError.staleGeneration
     }
 
-    // Persist the tombstone before deleting the snapshot. Late Flutter calls
+    // Persist the tombstone before deleting the snapshots. Late Flutter calls
     // from the logged-out account can no longer republish their generation.
     defaults.set(
       minimumGeneration,
       forKey: GainerNeutralExtensionSnapshot.snapshotMinimumGenerationDefaultsKey
     )
     defaults.removeObject(forKey: GainerNeutralExtensionSnapshot.snapshotDefaultsKey)
-    defaults.removeObject(forKey: GainerNeutralExtensionSnapshot.pendingRouteDefaultsKey)
+    defaults.removeObject(forKey: GainerTodaySnapshot.defaultsKey)
+    if !keepPendingRoute {
+      defaults.removeObject(forKey: GainerNeutralExtensionSnapshot.pendingRouteDefaultsKey)
+    }
     reloadTimelines()
   }
 
   func recordRoute(_ route: GainerPendingRoute) throws {
-    guard let defaults = defaultsProvider(Self.appGroupIdentifier) else {
+    guard let defaults = defaultsProvider(GainerNeutralExtensionSnapshot.appGroupIdentifier) else {
       throw NativeExtensionSnapshotError.appGroupUnavailable
     }
     defaults.set(try JSONEncoder().encode(route), forKey: GainerNeutralExtensionSnapshot.pendingRouteDefaultsKey)
@@ -89,7 +106,7 @@ final class NativeExtensionSnapshotStore {
   }
 
   func readPendingRoute(now: Date = Date()) throws -> GainerPendingRoute? {
-    guard let defaults = defaultsProvider(Self.appGroupIdentifier) else {
+    guard let defaults = defaultsProvider(GainerNeutralExtensionSnapshot.appGroupIdentifier) else {
       throw NativeExtensionSnapshotError.appGroupUnavailable
     }
     guard let data = defaults.data(forKey: GainerNeutralExtensionSnapshot.pendingRouteDefaultsKey),
@@ -101,7 +118,7 @@ final class NativeExtensionSnapshotStore {
   }
 
   func clearPendingRoute() throws {
-    guard let defaults = defaultsProvider(Self.appGroupIdentifier) else {
+    guard let defaults = defaultsProvider(GainerNeutralExtensionSnapshot.appGroupIdentifier) else {
       throw NativeExtensionSnapshotError.appGroupUnavailable
     }
     defaults.removeObject(forKey: GainerNeutralExtensionSnapshot.pendingRouteDefaultsKey)

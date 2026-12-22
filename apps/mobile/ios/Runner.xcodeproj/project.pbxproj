@@ -25,8 +25,10 @@
 		F10000000000000000000013 /* NativeRouteDispatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000023 /* NativeRouteDispatcher.swift */; };
 		F10000000000000000000014 /* GainerAppShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000024 /* GainerAppShortcuts.swift */; };
 		F10000000000000000000015 /* GainerWidgetContracts.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000025 /* GainerWidgetContracts.swift */; };
+		F11500000000000000000015 /* GainerTodaySnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11500000000000000000025 /* GainerTodaySnapshot.swift */; };
 		F20000000000000000000020 /* GainerWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000026 /* GainerWidgets.swift */; };
 		F20000000000000000000021 /* GainerWidgetContracts.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000025 /* GainerWidgetContracts.swift */; };
+		F11500000000000000000021 /* GainerTodaySnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11500000000000000000025 /* GainerTodaySnapshot.swift */; };
 		F20000000000000000000022 /* WidgetExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F10000000000000000000027 /* WidgetExtension.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		F30000000000000000000001 /* PrivacyInfo.xcprivacy in Runner Resources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000011 /* Runner PrivacyInfo.xcprivacy */; };
 		F30000000000000000000002 /* PrivacyInfo.xcprivacy in WidgetExtension Resources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000012 /* WidgetExtension PrivacyInfo.xcprivacy */; };
@@ -78,6 +80,7 @@
 		F90000000000000000000103 /* GainerWatchRecording.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000002 /* GainerWatchRecording.swift */; };
 		F90000000000000000000104 /* GainerWatchRecording.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000002 /* GainerWatchRecording.swift */; };
 		F90000000000000000000105 /* WatchRecordingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000003 /* WatchRecordingTests.swift */; };
+		F11500000000000000000105 /* TodaySnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11500000000000000000003 /* TodaySnapshotTests.swift */; };
 		F90000000000000000000106 /* WatchOutdoorRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000004 /* WatchOutdoorRecorder.swift */; };
 		F90000000000000000000107 /* WatchRecordingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000005 /* WatchRecordingStore.swift */; };
 		F90000000000000000000108 /* WatchRecordingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000006 /* WatchRecordingViews.swift */; };
@@ -178,6 +181,7 @@
 		F10000000000000000000023 /* NativeRouteDispatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeRouteDispatcher.swift; sourceTree = "<group>"; };
 		F10000000000000000000024 /* GainerAppShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GainerAppShortcuts.swift; sourceTree = "<group>"; };
 		F10000000000000000000025 /* GainerWidgetContracts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GainerWidgetContracts.swift; sourceTree = "<group>"; };
+		F11500000000000000000025 /* GainerTodaySnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GainerTodaySnapshot.swift; sourceTree = "<group>"; };
 		F10000000000000000000026 /* GainerWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GainerWidgets.swift; sourceTree = "<group>"; };
 		F10000000000000000000027 /* WidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = wrapper.app-extension; includeInIndex = 0; path = WidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		F10000000000000000000028 /* WidgetExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = WidgetExtension.entitlements; sourceTree = "<group>"; };
@@ -221,6 +225,7 @@
 		F90000000000000000000001 /* GpsTrackFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GpsTrackFilter.swift; sourceTree = "<group>"; };
 		F90000000000000000000002 /* GainerWatchRecording.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GainerWatchRecording.swift; sourceTree = "<group>"; };
 		F90000000000000000000003 /* WatchRecordingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRecordingTests.swift; sourceTree = "<group>"; };
+		F11500000000000000000003 /* TodaySnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodaySnapshotTests.swift; sourceTree = "<group>"; };
 		F90000000000000000000004 /* WatchOutdoorRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchOutdoorRecorder.swift; sourceTree = "<group>"; };
 		F90000000000000000000005 /* WatchRecordingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRecordingStore.swift; sourceTree = "<group>"; };
 		F90000000000000000000006 /* WatchRecordingViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRecordingViews.swift; sourceTree = "<group>"; };
@@ -256,6 +261,7 @@
 				F40000000000000000000502 /* WatchScreenTests.swift */,
 				F40000000000000000000523 /* WatchSetDraftTests.swift */,
 				F90000000000000000000003 /* WatchRecordingTests.swift */,
+				F11500000000000000000003 /* TodaySnapshotTests.swift */,
 			);
 			path = RunnerTests;
 			sourceTree = "<group>";
@@ -355,6 +361,7 @@
 			isa = PBXGroup;
 			children = (
 				F10000000000000000000025 /* GainerWidgetContracts.swift */,
+				F11500000000000000000025 /* GainerTodaySnapshot.swift */,
 				F40000000000000000000001 /* GainerWatchContracts.swift */,
 				F40000000000000000000011 /* GainerHealthTypes.swift */,
 				F40000000000000000000501 /* GainerWatchScreen.swift */,
@@ -602,6 +609,7 @@
 				F40000000000000000000513 /* WatchScreenTests.swift in Sources */,
 				F40000000000000000000524 /* WatchSetDraftTests.swift in Sources */,
 				F90000000000000000000105 /* WatchRecordingTests.swift in Sources */,
+				F11500000000000000000105 /* TodaySnapshotTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -637,6 +645,7 @@
 				F10000000000000000000099 /* NativeWebAuthentication.swift in Sources */,
 				F10000000000000000000014 /* GainerAppShortcuts.swift in Sources */,
 				F10000000000000000000015 /* GainerWidgetContracts.swift in Sources */,
+				F11500000000000000000015 /* GainerTodaySnapshot.swift in Sources */,
 				F40000000000000000000101 /* GainerWatchContracts.swift in Sources */,
 				F40000000000000000000111 /* GainerHealthTypes.swift in Sources */,
 				F40000000000000000000511 /* GainerWatchScreen.swift in Sources */,
@@ -658,6 +667,7 @@
 			files = (
 				F20000000000000000000020 /* GainerWidgets.swift in Sources */,
 				F20000000000000000000021 /* GainerWidgetContracts.swift in Sources */,
+				F11500000000000000000021 /* GainerTodaySnapshot.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

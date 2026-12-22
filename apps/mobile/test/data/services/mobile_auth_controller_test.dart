@@ -24,6 +24,7 @@ import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/reminders/reminder_preferences.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
+import 'package:gainer_mobile/domain/models/widget/today_widget_snapshot.dart';
 import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
 
 import '../../support/fake_health_platform.dart';
@@ -57,6 +58,63 @@ void main() {
       }
     },
   );
+
+  test('ein Start ohne Konto entfernt den Stand der Widgets', () async {
+    final native = _FakeNativeFeatures();
+    final controller = _controller(
+      secure: _MemorySecureSession(),
+      databases: <String, LocalDatabase>{},
+      apiFactory: _FakeApiFactory(),
+      native: native,
+    );
+    await controller.initialize();
+    await pumpEventQueue();
+    expect(controller.state, MobileAuthState.signedOut);
+    expect(native.cleared, hasLength(1));
+    expect(native.routePending, isTrue, reason: 'wartet auf die Anmeldung');
+
+    await controller.login('a@example.test', 'password');
+    await controller.account!.nativeLifecycle.todayWidget.flush();
+    expect(native.todayGenerations.first, greaterThan(native.cleared.single));
+    await controller.logout();
+    expect(native.routePending, isFalse);
+    expect(native.cleared.last, greaterThan(native.todayGenerations.last));
+    controller.dispose();
+  });
+
+  test('ein nach der ersten Seite abgebrochener Pull erreicht das '
+      'Widget', () async {
+    final native = _FakeNativeFeatures();
+    final apiFactory = _FakeApiFactory();
+    final controller = _controller(
+      secure: _MemorySecureSession(),
+      databases: <String, LocalDatabase>{},
+      apiFactory: apiFactory,
+      native: native,
+    );
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final account = controller.account!;
+      await account.synchronize();
+      await account.nativeLifecycle.todayWidget.flush();
+      expect(native.todaySnapshots.last.energyEatenKcal, 0);
+
+      apiFactory
+        ..firstPullPage = _pageWithMealToday()
+        ..pullError = const ApiException(
+          statusCode: 503,
+          code: 'unavailable',
+          message: 'unavailable',
+        );
+      await expectLater(account.synchronize(), throwsA(isA<ApiException>()));
+      await account.nativeLifecycle.todayWidget.flush();
+      expect(native.todaySnapshots.last.energyEatenKcal, 450);
+    } finally {
+      await controller.logout();
+      controller.dispose();
+    }
+  });
 
   test('switching login accounts replaces the active account scope', () async {
     final secure = _MemorySecureSession();
@@ -1475,6 +1533,51 @@ void _invitationAndRoleTests() {
   });
 }
 
+/// Seite mit einer Mahlzeit von heute, auf die weitere Seiten folgen.
+SyncPullResponse _pageWithMealToday() {
+  const dayId = '00000000-0000-4000-8000-000000000a00';
+  return SyncPullResponse.fromJson({
+    'protocolVersion': nativeSyncProtocolVersion,
+    'nextCursor': 1,
+    'hasMore': true,
+    'batches': [
+      {
+        'batchId': '00000000-0000-4000-8000-000000000901',
+        'revision': 1,
+        'originMutationId': '00000000-0000-4000-8000-000000000c01',
+        'changes': [
+          {
+            'resourceType': 'NutritionDay',
+            'resourceId': dayId,
+            'version': 1,
+            'isTombstone': false,
+            'snapshot': {
+              'nutritionDayId': dayId,
+              'localDate': LocalDay.of(DateTime.now()).toIso(),
+              'entries': [
+                {
+                  'entryId': '00000000-0000-4000-8000-000000000a02',
+                  'meal': 'Lunch',
+                  'position': 0,
+                  'productName': 'Mittagessen',
+                  'brand': null,
+                  'amountGrams': 100,
+                  'totals': {'kilocalories': 450},
+                  'per100Grams': {'kilocalories': 450},
+                  'source': null,
+                },
+              ],
+              'createdAtUtc': '2026-10-12T06:00:00Z',
+              'updatedAtUtc': '2026-10-12T06:00:00Z',
+              'version': 1,
+            },
+          },
+        ],
+      },
+    ],
+  });
+}
+
 MobileAuthController _controller({
   required _MemorySecureSession secure,
   required Map<String, LocalDatabase> databases,
@@ -1483,6 +1586,7 @@ MobileAuthController _controller({
   Future<LocalDatabase> Function()? installation,
   Future<void> Function(String accountId)? deleter,
   HealthPlatform? health,
+  _FakeNativeFeatures? native,
   ReminderPlatform? reminders,
 }) => MobileAuthController(
   passkeys: passkeys ?? _FakePasskeys(),
@@ -1492,7 +1596,7 @@ MobileAuthController _controller({
   ),
   apiFactory: apiFactory.call,
   secureSessions: secure,
-  nativeFeatures: _FakeNativeFeatures(),
+  nativeFeatures: native ?? _FakeNativeFeatures(),
   accountDatabaseFactory: (accountId) async => databases.putIfAbsent(
     accountId,
     () => LocalDatabase(NativeDatabase.memory()),
@@ -1519,6 +1623,12 @@ class _MemorySecureSession implements SecureSessionPlatform {
 }
 
 class _FakeNativeFeatures extends PigeonNativeFeaturesPlatform {
+  final cleared = <int>[];
+
+  /// Vorgemerkter Einstieg aus Widget oder Kurzbefehl.
+  bool routePending = true;
+  final todayGenerations = <int>[];
+  final todaySnapshots = <TodayWidgetSnapshot>[];
   String? _monitoring;
 
   @override
@@ -1536,10 +1646,27 @@ class _FakeNativeFeatures extends PigeonNativeFeaturesPlatform {
   Future<void> stopMonitoring(String sessionId) async => _monitoring = null;
 
   @override
+  Future<void> publishToday(
+    TodayWidgetSnapshot snapshot, {
+    required int generation,
+    required DateTime updatedAtUtc,
+  }) async {
+    todayGenerations.add(generation);
+    todaySnapshots.add(snapshot);
+  }
+
+  @override
   Future<void> publish(NeutralExtensionSnapshot snapshot) async {}
 
   @override
-  Future<void> clear({required int minimumGeneration}) async {}
+  Future<void> clear({required int minimumGeneration}) async {
+    cleared.add(minimumGeneration);
+    routePending = false;
+  }
+
+  @override
+  Future<void> clearWithoutSession({required int minimumGeneration}) async =>
+      cleared.add(minimumGeneration);
 
   @override
   Future<void> endAll() async {}
@@ -1561,6 +1688,9 @@ class _FakeApiFactory {
 
   /// Thrown by `pullChanges` when set: the pull never completes.
   Object? pullError;
+
+  /// Erste Seite eines Pulls; danach gilt [pullError].
+  SyncPullResponse? firstPullPage;
 
   /// Hält `pullChanges` an, bis der Test die Antwort freigibt.
   Future<void>? pullGate;
@@ -1777,6 +1907,9 @@ class _FakeApiClient extends ApiClient {
     int? protocolVersion,
   }) async {
     await factory.pullGate;
+    if (factory.firstPullPage case final page? when after < page.nextCursor) {
+      return page;
+    }
     return switch (factory.pullError) {
       final error? => throw error,
       null => _emptyPull(after, protocolVersion),

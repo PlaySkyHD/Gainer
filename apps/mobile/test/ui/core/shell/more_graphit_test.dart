@@ -86,6 +86,7 @@ void main() {
           'more-account-card',
           'more-personal-data',
           'account-data-export',
+          'more-widget-values',
           'account-connected-apps',
           'account-licenses',
           'account-logout',

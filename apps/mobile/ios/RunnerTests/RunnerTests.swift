@@ -55,6 +55,61 @@ class RunnerTests: XCTestCase {
     )
   }
 
+  func testClearRemovesTheTodaySnapshotAndRejectsLatePublishes() throws {
+    let suiteName = "TodaySnapshotStoreTests.\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+    let store = NativeExtensionSnapshotStore(
+      defaultsProvider: { _ in defaults },
+      reloadTimelines: {}
+    )
+    func stored() -> GainerTodaySnapshot? {
+      GainerTodaySnapshot.decode(defaults.data(forKey: GainerTodaySnapshot.defaultsKey))
+    }
+    func snapshot(generation: Int, planText: String = "Beine") -> GainerTodaySnapshot {
+      GainerTodaySnapshot(
+        schemaVersion: 1,
+        generation: generation,
+        updatedAtUtcEpochMilliseconds: 1_800_000_000_000,
+        valuesVisible: true,
+        days: [.init(localDate: "2026-10-22", planText: planText)],
+        energyEatenKcal: 500
+      )
+    }
+
+    try store.publish(snapshot(generation: 5))
+    XCTAssertThrowsError(try store.publish(snapshot(generation: 4)))
+    XCTAssertThrowsError(try store.publish(snapshot(generation: 6, planText: "")))
+    XCTAssertEqual(stored()?.generation, 5)
+
+    XCTAssertThrowsError(try store.clear(minimumGeneration: 5))
+    try store.clear(minimumGeneration: 6)
+    XCTAssertNil(defaults.data(forKey: GainerTodaySnapshot.defaultsKey))
+    XCTAssertThrowsError(
+      try store.publish(snapshot(generation: 6)),
+      "A delayed publish from the logged-out session must be rejected"
+    )
+    XCTAssertNil(defaults.data(forKey: GainerTodaySnapshot.defaultsKey))
+
+    try store.publish(snapshot(generation: 7))
+    XCTAssertEqual(stored()?.generation, 7)
+
+    // Ein Start ohne Konto räumt auf, der Einstieg wartet auf die Anmeldung.
+    let route = try XCTUnwrap(
+      GainerPendingRoute(
+        destination: "training",
+        source: "widget",
+        createdAtUtcEpochMilliseconds: Int64(Date().timeIntervalSince1970 * 1000) - 1
+      )
+    )
+    try store.recordRoute(route)
+    try store.clear(minimumGeneration: 8, keepPendingRoute: true)
+    XCTAssertNil(stored())
+    XCTAssertEqual(try store.readPendingRoute(), route)
+    try store.clear(minimumGeneration: 9)
+    XCTAssertNil(try store.readPendingRoute())
+  }
+
   func testExtensionSnapshotStoreRejectsStaleGenerationAndExpiresRoutes() throws {
     let suiteName = "NativeExtensionSnapshotStoreTests.\(UUID().uuidString)"
     let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))

@@ -1,12 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
+import '../../../domain/models/widget/today_widget_snapshot.dart';
 import '../../../ui/features/body/body_view_model.dart';
 import '../../../ui/features/nutrition/nutrition_view_model.dart';
 import '../../services/local/local_database.dart';
 import '../../services/platform/platform_ports.dart';
+import 'extension_snapshot_generation.dart';
+import 'today_widget_publisher.dart';
 
-/// Publishes neutral extension routes. It never publishes account data,
-/// nutrition, or credentials to the App Group.
+/// Veröffentlicht die neutralen Routen und über [todayWidget] den Stand des
+/// Widgets „Heute“ (Plan-Text, Kalorien, Protein) in der App Group. Konto,
+/// Zugangsdaten, Übungen und Mahlzeiten gelangen nie dorthin. Am Ende der
+/// Sitzung löscht er beides und sperrt spätere Aufrufe dieses Kontos.
 class NativeFeatureLifecycleCoordinator with WidgetsBindingObserver {
   NativeFeatureLifecycleCoordinator({
     required this.installationDatabase,
@@ -15,8 +22,8 @@ class NativeFeatureLifecycleCoordinator with WidgetsBindingObserver {
     required this.snapshots,
     required this.haptics,
     required this.isSessionActive,
-    DateTime Function()? clock,
-  }) : clock = clock ?? DateTime.now {
+    required this.todayWidget,
+  }) {
     WidgetsBinding.instance.addObserver(this);
     body.addListener(_onBodyChanged);
     nutrition.addListener(_onNutritionChanged);
@@ -28,13 +35,34 @@ class NativeFeatureLifecycleCoordinator with WidgetsBindingObserver {
   final ExtensionSnapshotPlatform snapshots;
   final HapticsPlatform haptics;
   final bool Function() isSessionActive;
-  final DateTime Function() clock;
+
+  /// Stand des Widgets „Heute“ und sein Schalter unter „Mehr“.
+  final TodayWidgetPublisher todayWidget;
+  late final _generation = ExtensionSnapshotGeneration(installationDatabase);
   Future<void> _pending = Future<void>.value();
   bool _active = true;
   bool _bodySaving = false;
   bool _nutritionSaving = false;
 
-  void activate() => _chain(_publishNeutralSnapshot);
+  void activate() {
+    _chain(_publishNeutralSnapshot);
+    todayWidget.start(_publishToday);
+  }
+
+  /// Nach einem Sync: Gezogene Änderungen melden sich nicht als lokale.
+  void onSyncFinished() => todayWidget.scheduleRefresh();
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.resumed:
+        unawaited(todayWidget.refresh());
+      case AppLifecycleState.hidden || AppLifecycleState.paused:
+        unawaited(todayWidget.flush());
+      case AppLifecycleState.inactive || AppLifecycleState.detached:
+        break;
+    }
+  }
 
   void _chain(Future<void> Function() action) {
     _pending = _pending.then((_) async {
@@ -70,36 +98,30 @@ class NativeFeatureLifecycleCoordinator with WidgetsBindingObserver {
 
   Future<void> _publishNeutralSnapshot() async {
     if (!_active || !isSessionActive()) return;
-    final generation = await _nextGeneration();
+    final generation = await _generation.next();
     if (!_active || !isSessionActive()) return;
     await snapshots.publish(
       NeutralExtensionSnapshot(
         schemaVersion: 1,
         generation: generation,
-        updatedAtUtc: clock().toUtc(),
+        updatedAtUtc: DateTime.now().toUtc(),
         availableRoutes: const {'training', 'checkIn', 'nutrition'},
       ),
     );
   }
 
-  Future<int> _nextGeneration() => installationDatabase.transaction(() async {
-    final row =
-        await (installationDatabase.select(
-              installationDatabase.installationMetadata,
-            )..where((table) => table.key.equals('native-feature-generation')))
-            .getSingleOrNull();
-    final previous = row == null ? 0 : (int.tryParse(row.value) ?? 0);
-    final next = previous + 1;
-    await installationDatabase
-        .into(installationDatabase.installationMetadata)
-        .insertOnConflictUpdate(
-          InstallationMetadataCompanion.insert(
-            key: 'native-feature-generation',
-            value: '$next',
-          ),
-        );
-    return next;
-  });
+  /// Anders als die übrigen Aufrufe meldet er Fehler an den Publisher, damit
+  /// der Schalter zurückspringen kann.
+  Future<void> _publishToday(TodayWidgetSnapshot snapshot) async {
+    if (!_active || !isSessionActive()) return;
+    final generation = await _generation.next();
+    if (!_active || !isSessionActive()) return;
+    await snapshots.publishToday(
+      snapshot,
+      generation: generation,
+      updatedAtUtc: DateTime.now().toUtc(),
+    );
+  }
 
   Future<void> disposeForSessionEnd() async {
     if (!_active) return;
@@ -107,8 +129,10 @@ class NativeFeatureLifecycleCoordinator with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     body.removeListener(_onBodyChanged);
     nutrition.removeListener(_onNutritionChanged);
+    // Erst danach vergibt clear die Sperrgeneration.
+    await todayWidget.close();
     await _pending;
-    final generation = await _nextGeneration();
+    final generation = await _generation.next();
     try {
       await snapshots.clear(minimumGeneration: generation);
     } catch (_) {}

@@ -70,11 +70,13 @@ void main() {
     expect(info['NSHealthUpdateUsageDescription'], contains('Strecke'));
   });
 
-  test('Widget-Manifest ohne Tracking und ohne Required-Reason-APIs', () {
+  test('Widget-Manifest ohne Tracking, nur mit Lesen der App Group', () {
     final manifest = _readPlist('ios/WidgetExtension/PrivacyInfo.xcprivacy');
 
     expect(manifest['NSPrivacyTracking'], isFalse);
-    expect(manifest['NSPrivacyAccessedAPITypes'], isEmpty);
+    expect(_accessedApiReasons(manifest), {
+      'NSPrivacyAccessedAPICategoryUserDefaults': ['1C8F.1'],
+    });
     expect(manifest.containsKey('NSPrivacyCollectedDataTypes'), isFalse);
   });
 }

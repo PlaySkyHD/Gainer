@@ -12,6 +12,7 @@ import '../../../domain/models/timer/rest_timer_state.dart';
 import '../../../domain/models/training/unit_energy.dart';
 import '../../../domain/models/training/watch_metrics.dart';
 import '../../../domain/models/training/workout_heart_rate.dart';
+import '../../../domain/models/widget/today_widget_snapshot.dart';
 import 'generated/mobile_platform_api.dart';
 
 abstract interface class CapturePlatform {
@@ -158,7 +159,22 @@ abstract interface class HealthPlatform implements HealthAuthorizationPlatform {
 
 abstract interface class ExtensionSnapshotPlatform {
   Future<void> publish(NeutralExtensionSnapshot snapshot);
+
+  /// Schreibt den Stand des Widgets „Heute“. Eine Generation, die nicht über
+  /// der letzten Sperrgeneration liegt, wird abgewiesen.
+  Future<void> publishToday(
+    TodayWidgetSnapshot snapshot, {
+    required int generation,
+    required DateTime updatedAtUtc,
+  });
+
+  /// Sitzungsende: entfernt beide Stände und den vorgemerkten Einstieg und
+  /// sperrt Generationen bis [minimumGeneration].
   Future<void> clear({required int minimumGeneration});
+
+  /// Start ohne Konto: wie [clear], aber ein eben über Widget oder Kurzbefehl
+  /// vorgemerkter Einstieg wartet weiter auf die Anmeldung.
+  Future<void> clearWithoutSession({required int minimumGeneration});
 }
 
 abstract interface class LiveActivityPlatform {

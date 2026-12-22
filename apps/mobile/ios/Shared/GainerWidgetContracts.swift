@@ -19,6 +19,14 @@ struct GainerNeutralExtensionSnapshot: Codable, Equatable {
   static let snapshotMinimumGenerationDefaultsKey = "gainer.extension.snapshot.minimumGeneration.v1"
   static let pendingRouteDefaultsKey = "gainer.extension.pendingRoute.v1"
 
+  /// App Group aus der Info.plist von App oder Extension; ohne eingesetzten Wert der Ersatz.
+  static var appGroupIdentifier: String {
+    guard let value = Bundle.main.object(forInfoDictionaryKey: appGroupInfoKey) as? String,
+      value.hasPrefix("group."), !value.contains("$(")
+    else { return appGroupFallback }
+    return value
+  }
+
   let schemaVersion: Int
   let generation: Int
   let updatedAtUtcEpochMilliseconds: Int64

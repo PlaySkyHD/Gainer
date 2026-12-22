@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
@@ -35,6 +37,11 @@ void main() {
     expect(server.grants, [1]);
     expect(find.text('Signed-in home'), findsOneWidget);
     expect(find.byType(HealthConsentScreen), findsNothing);
+
+    // Beendet den Konto-Scope samt Timer für den Widget-Stand.
+    unawaited(controller.logout());
+    await _settleLogout(tester, controller);
+    expect(controller.state, MobileAuthState.signedOut);
   });
 
   testWidgets('„Ablehnen“ signs out and explains why', (tester) async {

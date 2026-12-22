@@ -63,8 +63,10 @@ import '../../services/api/api_client.dart';
 import '../../services/api/api_session_service.dart';
 import '../../services/local/local_database.dart';
 import '../../services/local/pending_handover_secret_store.dart';
+import '../../services/native/extension_snapshot_generation.dart';
 import '../../services/native/native_feature_lifecycle_coordinator.dart';
 import '../../services/native/reminder_scheduler.dart';
+import '../../services/native/today_widget_publisher.dart';
 import '../../services/native/training_live_activity_coordinator.dart';
 import '../../services/native/watch_session_coordinator.dart';
 import '../../services/platform/health_activity_platform.dart';
@@ -280,13 +282,29 @@ class MobileAuthController extends ChangeNotifier
           state == MobileAuthState.offlineKnownUser);
 
   Future<void> initialize() async {
-    await _restoreSession();
-    if (account == null && !_disposed) {
-      unawaited(ReminderScheduler.clearWithoutAccount(reminderPlatform));
+    await _restoreAtStartup();
+    if (account != null || _disposed) return;
+    unawaited(_clearExtensionSnapshots());
+    unawaited(ReminderScheduler.clearWithoutAccount(reminderPlatform));
+  }
+
+  /// Endete die Sitzung, während die App nicht lief (gesperrt, widerrufen,
+  /// Absturz beim Abmelden), gibt es keinen Konto-Scope, der die Stände der
+  /// Widgets entfernt. Meldet sich gleich danach jemand an, ist dessen
+  /// Generation höher, und das Löschen wird abgewiesen.
+  Future<void> _clearExtensionSnapshots() async {
+    final database = _installationDatabase;
+    if (database == null) return;
+    try {
+      await snapshots.clearWithoutSession(
+        minimumGeneration: await ExtensionSnapshotGeneration(database).next(),
+      );
+    } catch (_) {
+      // Widgets sind optional; der nächste Start versucht es erneut.
     }
   }
 
-  Future<void> _restoreSession() async {
+  Future<void> _restoreAtStartup() async {
     try {
       _installationDatabase = await installationDatabaseFactory();
       final api = _newApi();
@@ -1261,6 +1279,10 @@ class MobileAuthController extends ChangeNotifier
         snapshots: snapshots,
         haptics: haptics,
         isSessionActive: scopeActive,
+        todayWidget: TodayWidgetPublisher(
+          training: training,
+          nutrition: nutrition,
+        ),
       ),
     );
     nextScope.watchRecordings = watchRecordings;
@@ -1693,6 +1715,7 @@ class AccountScope {
   Future<void> refreshSyncStatus() async {
     if (!isSessionActive()) return;
     await _syncStatusTracker.refreshPending();
+    nativeLifecycle.onSyncFinished();
     // „Sync & Gerät“ zieht und löst Konflikte am Profil vorbei auf.
     await personalData.refresh();
     reminders?.requestRefresh();
@@ -1759,10 +1782,14 @@ class AccountScope {
         ? null
         : healthWeight?.foregroundPhase;
     // Auch nach einem Abbruch: Schon übernommene Seiten eines Pulls können
-    // einen Anlass erledigt haben, und der nächste Lauf meldet sie nicht mehr.
+    // einen Anlass erledigt oder die Werte im Widget geändert haben, und der
+    // nächste Lauf meldet sie nicht mehr.
     final report = await sync
         .synchronize(takeOverWriting: takeOverWriting)
-        .whenComplete(() => reminders?.requestRefresh());
+        .whenComplete(() {
+          reminders?.requestRefresh();
+          nativeLifecycle.onSyncFinished();
+        });
     if (!isSessionActive()) return report;
     await _syncStatusTracker.recordRun(report, DateTime.now());
     // Vor dem Profil und vor dem Gewicht aus Apple Health: Sonst blitzte der
