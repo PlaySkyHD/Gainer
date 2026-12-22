@@ -1,0 +1,141 @@
+import 'training_analysis.dart';
+import 'training_schedule.dart';
+
+/// Der eine Hinweis der Karte „Heute wichtig“ in der Übersicht.
+sealed class DayHint {
+  const DayHint();
+}
+
+/// [exercise] braucht heute einen Deload.
+final class DeloadHint extends DayHint {
+  const DeloadHint(this.exercise);
+
+  final ExerciseAnalysis exercise;
+}
+
+/// Die Schlafbremse hält heute das Gewicht der Übungen [exerciseNames].
+final class ShortNightHint extends DayHint {
+  const ShortNightHint({
+    required this.sleepMinutes,
+    required this.exerciseNames,
+  });
+
+  final int sleepMinutes;
+
+  /// Betroffene Übungen in Planreihenfolge, mindestens eine.
+  final List<String> exerciseNames;
+}
+
+/// [training] ist ausgefallen und lässt sich heute nachholen.
+final class MissedTrainingHint extends DayHint {
+  const MissedTrainingHint(this.training);
+
+  final ScheduledTraining training;
+}
+
+/// [exercise] stagniert und braucht einen neuen Reiz.
+final class StagnationHint extends DayHint {
+  const StagnationHint(this.exercise);
+
+  final ExerciseAnalysis exercise;
+}
+
+/// Wichtigster Hinweis für den heutigen Tag von [projection] oder `null`
+/// (Spec „Karte Heute wichtig“): Deload, kurze Nacht, nachholbares
+/// verpasstes Training, Stagnation.
+///
+/// Übungshinweise betreffen nur Übungen des heute offenen Plans und brauchen
+/// [analysis] sowie „Vorschläge als Vorwerte“ ([suggestionsEnabled]). Bei
+/// laufendem ([running]) oder heute beendetem Training gibt es keinen Hinweis.
+DayHint? dayHint({
+  required TrainingScheduleProjection projection,
+  required TrainingAnalysis? analysis,
+  required bool running,
+  required bool suggestionsEnabled,
+}) {
+  if (running || projection.hasFinishedOn(projection.today)) return null;
+  final exercises = suggestionsEnabled && analysis != null
+      ? _exercisesOfToday(projection, analysis)
+      : const <ExerciseAnalysis>[];
+  return _deload(exercises) ??
+      _shortNight(exercises) ??
+      _missed(projection) ??
+      _stagnation(exercises);
+}
+
+/// Ausgewertete Übungen des heute offenen Plans in Planreihenfolge, jede
+/// einmal; ohne die mit zu wenigen Daten.
+List<ExerciseAnalysis> _exercisesOfToday(
+  TrainingScheduleProjection projection,
+  TrainingAnalysis analysis,
+) {
+  final planId =
+      projection.nextInSequence() ??
+      projection
+          .day(projection.today)
+          .trainings
+          .where((training) => training.isOpen)
+          .firstOrNull
+          ?.planId;
+  final plan = planId == null ? null : projection.plan(planId);
+  if (plan == null) return const [];
+  final byId = {
+    for (final item in analysis.exercises)
+      if (item.status != ExerciseProgressStatus.insufficientData)
+        item.exerciseId: item,
+  };
+  return [
+    for (final id in {for (final entry in plan.entries) entry.exerciseId})
+      ?byId[id],
+  ];
+}
+
+DayHint? _deload(List<ExerciseAnalysis> exercises) {
+  for (final item in exercises) {
+    if (item.recommendation.kind == RecommendationKind.deload) {
+      return DeloadHint(item);
+    }
+  }
+  return null;
+}
+
+DayHint? _shortNight(List<ExerciseAnalysis> exercises) {
+  final braked = [
+    for (final item in exercises)
+      if (item.recommendation.sleepMinutes != null) item,
+  ];
+  if (braked.isEmpty) return null;
+  return ShortNightHint(
+    sleepMinutes: braked.first.recommendation.sleepMinutes!,
+    exerciseNames: [for (final item in braked) item.name],
+  );
+}
+
+/// Jüngstes verpasstes Training, das `actionsFor` heute nachholen lässt.
+DayHint? _missed(TrainingScheduleProjection projection) {
+  for (var back = 1; back <= catchUpWindowDays; back++) {
+    final day = projection.day(projection.today.addDays(-back));
+    for (final training in day.trainings) {
+      if (training.status == ScheduledTrainingStatus.missed &&
+          projection
+              .actionsFor(training)
+              .contains(const ScheduleAction.catchUpToday())) {
+        return MissedTrainingHint(training);
+      }
+    }
+  }
+  return null;
+}
+
+/// „Reiz wechseln“ ohne Wiederholungsbereich stammt aus Stagnation; mit
+/// Bereich ist nur die nächste Stufe der Progression gemeint.
+DayHint? _stagnation(List<ExerciseAnalysis> exercises) {
+  for (final item in exercises) {
+    final recommendation = item.recommendation;
+    if (recommendation.kind == RecommendationKind.changeStimulus &&
+        recommendation.range == null) {
+      return StagnationHint(item);
+    }
+  }
+  return null;
+}
