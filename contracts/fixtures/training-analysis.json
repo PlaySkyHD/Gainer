@@ -4,7 +4,7 @@
     "Arbeitssätze: alle Sätze außer Aufwärmsätzen, die nach training-statistics.json erfasst sind (Kraft und assistiert mit Gewicht und mindestens 1 Wdh., sonst mindestens 1 Wdh.). Effektives Gewicht, Körpergewicht aus Check-ins, Volumen = effektives Gewicht × Wdh. und 1RM nach Epley wie training-statistics.json.",
     "Einheit (session): ein Training mit mindestens einem Arbeitssatz der Übung; mehrere Blöcke derselben Übung zählen zusammen. Chronologisch nach startedAtUtc, dann workoutId. Name und Typ aus dem letzten Block der Übung im Zeitraum. Übungen ohne Einheit (nur Aufwärm- oder unvollständige Sätze) fehlen. bodyweightMissing: Die Übung hat einen Körpergewichtsanteil, aber es gibt keinen Check-in am oder vor dem Tag (wie training-statistics.json); solche Einheiten erscheinen und zählen für Volumen, aber nicht für Trends, Bestwert, Status und Ermüdung (Trend-Einheiten).",
     "Je Einheit: estimatedOneRepMaxKg = höchstes 1RM eines Arbeitssatzes; topWeightKg = höchstes effektives Gewicht; Topsätze = Arbeitssätze mit diesem Gewicht (auf Cent gerundet verglichen); topSetMin/MaxRepetitions = kleinste/größte Wdh. der Topsätze; das eingetragene Gewicht der Topsätze (größtes) ist die Grundlage der Gewichtsvorschläge.",
-    "Trends über die Trend-Einheiten: k = max(1, Trend-Einheiten / 3) ganzzahlig. First = Mittel der ersten k, Last = Mittel der letzten k Einheiten; ab 2 Einheiten, sonst null. Änderung in % = (Last − First) / First × 100, auf 2 Nachkommastellen (Hälfte weg von 0) gerundet, bevor sie mit einer Schwelle verglichen wird; null bei First 0. topRepetitionsChange = Last − First der größten Topsatz-Wdh. volumePerWeekKg und workingSetsPerWeek = Summe / (Tage von start bis today inklusive / 7).",
+    "Trends über die Trend-Einheiten: k = max(1, Trend-Einheiten / 3) ganzzahlig. First = Mittel der ersten k, Last = Mittel der letzten k Einheiten; ab 2 Einheiten, sonst null. Änderung in % = (Last − First) / First × 100, erst auf 8, dann auf 2 Nachkommastellen (Hälfte weg von 0) gerundet, bevor sie mit einer Schwelle verglichen wird; null bei First 0. topRepetitionsChange = Last − First der größten Topsatz-Wdh. volumePerWeekKg und workingSetsPerWeek = Summe / (Tage von start bis today inklusive / 7).",
     "Status: insufficientData unter 3 Trend-Einheiten oder ohne 1RM-Änderung; regressing bei Änderung ≤ −2,5 %; progressing bei Änderung ≥ +2,5 % und weniger als 3 Einheiten seit dem Bestwert; sonst stagnating. sessionsSinceBest = Einheiten nach der ersten Einheit mit dem höchsten 1RM des Zeitraums. Körperziel erhalt oder cut: Aus stagnating wird holding.",
     "Ermüdung: decliningRepetitions, wenn in den letzten 3 Einheiten das Topgewicht nicht steigt und die größte Topsatz-Wdh. zweimal sinkt; failureOnMostSets, wenn in den letzten 2 Einheiten je mindestens 2 Arbeitssätze ein RIR haben und mehr als die Hälfte davon RIR 0; volumeAndStrengthDrop ab 3 Einheiten, wenn die letzte gegenüber dem Mittel der bis zu 3 Einheiten davor mindestens 20 % Volumen und 5 % 1RM verliert.",
     "Empfehlung (letzte Einheit): Ermüdungssignal oder regressing: deload mit 90 % des eingetragenen Gewichts, auf ein Vielfaches der Stufe abgerundet (floor in ganzzahligen Cent: Cent × 9 / (10 × Stufe) abgerundet, mal Stufe; 0 ergibt null); weightChangePercent ist die tatsächliche Änderung und steht im Text. stagnating mit mindestens 4 Einheiten seit dem Bestwert: changeStimulus. Sonst doppelte Progression im Bereich nach der größten Topsatz-Wdh.: bis 5 → 3–5, bis 12 → 6–12, darüber 13–20. Erreichen alle Topsätze das obere Ende: increaseWeight um die Stufe mit dem unteren Ende als Wdh. (Kraft, Körpergewicht mit Zusatzgewicht), bei Körpergewicht ohne Zusatz und assistiert changeStimulus mit Bereich. Liegt ein Topsatz unter dem unteren Ende: keepWeight mit dem unteren Ende. Sonst increaseReps auf kleinste Topsatz-Wdh. + 1.",
@@ -11492,6 +11492,484 @@
           "weeklyVolumeChangePercent": null,
           "exercisesWithFatigue": 1,
           "eligibleExercises": 6,
+          "fatigued": false
+        }
+      }
+    },
+    {
+      "name": "cut-1rm-ungerundet",
+      "description": "boundary: 12,5 kg × 2 (1RM 13,333… kg) auf 7,66 kg × 17 (12,000666… kg) sind −9,995 %, gerundet −10,00 %, also Deload. Ein vorab gerundetes 1RM ergäbe −9,99 % und Halten. tie: 20,4 kg × 6 und 21,6 kg × 4 haben beide genau 24,48 kg, der Bestwert stammt aus der ersten Einheit. decimal: 100 kg × 4 auf 65,11 kg × 17 sind genau −9,995 %, das 1RM ist aber auch als decimal nicht endlich und der Quotient liegt knapp darunter. Prozentwerte werden deshalb erst auf 8, dann auf 2 Stellen gerundet: −10,00 %, Deload.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-11-25",
+      "period": "threeMonths",
+      "exercises": [
+        {
+          "id": "boundary",
+          "exerciseType": "strength"
+        },
+        {
+          "id": "decimal",
+          "exerciseType": "strength"
+        },
+        {
+          "id": "tie",
+          "exerciseType": "strength"
+        }
+      ],
+      "checkIns": [],
+      "bodyGoals": [
+        {
+          "kind": "cut",
+          "startDate": "2026-09-01",
+          "endedAtUtc": null
+        }
+      ],
+      "workouts": [
+        {
+          "workoutId": "w2026-11-10",
+          "title": "w2026-11-10",
+          "startedAtUtc": "2026-11-10T17:00:00Z",
+          "endedAtUtc": "2026-11-10T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2026-11-10-boundary",
+              "sourceExerciseId": "boundary",
+              "exerciseNameSnapshot": "boundary",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2026-11-10-boundary-0",
+                  "setType": "normal",
+                  "weightKg": 12.5,
+                  "repetitions": 2
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2026-11-10-decimal",
+              "sourceExerciseId": "decimal",
+              "exerciseNameSnapshot": "decimal",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2026-11-10-decimal-0",
+                  "setType": "normal",
+                  "weightKg": 100,
+                  "repetitions": 4
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2026-11-10-tie",
+              "sourceExerciseId": "tie",
+              "exerciseNameSnapshot": "tie",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2026-11-10-tie-0",
+                  "setType": "normal",
+                  "weightKg": 20.4,
+                  "repetitions": 6
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2026-11-17",
+          "title": "w2026-11-17",
+          "startedAtUtc": "2026-11-17T17:00:00Z",
+          "endedAtUtc": "2026-11-17T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2026-11-17-boundary",
+              "sourceExerciseId": "boundary",
+              "exerciseNameSnapshot": "boundary",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2026-11-17-boundary-0",
+                  "setType": "normal",
+                  "weightKg": 12.5,
+                  "repetitions": 2
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2026-11-17-decimal",
+              "sourceExerciseId": "decimal",
+              "exerciseNameSnapshot": "decimal",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2026-11-17-decimal-0",
+                  "setType": "normal",
+                  "weightKg": 100,
+                  "repetitions": 4
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2026-11-17-tie",
+              "sourceExerciseId": "tie",
+              "exerciseNameSnapshot": "tie",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2026-11-17-tie-0",
+                  "setType": "normal",
+                  "weightKg": 21.6,
+                  "repetitions": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2026-11-24",
+          "title": "w2026-11-24",
+          "startedAtUtc": "2026-11-24T17:00:00Z",
+          "endedAtUtc": "2026-11-24T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2026-11-24-boundary",
+              "sourceExerciseId": "boundary",
+              "exerciseNameSnapshot": "boundary",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2026-11-24-boundary-0",
+                  "setType": "normal",
+                  "weightKg": 7.66,
+                  "repetitions": 17
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2026-11-24-decimal",
+              "sourceExerciseId": "decimal",
+              "exerciseNameSnapshot": "decimal",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2026-11-24-decimal-0",
+                  "setType": "normal",
+                  "weightKg": 65.11,
+                  "repetitions": 17
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2026-11-24-tie",
+              "sourceExerciseId": "tie",
+              "exerciseNameSnapshot": "tie",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2026-11-24-tie-0",
+                  "setType": "normal",
+                  "weightKg": 20.4,
+                  "repetitions": 6
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "algorithmVersion": "training-analysis-v3",
+        "bodyGoal": "cut",
+        "start": "2026-08-31",
+        "exercises": [
+          {
+            "exerciseId": "boundary",
+            "name": "boundary",
+            "exerciseType": "strength",
+            "status": "regressing",
+            "sessions": [
+              {
+                "workoutId": "w2026-11-10",
+                "day": "2026-11-10",
+                "workingSets": 1,
+                "volumeKg": 25.0,
+                "estimatedOneRepMaxKg": 13.33,
+                "topWeightKg": 12.5,
+                "topSetMinRepetitions": 2,
+                "topSetMaxRepetitions": 2,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "w2026-11-17",
+                "day": "2026-11-17",
+                "workingSets": 1,
+                "volumeKg": 25.0,
+                "estimatedOneRepMaxKg": 13.33,
+                "topWeightKg": 12.5,
+                "topSetMinRepetitions": 2,
+                "topSetMaxRepetitions": 2,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "w2026-11-24",
+                "day": "2026-11-24",
+                "workingSets": 1,
+                "volumeKg": 130.22,
+                "estimatedOneRepMaxKg": 12.0,
+                "topWeightKg": 7.66,
+                "topSetMinRepetitions": 17,
+                "topSetMaxRepetitions": 17,
+                "bodyweightMissing": false
+              }
+            ],
+            "bestEstimatedOneRepMaxKg": 13.33,
+            "sessionsSinceBest": 2,
+            "estimatedOneRepMaxFirstKg": 13.33,
+            "estimatedOneRepMaxLastKg": 12.0,
+            "estimatedOneRepMaxChangePercent": -10.0,
+            "topWeightChangePercent": -38.72,
+            "topRepetitionsChange": 15,
+            "volumeChangePercent": 420.88,
+            "volumePerWeekKg": 14.5,
+            "workingSetsPerWeek": 0.24,
+            "fatigueSignals": [],
+            "recommendation": {
+              "kind": "deload",
+              "suggestedWeightKg": 5,
+              "suggestedRepetitions": null,
+              "repetitionRangeLow": null,
+              "repetitionRangeHigh": null,
+              "weightStepKg": 2.5,
+              "weightChangePercent": -34.73,
+              "sleepMinutes": null,
+              "bodyGoal": null,
+              "holdReason": null,
+              "text": "Ermüdung oder Leistungsabfall: nächstes Mal 5 kg (−34,73 %) und nicht bis zum Muskelversagen.",
+              "alternatives": []
+            },
+            "causes": []
+          },
+          {
+            "exerciseId": "decimal",
+            "name": "decimal",
+            "exerciseType": "strength",
+            "status": "regressing",
+            "sessions": [
+              {
+                "workoutId": "w2026-11-10",
+                "day": "2026-11-10",
+                "workingSets": 1,
+                "volumeKg": 400,
+                "estimatedOneRepMaxKg": 113.33,
+                "topWeightKg": 100,
+                "topSetMinRepetitions": 4,
+                "topSetMaxRepetitions": 4,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "w2026-11-17",
+                "day": "2026-11-17",
+                "workingSets": 1,
+                "volumeKg": 400,
+                "estimatedOneRepMaxKg": 113.33,
+                "topWeightKg": 100,
+                "topSetMinRepetitions": 4,
+                "topSetMaxRepetitions": 4,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "w2026-11-24",
+                "day": "2026-11-24",
+                "workingSets": 1,
+                "volumeKg": 1106.87,
+                "estimatedOneRepMaxKg": 102.01,
+                "topWeightKg": 65.11,
+                "topSetMinRepetitions": 17,
+                "topSetMaxRepetitions": 17,
+                "bodyweightMissing": false
+              }
+            ],
+            "bestEstimatedOneRepMaxKg": 113.33,
+            "sessionsSinceBest": 2,
+            "estimatedOneRepMaxFirstKg": 113.33,
+            "estimatedOneRepMaxLastKg": 102.01,
+            "estimatedOneRepMaxChangePercent": -10.0,
+            "topWeightChangePercent": -34.89,
+            "topRepetitionsChange": 13,
+            "volumeChangePercent": 176.72,
+            "volumePerWeekKg": 153.43,
+            "workingSetsPerWeek": 0.24,
+            "fatigueSignals": [],
+            "recommendation": {
+              "kind": "deload",
+              "suggestedWeightKg": 57.5,
+              "suggestedRepetitions": null,
+              "repetitionRangeLow": null,
+              "repetitionRangeHigh": null,
+              "weightStepKg": 2.5,
+              "weightChangePercent": -11.69,
+              "sleepMinutes": null,
+              "bodyGoal": null,
+              "holdReason": null,
+              "text": "Ermüdung oder Leistungsabfall: nächstes Mal 57,5 kg (−11,69 %) und nicht bis zum Muskelversagen.",
+              "alternatives": []
+            },
+            "causes": []
+          },
+          {
+            "exerciseId": "tie",
+            "name": "tie",
+            "exerciseType": "strength",
+            "status": "holding",
+            "sessions": [
+              {
+                "workoutId": "w2026-11-10",
+                "day": "2026-11-10",
+                "workingSets": 1,
+                "volumeKg": 122.4,
+                "estimatedOneRepMaxKg": 24.48,
+                "topWeightKg": 20.4,
+                "topSetMinRepetitions": 6,
+                "topSetMaxRepetitions": 6,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "w2026-11-17",
+                "day": "2026-11-17",
+                "workingSets": 1,
+                "volumeKg": 86.4,
+                "estimatedOneRepMaxKg": 24.48,
+                "topWeightKg": 21.6,
+                "topSetMinRepetitions": 4,
+                "topSetMaxRepetitions": 4,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "w2026-11-24",
+                "day": "2026-11-24",
+                "workingSets": 1,
+                "volumeKg": 122.4,
+                "estimatedOneRepMaxKg": 24.48,
+                "topWeightKg": 20.4,
+                "topSetMinRepetitions": 6,
+                "topSetMaxRepetitions": 6,
+                "bodyweightMissing": false
+              }
+            ],
+            "bestEstimatedOneRepMaxKg": 24.48,
+            "sessionsSinceBest": 2,
+            "estimatedOneRepMaxFirstKg": 24.48,
+            "estimatedOneRepMaxLastKg": 24.48,
+            "estimatedOneRepMaxChangePercent": 0.0,
+            "topWeightChangePercent": 0.0,
+            "topRepetitionsChange": 0,
+            "volumeChangePercent": 0.0,
+            "volumePerWeekKg": 26.65,
+            "workingSetsPerWeek": 0.24,
+            "fatigueSignals": [],
+            "recommendation": {
+              "kind": "hold",
+              "suggestedWeightKg": 20.4,
+              "suggestedRepetitions": 6,
+              "repetitionRangeLow": 6,
+              "repetitionRangeHigh": 12,
+              "weightStepKg": 1.2,
+              "weightChangePercent": null,
+              "sleepMinutes": null,
+              "bodyGoal": "cut",
+              "holdReason": "inRange",
+              "text": "Im Cut: 20,4 kg mit 6 Wdh. halten. Mehr Wdh. sind ein Plus.",
+              "alternatives": []
+            },
+            "causes": []
+          }
+        ],
+        "overall": {
+          "weeks": [
+            {
+              "start": "2026-08-31",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-09-07",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-09-14",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-09-21",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-09-28",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-10-05",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-10-12",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-10-19",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-10-26",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-11-02",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-11-09",
+              "complete": true,
+              "volumeKg": 547.4,
+              "workingSets": 3
+            },
+            {
+              "start": "2026-11-16",
+              "complete": true,
+              "volumeKg": 511.4,
+              "workingSets": 3
+            },
+            {
+              "start": "2026-11-23",
+              "complete": false,
+              "volumeKg": 1359.49,
+              "workingSets": 3
+            }
+          ],
+          "weeklyVolumeChangePercent": null,
+          "exercisesWithFatigue": 0,
+          "eligibleExercises": 3,
           "fatigued": false
         }
       }

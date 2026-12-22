@@ -66,7 +66,7 @@ public static class TrainingStatistics
                 .ToArray();
             sets.AddRange(blocks.SelectMany(block => block.Sets));
             BlockStatistics[] recorded = blocks.Where(block => block.SetCount > 0).ToArray();
-            if (recorded.Length > 0) totals.Add(Totals(recorded));
+            if (recorded.Length > 0) totals.Add(Totals(workout.StartedAtUtc, recorded));
         }
         return new ExerciseHistory(totals, sets);
     }
@@ -88,9 +88,12 @@ public static class TrainingStatistics
         IReadOnlyList<BlockStatistics> blocks = WorkoutBlocks(workout, checkIns, exercises, timeZone, includeWarmups);
         List<TrainingWorkoutInput> workouts = history.Where(item => item.WorkoutId != workout.WorkoutId).Append(workout).ToList();
         var newRecords = new List<NewRecord>();
+        var comparisons = new List<ExerciseComparison>();
         foreach (Guid exerciseId in blocks.Select(block => block.SourceExerciseId).Distinct())
         {
-            ExerciseRecords records = History(exerciseId, workouts, checkIns, exercises, timeZone, includeWarmups).Records();
+            ExerciseHistory performed = History(exerciseId, workouts, checkIns, exercises, timeZone, includeWarmups);
+            if (Compare(exerciseId, workout.WorkoutId, performed.Workouts) is { } comparison) comparisons.Add(comparison);
+            ExerciseRecords records = performed.Records();
             foreach (RecordKind kind in Enum.GetValues<RecordKind>())
             {
                 newRecords.AddRange(records.Events(kind)
@@ -106,7 +109,43 @@ public static class TrainingStatistics
             blocks.Sum(block => block.TotalRepetitions),
             blocks.Sum(block => block.VolumeKg),
             blocks.Select(block => block.Best).OfType<BestSet>().ToArray(),
-            newRecords);
+            newRecords,
+            comparisons);
+    }
+
+    /// <summary>
+    /// Vergleicht die Übung in diesem Training mit dem Eintrag davor in ihrem chronologischen Verlauf; null ohne erfassten
+    /// Satz. Beide Seiten werden erst gerundet, dann verglichen und abgezogen.
+    /// </summary>
+    private static ExerciseComparison? Compare(
+        Guid exerciseId, Guid workoutId, IReadOnlyList<ExerciseWorkoutTotals> performed)
+    {
+        int index = performed.TakeWhile(item => item.WorkoutId != workoutId).Count();
+        if (index == performed.Count || ComparedSet.Of(performed[index].Best) is not { } best) return null;
+        if (index == 0 || ComparedSet.Of(performed[index - 1].Best) is not { } previousBest)
+        {
+            return new ExerciseComparison(exerciseId, best);
+        }
+
+        ExerciseWorkoutTotals before = performed[index - 1];
+        var previous = new PreviousBest(before.WorkoutId, before.StartedAtUtc, previousBest);
+        return before.BodyweightMissing != performed[index].BodyweightMissing
+            ? new ExerciseComparison(exerciseId, best, previous)
+            : new ExerciseComparison(
+                exerciseId,
+                best,
+                previous,
+                best.WeightKg - previousBest.WeightKg,
+                best.Repetitions - previousBest.Repetitions,
+                Trend(best, previousBest));
+    }
+
+    private static ComparisonTrend Trend(ComparedSet now, ComparedSet before)
+    {
+        int order = (now.EstimatedOneRepMaxKg, now.WeightKg, now.Repetitions)
+            .CompareTo((before.EstimatedOneRepMaxKg, before.WeightKg, before.Repetitions));
+        if (order == 0) return ComparisonTrend.Same;
+        return order > 0 ? ComparisonTrend.Up : ComparisonTrend.Down;
     }
 
     /// <summary>
@@ -144,7 +183,7 @@ public static class TrainingStatistics
         .ThenBy(item => item.WorkoutId)
         .FirstOrDefault();
 
-    /// <summary>Kaufmännische Rundung auf zwei Nachkommastellen, nur für die Ausgabe.</summary>
+    /// <summary>Kaufmännische Rundung auf zwei Nachkommastellen.</summary>
     public static decimal RoundForOutput(decimal value) => decimal.Round(value, 2, MidpointRounding.AwayFromZero);
 
     public static decimal? RoundForOutput(decimal? value) => value is null ? null : RoundForOutput(value.Value);
@@ -197,8 +236,9 @@ public static class TrainingStatistics
         return (weightKg ?? 0m) * weightFactor + bodyweightPart;
     }
 
-    private static ExerciseWorkoutTotals Totals(BlockStatistics[] blocks) => new(
+    private static ExerciseWorkoutTotals Totals(DateTime startedAtUtc, BlockStatistics[] blocks) => new(
         blocks[0].WorkoutId,
+        startedAtUtc,
         blocks[0].CompletedAtUtc,
         blocks.Sum(block => block.SetCount),
         blocks.Max(block => block.MaxRepetitions),
@@ -274,11 +314,15 @@ public sealed record RecordedSet(decimal EffectiveWeightKg, int Repetitions)
 {
     public decimal VolumeKg => EffectiveWeightKg * Repetitions;
 
+    /// <summary>
+    /// Epley: Gewicht × (1 + Wdh. / 30), erst multipliziert, dann geteilt. 7 / 30 ist nicht endlich darstellbar: 48,75 kg × 7
+    /// läge sonst knapp unter 60,125, und gleiche 1RM wie 297,5 kg × 4 und 289 kg × 5 wären in der letzten Stelle verschieden.
+    /// </summary>
     public decimal EstimatedOneRepMaxKg => Repetitions switch
     {
         <= 0 => 0m,
         1 => EffectiveWeightKg,
-        _ => EffectiveWeightKg * (1m + Repetitions / 30m),
+        _ => EffectiveWeightKg * (30 + Repetitions) / 30m,
     };
 }
 
@@ -327,11 +371,7 @@ public sealed record BlockStatistics(
     {
         get
         {
-            RecordedSet? best = null;
-            foreach (RecordedSet set in Sets)
-            {
-                if (best is null || set.EstimatedOneRepMaxKg > best.EstimatedOneRepMaxKg) best = set;
-            }
+            RecordedSet? best = Sets.MaxBy(set => set.EstimatedOneRepMaxKg);
             return best is null
                 ? null
                 : new BestSet(WorkoutId, SourceExerciseId, CompletedAtUtc, best.EffectiveWeightKg, best.Repetitions,
@@ -343,6 +383,7 @@ public sealed record BlockStatistics(
 /// <summary>Zusammenfassung einer Übung in einem Training (über alle Blöcke derselben Übung).</summary>
 public sealed record ExerciseWorkoutTotals(
     Guid WorkoutId,
+    DateTime StartedAtUtc,
     DateTime CompletedAtUtc,
     int SetCount,
     int MaxRepetitions,
@@ -404,6 +445,40 @@ public sealed record ExerciseHistory(IReadOnlyList<ExerciseWorkoutTotals> Workou
 
 public sealed record NewRecord(Guid ExerciseId, RecordKind Kind, decimal Value);
 
+/// <summary>Richtung gegenüber dem letzten Mal: 1RM, bei Gleichstand Gewicht, dann Wiederholungen.</summary>
+public enum ComparisonTrend
+{
+    Up,
+    Down,
+    Same,
+}
+
+/// <summary>Bester Satz einer Übung für den Vergleich; effektives Gewicht und 1RM auf zwei Stellen in kg gerundet.</summary>
+public sealed record ComparedSet(decimal WeightKg, int Repetitions, decimal EstimatedOneRepMaxKg)
+{
+    internal static ComparedSet? Of(BestSet? best) => best is null
+        ? null
+        : new ComparedSet(
+            TrainingStatistics.RoundForOutput(best.EffectiveWeightKg),
+            best.Repetitions,
+            TrainingStatistics.RoundForOutput(best.EstimatedOneRepMaxKg));
+}
+
+/// <summary>Bester Satz des letzten Trainings, in dem die Übung einen erfassten Satz hatte.</summary>
+public sealed record PreviousBest(Guid WorkoutId, DateTime StartedAtUtc, ComparedSet Best);
+
+/// <summary>
+/// Vergleich einer Übung mit dem letzten Mal. Ohne <paramref name="Previous"/> ist es das erste Mal; Änderungen und
+/// Richtung fehlen auch, wenn das Körpergewicht in genau einem der beiden Trainings fehlt.
+/// </summary>
+public sealed record ExerciseComparison(
+    Guid ExerciseId,
+    ComparedSet Best,
+    PreviousBest? Previous = null,
+    decimal? WeightChangeKg = null,
+    int? RepetitionsChange = null,
+    ComparisonTrend? Trend = null);
+
 /// <summary>Gezählte Trainings insgesamt und in der Kalenderwoche.</summary>
 public sealed record WorkoutCounts(int Total, int ThisWeek);
 
@@ -414,4 +489,5 @@ public sealed record TrainingSummary(
     int TotalRepetitions,
     decimal VolumeKg,
     IReadOnlyList<BestSet> BestSets,
-    IReadOnlyList<NewRecord> NewRecords);
+    IReadOnlyList<NewRecord> NewRecords,
+    IReadOnlyList<ExerciseComparison> Comparisons);

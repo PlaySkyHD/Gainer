@@ -395,10 +395,15 @@ public static class TrainingAnalysis
 
     private static long Cents(decimal value) => (long)decimal.Round(value * 100m, 0, MidpointRounding.AwayFromZero);
 
-    /// <summary>Change in percent, rounded to two decimals (away from zero) before any comparison.</summary>
+    /// <summary>
+    /// Change in percent, rounded to two decimals (away from zero) before any comparison. One-rep maxes and means are often
+    /// not finite: 113.33… to 102.00566… kg is exactly −9.995 %, but the quotient ends up just below. Rounding to eight
+    /// decimals first, as the app does, removes that remainder.
+    /// </summary>
     internal static decimal? Percent(decimal? from, decimal? to) =>
         from is { } first && to is { } last && first != 0m
-            ? decimal.Round((last - first) / first * 100m, 2, MidpointRounding.AwayFromZero)
+            ? TrainingStatistics.RoundForOutput(
+                decimal.Round((last - first) / first * 100m, 8, MidpointRounding.AwayFromZero))
             : null;
 
     /// <summary>Collects the sessions of one exercise and analyzes them.</summary>

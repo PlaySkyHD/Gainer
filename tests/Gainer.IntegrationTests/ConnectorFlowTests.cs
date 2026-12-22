@@ -440,6 +440,13 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual(105m, best.GetProperty("weightKg").GetDecimal());
             Assert.AreEqual(5, best.GetProperty("repetitions").GetInt32());
             Assert.AreEqual(122.5m, best.GetProperty("estimatedOneRepMaxKg").GetDecimal());
+            JsonElement previous = best.GetProperty("previousBest");
+            Assert.AreEqual(morning, previous.GetProperty("workoutId").GetGuid());
+            Assert.AreEqual(100m, previous.GetProperty("weightKg").GetDecimal());
+            Assert.AreEqual(5, previous.GetProperty("repetitions").GetInt32());
+            Assert.AreEqual(5m, best.GetProperty("weightChangeKg").GetDecimal());
+            Assert.AreEqual(0, best.GetProperty("repetitionsChange").GetInt32());
+            Assert.AreEqual("Up", best.GetProperty("trend").GetString());
             (Guid ExerciseId, string Kind, decimal Value)[] records = root.GetProperty("newRecords").EnumerateArray()
                 .Select(item => (item.GetProperty("exerciseId").GetGuid(), item.GetProperty("kind").GetString()!,
                     item.GetProperty("value").GetDecimal()))
@@ -456,6 +463,10 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual(2, first.RootElement.GetProperty("workoutNumberOverall").GetInt32());
             Assert.AreEqual(2, first.RootElement.GetProperty("workoutNumberThisWeek").GetInt32());
             Assert.AreEqual(1, first.RootElement.GetProperty("countedSets").GetInt32());
+            // The first time for this user.
+            JsonElement firstBest = first.RootElement.GetProperty("bestSets").EnumerateArray().Single();
+            Assert.IsFalse(firstBest.TryGetProperty("previousBest", out JsonElement none) && none.ValueKind != JsonValueKind.Null);
+            Assert.IsFalse(firstBest.TryGetProperty("trend", out none) && none.ValueKind != JsonValueKind.Null);
         }
 
         CallToolResult foreignSummary = await CallAsync(mcp, "get_workout_summary", new() { ["workoutId"] = foreignWorkout });

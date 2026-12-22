@@ -19,14 +19,38 @@ const repetitionRecordThresholds = [1, 3, 5, 8, 10, 12];
 
 enum RecordKind { maxWeight, estimatedOneRepMax, volume, maxRepetitions }
 
-/// Kaufmännische Rundung auf zwei Nachkommastellen, nur für die Ausgabe.
-double roundToTwoDecimals(double value) => (value * 100).roundToDouble() / 100;
+/// So viele Einheiten der achten Nachkommastelle ergeben 1. Feiner werden
+/// Werte nicht unterschieden: 1,005 liegt als `double` knapp unter der
+/// Rundungsgrenze, 40 × 1,3 knapp neben 52. Der Server rechnet mit `decimal`.
+const _unitsPerOne = 100000000;
+const _unitsPerHundredth = _unitsPerOne ~/ 100;
 
-/// Epley: Gewicht × (1 + Wiederholungen / 30). Eine Wiederholung ist das Gewicht selbst.
+/// [value] in Einheiten der achten Nachkommastelle, für Vergleiche.
+int _toUnits(double value) => (value * _unitsPerOne).round();
+
+/// Vergleicht Kennzahlen auf acht Nachkommastellen, damit rechnerisch gleiche
+/// Werte wie das 1RM von 40 kg × 4 und 42,5 kg × 2 auch als `double` gleich sind.
+int compareStatisticsValues(double a, double b) =>
+    _toUnits(a).compareTo(_toUnits(b));
+
+/// [value] in ganzen Hundertsteln, kaufmännisch gerundet.
+int _toHundredths(double value) {
+  final hundredths =
+      (_toUnits(value.abs()) + _unitsPerHundredth ~/ 2) ~/ _unitsPerHundredth;
+  return value < 0 ? -hundredths : hundredths;
+}
+
+/// Kaufmännische Rundung auf zwei Nachkommastellen wie `RoundForOutput` des
+/// Servers.
+double roundToTwoDecimals(double value) => _toHundredths(value) / 100;
+
+/// Epley: Gewicht × (1 + Wiederholungen / 30). Eine Wiederholung ist das Gewicht
+/// selbst. Ungerundet, weil Prozentwerte darauf aufbauen; Gleichstand prüft
+/// [compareStatisticsValues].
 double epleyOneRepMaxKg(double weightKg, int repetitions) {
   if (repetitions <= 0) return 0;
   if (repetitions == 1) return weightKg;
-  return weightKg * (1 + repetitions / 30);
+  return weightKg * (30 + repetitions) / 30;
 }
 
 /// Effektives Gewicht eines Satzes. Assistierte Übungen ziehen das
@@ -134,7 +158,11 @@ class ExerciseStats {
     SetResult? best;
     for (final set in sets) {
       if (best == null ||
-          set.estimatedOneRepMaxKg > best.estimatedOneRepMaxKg) {
+          compareStatisticsValues(
+                set.estimatedOneRepMaxKg,
+                best.estimatedOneRepMaxKg,
+              ) >
+              0) {
         best = set;
       }
     }
@@ -194,24 +222,83 @@ class NewRecord {
   final double value;
 }
 
+/// Richtung gegenüber dem letzten Mal: 1RM, bei Gleichstand Gewicht, dann
+/// Wiederholungen.
+enum ComparisonTrend { up, down, same }
+
+/// Bester Satz einer Übung in einem Training für den Vergleich; effektives
+/// Gewicht und 1RM kaufmännisch auf zwei Stellen in kg gerundet.
+class ComparedSet {
+  ComparedSet(this.set)
+    : weightKg = roundToTwoDecimals(set.effectiveWeightKg),
+      estimatedOneRepMaxKg = roundToTwoDecimals(set.estimatedOneRepMaxKg);
+
+  /// Ungerundeter Satz, Grundlage der Anzeige in anderen Einheiten.
+  final SetResult set;
+  final double weightKg;
+  final double estimatedOneRepMaxKg;
+
+  int get repetitions => set.repetitions;
+}
+
+/// Bester Satz des letzten Trainings, in dem die Übung einen erfassten Satz
+/// hatte.
+class PreviousBest {
+  const PreviousBest({
+    required this.workoutId,
+    required this.startedAtUtc,
+    required this.best,
+  });
+
+  final String workoutId;
+  final DateTime startedAtUtc;
+  final ComparedSet best;
+}
+
+/// Vergleich einer Übung mit dem letzten Mal (#1149).
+class ExerciseComparison {
+  const ExerciseComparison({
+    required this.sourceExerciseId,
+    required this.best,
+    this.previous,
+    this.weightChangeKg,
+    this.repetitionsChange,
+    this.trend,
+  });
+
+  final String sourceExerciseId;
+  final ComparedSet best;
+
+  /// `null` beim ersten Mal.
+  final PreviousBest? previous;
+
+  /// Änderungen und Richtung fehlen ohne [previous] und wenn das
+  /// Körpergewicht in genau einem der beiden Trainings fehlt.
+  final double? weightChangeKg;
+  final int? repetitionsChange;
+  final ComparisonTrend? trend;
+}
+
 class TrainingSummary {
   const TrainingSummary({
-    required this.workoutId,
     required this.duration,
     required this.setCount,
     required this.totalRepetitions,
     required this.volumeKg,
     required this.bestSets,
     required this.newRecords,
+    required this.comparisons,
   });
 
-  final String workoutId;
   final Duration duration;
   final int setCount;
   final int totalRepetitions;
   final double volumeKg;
   final List<BestSet> bestSets;
   final List<NewRecord> newRecords;
+
+  /// Je Übung mit erfasstem Satz einmal, in Trainingsreihenfolge.
+  final List<ExerciseComparison> comparisons;
 }
 
 class WorkoutCounts {
@@ -317,6 +404,7 @@ Map<String, List<ExerciseWorkoutTotals>> _exerciseHistory(
       localDayOf: localDayOf,
     );
     final sets = <String, List<SetResult>>{};
+    final best = <String, SetResult>{};
     final names = <String, String>{};
     final missing = <String>{};
     for (final block in workout.exercises) {
@@ -330,7 +418,9 @@ Map<String, List<ExerciseWorkoutTotals>> _exerciseHistory(
       final exerciseId = block.sourceExerciseId;
       history.putIfAbsent(exerciseId, () => []);
       sets.putIfAbsent(exerciseId, () => []).addAll(stats.sets);
-      if (stats.sets.isEmpty) continue;
+      final blockBest = stats.bestSet;
+      if (blockBest == null) continue;
+      best[exerciseId] = _betterSet(best[exerciseId], blockBest);
       names[exerciseId] = block.exerciseNameSnapshot;
       if (stats.bodyweightMissing) missing.add(exerciseId);
     }
@@ -342,6 +432,7 @@ Map<String, List<ExerciseWorkoutTotals>> _exerciseHistory(
           startedAtUtc: workout.startedAtUtc,
           exerciseName: names[entry.key]!,
           sets: entry.value,
+          best: best[entry.key]!,
           bodyweightMissing: missing.contains(entry.key),
         ),
       );
@@ -375,7 +466,7 @@ TrainingSummary summarizeTraining(
     localDayOf: localDayOf,
     includeWarmups: includeWarmups,
   );
-  final records = exerciseRecords(
+  final performed = _exerciseHistory(
     [
       for (final other in history)
         if (other.workoutId != workout.workoutId) other,
@@ -386,15 +477,18 @@ TrainingSummary summarizeTraining(
     localDayOf: localDayOf,
     includeWarmups: includeWarmups,
   );
+  final exerciseIds = {for (final stat in stats) stat.sourceExerciseId};
 
   return TrainingSummary(
-    workoutId: workout.workoutId,
     duration: endedAt.difference(workout.startedAtUtc),
     setCount: stats.fold(0, (sum, stat) => sum + stat.setCount),
     totalRepetitions: stats.fold(0, (sum, stat) => sum + stat.totalRepetitions),
     volumeKg: stats.fold<double>(0, (sum, stat) => sum + stat.volumeKg),
     bestSets: _bestSetsOf(stats),
-    newRecords: _newRecordsOf(workout, stats, records),
+    newRecords: _newRecordsOf(workout, exerciseIds, performed),
+    comparisons: [
+      for (final id in exerciseIds) ?_comparisonOf(workout, id, performed[id]!),
+    ],
   );
 }
 
@@ -406,21 +500,18 @@ List<BestSet> _bestSetsOf(List<ExerciseStats> stats) => [
 
 List<NewRecord> _newRecordsOf(
   Workout workout,
-  List<ExerciseStats> stats,
-  Map<String, ExerciseRecords> records,
+  Set<String> exerciseIds,
+  Map<String, List<ExerciseWorkoutTotals>> history,
 ) {
   final newRecords = <NewRecord>[];
-  final seen = <String>{};
-  for (final stat in stats) {
-    if (!seen.add(stat.sourceExerciseId)) continue;
-    final exerciseRecordsFor = records[stat.sourceExerciseId];
-    if (exerciseRecordsFor == null) continue;
+  for (final exerciseId in exerciseIds) {
+    final records = _recordsFor(history[exerciseId]!);
     for (final kind in RecordKind.values) {
-      for (final event in exerciseRecordsFor.eventsOf(kind)) {
+      for (final event in records.eventsOf(kind)) {
         if (event.workoutId == workout.workoutId) {
           newRecords.add(
             NewRecord(
-              sourceExerciseId: stat.sourceExerciseId,
+              sourceExerciseId: exerciseId,
               kind: kind,
               value: event.value,
             ),
@@ -430,6 +521,73 @@ List<NewRecord> _newRecordsOf(
     }
   }
   return newRecords;
+}
+
+/// Vergleicht die Übung in [workout] mit dem Eintrag davor in ihrem Verlauf
+/// [entries]; `null` ohne erfassten Satz in [workout]. Beide Seiten werden
+/// erst gerundet, dann verglichen und abgezogen.
+ExerciseComparison? _comparisonOf(
+  Workout workout,
+  String exerciseId,
+  List<ExerciseWorkoutTotals> entries,
+) {
+  final index = entries.indexWhere(
+    (entry) => entry.workoutId == workout.workoutId,
+  );
+  if (index < 0) return null;
+  final best = ComparedSet(entries[index].best);
+  if (index == 0) {
+    return ExerciseComparison(sourceExerciseId: exerciseId, best: best);
+  }
+  final before = entries[index - 1];
+  final previous = PreviousBest(
+    workoutId: before.workoutId,
+    startedAtUtc: before.startedAtUtc,
+    best: ComparedSet(before.best),
+  );
+  if (before.bodyweightMissing != entries[index].bodyweightMissing) {
+    return ExerciseComparison(
+      sourceExerciseId: exerciseId,
+      best: best,
+      previous: previous,
+    );
+  }
+  return ExerciseComparison(
+    sourceExerciseId: exerciseId,
+    best: best,
+    previous: previous,
+    weightChangeKg: roundToTwoDecimals(best.weightKg - previous.best.weightKg),
+    repetitionsChange: best.repetitions - previous.best.repetitions,
+    trend: _trendOf(best, previous.best),
+  );
+}
+
+ComparisonTrend _trendOf(ComparedSet now, ComparedSet before) {
+  var order = now.estimatedOneRepMaxKg.compareTo(before.estimatedOneRepMaxKg);
+  if (order == 0) order = now.weightKg.compareTo(before.weightKg);
+  if (order == 0) order = now.repetitions.compareTo(before.repetitions);
+  if (order == 0) return ComparisonTrend.same;
+  return order > 0 ? ComparisonTrend.up : ComparisonTrend.down;
+}
+
+/// Der bessere der beiden Sätze; bei Gleichstand bleibt [current].
+SetResult _betterSet(SetResult? current, SetResult candidate) =>
+    current == null || _compareSets(candidate, current) > 0
+    ? candidate
+    : current;
+
+/// Ordnung des besten Satzes: 1RM, dann Gewicht, dann Wiederholungen.
+int _compareSets(SetResult a, SetResult b) {
+  final byOneRepMax = compareStatisticsValues(
+    a.estimatedOneRepMaxKg,
+    b.estimatedOneRepMaxKg,
+  );
+  if (byOneRepMax != 0) return byOneRepMax;
+  final byWeight = compareStatisticsValues(
+    a.effectiveWeightKg,
+    b.effectiveWeightKg,
+  );
+  return byWeight != 0 ? byWeight : a.repetitions.compareTo(b.repetitions);
 }
 
 /// Zähler „n. Training · m. diese Woche“. Woche = Montag bis Sonntag, lokal.
@@ -463,6 +621,7 @@ class ExerciseWorkoutTotals {
     required this.startedAtUtc,
     required this.exerciseName,
     required this.sets,
+    required this.best,
     required this.bodyweightMissing,
   });
 
@@ -472,6 +631,10 @@ class ExerciseWorkoutTotals {
   /// Name aus dem jüngsten Block dieser Übung im Training.
   final String exerciseName;
   final List<SetResult> sets;
+
+  /// Bester Satz über alle Blöcke der Übung: höchstes 1RM, dann Gewicht, dann
+  /// Wiederholungen, wie `TrainingStatistics.BestOf` auf dem Server.
+  final SetResult best;
 
   /// Mindestens ein Block dieser Übung hat keinen Körpergewichtswert, obwohl er nötig wäre.
   final bool bodyweightMissing;
@@ -538,7 +701,7 @@ List<RecordEvent> _strictRecords(List<RecordEvent> chronological) {
   final events = <RecordEvent>[];
   double? best;
   for (final event in chronological) {
-    if (best == null || event.value > best) {
+    if (best == null || compareStatisticsValues(event.value, best) > 0) {
       events.add(event);
       best = event.value;
     }
