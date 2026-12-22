@@ -18,7 +18,7 @@ Die Widget-Extension liest bisher keine gemeinsamen Daten. `NativeExtensionSnaps
 - **`proteinComplete`** ergänzt den Vertrag aus #1150: Kennt ein Eintrag sein Protein nicht, nennt die Übersicht keinen Rest. Das Widget zeigt dann gegessen und Ziel statt „offen“. Ohne jeden Proteinwert steht „Protein nicht erfasst“.
 - **Gleiche Rechnung wie die Übersicht:** `dayTarget` mit Tagesart und Aktivitätsausgleich über 29 Vortage. Ein Test vergleicht den Stand mit `CalendarViewModel`.
 - **Plan-Text:** Zuerst ein laufendes Training, dann der erste offene Plan, dann „… · erledigt“ mit dem zuletzt beendeten Training, sonst Ruhetag, Pausiert, „Als Nächstes“ oder „Kein Plan“. Folgetage kennen weder „läuft“ noch „erledigt“.
-- **Ein Publisher je Konto.** Änderungen starten höchstens einen Timer von 1,5 Sekunden, damit der Stand nach zwei Sekunden geschrieben ist. Weitere Änderungen starten ihn nicht neu; sonst käme der Stand bei ständiger Eingabe nie an. Alle Läufe gehen durch eine Warteschlange. Geschrieben wird nur geänderter Inhalt.
+- **Ein Publisher je Konto.** Änderungen starten höchstens einen Timer von 1,5 Sekunden, damit der Stand nach zwei Sekunden geschrieben ist. Weitere Änderungen starten ihn nicht neu; sonst käme der Stand bei ständiger Eingabe nie an. Alle Läufe gehen durch eine Warteschlange. Geschrieben wird nur geänderter Inhalt, dazu nach einem Zonenwechsel derselbe Inhalt, damit das Widget neu lädt.
 - **Generation wie bisher** aus der Installationsdatenbank. Der Coordinator beendet den Publisher vor `clear`; `clear` schreibt die Sperrgeneration vor dem Löschen.
 - **Start ohne Konto löscht ebenfalls.** Endet die Sitzung, während die App nicht läuft (gesperrt, widerrufen, Absturz beim Abmelden), gibt es keinen Konto-Scope, der aufräumt. Bisher lagen dort nur neutrale Daten. Ein eben über Widget oder Kurzbefehl vorgemerkter Einstieg bleibt dabei erhalten und öffnet sich nach der Anmeldung.
 - **Schalter** in den Metadaten des `LocalSyncStore`, je Konto und Gerät. Scheitert das Schreiben in die App Group, stellt die App die alte Wahl wieder her und meldet den Fehler.
@@ -28,7 +28,7 @@ Die Widget-Extension liest bisher keine gemeinsamen Daten. `NativeExtensionSnaps
 
 ## Risks / Trade-offs
 
-- [Zeitzonenwechsel ohne geöffnete App] → Bis zum nächsten Laden gelten die vorberechneten Mitternachten; beim Öffnen der App schreibt der Publisher den neuen Tag.
+- [Zeitzonenwechsel ohne geöffnete App] → Bis zum nächsten Laden gelten die vorberechneten Mitternachten; beim Öffnen der App schreibt der Publisher neu, sobald sich der UTC-Versatz geändert hat, auch bei gleichem Tag und Inhalt.
 - [Liest die App die Trainings nicht, etwa bei einem Datenbankfehler] → Sie schreibt keinen falschen Stand, der alte bleibt bis zum nächsten Auslöser.
 
 ## Migration Plan
