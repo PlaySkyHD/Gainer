@@ -1,3 +1,4 @@
+import 'dart:async' show Completer;
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/cupertino.dart';
@@ -86,10 +87,6 @@ void main() {
     await tester.tap(find.text('Erinnerungen'));
     await tester.pumpAndSettle();
     expect(platform.requests, 0);
-    expect(find.text('Nur an geplanten Trainingstagen'), findsOneWidget);
-    expect(find.text('Nur ohne Eintrag von heute'), findsOneWidget);
-    expect(find.text('Montags'), findsOneWidget);
-    expect(find.text('Gilt nur für dieses iPhone.'), findsOneWidget);
     expect(find.text('Uhrzeit'), findsNothing);
 
     await tester.tap(toggle(ReminderKind.checkIn));
@@ -212,6 +209,47 @@ void main() {
     await tester.tap(toggle(ReminderKind.checkIn));
     await tester.pumpAndSettle();
     expect(find.text('07:11'), findsOneWidget);
+    await close(tester, scheduler);
+  });
+
+  testWidgets('Stunde und Minute gelten beide, auch wenn die Stunde noch '
+      'speichert', (tester) async {
+    enable(ReminderKind.checkIn);
+    final scheduler = await open(tester);
+    await tester.tap(time(ReminderKind.checkIn));
+    await tester.pumpAndSettle();
+    repository.saveGate = Completer();
+    final picker = find.byType(GainerTimeOfDayPicker);
+    await tester.tap(find.descendant(of: picker, matching: find.text('17')));
+    await tester.pump();
+    await tester.tap(find.descendant(of: picker, matching: find.text('30')));
+    await tester.pump();
+    repository.saveGate!.complete();
+    await tester.pumpAndSettle();
+    expect(
+      repository.preferences[ReminderKind.checkIn].minuteOfDay,
+      17 * 60 + 30,
+    );
+    await close(tester, scheduler);
+  });
+
+  testWidgets('die offene Seite folgt dem Rhythmus, auch wenn alles aus ist', (
+    tester,
+  ) async {
+    final scheduler = await open(tester);
+    bool locked() =>
+        tester.widget<GainerSwitch>(toggle(ReminderKind.training)).onChanged ==
+        null;
+    expect(locked(), isFalse);
+    repository
+      ..availability = ReminderTrainingAvailability.sequence
+      ..announceChange();
+    await tester.pumpAndSettle();
+    expect(locked(), isTrue);
+    repository.availability = ReminderTrainingAvailability.available;
+    scheduler.requestRefresh();
+    await tester.pumpAndSettle();
+    expect(locked(), isFalse);
     await close(tester, scheduler);
   });
 

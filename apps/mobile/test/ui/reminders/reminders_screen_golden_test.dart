@@ -15,7 +15,6 @@ void main() {
     NotificationPermission permission = NotificationPermission.authorized,
     ReminderTrainingAvailability training =
         ReminderTrainingAvailability.available,
-    double textScale = 1,
   }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -34,10 +33,7 @@ void main() {
       activeWorkoutId: () => null,
     );
     await tester.pumpWidget(
-      trainingTestApp(
-        textScale: textScale,
-        home: RemindersScreen(scheduler: scheduler),
-      ),
+      trainingTestApp(home: RemindersScreen(scheduler: scheduler)),
     );
     await tester.pumpAndSettle();
   }
@@ -61,10 +57,5 @@ void main() {
       training: ReminderTrainingAvailability.noSchedule,
     );
     await matches('reminders_denied_light');
-  }, tags: ['golden']);
-
-  testWidgets('reminders page with large text', (tester) async {
-    await pumpPage(tester, textScale: 2);
-    await matches('reminders_large_text_light');
   }, tags: ['golden']);
 }

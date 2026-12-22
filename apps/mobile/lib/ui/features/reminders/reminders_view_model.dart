@@ -11,7 +11,9 @@ enum ReminderChangeResult { saved, denied, failed }
 /// Seite „Erinnerungen“: Einstellungen, Sperre von „Training“ und Erlaubnis.
 class RemindersViewModel extends ChangeNotifier {
   RemindersViewModel(this.scheduler) {
-    scheduler.state.addListener(_notify);
+    scheduler
+      ..state.addListener(_notify)
+      ..pageOpened();
   }
 
   final ReminderScheduler scheduler;
@@ -20,6 +22,11 @@ class RemindersViewModel extends ChangeNotifier {
 
   /// Umgelegte Schalter, bis die Änderung gespeichert oder abgelehnt ist.
   final Map<ReminderKind, bool> _pending = {};
+
+  /// Gewählte Uhrzeiten, bis sie gespeichert sind: Der nächste Schritt der
+  /// Auswahl baut auf der letzten Wahl auf, nicht auf dem gespeicherten Stand.
+  final Map<ReminderKind, int> _pendingMinutes = {};
+  final Map<ReminderKind, int> _minuteWrites = {};
   bool _failed = false;
   bool _disposed = false;
 
@@ -43,6 +50,7 @@ class RemindersViewModel extends ChangeNotifier {
           _permission != NotificationPermission.notDetermined);
 
   int minuteOfDay(ReminderKind kind) =>
+      _pendingMinutes[kind] ??
       scheduler.state.value.preferences[kind].minuteOfDay;
 
   /// Liest Erlaubnis und Stand, ohne zu fragen; auch nach der Rückkehr aus
@@ -90,11 +98,19 @@ class RemindersViewModel extends ChangeNotifier {
 
   /// Liefert false, wenn das Speichern scheitert.
   Future<bool> setMinuteOfDay(ReminderKind kind, int minuteOfDay) async {
+    final write = _minuteWrites[kind] = (_minuteWrites[kind] ?? 0) + 1;
+    _pendingMinutes[kind] = minuteOfDay;
+    _notify();
     try {
       await scheduler.change(kind, minuteOfDay: minuteOfDay);
       return true;
     } on Object {
       return false;
+    } finally {
+      if (_minuteWrites[kind] == write) {
+        _pendingMinutes.remove(kind);
+        _notify();
+      }
     }
   }
 
@@ -105,7 +121,9 @@ class RemindersViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    scheduler.state.removeListener(_notify);
+    scheduler
+      ..state.removeListener(_notify)
+      ..pageClosed();
     super.dispose();
   }
 }

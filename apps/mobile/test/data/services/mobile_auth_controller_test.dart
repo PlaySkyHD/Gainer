@@ -922,6 +922,39 @@ void main() {
       }
     });
 
+    test('a pull that fails halfway still plans again', () async {
+      final platform = FakeReminderPlatform();
+      final apiFactory = _FakeApiFactory();
+      final controller = _controller(
+        secure: _MemorySecureSession(),
+        databases: <String, LocalDatabase>{},
+        apiFactory: apiFactory,
+        reminders: platform,
+      );
+      try {
+        await controller.initialize();
+        await controller.login('a@example.test', 'password');
+        final account = controller.account!;
+        await account.reminders!.change(ReminderKind.checkIn, enabled: true);
+        await until(() => platform.pending.length >= 13);
+        await account.synchronize();
+        // Alle bisherigen Auslöser sind gesammelt und erledigt.
+        await Future<void>.delayed(const Duration(milliseconds: 2500));
+        final before = platform.replaceCalls;
+
+        apiFactory.pullError = const ApiException(
+          statusCode: 503,
+          code: 'unavailable',
+          message: 'unavailable',
+        );
+        await expectLater(account.synchronize(), throwsA(isA<ApiException>()));
+        await until(() => platform.replaceCalls > before);
+      } finally {
+        await controller.logout();
+        controller.dispose();
+      }
+    });
+
     test('a start without an account removes left-over reminders', () async {
       final platform = FakeReminderPlatform()
         ..pending = {'check-in.2026-01-01'};

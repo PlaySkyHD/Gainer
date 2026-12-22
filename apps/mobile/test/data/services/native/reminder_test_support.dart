@@ -99,6 +99,9 @@ class FakeReminderRepository implements ReminderRepository {
   ReminderFacts facts = const ReminderFacts();
   Object? readError;
   Object? saveError;
+
+  /// Hält [savePreferences] an.
+  Completer<void>? saveGate;
   int factReads = 0;
 
   void announceChange() => _changes.add(
@@ -127,6 +130,7 @@ class FakeReminderRepository implements ReminderRepository {
 
   @override
   Future<void> savePreferences(ReminderPreferences preferences) async {
+    await saveGate?.future;
     if (saveError case final error?) throw error;
     this.preferences = preferences;
   }

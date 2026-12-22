@@ -1758,7 +1758,11 @@ class AccountScope {
     final weightPhase = sync.joinsRunningSync(takeOverWriting: takeOverWriting)
         ? null
         : healthWeight?.foregroundPhase;
-    final report = await sync.synchronize(takeOverWriting: takeOverWriting);
+    // Auch nach einem Abbruch: Schon übernommene Seiten eines Pulls können
+    // einen Anlass erledigt haben, und der nächste Lauf meldet sie nicht mehr.
+    final report = await sync
+        .synchronize(takeOverWriting: takeOverWriting)
+        .whenComplete(() => reminders?.requestRefresh());
     if (!isSessionActive()) return report;
     await _syncStatusTracker.recordRun(report, DateTime.now());
     // Vor dem Profil und vor dem Gewicht aus Apple Health: Sonst blitzte der
@@ -1778,7 +1782,6 @@ class AccountScope {
     if (report.pullCompleted && weightPhase != null) {
       unawaited(healthWeight?.onPullCompleted(weightPhase));
     }
-    if (report.pulledBatches > 0) reminders?.requestRefresh();
     if ({
       SyncRunState.idle,
       SyncRunState.synced,

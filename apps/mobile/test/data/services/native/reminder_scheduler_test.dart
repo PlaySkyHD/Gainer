@@ -47,6 +47,28 @@ class _Fixture {
   }
 }
 
+/// Ortszeit mit festem UTC-Versatz, unabhängig von der Zone des Rechners.
+class _ZonedTime extends Fake implements DateTime {
+  _ZonedTime(this._local, this.timeZoneOffset);
+
+  final DateTime _local;
+
+  @override
+  final Duration timeZoneOffset;
+
+  @override
+  int get year => _local.year;
+
+  @override
+  int get month => _local.month;
+
+  @override
+  int get day => _local.day;
+
+  @override
+  int get microsecondsSinceEpoch => _local.microsecondsSinceEpoch;
+}
+
 class _Changes extends ChangeNotifier {
   void notify() => notifyListeners();
 }
@@ -130,6 +152,38 @@ void main() {
     await tester.pump(_collect);
     expect(f.platform.replaceCalls, 2);
     expect(f.platform.pending, contains('check-in.2026-11-04'));
+    await disposeScheduler(tester, f.scheduler);
+  });
+
+  testWidgets('ein anderer UTC-Versatz am selben Tag plant einmal neu, die '
+      'Ortszeit bleibt', (tester) async {
+    final f = _Fixture();
+    f.now = _ZonedTime(DateTime(2026, 10, 21, 7), const Duration(hours: 2));
+    await f.start(tester);
+    final before = f.platform.pending;
+    f.now = _ZonedTime(DateTime(2026, 10, 21, 7), const Duration(hours: 1));
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pump(_collect);
+    expect(f.platform.replaceCalls, 2);
+    expect(f.platform.pending, before);
+    await tester.pump(const Duration(minutes: 3));
+    expect(f.platform.replaceCalls, 2);
+    await disposeScheduler(tester, f.scheduler);
+  });
+
+  testWidgets('las die Seite vor dem Aktivieren, erkennt die App den neuen '
+      'Tag trotzdem', (tester) async {
+    final f = _Fixture();
+    f.repository.preferences = ReminderPreferences.defaults.change(
+      ReminderKind.checkIn,
+      enabled: true,
+    );
+    await f.scheduler.refreshState();
+    await f.scheduler.activate();
+    f.now = DateTime(2026, 10, 22, 0, 1);
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pump(_collect);
+    expect(f.platform.replaceCalls, 2);
     await disposeScheduler(tester, f.scheduler);
   });
 

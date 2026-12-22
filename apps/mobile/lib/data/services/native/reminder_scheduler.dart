@@ -70,6 +70,7 @@ class ReminderScheduler with WidgetsBindingObserver {
   Future<void> _saving = Future.value();
   Timer? _collect;
   Timer? _clockCheck;
+  int _pages = 0;
   String? _workoutId;
   bool _again = false;
   bool _loaded = false;
@@ -109,6 +110,9 @@ class ReminderScheduler with WidgetsBindingObserver {
   /// Ein Anlass kann sich geändert haben.
   void requestRefresh() {
     if (!_alive) return;
+    // Auch wenn alles aus ist: Die offene Seite sperrt „Training“ nach dem
+    // Rhythmus.
+    if (_pages > 0) unawaited(_refreshTraining());
     if (_loaded && !_state.value.preferences.anyEnabled) {
       if (!_cleared) unawaited(_runNow());
       return;
@@ -118,6 +122,20 @@ class ReminderScheduler with WidgetsBindingObserver {
       return;
     }
     _collect ??= Timer(collectDelay, () => unawaited(_runNow()));
+  }
+
+  /// Solange die Seite offen ist, folgt [state] auch bei ausgeschalteten
+  /// Erinnerungen dem Rhythmus.
+  void pageOpened() => _pages++;
+
+  void pageClosed() => _pages--;
+
+  Future<void> _refreshTraining() async {
+    try {
+      await _readTraining();
+    } on Object {
+      // Der nächste Auslöser liest erneut.
+    }
   }
 
   /// Liest Einstellungen und Rhythmus für die Seite.
@@ -218,6 +236,8 @@ class ReminderScheduler with WidgetsBindingObserver {
     if (!_alive) return;
     final generation = await _generation();
     await _load();
+    // Las die Seite schon vor [activate], fehlt die Prüfung noch.
+    _updateClockCheck();
     final preferences = _state.value.preferences;
     if (!preferences.anyEnabled) {
       if (!_alive) return;
