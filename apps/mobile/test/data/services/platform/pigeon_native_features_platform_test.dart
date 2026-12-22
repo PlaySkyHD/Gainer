@@ -7,6 +7,7 @@ import 'package:gainer_mobile/domain/models/cardio/gps_track.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
 import 'package:gainer_mobile/domain/models/training/unit_energy.dart';
 import 'package:gainer_mobile/domain/models/training/workout_heart_rate.dart';
+import 'package:gainer_mobile/domain/models/widget/today_widget_snapshot.dart';
 
 class _FakeMobilePlatformApi extends MobilePlatformApi {
   String? barcode;
@@ -297,6 +298,30 @@ void main() {
       expect(running.pausedAtUtcEpochMilliseconds, isNull);
     },
   );
+
+  test('ausgeblendet erreicht kein Wert die App Group (#1150)', () async {
+    final api = _FakeMobilePlatformApi();
+    await PigeonNativeFeaturesPlatform(api: api).publishToday(
+      TodayWidgetSnapshot.hidden,
+      generation: 4,
+      updatedAtUtc: DateTime.utc(2026, 10, 22, 10),
+    );
+
+    // Der native Vertrag weist ausgeblendete Stände mit Werten ab.
+    final sent = api.todaySnapshots.single;
+    expect(sent.generation, 4);
+    expect(sent.valuesVisible, isFalse);
+    expect(sent.days, isEmpty);
+    expect([
+      sent.weekDone,
+      sent.weekGoal,
+      sent.energyTargetKcal,
+      sent.energyEatenKcal,
+      sent.proteinTargetGrams,
+      sent.proteinEatenGrams,
+      sent.proteinComplete,
+    ], everyElement(isNull));
+  });
 
   test('Cardio-Export übergibt Pausen als Offset-Paare', () async {
     final api = _FakeMobilePlatformApi();

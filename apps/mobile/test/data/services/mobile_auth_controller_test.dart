@@ -55,6 +55,27 @@ void main() {
     },
   );
 
+  test('ein Start ohne Konto entfernt den Stand der Widgets', () async {
+    final native = _FakeNativeFeatures();
+    final controller = _controller(
+      secure: _MemorySecureSession(),
+      databases: <String, LocalDatabase>{},
+      apiFactory: _FakeApiFactory(),
+      native: native,
+    );
+    await controller.initialize();
+    await pumpEventQueue();
+    expect(controller.state, MobileAuthState.signedOut);
+    expect(native.cleared, hasLength(1));
+
+    await controller.login('a@example.test', 'password');
+    await controller.account!.nativeLifecycle.todayWidget.flush();
+    expect(native.todayGenerations.first, greaterThan(native.cleared.single));
+    await controller.logout();
+    expect(native.cleared.last, greaterThan(native.todayGenerations.last));
+    controller.dispose();
+  });
+
   test('switching login accounts replaces the active account scope', () async {
     final secure = _MemorySecureSession();
     final databases = <String, LocalDatabase>{};
@@ -1352,6 +1373,7 @@ MobileAuthController _controller({
   Future<LocalDatabase> Function()? installation,
   Future<void> Function(String accountId)? deleter,
   HealthPlatform? health,
+  _FakeNativeFeatures? native,
 }) => MobileAuthController(
   passkeys: passkeys ?? _FakePasskeys(),
   health: health,
@@ -1360,7 +1382,7 @@ MobileAuthController _controller({
   ),
   apiFactory: apiFactory.call,
   secureSessions: secure,
-  nativeFeatures: _FakeNativeFeatures(),
+  nativeFeatures: native ?? _FakeNativeFeatures(),
   accountDatabaseFactory: (accountId) async => databases.putIfAbsent(
     accountId,
     () => LocalDatabase(NativeDatabase.memory()),
@@ -1387,6 +1409,8 @@ class _MemorySecureSession implements SecureSessionPlatform {
 }
 
 class _FakeNativeFeatures extends PigeonNativeFeaturesPlatform {
+  final cleared = <int>[];
+  final todayGenerations = <int>[];
   String? _monitoring;
 
   @override
@@ -1408,13 +1432,14 @@ class _FakeNativeFeatures extends PigeonNativeFeaturesPlatform {
     TodayWidgetSnapshot snapshot, {
     required int generation,
     required DateTime updatedAtUtc,
-  }) async {}
+  }) async => todayGenerations.add(generation);
 
   @override
   Future<void> publish(NeutralExtensionSnapshot snapshot) async {}
 
   @override
-  Future<void> clear({required int minimumGeneration}) async {}
+  Future<void> clear({required int minimumGeneration}) async =>
+      cleared.add(minimumGeneration);
 
   @override
   Future<void> endAll() async {}

@@ -152,13 +152,15 @@ enum GainerTodayContent: Equatable {
     ].joined(separator: "-")
   }
 
-  /// Ein Satz für VoiceOver.
-  var accessibilityLabel: String {
+  /// Text für VoiceOver; die Woche nur, wo sie auch zu sehen ist.
+  func accessibilityLabel(includingWeek: Bool) -> String {
     switch self {
     case .openApp: return Self.openAppText
     case .hidden: return "\(Self.hiddenText). \(Self.openAppText)"
     case .plan(let plan): return "\(plan.spoken)."
-    case .today(let plan, let values): return "\(plan.spoken). \(values.spoken)"
+    case .today(let plan, let values):
+      let week = includingWeek ? values.spokenWeek : nil
+      return (["\(plan.spoken).", values.spoken] + [week].compactMap { $0 }).joined(separator: " ")
     }
   }
 }
@@ -234,10 +236,11 @@ struct GainerTodayValues: Equatable {
     return Self.fraction(proteinEatenGrams, of: proteinTargetGrams)
   }
 
-  var spoken: String {
-    var sentences = ["\(energyValue) Kilokalorien \(energyState)", spokenProtein]
-    if let weekDone, let weekGoal { sentences.append("Woche \(weekDone) von \(weekGoal)") }
-    return sentences.map { "\($0)." }.joined(separator: " ")
+  var spoken: String { "\(energyValue) Kilokalorien \(energyState). \(spokenProtein)." }
+
+  var spokenWeek: String? {
+    guard let weekDone, let weekGoal else { return nil }
+    return "Woche \(weekDone) von \(weekGoal)."
   }
 
   private var spokenProtein: String {

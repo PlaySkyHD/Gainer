@@ -118,15 +118,19 @@ final class TodaySnapshotTests: XCTestCase {
 
   func testVoiceOverReadsOneSentencePerValue() {
     XCTAssertEqual(
-      GainerTodayContent.today(.init(text: "Beine"), values()).accessibilityLabel,
+      GainerTodayContent.today(.init(text: "Beine"), values()).accessibilityLabel(includingWeek: false),
       "Heute: Beine. 280 Kilokalorien übrig. Protein 140 von 180 Gramm."
     )
     XCTAssertEqual(
-      GainerTodayContent.plan(.init(text: "Als Nächstes: Beine")).accessibilityLabel,
+      GainerTodayContent.sample.accessibilityLabel(includingWeek: true),
+      "Heute: Beine. 280 Kilokalorien übrig. Protein 140 von 180 Gramm. Woche 2 von 4."
+    )
+    XCTAssertEqual(
+      GainerTodayContent.plan(.init(text: "Als Nächstes: Beine")).accessibilityLabel(includingWeek: false),
       "Als Nächstes: Beine."
     )
     XCTAssertEqual(
-      GainerTodayContent.plan(.init(text: "Beine · erledigt")).accessibilityLabel,
+      GainerTodayContent.plan(.init(text: "Beine · erledigt")).accessibilityLabel(includingWeek: false),
       "Heute: Beine, erledigt."
     )
   }

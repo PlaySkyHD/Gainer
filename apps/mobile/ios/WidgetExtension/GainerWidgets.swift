@@ -160,7 +160,8 @@ private struct GainerTodayView: View {
   /// Blendet iOS die Werte aus, nennt VoiceOver sie auch nicht.
   private var accessibilityLabel: String {
     redactionReasons.contains(.privacy)
-      ? "Heute. \(GainerTodayContent.hiddenText)" : content.accessibilityLabel
+      ? "Heute. \(GainerTodayContent.hiddenText)"
+      : content.accessibilityLabel(includingWeek: family == .systemMedium)
   }
 }
 
