@@ -26,6 +26,35 @@ enum PlatformWorkoutWriteAccess { notDetermined, denied, authorized }
 /// und `dark` erzwingen den Modus (Mehr › Darstellung).
 enum PlatformInterfaceStyle { unspecified, light, dark }
 
+/// Erlaubnis für Mitteilungen, ohne nachzufragen gelesen.
+enum PlatformNotificationPermission { notDetermined, denied, authorized }
+
+/// Eine Erinnerung zur Ortszeit, ohne Zeitzone. [id] ist stabil je Art und
+/// Tag (`training.2026-10-24`), [destination] ein Ziel wie in `GainerRoute`.
+class PlatformReminder {
+  const PlatformReminder({
+    required this.id,
+    required this.destination,
+    required this.title,
+    required this.body,
+    required this.year,
+    required this.month,
+    required this.day,
+    required this.hour,
+    required this.minute,
+  });
+
+  final String id;
+  final String destination;
+  final String title;
+  final String body;
+  final int year;
+  final int month;
+  final int day;
+  final int hour;
+  final int minute;
+}
+
 class PlatformCapturedImage {
   const PlatformCapturedImage({required this.bytes, required this.mimeType});
 
@@ -593,6 +622,26 @@ abstract class MobilePlatformApi {
 
   @async
   void cancelPauseNotifications(String workoutId);
+
+  @async
+  PlatformNotificationPermission notificationPermission();
+
+  /// Neue Generation der Erinnerungen; Aufrufe mit älteren bleiben wirkungslos.
+  @async
+  int beginReminderSession();
+
+  /// Ersetzt alle geplanten Erinnerungen. Zugestellte bleiben nur mit einer
+  /// Id aus [keepDelivered]. Andere Mitteilungen bleiben unberührt.
+  @async
+  void replaceReminders(
+    int generation,
+    List<PlatformReminder> reminders,
+    List<String> keepDelivered,
+  );
+
+  /// Beendet die Generation und entfernt alle Erinnerungen.
+  @async
+  void clearReminders(int generation);
 
   @async
   bool isHealthDataAvailable();

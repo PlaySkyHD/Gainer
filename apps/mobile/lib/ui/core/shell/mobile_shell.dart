@@ -31,6 +31,7 @@ import '../../features/nutrition/nutrition_screen.dart';
 import '../../features/privacy/privacy_screen.dart';
 import '../../features/profile/personal_data_prompt.dart';
 import '../../features/profile/personal_data_screen.dart';
+import '../../features/reminders/reminders_more_section.dart';
 import '../../features/sharing/share_link_feature.dart';
 import '../../features/sharing/share_links_screen.dart';
 import '../../features/strava/strava_screen.dart';
@@ -247,6 +248,7 @@ WeekReviewSource _weekReviewOf(AccountScope account) => LocalWeekReviewSource(
   nutrition: account.nutritionViewModel.repository,
   body: account.bodyViewModel.repository,
   cardio: account.cardio,
+  onSeen: account.reminders?.requestRefresh,
 );
 
 /// Teilen-Links des Kontos für Training, Ernährungstag, Wochenrückschau,
@@ -437,9 +439,9 @@ class _MoreScreen extends StatelessWidget {
   void _push(BuildContext context, WidgetBuilder builder) =>
       Navigator.of(context).push(CupertinoPageRoute<void>(builder: builder));
 
-  /// Gruppen nach Aufgabe: Daten, Cardio und Gesundheit, Verbindungen,
-  /// Konto, App, Info, Rechtliches; das Abmelden steht als eigene Gruppe am
-  /// Ende.
+  /// Gruppen nach Aufgabe: Daten, Cardio und Gesundheit, Mitteilungen,
+  /// Verbindungen, Konto, App, Info, Rechtliches; das Abmelden steht als
+  /// eigene Gruppe am Ende.
   List<Widget> _moreSections(BuildContext context) => [
     const SizedBox(height: GainerSpacing.l),
     SyncNowSection(
@@ -518,6 +520,10 @@ class _MoreScreen extends StatelessWidget {
       ],
     ),
     const SizedBox(height: GainerSpacing.l),
+    if (account.reminders case final reminders?) ...[
+      RemindersMoreSection(scheduler: reminders),
+      const SizedBox(height: GainerSpacing.l),
+    ],
     GainerGroupedSection(
       header: 'Verbindungen',
       children: [

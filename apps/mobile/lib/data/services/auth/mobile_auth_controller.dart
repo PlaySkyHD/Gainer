@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../../domain/models/access/invitation_password_policy.dart';
 import '../../../domain/models/feedback/feedback.dart';
 import '../../../domain/models/timer/training_rest_settings.dart';
+import '../../../domain/models/training/training_schedule.dart' show LocalDay;
 import '../../../ui/core/view_models/mobile_shell_view_model.dart';
 import '../../../ui/features/body/body_view_model.dart';
 import '../../../ui/features/body/health/health_review_view_model.dart';
@@ -34,6 +35,7 @@ import '../../repositories/health/health_weight_sync.dart';
 import '../../repositories/health/health_workout_auto_exporter.dart';
 import '../../repositories/insights/insights_repository.dart';
 import '../../repositories/insights/observed_expenditure_source.dart';
+import '../../repositories/insights/week_review_source.dart';
 import '../../repositories/nutrition/api_nutrition_online_provider.dart';
 import '../../repositories/nutrition/bls_food_catalog.dart';
 import '../../repositories/nutrition/nutrition_repository.dart';
@@ -43,6 +45,7 @@ import '../../repositories/privacy/health_consent_repository.dart';
 import '../../repositories/profile/personal_data.dart';
 import '../../repositories/profile/profile_repository.dart';
 import '../../repositories/release_notes/release_notes_repository.dart';
+import '../../repositories/reminders/reminder_repository.dart';
 import '../../repositories/sharing/share_link_repository.dart';
 import '../../repositories/sync/local_sync_store.dart';
 import '../../repositories/sync/sync_repository.dart';
@@ -61,6 +64,7 @@ import '../../services/api/api_session_service.dart';
 import '../../services/local/local_database.dart';
 import '../../services/local/pending_handover_secret_store.dart';
 import '../../services/native/native_feature_lifecycle_coordinator.dart';
+import '../../services/native/reminder_scheduler.dart';
 import '../../services/native/training_live_activity_coordinator.dart';
 import '../../services/native/watch_session_coordinator.dart';
 import '../../services/platform/health_activity_platform.dart';
@@ -68,6 +72,7 @@ import '../../services/platform/pigeon_app_version_platform.dart';
 import '../../services/platform/pigeon_external_url_platform.dart';
 import '../../services/platform/pigeon_health_activity_platform.dart';
 import '../../services/platform/pigeon_native_features_platform.dart';
+import '../../services/platform/pigeon_reminder_platform.dart';
 import '../../services/platform/pigeon_watch_platform.dart';
 import '../../services/platform/platform_ports.dart';
 import '../../services/platform/watch_platform.dart';
@@ -150,6 +155,7 @@ class MobileAuthController extends ChangeNotifier
     HealthPlatform? health,
     ExtensionSnapshotPlatform? snapshots,
     HapticsPlatform? haptics,
+    ReminderPlatform? reminderPlatform,
     DictationPlatform? dictation,
     HealthActivityPlatform? healthActivity,
     HealthWorkoutSyncPlatform? healthWorkoutSync,
@@ -168,6 +174,7 @@ class MobileAuthController extends ChangeNotifier
        health = health ?? nativeFeatures ?? PigeonNativeFeaturesPlatform(),
        snapshots =
            snapshots ?? nativeFeatures ?? PigeonNativeFeaturesPlatform(),
+       reminderPlatform = reminderPlatform ?? PigeonReminderPlatform(),
        haptics = haptics ?? nativeFeatures ?? PigeonNativeFeaturesPlatform(),
        dictation =
            dictation ?? nativeFeatures ?? PigeonNativeFeaturesPlatform(),
@@ -208,6 +215,7 @@ class MobileAuthController extends ChangeNotifier
   final HealthPlatform health;
   final ExtensionSnapshotPlatform snapshots;
   final HapticsPlatform haptics;
+  final ReminderPlatform reminderPlatform;
   final DictationPlatform dictation;
 
   /// Automatischer Import aus Apple Health; null schaltet ihn ab.
@@ -271,6 +279,13 @@ class MobileAuthController extends ChangeNotifier
           state == MobileAuthState.offlineKnownUser);
 
   Future<void> initialize() async {
+    await _restoreSession();
+    if (account == null && !_disposed) {
+      unawaited(ReminderScheduler.clearWithoutAccount(reminderPlatform));
+    }
+  }
+
+  Future<void> _restoreSession() async {
     try {
       _installationDatabase = await installationDatabaseFactory();
       final api = _newApi();
@@ -762,10 +777,11 @@ class MobileAuthController extends ChangeNotifier
       NativeAppRoute.training => MobileArea.training.index,
       NativeAppRoute.checkIn => MobileArea.body.index,
       NativeAppRoute.nutrition => MobileArea.nutrition.index,
+      NativeAppRoute.overview => MobileArea.calendar.index,
     };
     _assertRouteAccountUnchanged(routeScope, generation);
-    // Widget und Kurzbefehl zeigen den Tab selbst; ein offenes Vollbild
-    // darüber würde ihn verdecken. „Check-in öffnen“ öffnet dort das
+    // Widget, Kurzbefehl und Erinnerung zeigen den Tab selbst; ein offenes
+    // Vollbild darüber würde ihn verdecken. „Check-in öffnen“ öffnet dort das
     // Formular von heute, wenn heute noch keins gesichert ist; gespeichert
     // wird erst mit „Sichern“. Die Live Activity holt dagegen das laufende
     // Training bzw. die Cardio-Einheit nach vorn.
@@ -773,6 +789,9 @@ class MobileAuthController extends ChangeNotifier
       shell.requestCloseOverlays();
     }
     shell.selectTab(index);
+    if (request.destination == NativeAppRoute.overview) {
+      shell.openCalendarDay(LocalDay.of(DateTime.now()));
+    }
     // Ohne await seit der Kontoprüfung: Die Anfrage erreicht nur dieses Konto.
     if (request.destination == NativeAppRoute.checkIn &&
         request.source != NativeRouteSource.liveActivity) {
@@ -1244,6 +1263,7 @@ class MobileAuthController extends ChangeNotifier
       ),
     );
     nextScope.watchRecordings = watchRecordings;
+    nextScope.reminders = _remindersFor(nextScope);
     account = nextScope;
     nextScope.nativeLifecycle.activate();
     // Zählt die Vordergrundphasen ab sofort mit: Verlässt der Nutzer die App
@@ -1270,12 +1290,34 @@ class MobileAuthController extends ChangeNotifier
     unawaited(
       workoutLoaded.whenComplete(nextScope.trainingLiveActivity.activate),
     );
+    // Erst mit geladenem Training steht fest, ob gerade eines läuft.
+    unawaited(
+      workoutLoaded.whenComplete(() {
+        if (scopeActive()) unawaited(nextScope.reminders?.activate());
+      }),
+    );
     _activateWatchWhenLoaded(nextScope, generation, workoutLoaded);
     state = online
         ? MobileAuthState.signedIn
         : MobileAuthState.offlineKnownUser;
     unawaited(_retryPendingNativeRoute(nextScope, generation));
   }
+
+  ReminderScheduler _remindersFor(AccountScope scope) => ReminderScheduler(
+    platform: reminderPlatform,
+    repository: ReminderRepository(
+      training: scope.training,
+      weekReview: LocalWeekReviewSource(
+        training: scope.training,
+        nutrition: scope.nutritionViewModel.repository,
+        body: scope.bodyViewModel.repository,
+        cardio: scope.cardio,
+      ),
+    ),
+    isActive: scope.isSessionActive,
+    workoutChanges: scope.activeWorkout,
+    activeWorkoutId: () => scope.activeWorkout.active?.workoutId,
+  );
 
   Future<void> _retryPendingNativeRoute(
     AccountScope scope,
@@ -1614,6 +1656,9 @@ class AccountScope {
   /// nach dem Anlegen gesetzt, damit der Konstruktor nicht weiter wächst.
   WatchRecordingImporter? watchRecordings;
 
+  /// Lokale Erinnerungen (#1152). Wird direkt nach dem Anlegen gesetzt.
+  ReminderScheduler? reminders;
+
   /// Automatisches Sichern von Trainings in Apple Health; null ohne Apple
   /// Health.
   final HealthWorkoutAutoExporter? healthWorkoutExport;
@@ -1649,6 +1694,7 @@ class AccountScope {
     await _syncStatusTracker.refreshPending();
     // „Sync & Gerät“ zieht und löst Konflikte am Profil vorbei auf.
     await personalData.refresh();
+    reminders?.requestRefresh();
   }
 
   /// Hält fest, dass dieses Gerät nach einer Übergabe das Schreibgerät ist.
@@ -1731,6 +1777,7 @@ class AccountScope {
     if (report.pullCompleted && weightPhase != null) {
       unawaited(healthWeight?.onPullCompleted(weightPhase));
     }
+    if (report.pulledBatches > 0) reminders?.requestRefresh();
     if ({
       SyncRunState.idle,
       SyncRunState.synced,
@@ -1760,6 +1807,7 @@ class AccountScope {
     firstSteps.dispose();
     await personalData.dispose();
     _syncStatusTracker.dispose();
+    await reminders?.dispose();
     await trainingLiveActivity.dispose();
     await healthImport?.dispose();
     await watchSession?.dispose();

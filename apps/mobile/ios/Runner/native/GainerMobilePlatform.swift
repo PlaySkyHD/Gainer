@@ -10,6 +10,7 @@ final class GainerMobilePlatform: MobilePlatformApi {
   private let haptics = NativeHaptics()
   private let timerSounds: NativeTimerSounds
   private let timerNotifications: NativeTimerNotifications
+  private let reminders = NativeReminders()
   private let health = NativeHealthKit()
   private let passkeys = NativePasskeys()
   private let webAuthentication = NativeWebAuthentication()
@@ -129,6 +130,22 @@ final class GainerMobilePlatform: MobilePlatformApi {
 
   func cancelPauseNotifications(workoutId: String) async throws {
     await timerNotifications.cancel(workoutId: workoutId)
+  }
+
+  func notificationPermission() async throws -> PlatformNotificationPermission {
+    await reminders.permission()
+  }
+
+  func beginReminderSession() async throws -> Int64 {
+    reminders.beginSession()
+  }
+
+  func replaceReminders(generation: Int64, reminders planned: [PlatformReminder], keepDelivered: [String]) async throws {
+    try await reminders.replaceAll(generation: generation, reminders: planned, keepDelivered: keepDelivered)
+  }
+
+  func clearReminders(generation: Int64) async throws {
+    try await reminders.clearAll(generation: generation)
   }
 
   func isHealthDataAvailable() async throws -> Bool {

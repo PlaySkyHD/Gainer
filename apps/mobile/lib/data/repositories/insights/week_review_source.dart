@@ -55,6 +55,7 @@ class LocalWeekReviewSource implements WeekReviewSource {
     this.nutrition,
     this.body,
     this.cardio,
+    this.onSeen,
     DailyActivityRepository? dailyActivity,
   }) : dailyActivity =
            dailyActivity ??
@@ -69,6 +70,9 @@ class LocalWeekReviewSource implements WeekReviewSource {
   final BodyRepository? body;
   final CardioRepository? cardio;
   final DailyActivityRepository dailyActivity;
+
+  /// Läuft, nachdem eine Woche als gesehen gespeichert ist.
+  final void Function()? onSeen;
 
   LocalSyncStore get _store => training.store;
 
@@ -114,8 +118,10 @@ class LocalWeekReviewSource implements WeekReviewSource {
   }
 
   @override
-  Future<void> markSeen(LocalDay weekStart) =>
-      _store.writeSyncMetadata(weekReviewSeenWeekKey, weekStart.toIso());
+  Future<void> markSeen(LocalDay weekStart) async {
+    await _store.writeSyncMetadata(weekReviewSeenWeekKey, weekStart.toIso());
+    onSeen?.call();
+  }
 
   /// Rhythmus für Wochenziel und Tagesart; ohne lesbaren Rhythmus null.
   Future<TrainingScheduleProjection?> _projection() async {

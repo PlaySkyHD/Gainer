@@ -7,6 +7,7 @@ import '../../../domain/models/cardio/cardio_draft.dart';
 import '../../../domain/models/cardio/cardio_pause.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/cardio/gps_track.dart';
+import '../../../domain/models/reminders/reminder_plan.dart';
 import '../../../domain/models/timer/rest_timer_state.dart';
 import '../../../domain/models/training/unit_energy.dart';
 import '../../../domain/models/training/watch_metrics.dart';
@@ -56,6 +57,33 @@ abstract interface class TimerNotificationPlatform {
     required String soundId,
   });
   Future<void> cancel(String workoutId);
+}
+
+/// Erlaubnis für Mitteilungen in iOS.
+enum NotificationPermission { notDetermined, denied, authorized }
+
+/// Lokale Erinnerungen (`NativeReminders.swift`).
+abstract interface class ReminderPlatform {
+  /// Liest die Erlaubnis, ohne zu fragen.
+  Future<NotificationPermission> permission();
+
+  /// Fragt nur, solange iOS noch nie gefragt hat; sonst der geltende Stand.
+  Future<bool> requestPermission();
+
+  Future<void> openSettings();
+
+  /// Neue Generation für ein geöffnetes Konto; ältere werden ungültig.
+  Future<int> beginSession();
+
+  /// Ersetzt alle Erinnerungen. Ohne Wirkung mit ungültiger [generation].
+  Future<void> replaceAll({
+    required int generation,
+    required ReminderPlan plan,
+  });
+
+  /// Entfernt geplante und zugestellte Erinnerungen und macht [generation]
+  /// ungültig. Ohne Wirkung, wenn schon eine neuere gilt.
+  Future<void> clearAll({required int generation});
 }
 
 enum HapticIntent { commit, timerComplete, success }
@@ -394,9 +422,9 @@ class LiveActivityState {
   );
 }
 
-enum NativeAppRoute { training, checkIn, nutrition }
+enum NativeAppRoute { training, checkIn, nutrition, overview }
 
-enum NativeRouteSource { widget, liveActivity, shortcut }
+enum NativeRouteSource { widget, liveActivity, shortcut, notification }
 
 class NativeAppRouteRequest {
   const NativeAppRouteRequest({
