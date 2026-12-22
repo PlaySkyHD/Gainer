@@ -333,6 +333,34 @@ class TrainingScheduleRepository {
     return deleted;
   }
 
+  /// Entwurf für die Reihenfolge aus [planIds], der erste Plan als Nächstes
+  /// und ohne Wochenziel; null, wenn schon ein Rhythmus gilt. Für
+  /// [LocalSyncStore.commitMutations]: Die Pläne entstehen in derselben
+  /// Transaktion.
+  Future<MutationDraft?> draftFirstSequence(
+    List<String> planIds, {
+    required DateTime createdAtUtc,
+  }) async {
+    final row = await _row();
+    if (row?.live != null) return null;
+    final slots = [
+      for (final planId in planIds) TrainingScheduleSlot(planId: planId),
+    ];
+    const mode = TrainingScheduleMode.sequence;
+    final message = validateScheduleSlots(mode, slots, planIds.toSet());
+    if (message != null) throw WorkoutValidationException({'slots': message});
+    return _draft(
+      TrainingSchedule.create(
+        scheduleId: row?.envelope.aggregateId ?? _ids(),
+        mode: mode,
+        slots: slots,
+        today: today(),
+      ),
+      row?.envelope,
+      createdAtUtc: createdAtUtc,
+    );
+  }
+
   /// Schreibt den Stand. Ohne bisherige Zeile ist es ein Anlegen mit Basis 0,
   /// sonst eine Änderung auf Basis der bekannten Serverversion. Eine noch
   /// nicht gesendete Löschung fasst die Outbox mit dem neuen Stand zusammen.
@@ -345,34 +373,48 @@ class TrainingScheduleRepository {
     final compacted = schedule.deletedAtUtc == null
         ? schedule.compacted(today())
         : schedule;
-    final body = compacted.toJson();
-    final id = compacted.scheduleId;
     await store.commitMutation(
-      MutationDraft(
-        mutationId: _ids(),
-        aggregateType: trainingScheduleAggregateType,
-        aggregateId: id,
-        operation:
-            operation ??
-            (old == null
-                ? LocalMutationOperation.create
-                : LocalMutationOperation.update),
-        baseVersion: old == null ? 0 : old.serverVersion,
-        body: body,
-        envelope: old == null
-            ? localEnvelope(aggregateId: id, workingCopy: body)
-            : LocalAggregateEnvelope<Object?>(
-                aggregateId: id,
-                serverSnapshot: old.serverSnapshot,
-                workingCopy: body,
-                serverVersion: old.serverVersion,
-                optimisticVersion: old.optimisticVersion + 1,
-                syncState: LocalSyncState.pending,
-              ),
+      _draft(
+        compacted,
+        old,
+        operation: operation,
         createdAtUtc: _clock().toUtc(),
       ),
     );
     return compacted;
+  }
+
+  MutationDraft _draft(
+    TrainingSchedule schedule,
+    LocalAggregateEnvelope<Object?>? old, {
+    required DateTime createdAtUtc,
+    LocalMutationOperation? operation,
+  }) {
+    final body = schedule.toJson();
+    final id = schedule.scheduleId;
+    return MutationDraft(
+      mutationId: _ids(),
+      aggregateType: trainingScheduleAggregateType,
+      aggregateId: id,
+      operation:
+          operation ??
+          (old == null
+              ? LocalMutationOperation.create
+              : LocalMutationOperation.update),
+      baseVersion: old == null ? 0 : old.serverVersion,
+      body: body,
+      envelope: old == null
+          ? localEnvelope(aggregateId: id, workingCopy: body)
+          : LocalAggregateEnvelope<Object?>(
+              aggregateId: id,
+              serverSnapshot: old.serverSnapshot,
+              workingCopy: body,
+              serverVersion: old.serverVersion,
+              optimisticVersion: old.optimisticVersion + 1,
+              syncState: LocalSyncState.pending,
+            ),
+      createdAtUtc: createdAtUtc,
+    );
   }
 }
 

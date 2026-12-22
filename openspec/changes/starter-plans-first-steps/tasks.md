@@ -2,8 +2,8 @@
 
 ## 1. Startpläne
 
-- [ ] 1.1 Drei Programme als Konstanten. Prüfung: `test/domain/training/starter_plans_test.dart` (Katalog-IDs und Namen, `validateTrainingPlan`, Pläne in Reihenfolge).
-- [ ] 1.2 `commitMutations` und `adoptStarterPlans`. Prüfung: `test/data/training/adopt_starter_plans_test.dart` (Fehler beim zweiten Plan und beim Rhythmus, vorhandener und gelöschter Rhythmus, offline, fehlender Katalog, Reihenfolge der Outbox, Doppelaufruf).
+- [x] 1.1 Drei Programme als Konstanten. Prüfung: `test/domain/training/starter_plans_test.dart` (Katalog-IDs und Namen, `validateTrainingPlan`, Pläne in Reihenfolge).
+- [x] 1.2 `commitMutations` und `adoptStarterPlans`. Prüfung: `test/data/training/adopt_starter_plans_test.dart` (Fehler beim zweiten Plan und beim Rhythmus, vorhandener und gelöschter Rhythmus, offline, fehlender Katalog, Reihenfolge der Outbox, Doppelaufruf).
 
 ## 2. Seite „Startplan wählen“
 

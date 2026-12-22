@@ -184,6 +184,66 @@ class MutationDraft {
   final void Function()? afterEnvelopeWriteForTesting;
 }
 
+/// Geprüfter Entwurf mit fertig kodierten Inhalten.
+class _EncodedDraft {
+  factory _EncodedDraft(MutationDraft draft) {
+    _validateDraft(draft);
+    return _EncodedDraft._(
+      draft,
+      created: (draft.createdAtUtc ?? DateTime.now()).toUtc(),
+      payloadJson: jsonEncode({
+        'operation': draft.operation.name,
+        'baseVersion': draft.baseVersion,
+        'body': draft.body,
+      }),
+      envelopeJson: draft.envelope.encode(),
+      relatedJson: _encodeRelatedEnvelopes(
+        draft.aggregateId,
+        draft.relatedEnvelopes,
+      ),
+    );
+  }
+
+  const _EncodedDraft._(
+    this.draft, {
+    required this.created,
+    required this.payloadJson,
+    required this.envelopeJson,
+    required this.relatedJson,
+  });
+
+  final MutationDraft draft;
+  final DateTime created;
+  final String payloadJson;
+  final String envelopeJson;
+  final List<(String, LocalAggregateEnvelope<Object?>, String)> relatedJson;
+}
+
+void _validateDraft(MutationDraft draft) {
+  _validateMutationInputs(
+    draft.mutationId,
+    draft.aggregateType,
+    draft.aggregateId,
+    draft.baseVersion,
+  );
+  if (draft.envelope.aggregateId != draft.aggregateId ||
+      draft.envelope.syncState != LocalSyncState.pending) {
+    throw ArgumentError(
+      'A committed local edit must be a pending envelope for its aggregate.',
+    );
+  }
+  _validateHealthLedgerKeys(
+    draft.localMetadataWrites.keys,
+    'localMetadataWrites',
+    'Only purpose-bound Health ledger metadata may be written here.',
+  );
+  _validateHealthLedgerKeys(
+    draft.localMetadataExpectations.keys,
+    'localMetadataExpectations',
+    'Only purpose-bound Health ledger metadata may be checked here.',
+  );
+}
+
 /// Account-scoped durable storage. Every user edit writes its envelope and
 /// immutable outbox payload in one SQLite transaction before it may be shown
 /// as committed by a caller.
@@ -245,187 +305,174 @@ class LocalSyncStore {
     MutationDraft draft, {
     Future<void> Function()? alsoInTransaction,
   }) async {
+    // Encode before entering the transaction so caller mutation after this
+    // point cannot alter the durable operation body.
+    final encoded = _EncodedDraft(draft);
+    final committed = await database.transaction(
+      () => _commitInTransaction(encoded, alsoInTransaction),
+    );
+    _committedMutations.add(committed);
+    return committed;
+  }
+
+  /// Speichert mehrere Änderungen zusammen oder keine. [build] liest in
+  /// derselben Transaktion und liefert die Entwürfe; dazwischen kann kein
+  /// Pull schreiben. [committedMutations] meldet sie erst nach dem Commit.
+  Future<List<LocalMutation>> commitMutations(
+    Future<List<MutationDraft>> Function() build,
+  ) async {
+    final committed = await database.transaction(() async {
+      final encoded = [for (final draft in await build()) _EncodedDraft(draft)];
+      return [
+        for (final draft in encoded) await _commitInTransaction(draft, null),
+      ];
+    });
+    committed.forEach(_committedMutations.add);
+    return committed;
+  }
+
+  Future<LocalMutation> _commitInTransaction(
+    _EncodedDraft encoded,
+    Future<void> Function()? alsoInTransaction,
+  ) async {
+    final draft = encoded.draft;
     final mutationId = draft.mutationId;
     final aggregateType = draft.aggregateType;
     final aggregateId = draft.aggregateId;
     final operation = draft.operation;
     final baseVersion = draft.baseVersion;
     final body = draft.body;
-    final envelope = draft.envelope;
-    final relatedEnvelopes = draft.relatedEnvelopes;
-    final dependsOnMutationId = draft.dependsOnMutationId;
-    final createdAtUtc = draft.createdAtUtc;
-    final localMetadataWrites = draft.localMetadataWrites;
-    final localMetadataExpectations = draft.localMetadataExpectations;
-    final resourceExpectations = draft.resourceExpectations;
     final mutationGuard = draft.mutationGuard;
-    final afterEnvelopeWriteForTesting = draft.afterEnvelopeWriteForTesting;
-    _validateMutationInputs(
-      mutationId,
+    final created = encoded.created;
+    final payloadJson = encoded.payloadJson;
+    await _bindAccountInTransaction();
+    _requireMutationGuard(mutationGuard);
+    await _verifyResourceExpectations(draft.resourceExpectations);
+    await _verifyMetadataExpectations(draft.localMetadataExpectations);
+    final frozenRow = await (database.select(
+      database.localSyncMetadata,
+    )..where((t) => t.key.equals(_localWritesFrozenKey))).getSingleOrNull();
+    if (frozenRow != null && jsonDecode(frozenRow.valueJson) == true) {
+      throw LocalWritesFrozenException();
+    }
+    final sequence = await _nextOutboxSequence(aggregateType, aggregateId);
+    final tail = await _coalescingTail(
       aggregateType,
       aggregateId,
-      baseVersion,
-    );
-    if (envelope.aggregateId != aggregateId ||
-        envelope.syncState != LocalSyncState.pending) {
-      throw ArgumentError(
-        'A committed local edit must be a pending envelope for its aggregate.',
-      );
-    }
-    _validateHealthLedgerKeys(
-      localMetadataWrites.keys,
-      'localMetadataWrites',
-      'Only purpose-bound Health ledger metadata may be written here.',
-    );
-    _validateHealthLedgerKeys(
-      localMetadataExpectations.keys,
-      'localMetadataExpectations',
-      'Only purpose-bound Health ledger metadata may be checked here.',
+      operation,
+      body,
     );
 
-    final created = (createdAtUtc ?? DateTime.now()).toUtc();
-    // Encode before entering the transaction so caller mutation after this
-    // point cannot alter the durable operation body.
-    final payloadJson = jsonEncode({
-      'operation': operation.name,
-      'baseVersion': baseVersion,
-      'body': body,
-    });
-    final envelopeJson = envelope.encode();
-    final relatedJson = _encodeRelatedEnvelopes(aggregateId, relatedEnvelopes);
-
-    final committed = await database.transaction(() async {
-      await _bindAccountInTransaction();
-      _requireMutationGuard(mutationGuard);
-      await _verifyResourceExpectations(resourceExpectations);
-      await _verifyMetadataExpectations(localMetadataExpectations);
-      final frozenRow = await (database.select(
-        database.localSyncMetadata,
-      )..where((t) => t.key.equals(_localWritesFrozenKey))).getSingleOrNull();
-      if (frozenRow != null && jsonDecode(frozenRow.valueJson) == true) {
-        throw LocalWritesFrozenException();
-      }
-      final sequence = await _nextOutboxSequence(aggregateType, aggregateId);
-      final tail = await _coalescingTail(
-        aggregateType,
-        aggregateId,
-        operation,
-        body,
-      );
-
-      await _writeResources(
-        removesResource: tail?.removesResource ?? false,
+    await _writeResources(
+      removesResource: tail?.removesResource ?? false,
+      aggregateType: aggregateType,
+      aggregateId: aggregateId,
+      envelopeJson: encoded.envelopeJson,
+      relatedJson: encoded.relatedJson,
+      updatedAtEpochMs: created.millisecondsSinceEpoch,
+    );
+    draft.afterEnvelopeWriteForTesting?.call();
+    final LocalMutation committedMutation;
+    if (tail != null && tail.removesResource) {
+      await (database.delete(database.localOutbox)..where(
+            (t) =>
+                t.accountId.equals(accountId) &
+                t.mutationId.equals(tail.row.mutationId),
+          ))
+          .go();
+      await (database.update(database.localOutbox)..where(
+            (t) =>
+                t.accountId.equals(accountId) &
+                t.dependsOnMutationId.equals(tail.row.mutationId),
+          ))
+          .write(
+            const LocalOutboxCompanion(
+              dependsOnMutationId: Value<String?>(null),
+            ),
+          );
+      committedMutation = LocalMutation(
+        mutationId: mutationId,
+        accountId: accountId,
         aggregateType: aggregateType,
         aggregateId: aggregateId,
-        envelopeJson: envelopeJson,
-        relatedJson: relatedJson,
-        updatedAtEpochMs: created.millisecondsSinceEpoch,
+        sequence: tail.row.sequence,
+        status: LocalMutationStatus.pending,
+        createdAtUtc: created,
+        operation: operation,
+        baseVersion: baseVersion,
+        body: (jsonDecode(payloadJson) as Map<String, dynamic>)['body'],
       );
-      afterEnvelopeWriteForTesting?.call();
-      final LocalMutation committedMutation;
-      if (tail != null && tail.removesResource) {
-        await (database.delete(database.localOutbox)..where(
-              (t) =>
-                  t.accountId.equals(accountId) &
-                  t.mutationId.equals(tail.row.mutationId),
-            ))
-            .go();
-        await (database.update(database.localOutbox)..where(
-              (t) =>
-                  t.accountId.equals(accountId) &
-                  t.dependsOnMutationId.equals(tail.row.mutationId),
-            ))
-            .write(
-              const LocalOutboxCompanion(
-                dependsOnMutationId: Value<String?>(null),
+    } else if (tail != null) {
+      // Zusammengefasst: Der wartende Eintrag behält Mutation-ID, Sequenz und
+      // Basisversion; nur Operation und Body ändern sich.
+      final tailBaseVersion =
+          (jsonDecode(tail.row.payloadJson)
+                  as Map<String, dynamic>)['baseVersion']
+              as int?;
+      await (database.update(database.localOutbox)..where(
+            (t) =>
+                t.accountId.equals(accountId) &
+                t.mutationId.equals(tail.row.mutationId),
+          ))
+          .write(
+            LocalOutboxCompanion(
+              payloadJson: Value(
+                jsonEncode({
+                  'operation': tail.operation.name,
+                  'baseVersion': tailBaseVersion,
+                  'body': body,
+                }),
               ),
-            );
-        committedMutation = LocalMutation(
-          mutationId: mutationId,
-          accountId: accountId,
-          aggregateType: aggregateType,
-          aggregateId: aggregateId,
-          sequence: tail.row.sequence,
-          status: LocalMutationStatus.pending,
-          createdAtUtc: created,
-          operation: operation,
-          baseVersion: baseVersion,
-          body: (jsonDecode(payloadJson) as Map<String, dynamic>)['body'],
-        );
-      } else if (tail != null) {
-        // Zusammengefasst: Der wartende Eintrag behält Mutation-ID, Sequenz und
-        // Basisversion; nur Operation und Body ändern sich.
-        final tailBaseVersion =
-            (jsonDecode(tail.row.payloadJson)
-                    as Map<String, dynamic>)['baseVersion']
-                as int?;
-        await (database.update(database.localOutbox)..where(
-              (t) =>
-                  t.accountId.equals(accountId) &
-                  t.mutationId.equals(tail.row.mutationId),
-            ))
-            .write(
-              LocalOutboxCompanion(
-                payloadJson: Value(
-                  jsonEncode({
-                    'operation': tail.operation.name,
-                    'baseVersion': tailBaseVersion,
-                    'body': body,
-                  }),
-                ),
-              ),
-            );
-        committedMutation = _mutationFromRow(
-          await (database.select(database.localOutbox)
-                ..where((t) => t.mutationId.equals(tail.row.mutationId)))
-              .getSingle(),
-        );
-      } else {
-        await database
-            .into(database.localOutbox)
-            .insert(
-              LocalOutboxCompanion.insert(
-                mutationId: mutationId,
-                accountId: accountId,
-                aggregateType: aggregateType,
-                aggregateId: aggregateId,
-                sequence: sequence,
-                status: LocalMutationStatus.pending.name,
-                createdAtUtc: created.toIso8601String(),
-                payloadJson: payloadJson,
-                baseVersion: Value(baseVersion),
-                dependsOnMutationId: Value(dependsOnMutationId),
-              ),
-            );
-        committedMutation = LocalMutation(
-          mutationId: mutationId,
-          accountId: accountId,
-          aggregateType: aggregateType,
-          aggregateId: aggregateId,
-          sequence: sequence,
-          status: LocalMutationStatus.pending,
-          createdAtUtc: created,
-          operation: operation,
-          baseVersion: baseVersion,
-          body: (jsonDecode(payloadJson) as Map<String, dynamic>)['body'],
-        );
-      }
-      for (final entry in localMetadataWrites.entries) {
-        await database
-            .into(database.localSyncMetadata)
-            .insertOnConflictUpdate(
-              LocalSyncMetadataCompanion.insert(
-                key: entry.key,
-                valueJson: jsonEncode(entry.value),
-              ),
-            );
-      }
-      if (alsoInTransaction != null) await alsoInTransaction();
-      _requireMutationGuard(mutationGuard);
-      return committedMutation;
-    });
-    _committedMutations.add(committed);
-    return committed;
+            ),
+          );
+      committedMutation = _mutationFromRow(
+        await (database.select(
+          database.localOutbox,
+        )..where((t) => t.mutationId.equals(tail.row.mutationId))).getSingle(),
+      );
+    } else {
+      await database
+          .into(database.localOutbox)
+          .insert(
+            LocalOutboxCompanion.insert(
+              mutationId: mutationId,
+              accountId: accountId,
+              aggregateType: aggregateType,
+              aggregateId: aggregateId,
+              sequence: sequence,
+              status: LocalMutationStatus.pending.name,
+              createdAtUtc: created.toIso8601String(),
+              payloadJson: payloadJson,
+              baseVersion: Value(baseVersion),
+              dependsOnMutationId: Value(draft.dependsOnMutationId),
+            ),
+          );
+      committedMutation = LocalMutation(
+        mutationId: mutationId,
+        accountId: accountId,
+        aggregateType: aggregateType,
+        aggregateId: aggregateId,
+        sequence: sequence,
+        status: LocalMutationStatus.pending,
+        createdAtUtc: created,
+        operation: operation,
+        baseVersion: baseVersion,
+        body: (jsonDecode(payloadJson) as Map<String, dynamic>)['body'],
+      );
+    }
+    for (final entry in draft.localMetadataWrites.entries) {
+      await database
+          .into(database.localSyncMetadata)
+          .insertOnConflictUpdate(
+            LocalSyncMetadataCompanion.insert(
+              key: entry.key,
+              valueJson: jsonEncode(entry.value),
+            ),
+          );
+    }
+    if (alsoInTransaction != null) await alsoInTransaction();
+    _requireMutationGuard(mutationGuard);
+    return committedMutation;
   }
 
   Future<void> _verifyResourceExpectations(
@@ -1067,25 +1114,25 @@ class LocalSyncStore {
       lastErrorCode: row.lastErrorCode,
     );
   }
+}
 
-  void _validateMutationInputs(
-    String mutationId,
-    String aggregateType,
-    String aggregateId,
-    int? baseVersion,
-  ) {
-    if (!RegExp(LocalDatabase.accountIdPattern).hasMatch(mutationId)) {
-      throw ArgumentError.value(mutationId, 'mutationId', 'Expected a UUID.');
-    }
-    if (aggregateType.trim().isEmpty ||
-        !RegExp(LocalDatabase.accountIdPattern).hasMatch(aggregateId)) {
-      throw ArgumentError(
-        'Aggregate type must be set and aggregate ID must be a UUID.',
-      );
-    }
-    if (baseVersion != null && baseVersion < 0) {
-      throw ArgumentError.value(baseVersion, 'baseVersion');
-    }
+void _validateMutationInputs(
+  String mutationId,
+  String aggregateType,
+  String aggregateId,
+  int? baseVersion,
+) {
+  if (!RegExp(LocalDatabase.accountIdPattern).hasMatch(mutationId)) {
+    throw ArgumentError.value(mutationId, 'mutationId', 'Expected a UUID.');
+  }
+  if (aggregateType.trim().isEmpty ||
+      !RegExp(LocalDatabase.accountIdPattern).hasMatch(aggregateId)) {
+    throw ArgumentError(
+      'Aggregate type must be set and aggregate ID must be a UUID.',
+    );
+  }
+  if (baseVersion != null && baseVersion < 0) {
+    throw ArgumentError.value(baseVersion, 'baseVersion');
   }
 }
 

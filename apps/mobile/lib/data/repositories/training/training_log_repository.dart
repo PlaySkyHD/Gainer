@@ -1,6 +1,7 @@
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/previous_values.dart' as previous;
+import '../../../domain/models/training/starter_plans.dart';
 import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/unit_energy.dart';
@@ -38,6 +39,15 @@ class ActiveWorkoutExistsException implements Exception {
 
   @override
   String toString() => 'ActiveWorkoutExistsException($workoutId)';
+}
+
+/// Der Übungskatalog fehlt auf dem Gerät oder kennt eine Übung des
+/// Startplans nicht.
+class StarterCatalogMissingException implements Exception {
+  const StarterCatalogMissingException();
+
+  @override
+  String toString() => 'StarterCatalogMissingException';
 }
 
 /// Schreibt und liest Training, Pläne, Rhythmus und Übungskatalog des
@@ -428,19 +438,74 @@ class TrainingLogRepository {
       sortOrder: _nextSortOrder(plans),
       isArchived: false,
     );
-    await _commit(
-      aggregateType: _planType,
-      aggregateId: plan.planId,
-      operation: LocalMutationOperation.create,
-      baseVersion: 0,
-      body: plan.toJson(),
-      envelope: localEnvelope(
-        aggregateId: plan.planId,
-        workingCopy: plan.toJson(),
-      ),
+    await store.commitMutation(
+      _planCreation(plan, createdAtUtc: _clock().toUtc()),
     );
     return plan;
   }
+
+  /// Ob alle Übungen der Startpläne im lokalen Katalog stehen, ohne Netz.
+  Future<bool> hasStarterExercises(StarterProgram program) async {
+    final known = {
+      for (final exercise in await readExercisesOffline())
+        if (exercise.isBase) exercise.id,
+    };
+    return program.plans
+        .expand((plan) => plan.exercises)
+        .every((item) => known.contains(item.exercise.id));
+  }
+
+  /// Übernimmt [program] als normale Pläne am Ende der Liste, alle oder
+  /// keinen. Ohne Rhythmus entsteht zusätzlich die Reihenfolge; ein
+  /// vorhandener bleibt unverändert. Fehlt eine Übung im lokalen Katalog,
+  /// wirft sie [StarterCatalogMissingException]. Ein zweiter Aufruf während
+  /// des ersten bekommt dessen Ergebnis.
+  Future<void> adoptStarterPlans(StarterProgram program) =>
+      _adoption ??= _adopt(program).whenComplete(() => _adoption = null);
+
+  Future<void>? _adoption;
+
+  Future<void> _adopt(StarterProgram program) async {
+    if (!await hasStarterExercises(program)) {
+      throw const StarterCatalogMissingException();
+    }
+    await store.commitMutations(() async {
+      final now = _clock().toUtc();
+      // Die Outbox sortiert nach der Anlagezeit: Pläne vor dem Rhythmus.
+      DateTime at(int index) => now.add(Duration(milliseconds: index));
+      final firstOrder = _nextSortOrder(await _allPlans());
+      final plans = [
+        for (final (index, plan) in program.plans.indexed)
+          plan.toModel(newId, sortOrder: firstOrder + index),
+      ];
+      plans.forEach(validateTrainingPlan);
+      final rhythm = await schedule.draftFirstSequence([
+        for (final plan in plans) plan.planId,
+      ], createdAtUtc: at(plans.length));
+      return [
+        for (final (index, plan) in plans.indexed)
+          _planCreation(plan, createdAtUtc: at(index)),
+        ?rhythm,
+      ];
+    });
+  }
+
+  MutationDraft _planCreation(
+    TrainingPlanModel plan, {
+    required DateTime createdAtUtc,
+  }) => MutationDraft(
+    mutationId: _ids(),
+    aggregateType: _planType,
+    aggregateId: plan.planId,
+    operation: LocalMutationOperation.create,
+    baseVersion: 0,
+    body: plan.toJson(),
+    envelope: localEnvelope(
+      aggregateId: plan.planId,
+      workingCopy: plan.toJson(),
+    ),
+    createdAtUtc: createdAtUtc,
+  );
 
   /// Legt eine Kopie des Plans als „`Name` Kopie“ am Ende der Liste an.
   /// Plan, Einträge und Supersets bekommen neue IDs.
