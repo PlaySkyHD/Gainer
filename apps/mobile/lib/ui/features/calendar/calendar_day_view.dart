@@ -162,8 +162,9 @@ class CalendarDayView extends StatelessWidget {
   }
 
   /// Heute von oben nach unten (Spec 9.1): Training mit dem Tageshinweis,
-  /// Ernährung, Gewicht, Kacheln, Trainingsübersicht. Ohne Signaltaste („Ruhetag“, „erledigt“)
-  /// rückt die Ernährung an die erste Stelle.
+  /// Ernährung, Gewicht, Kacheln, Trainingsübersicht. Ohne
+  /// Signaltaste („Ruhetag“, „erledigt“) rückt die Ernährung an die erste
+  /// Stelle.
   List<Widget> _todaySections(ProgressViewModel? dashboard) {
     final mainAction = _todayHasMainAction;
     final card = TrainingTodayCard(

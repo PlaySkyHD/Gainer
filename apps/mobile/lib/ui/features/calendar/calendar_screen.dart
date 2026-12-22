@@ -178,7 +178,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   );
 
   /// Tag, für den [_dayHint] zuletzt geladen wurde.
-  late LocalDay _dayHintDay = _viewModel.today;
+  late LocalDay _dayHintDay;
   Timer? _midnight;
   bool _wasVisible = true;
 
@@ -213,6 +213,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   @override
   void initState() {
     super.initState();
+    _dayHintDay = _viewModel.today;
     _viewModel.addListener(_onCalendarDay);
     widget.visibility?.addListener(_onVisibility);
     widget.refresh?.addListener(_onRefresh);
