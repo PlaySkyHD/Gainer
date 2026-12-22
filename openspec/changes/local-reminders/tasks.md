@@ -7,7 +7,7 @@
 
 ## 2. Nativ
 
-- [ ] 2.1 Pigeon-Methoden, `NativeReminders.swift` und Weitergabe des Tipps. Prüfung: `RunnerTests.swift` in der PR-CI (Ersetzen ohne Doppelte, fremde Präfixe, verspätete Aufrufe, Ziel aus der Mitteilung, Vordergrund), `python3 scripts/check_ios_sources.py`.
+- [x] 2.1 Pigeon-Methoden, `NativeReminders.swift` und Weitergabe des Tipps. Prüfung: `RunnerTests.swift` in der PR-CI (Ersetzen ohne Doppelte, fremde Präfixe, verspätete Aufrufe, Ziel aus der Mitteilung, Vordergrund), `python3 scripts/check_ios_sources.py`.
 
 ## 3. Öffnen und Konto
 

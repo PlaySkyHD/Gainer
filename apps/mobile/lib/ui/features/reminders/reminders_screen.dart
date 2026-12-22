@@ -7,6 +7,7 @@ import '../../../domain/models/reminders/reminder_plan.dart';
 import '../../../domain/models/reminders/reminder_preferences.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import '../body/check_in_format.dart' show formatMinuteOfDay;
 import 'reminders_view_model.dart';
 
 /// Ab dieser Textgröße stehen Schalter und Uhrzeit unter dem Text.
@@ -238,12 +239,9 @@ class _TimeRow extends StatelessWidget {
   final VoidCallback onToggle;
   final ValueChanged<int> onChanged;
 
-  String get _time =>
-      '${(minuteOfDay ~/ 60).toString().padLeft(2, '0')}:'
-      '${(minuteOfDay % 60).toString().padLeft(2, '0')}';
-
   @override
   Widget build(BuildContext context) {
+    final time = formatMinuteOfDay(minuteOfDay);
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -252,7 +250,7 @@ class _TimeRow extends StatelessWidget {
           container: true,
           button: true,
           expanded: open,
-          label: '$_title für $reminderTitle, $_time',
+          label: '$_title für $reminderTitle, $time',
           onTap: onToggle,
           excludeSemantics: true,
           child: ClipRRect(
@@ -263,7 +261,7 @@ class _TimeRow extends StatelessWidget {
                   ),
             child: GainerListRow(
               title: _title,
-              value: _time,
+              value: time,
               expanded: open,
               onTap: onToggle,
             ),
