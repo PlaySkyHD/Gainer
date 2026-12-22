@@ -155,7 +155,6 @@ class MobileAuthController extends ChangeNotifier
     HealthPlatform? health,
     ExtensionSnapshotPlatform? snapshots,
     HapticsPlatform? haptics,
-    ReminderPlatform? reminderPlatform,
     DictationPlatform? dictation,
     HealthActivityPlatform? healthActivity,
     HealthWorkoutSyncPlatform? healthWorkoutSync,
@@ -174,7 +173,6 @@ class MobileAuthController extends ChangeNotifier
        health = health ?? nativeFeatures ?? PigeonNativeFeaturesPlatform(),
        snapshots =
            snapshots ?? nativeFeatures ?? PigeonNativeFeaturesPlatform(),
-       reminderPlatform = reminderPlatform ?? PigeonReminderPlatform(),
        haptics = haptics ?? nativeFeatures ?? PigeonNativeFeaturesPlatform(),
        dictation =
            dictation ?? nativeFeatures ?? PigeonNativeFeaturesPlatform(),
@@ -215,7 +213,10 @@ class MobileAuthController extends ChangeNotifier
   final HealthPlatform health;
   final ExtensionSnapshotPlatform snapshots;
   final HapticsPlatform haptics;
-  final ReminderPlatform reminderPlatform;
+
+  /// Mitteilungen der lokalen Erinnerungen (#1152). Kein Parameter, damit der
+  /// Konstruktor nicht weiter wächst; Tests setzen einen Ersatz.
+  ReminderPlatform reminderPlatform = PigeonReminderPlatform();
   final DictationPlatform dictation;
 
   /// Automatischer Import aus Apple Health; null schaltet ihn ab.

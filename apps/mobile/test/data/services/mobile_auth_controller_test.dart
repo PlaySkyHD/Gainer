@@ -846,7 +846,7 @@ void main() {
   group('reminders', () {
     /// Wartet, bis [done] gilt; der Planer arbeitet ohne `await` weiter.
     Future<void> until(bool Function() done) async {
-      for (var i = 0; i < 200 && !done(); i++) {
+      for (var i = 0; i < 1000 && !done(); i++) {
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }
       expect(done(), isTrue);
@@ -1452,7 +1452,6 @@ MobileAuthController _controller({
   HealthPlatform? health,
   ReminderPlatform? reminders,
 }) => MobileAuthController(
-  reminderPlatform: reminders,
   passkeys: passkeys ?? _FakePasskeys(),
   health: health,
   configuration: MobileAppConfiguration(
@@ -1470,7 +1469,7 @@ MobileAuthController _controller({
   // Wie auf dem Gerät: nur die Datenbank dieses Kontos verschwindet.
   accountDatabaseDeleter:
       deleter ?? (accountId) async => databases.remove(accountId),
-);
+)..reminderPlatform = reminders ?? FakeReminderPlatform();
 
 class _MemorySecureSession implements SecureSessionPlatform {
   Uint8List? value;

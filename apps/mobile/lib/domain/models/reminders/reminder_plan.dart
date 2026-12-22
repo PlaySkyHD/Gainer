@@ -87,13 +87,78 @@ ReminderPlan planReminders({
   required ReminderFacts facts,
   required DateTime now,
 }) {
-  final today = LocalDay.of(now);
-  final scheduled = <PlannedReminder>[];
-  final keep = <String>{};
+  final builder = _PlanBuilder(preferences, facts, now);
+  for (var offset = 0; offset < reminderHorizonDays; offset++) {
+    final day = builder.today.addDays(offset);
+    builder
+      ..addTraining(day)
+      ..addCheckIn(day);
+  }
+  builder.addWeekReview();
+  return ReminderPlan(
+    scheduled: builder.scheduled,
+    keepDelivered: builder.keepDelivered,
+  );
+}
 
-  void add(ReminderKind kind, LocalDay day, String title, String body) {
+class _PlanBuilder {
+  _PlanBuilder(this.preferences, this.facts, this.now)
+    : today = LocalDay.of(now);
+
+  final ReminderPreferences preferences;
+  final ReminderFacts facts;
+  final DateTime now;
+  final LocalDay today;
+  final List<PlannedReminder> scheduled = [];
+  final Set<String> keepDelivered = {};
+
+  void addTraining(LocalDay day) {
+    if (!preferences[ReminderKind.training].enabled) return;
+    final title = _trainingTitle(facts, day, isToday: day == today);
+    if (title == null) return;
+    _add(
+      ReminderKind.training,
+      day,
+      title,
+      'Tippe, um dein Training zu öffnen.',
+    );
+  }
+
+  void addCheckIn(LocalDay day) {
+    if (!preferences[ReminderKind.checkIn].enabled ||
+        facts.checkInDays.contains(day.toIso())) {
+      return;
+    }
+    _add(
+      ReminderKind.checkIn,
+      day,
+      'Zeit für deinen Check-in',
+      'Trag dein Gewicht von heute ein.',
+    );
+  }
+
+  void addWeekReview() {
+    const kind = ReminderKind.weekReview;
+    if (!preferences[kind].enabled) return;
+    final monday = mondayOf(today);
+    bool isOpen(LocalDay day) =>
+        facts.openReviewWeeks.contains(day.addDays(-7));
+    // Auch am Dienstag gilt die zugestellte Erinnerung vom Montag noch.
+    if (isOpen(monday)) keepDelivered.add(reminderId(kind, monday));
     final minute = preferences[kind].minuteOfDay;
-    if (day == today) keep.add(reminderId(kind, day));
+    final next = _isAhead(monday, minute, now) ? monday : monday.addDays(7);
+    if (!isOpen(next)) return;
+    _add(
+      kind,
+      next,
+      'Deine Wochenrückschau ist da',
+      'Schau dir deine letzte Woche an.',
+    );
+  }
+
+  void _add(ReminderKind kind, LocalDay day, String title, String body) {
+    final minute = preferences[kind].minuteOfDay;
+    if (day == today) keepDelivered.add(reminderId(kind, day));
     if (!_isAhead(day, minute, now)) return;
     scheduled.add(
       PlannedReminder(
@@ -105,49 +170,6 @@ ReminderPlan planReminders({
       ),
     );
   }
-
-  for (var offset = 0; offset < reminderHorizonDays; offset++) {
-    final day = today.addDays(offset);
-    if (preferences[ReminderKind.training].enabled) {
-      final title = _trainingTitle(facts, day, isToday: offset == 0);
-      if (title != null) {
-        add(
-          ReminderKind.training,
-          day,
-          title,
-          'Tippe, um dein Training zu öffnen.',
-        );
-      }
-    }
-    if (preferences[ReminderKind.checkIn].enabled &&
-        !facts.checkInDays.contains(day.toIso())) {
-      add(
-        ReminderKind.checkIn,
-        day,
-        'Zeit für deinen Check-in',
-        'Trag dein Gewicht von heute ein.',
-      );
-    }
-  }
-
-  if (preferences[ReminderKind.weekReview].enabled) {
-    final monday = mondayOf(today);
-    bool isOpen(LocalDay day) =>
-        facts.openReviewWeeks.contains(day.addDays(-7));
-    // Auch am Dienstag gilt die zugestellte Erinnerung vom Montag noch.
-    if (isOpen(monday)) keep.add(reminderId(ReminderKind.weekReview, monday));
-    final minute = preferences[ReminderKind.weekReview].minuteOfDay;
-    final next = _isAhead(monday, minute, now) ? monday : monday.addDays(7);
-    if (isOpen(next)) {
-      add(
-        ReminderKind.weekReview,
-        next,
-        'Deine Wochenrückschau ist da',
-        'Schau dir deine letzte Woche an.',
-      );
-    }
-  }
-  return ReminderPlan(scheduled: scheduled, keepDelivered: keep);
 }
 
 bool _isAhead(LocalDay day, int minuteOfDay, DateTime now) => DateTime(

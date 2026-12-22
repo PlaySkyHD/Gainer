@@ -74,6 +74,7 @@ class ReminderScheduler with WidgetsBindingObserver {
   bool _again = false;
   bool _loaded = false;
   bool _foreground = true;
+  bool _activated = false;
   bool _disposed = false;
 
   /// Alles aus und nativ nachweislich leer.
@@ -82,10 +83,13 @@ class ReminderScheduler with WidgetsBindingObserver {
   /// Ortstag und UTC-Versatz des letzten gelungenen Laufs.
   (LocalDay, Duration)? _plannedFor;
 
-  bool get _alive => !_disposed && isActive();
+  bool get _alive => _activated && !_disposed && isActive();
 
-  /// Beginnt die Generation dieses Kontos und plant sofort.
+  /// Beginnt die Generation dieses Kontos und plant sofort. Vorher plant kein
+  /// Auslöser, weil noch offen ist, ob ein Training läuft.
   Future<void> activate() {
+    if (_activated || _disposed) return Future.value();
+    _activated = true;
     WidgetsBinding.instance.addObserver(this);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
