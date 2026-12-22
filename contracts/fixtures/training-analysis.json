@@ -11497,6 +11497,371 @@
       }
     },
     {
+      "name": "cut-1rm-ungerundet",
+      "description": "boundary: 12,5 kg × 2 (1RM 13,333… kg) auf 7,66 kg × 17 (12,000666… kg) sind −9,995 %, gerundet −10,00 %, also Deload. Ein vorab gerundetes 1RM ergäbe −9,99 % und Halten. tie: 20,4 kg × 6 und 21,6 kg × 4 haben beide genau 24,48 kg, der Bestwert stammt aus der ersten Einheit.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-11-25",
+      "period": "threeMonths",
+      "exercises": [
+        {
+          "id": "boundary",
+          "exerciseType": "strength"
+        },
+        {
+          "id": "tie",
+          "exerciseType": "strength"
+        }
+      ],
+      "checkIns": [],
+      "bodyGoals": [
+        {
+          "kind": "cut",
+          "startDate": "2026-09-01",
+          "endedAtUtc": null
+        }
+      ],
+      "workouts": [
+        {
+          "workoutId": "w2026-11-10",
+          "title": "w2026-11-10",
+          "startedAtUtc": "2026-11-10T17:00:00Z",
+          "endedAtUtc": "2026-11-10T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2026-11-10-boundary",
+              "sourceExerciseId": "boundary",
+              "exerciseNameSnapshot": "boundary",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2026-11-10-boundary-0",
+                  "setType": "normal",
+                  "weightKg": 12.5,
+                  "repetitions": 2
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2026-11-10-tie",
+              "sourceExerciseId": "tie",
+              "exerciseNameSnapshot": "tie",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2026-11-10-tie-0",
+                  "setType": "normal",
+                  "weightKg": 20.4,
+                  "repetitions": 6
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2026-11-17",
+          "title": "w2026-11-17",
+          "startedAtUtc": "2026-11-17T17:00:00Z",
+          "endedAtUtc": "2026-11-17T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2026-11-17-boundary",
+              "sourceExerciseId": "boundary",
+              "exerciseNameSnapshot": "boundary",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2026-11-17-boundary-0",
+                  "setType": "normal",
+                  "weightKg": 12.5,
+                  "repetitions": 2
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2026-11-17-tie",
+              "sourceExerciseId": "tie",
+              "exerciseNameSnapshot": "tie",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2026-11-17-tie-0",
+                  "setType": "normal",
+                  "weightKg": 21.6,
+                  "repetitions": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2026-11-24",
+          "title": "w2026-11-24",
+          "startedAtUtc": "2026-11-24T17:00:00Z",
+          "endedAtUtc": "2026-11-24T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2026-11-24-boundary",
+              "sourceExerciseId": "boundary",
+              "exerciseNameSnapshot": "boundary",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2026-11-24-boundary-0",
+                  "setType": "normal",
+                  "weightKg": 7.66,
+                  "repetitions": 17
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2026-11-24-tie",
+              "sourceExerciseId": "tie",
+              "exerciseNameSnapshot": "tie",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2026-11-24-tie-0",
+                  "setType": "normal",
+                  "weightKg": 20.4,
+                  "repetitions": 6
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "algorithmVersion": "training-analysis-v3",
+        "bodyGoal": "cut",
+        "start": "2026-08-31",
+        "exercises": [
+          {
+            "exerciseId": "boundary",
+            "name": "boundary",
+            "exerciseType": "strength",
+            "status": "regressing",
+            "sessions": [
+              {
+                "workoutId": "w2026-11-10",
+                "day": "2026-11-10",
+                "workingSets": 1,
+                "volumeKg": 25.0,
+                "estimatedOneRepMaxKg": 13.33,
+                "topWeightKg": 12.5,
+                "topSetMinRepetitions": 2,
+                "topSetMaxRepetitions": 2,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "w2026-11-17",
+                "day": "2026-11-17",
+                "workingSets": 1,
+                "volumeKg": 25.0,
+                "estimatedOneRepMaxKg": 13.33,
+                "topWeightKg": 12.5,
+                "topSetMinRepetitions": 2,
+                "topSetMaxRepetitions": 2,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "w2026-11-24",
+                "day": "2026-11-24",
+                "workingSets": 1,
+                "volumeKg": 130.22,
+                "estimatedOneRepMaxKg": 12.0,
+                "topWeightKg": 7.66,
+                "topSetMinRepetitions": 17,
+                "topSetMaxRepetitions": 17,
+                "bodyweightMissing": false
+              }
+            ],
+            "bestEstimatedOneRepMaxKg": 13.33,
+            "sessionsSinceBest": 2,
+            "estimatedOneRepMaxFirstKg": 13.33,
+            "estimatedOneRepMaxLastKg": 12.0,
+            "estimatedOneRepMaxChangePercent": -10.0,
+            "topWeightChangePercent": -38.72,
+            "topRepetitionsChange": 15,
+            "volumeChangePercent": 420.88,
+            "volumePerWeekKg": 14.5,
+            "workingSetsPerWeek": 0.24,
+            "fatigueSignals": [],
+            "recommendation": {
+              "kind": "deload",
+              "suggestedWeightKg": 5,
+              "suggestedRepetitions": null,
+              "repetitionRangeLow": null,
+              "repetitionRangeHigh": null,
+              "weightStepKg": 2.5,
+              "weightChangePercent": -34.73,
+              "sleepMinutes": null,
+              "bodyGoal": null,
+              "holdReason": null,
+              "text": "Ermüdung oder Leistungsabfall: nächstes Mal 5 kg (−34,73 %) und nicht bis zum Muskelversagen.",
+              "alternatives": []
+            },
+            "causes": []
+          },
+          {
+            "exerciseId": "tie",
+            "name": "tie",
+            "exerciseType": "strength",
+            "status": "holding",
+            "sessions": [
+              {
+                "workoutId": "w2026-11-10",
+                "day": "2026-11-10",
+                "workingSets": 1,
+                "volumeKg": 122.4,
+                "estimatedOneRepMaxKg": 24.48,
+                "topWeightKg": 20.4,
+                "topSetMinRepetitions": 6,
+                "topSetMaxRepetitions": 6,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "w2026-11-17",
+                "day": "2026-11-17",
+                "workingSets": 1,
+                "volumeKg": 86.4,
+                "estimatedOneRepMaxKg": 24.48,
+                "topWeightKg": 21.6,
+                "topSetMinRepetitions": 4,
+                "topSetMaxRepetitions": 4,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutId": "w2026-11-24",
+                "day": "2026-11-24",
+                "workingSets": 1,
+                "volumeKg": 122.4,
+                "estimatedOneRepMaxKg": 24.48,
+                "topWeightKg": 20.4,
+                "topSetMinRepetitions": 6,
+                "topSetMaxRepetitions": 6,
+                "bodyweightMissing": false
+              }
+            ],
+            "bestEstimatedOneRepMaxKg": 24.48,
+            "sessionsSinceBest": 2,
+            "estimatedOneRepMaxFirstKg": 24.48,
+            "estimatedOneRepMaxLastKg": 24.48,
+            "estimatedOneRepMaxChangePercent": 0.0,
+            "topWeightChangePercent": 0.0,
+            "topRepetitionsChange": 0,
+            "volumeChangePercent": 0.0,
+            "volumePerWeekKg": 26.65,
+            "workingSetsPerWeek": 0.24,
+            "fatigueSignals": [],
+            "recommendation": {
+              "kind": "hold",
+              "suggestedWeightKg": 20.4,
+              "suggestedRepetitions": 6,
+              "repetitionRangeLow": 6,
+              "repetitionRangeHigh": 12,
+              "weightStepKg": 1.2,
+              "weightChangePercent": null,
+              "sleepMinutes": null,
+              "bodyGoal": "cut",
+              "holdReason": "inRange",
+              "text": "Im Cut: 20,4 kg mit 6 Wdh. halten. Mehr Wdh. sind ein Plus.",
+              "alternatives": []
+            },
+            "causes": []
+          }
+        ],
+        "overall": {
+          "weeks": [
+            {
+              "start": "2026-08-31",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-09-07",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-09-14",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-09-21",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-09-28",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-10-05",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-10-12",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-10-19",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-10-26",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-11-02",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-11-09",
+              "complete": true,
+              "volumeKg": 147.4,
+              "workingSets": 2
+            },
+            {
+              "start": "2026-11-16",
+              "complete": true,
+              "volumeKg": 111.4,
+              "workingSets": 2
+            },
+            {
+              "start": "2026-11-23",
+              "complete": false,
+              "volumeKg": 252.62,
+              "workingSets": 2
+            }
+          ],
+          "weeklyVolumeChangePercent": null,
+          "exercisesWithFatigue": 0,
+          "eligibleExercises": 2,
+          "fatigued": false
+        }
+      }
+    },
+    {
       "name": "cut-oberes-ende",
       "description": "Cut: Bankdrücken erreicht 3 × 12 bei 90 kg und steigt auf 92,5 kg × 6. Schulterdrücken liegt mit 5 Wdh. unter dem Bereich: Gewicht halten wie in v2.",
       "timeZone": "Europe/Berlin",

@@ -28,6 +28,11 @@ const _unitsPerHundredth = _unitsPerOne ~/ 100;
 /// [value] in Einheiten der achten Nachkommastelle, für Vergleiche.
 int _toUnits(double value) => (value * _unitsPerOne).round();
 
+/// Vergleicht Kennzahlen auf acht Nachkommastellen, damit rechnerisch gleiche
+/// Werte wie das 1RM von 40 kg × 4 und 42,5 kg × 2 auch als `double` gleich sind.
+int compareStatisticsValues(double a, double b) =>
+    _toUnits(a).compareTo(_toUnits(b));
+
 /// [value] in ganzen Hundertsteln, kaufmännisch gerundet.
 int _toHundredths(double value) {
   final hundredths =
@@ -40,14 +45,12 @@ int _toHundredths(double value) {
 double roundToTwoDecimals(double value) => _toHundredths(value) / 100;
 
 /// Epley: Gewicht × (1 + Wiederholungen / 30). Eine Wiederholung ist das Gewicht
-/// selbst. Auf die achte Nachkommastelle gerundet, damit rechnerisch gleiche 1RM
-/// wie 40 kg × 4 und 42,5 kg × 2 auch als `double` gleich sind.
+/// selbst. Ungerundet, weil Prozentwerte darauf aufbauen; Gleichstand prüft
+/// [compareStatisticsValues].
 double epleyOneRepMaxKg(double weightKg, int repetitions) {
   if (repetitions <= 0) return 0;
-  final value = repetitions == 1
-      ? weightKg
-      : weightKg * (30 + repetitions) / 30;
-  return _toUnits(value) / _unitsPerOne;
+  if (repetitions == 1) return weightKg;
+  return weightKg * (30 + repetitions) / 30;
 }
 
 /// Effektives Gewicht eines Satzes. Assistierte Übungen ziehen das
@@ -155,7 +158,11 @@ class ExerciseStats {
     SetResult? best;
     for (final set in sets) {
       if (best == null ||
-          set.estimatedOneRepMaxKg > best.estimatedOneRepMaxKg) {
+          compareStatisticsValues(
+                set.estimatedOneRepMaxKg,
+                best.estimatedOneRepMaxKg,
+              ) >
+              0) {
         best = set;
       }
     }
@@ -571,10 +578,15 @@ SetResult _betterSet(SetResult? current, SetResult candidate) =>
 
 /// Ordnung des besten Satzes: 1RM, dann Gewicht, dann Wiederholungen.
 int _compareSets(SetResult a, SetResult b) {
-  final byOneRepMax = a.estimatedOneRepMaxKg.compareTo(b.estimatedOneRepMaxKg);
+  final byOneRepMax = compareStatisticsValues(
+    a.estimatedOneRepMaxKg,
+    b.estimatedOneRepMaxKg,
+  );
   if (byOneRepMax != 0) return byOneRepMax;
-  final byWeight = _toUnits(a.effectiveWeightKg)
-      .compareTo(_toUnits(b.effectiveWeightKg));
+  final byWeight = compareStatisticsValues(
+    a.effectiveWeightKg,
+    b.effectiveWeightKg,
+  );
   return byWeight != 0 ? byWeight : a.repetitions.compareTo(b.repetitions);
 }
 
@@ -689,7 +701,7 @@ List<RecordEvent> _strictRecords(List<RecordEvent> chronological) {
   final events = <RecordEvent>[];
   double? best;
   for (final event in chronological) {
-    if (best == null || event.value > best) {
+    if (best == null || compareStatisticsValues(event.value, best) > 0) {
       events.add(event);
       best = event.value;
     }

@@ -932,9 +932,11 @@ class _ExerciseCollector {
 
   /// Einheiten nach der ersten mit dem höchsten 1RM.
   static int _sessionsSinceBest(List<AnalysisSession> trend) {
-    if (trend.isEmpty) return 0;
     final best = _maxOrNull(trend.map((item) => item.estimatedOneRepMaxKg));
-    final index = trend.indexWhere((item) => item.estimatedOneRepMaxKg == best);
+    if (best == null) return 0;
+    final index = trend.indexWhere(
+      (item) => compareStatisticsValues(item.estimatedOneRepMaxKg, best) == 0,
+    );
     return trend.length - 1 - index;
   }
 
