@@ -3005,7 +3005,7 @@
     },
     {
       "name": "1rm-an-der-rundungsgrenze",
-      "description": "1RM 44,044, 44,055 und 44,066 gegen 44,06: gerundet 44,04 (abwärts), 44,06 (Gleichstand, das höhere Gewicht entscheidet) und 44,07 (aufwärts).",
+      "description": "1RM 44,044, 44,055 und 44,066 gegen 44,06: gerundet 44,04 (abwärts), 44,06 (Gleichstand, das höhere Gewicht entscheidet) und 44,07 (aufwärts). 48,75 kg × 7 und 46,25 kg × 9 haben beide genau 60,125: 1 + 7 / 30 ist nicht endlich darstellbar und fiele ohne exakte Rechnung unter die Grenze.",
       "timeZone": "Europe/Berlin",
       "exercises": [
         {
@@ -3018,6 +3018,10 @@
         },
         {
           "id": "ueber",
+          "exerciseType": "strength"
+        },
+        {
+          "id": "periodisch",
           "exerciseType": "strength"
         }
       ],
@@ -3071,6 +3075,20 @@
                   "repetitions": 30
                 }
               ]
+            },
+            {
+              "workoutExerciseId": "w1-b3",
+              "sourceExerciseId": "periodisch",
+              "exerciseNameSnapshot": "periodisch",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w1-b3-s0",
+                  "setType": "normal",
+                  "weightKg": 46.25,
+                  "repetitions": 9
+                }
+              ]
             }
           ]
         },
@@ -3120,6 +3138,20 @@
                   "setType": "normal",
                   "weightKg": 40.06,
                   "repetitions": 3
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b3",
+              "sourceExerciseId": "periodisch",
+              "exerciseNameSnapshot": "periodisch",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b3-s0",
+                  "setType": "normal",
+                  "weightKg": 48.75,
+                  "repetitions": 7
                 }
               ]
             }
@@ -3174,6 +3206,22 @@
           },
           "weightChangeKg": 18.03,
           "repetitionsChange": -27,
+          "trend": "up"
+        },
+        {
+          "exerciseId": "periodisch",
+          "weightKg": 48.75,
+          "repetitions": 7,
+          "estimatedOneRepMaxKg": 60.13,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "weightKg": 46.25,
+            "repetitions": 9,
+            "estimatedOneRepMaxKg": 60.13
+          },
+          "weightChangeKg": 2.5,
+          "repetitionsChange": -2,
           "trend": "up"
         }
       ]

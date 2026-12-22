@@ -14,7 +14,7 @@
 
 - **Bezug aus dem Verlauf der Rekorde.** Der Vorwert ist der Eintrag direkt vor diesem Training. Der Verlauf enthält nur beendete, nicht gelöschte Trainings mit erfasstem Satz ohne Aufwärmsätze; damit gelten alle Regeln des Bezugs ohne zweite Suche. Verworfen: Vergleich mit dem letzten Training desselben Plans (freie Trainings und Planwechsel hätten keinen Vergleich).
 - **Erst runden, dann vergleichen.** Gewicht und 1RM werden kaufmännisch auf 2 Stellen in kg gerundet, danach entstehen Änderung und Richtung (1RM, Gewicht, Wiederholungen). `roundToTwoDecimals` rechnet dafür in ganzen Hundertsteln und glättet vorher die Darstellungsfehler von `double`: 52,605 oder 1,005 liegen als `double` knapp unter der Grenze und fielen sonst anders als auf dem Server mit `decimal`.
-- **Gleichstand beim besten Satz.** 297,5 kg × 4 und 289 kg × 5 haben dasselbe 1RM (337,17 kg), `double` und `decimal` trennen sie aber in der letzten Stelle, jeweils anders. Bester Satz und `BestOf` vergleichen das 1RM deshalb auf 8 Nachkommastellen. Nur exakte Gleichstände ändern sich; dort gilt jetzt die dokumentierte Regel (im Block der erste Satz, über Blöcke das höhere Gewicht).
+- **Gleichstand beim besten Satz.** 297,5 kg × 4 und 289 kg × 5 haben dasselbe 1RM (337,17 kg), `double` und `decimal` trennen sie bei Gewicht × (1 + Wdh. / 30) aber in der letzten Stelle, jeweils anders. Die App vergleicht das 1RM deshalb auf 8 Nachkommastellen; der Server rechnet Gewicht × (30 + Wdh.) / 30 und trifft damit auch Rundungsgrenzen wie 48,75 kg × 7 = 60,125 kg genau. Nur exakte Gleichstände ändern sich; dort gilt jetzt die dokumentierte Regel (im Block der erste Satz, über Blöcke das höhere Gewicht).
 - **Nicht vergleichbar.** Fehlt das Körpergewicht in genau einem der Trainings, bleibt der Vorwert, Änderung und Richtung entfallen.
 - **`bestSets` bleibt je Block**, weil andere Leser es nutzen; `comparisons`/`Comparisons` kommt hinzu. Das MCP-Tool ergänzt optionale Felder am Ende von `WorkoutBestSetResult`.
 - **Anzeige rechnet mit angezeigten Gewichten.** Die Änderung ist die Differenz der beiden gezeigten Zahlen in der Kontoeinheit, damit die Rechnung auf dem Bildschirm aufgeht. Den Pfeil liefert die Richtung der Domäne.
@@ -22,7 +22,7 @@
 
 ## Risks / Trade-offs
 
-- [Zwei Trainings überschneiden sich zeitlich] → Die Serverabfrage endet beim Trainingsende; ein früher begonnenes, später beendetes Training fehlt dort wie schon bei den Rekorden. In der App ist immer nur ein Training aktiv.
+- [Zwei Trainings überschneiden sich zeitlich] → Die Serverabfrage lädt wie die App alle beendeten Trainings mit diesen Übungen statt nur die bis zum Trainingsende; sonst fehlte ein früher begonnenes, später beendetes Training als Vorwert und bei den Rekorden. Die Abfrage wird bei alten Trainings etwas größer.
 - [Lange Übungsnamen bei großer Schrift] → Ab Textgröße 1,5 stehen Werte unter dem Namen; Widget-Tests auf 320 pt.
 
 ## Migration Plan

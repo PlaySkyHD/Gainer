@@ -50,6 +50,30 @@ public sealed class TrainingStatisticsIsolationTests
     }
 
     [TestMethod]
+    public async Task SummaryComparesWithAnEarlierStartedWorkoutThatEndedLater()
+    {
+        (string connectionString, Guid owner, _) = await CreateDatabaseAsync();
+        Guid exerciseId = BaseExercise(ExerciseType.Strength);
+        Guid inner;
+        await using (AppDbContext seed = PostgreSqlTestFixture.CreateContext(connectionString, owner))
+        {
+            AddFinishedWorkout(seed, exerciseId, ExerciseType.Strength, Utc(2026, 8, 18, 8), Utc(2026, 8, 18, 12), null, (100m, 5));
+            inner = AddFinishedWorkout(seed, exerciseId, ExerciseType.Strength, Utc(2026, 8, 18, 9), Utc(2026, 8, 18, 10), null, (105m, 5));
+            AddFinishedWorkout(seed, exerciseId, ExerciseType.Strength, Utc(2026, 8, 19, 8), Utc(2026, 8, 19, 9), null, (200m, 5));
+            await seed.SaveChangesAsync(TestContext.CancellationToken);
+        }
+
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner);
+        WorkoutSummarySnapshot? snapshot = await new InsightQueries(context, new TestUserContext(owner))
+            .WorkoutSummaryAsync(inner, Berlin, TestContext.CancellationToken);
+
+        ExerciseComparison comparison = snapshot!.Summary.Comparisons.Single();
+        Assert.AreEqual(100m, comparison.Previous?.Best.WeightKg);
+        Assert.AreEqual(5m, comparison.WeightChangeKg);
+        Assert.AreEqual(105m, snapshot.Summary.NewRecords.Single(item => item.Kind == RecordKind.MaxWeight).Value);
+    }
+
+    [TestMethod]
     public async Task BodyweightComesFromTheOwnCheckInOnly()
     {
         (string connectionString, Guid owner, Guid other) = await CreateDatabaseAsync();
@@ -177,7 +201,7 @@ public sealed class TrainingStatisticsIsolationTests
 
     private static DateTime Utc(int year, int month, int day, int hour) => new(year, month, day, hour, 0, 0, DateTimeKind.Utc);
 
-    private static void AddFinishedWorkout(
+    private static Guid AddFinishedWorkout(
         AppDbContext context,
         Guid exerciseId,
         ExerciseType type,
@@ -222,6 +246,7 @@ public sealed class TrainingStatisticsIsolationTests
                 Repetitions = sets[i].Repetitions,
             });
         }
+        return workoutId;
     }
 
     /// <summary>Basiskatalog-Einträge aus der Migration (unveränderlich, ohne Schreibzugriff in den Tests).</summary>

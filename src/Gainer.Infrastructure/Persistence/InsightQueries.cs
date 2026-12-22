@@ -218,10 +218,10 @@ public sealed class InsightQueries(AppDbContext context, IUserContext userContex
             .Select(item => new { item.SourceExerciseId, item.ExerciseNameSnapshot })
             .ToListAsync(cancellationToken);
         Guid[] exerciseIds = blocks.Select(item => item.SourceExerciseId).Distinct().ToArray();
-        // Records need the history of the workout's exercises up to this workout; later ones change nothing.
-        // The bound is exclusive and Postgres keeps microseconds, so one tick would drop this workout itself.
+        // Records and the comparison follow the order of starts, so the whole history of the exercises is loaded as in the
+        // app: a workout that started before this one but ended after it counts too. Later ones change nothing.
         List<TrainingWorkoutInput> workouts = await context.FinishedWorkoutsAsync(
-            fromUtc: null, toUtc: workout.EndedAtUtc!.Value.AddMilliseconds(1), exerciseIds, cancellationToken);
+            fromUtc: null, toUtc: null, exerciseIds, cancellationToken);
         // The counters follow the app's summary screen: every completed workout, week of this workout's start.
         List<DateTime> countedStarts = await context.Workouts.AsNoTracking()
             .Where(item => item.EndedAtUtc != null && item.DeletedAtUtc == null)
@@ -245,7 +245,7 @@ public sealed class InsightQueries(AppDbContext context, IUserContext userContex
             workout.Id,
             workout.Title,
             workout.StartedAtUtc,
-            workout.EndedAtUtc.Value,
+            workout.EndedAtUtc!.Value,
             summary,
             counts,
             blocks

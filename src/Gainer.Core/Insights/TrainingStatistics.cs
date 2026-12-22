@@ -176,18 +176,12 @@ public static class TrainingStatistics
     /// <summary>Bestes Ergebnis über mehrere Kandidaten: höchstes 1RM, dann Gewicht, Wiederholungen, Zeitpunkt.</summary>
     public static BestSet? BestOf(IEnumerable<BestSet?> candidates) => candidates
         .OfType<BestSet>()
-        .OrderByDescending(item => OneRepMaxRank(item.EstimatedOneRepMaxKg))
+        .OrderByDescending(item => item.EstimatedOneRepMaxKg)
         .ThenByDescending(item => item.EffectiveWeightKg)
         .ThenByDescending(item => item.Repetitions)
         .ThenByDescending(item => item.CompletedAtUtc)
         .ThenBy(item => item.WorkoutId)
         .FirstOrDefault();
-
-    /// <summary>
-    /// 1RM für die Wahl des besten Satzes. 1 + Wdh. / 30 ist meist nicht endlich darstellbar; ohne Rundung wären gleiche
-    /// 1RM wie 297,5 kg × 4 und 289 kg × 5 in der letzten Stelle verschieden.
-    /// </summary>
-    internal static decimal OneRepMaxRank(decimal estimatedOneRepMaxKg) => decimal.Round(estimatedOneRepMaxKg, 8);
 
     /// <summary>Kaufmännische Rundung auf zwei Nachkommastellen.</summary>
     public static decimal RoundForOutput(decimal value) => decimal.Round(value, 2, MidpointRounding.AwayFromZero);
@@ -320,11 +314,15 @@ public sealed record RecordedSet(decimal EffectiveWeightKg, int Repetitions)
 {
     public decimal VolumeKg => EffectiveWeightKg * Repetitions;
 
+    /// <summary>
+    /// Epley: Gewicht × (1 + Wdh. / 30), erst multipliziert, dann geteilt. 7 / 30 ist nicht endlich darstellbar: 48,75 kg × 7
+    /// läge sonst knapp unter 60,125, und gleiche 1RM wie 297,5 kg × 4 und 289 kg × 5 wären in der letzten Stelle verschieden.
+    /// </summary>
     public decimal EstimatedOneRepMaxKg => Repetitions switch
     {
         <= 0 => 0m,
         1 => EffectiveWeightKg,
-        _ => EffectiveWeightKg * (1m + Repetitions / 30m),
+        _ => EffectiveWeightKg * (30 + Repetitions) / 30m,
     };
 }
 
@@ -373,7 +371,7 @@ public sealed record BlockStatistics(
     {
         get
         {
-            RecordedSet? best = Sets.MaxBy(set => TrainingStatistics.OneRepMaxRank(set.EstimatedOneRepMaxKg));
+            RecordedSet? best = Sets.MaxBy(set => set.EstimatedOneRepMaxKg);
             return best is null
                 ? null
                 : new BestSet(WorkoutId, SourceExerciseId, CompletedAtUtc, best.EffectiveWeightKg, best.Repetitions,
