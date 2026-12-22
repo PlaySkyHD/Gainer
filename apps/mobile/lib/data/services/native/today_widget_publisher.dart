@@ -69,13 +69,13 @@ class TodayWidgetPublisher {
   Future<void> flush() => _collect == null ? _queue : refresh();
 
   /// Baut den Stand jetzt neu. Ein Fehler lässt den alten Stand stehen; der
-  /// nächste Auslöser versucht es erneut.
+  /// nächste Auslöser versucht es erneut. Vor [start] liest er nichts.
   Future<void> refresh() {
+    if (_write == null) return _queue;
     _collect?.cancel();
     _collect = null;
     return _enqueue(() async {
       if (_closed) return;
-      _scheduleMidnight();
       final visible = await _readVisible();
       if (!_visibleKnown && !_closed) {
         _visibleKnown = true;
@@ -130,11 +130,14 @@ class TodayWidgetPublisher {
   Future<void> _publish({required bool visible}) async {
     final write = _write;
     final next = visible ? await _build() : TodayWidgetSnapshot.hidden;
-    if (_closed || write == null || next == _published) return;
-    // Scheitert das Schreiben, ist der Stand in der App Group unbekannt.
-    _published = null;
-    await write(next);
-    _published = next;
+    if (_closed || write == null) return;
+    if (next != _published) {
+      // Scheitert das Schreiben, ist der Stand in der App Group unbekannt.
+      _published = null;
+      await write(next);
+      _published = next;
+    }
+    if (!_closed) _scheduleMidnight();
   }
 
   Future<TodayWidgetSnapshot> _build() async {
@@ -167,7 +170,8 @@ class TodayWidgetPublisher {
   }
 
   /// Bleibt die App über Mitternacht offen, beginnt der neue Tag ohne
-  /// weiteren Auslöser.
+  /// weiteren Auslöser. Gilt nur für einen geschriebenen Stand; nach einem
+  /// Fehler versucht es der nächste Auslöser.
   void _scheduleMidnight() {
     final now = _clock().toLocal();
     final next = DateTime(now.year, now.month, now.day + 1);

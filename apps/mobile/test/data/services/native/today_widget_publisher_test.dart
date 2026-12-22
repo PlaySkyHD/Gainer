@@ -164,6 +164,15 @@ void main() {
     expect(written.last.energyEatenKcal, 0);
   });
 
+  test('bleibt die App offen, beginnt der neue Tag von selbst', () async {
+    harness.training.now = DateTime(2026, 10, 22, 23, 59, 59, 700).toUtc();
+    await start();
+    expect(written.single.days.first.localDate, '2026-10-22');
+    harness.training.now = DateTime(2026, 10, 23, 0, 0, 1).toUtc();
+    await Future<void>.delayed(const Duration(milliseconds: 1600));
+    expect(written.last.days.first.localDate, '2026-10-23');
+  });
+
   test('ausgeblendet liegen weder Plan noch Werte vor', () async {
     await harness.plan('Beine');
     await start();

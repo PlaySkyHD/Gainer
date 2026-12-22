@@ -11,7 +11,6 @@ import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/pigeon_native_features_platform.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
-import 'package:gainer_mobile/domain/models/widget/today_widget_snapshot.dart';
 import 'package:gainer_mobile/ui/core/german_date_time.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/access/connected_apps_screen.dart';
@@ -679,13 +678,6 @@ class _MemorySecureSession implements SecureSessionPlatform {
 }
 
 class _QuietNativeFeatures extends PigeonNativeFeaturesPlatform {
-  @override
-  Future<void> publishToday(
-    TodayWidgetSnapshot snapshot, {
-    required int generation,
-    required DateTime updatedAtUtc,
-  }) async {}
-
   @override
   Future<void> publish(NeutralExtensionSnapshot snapshot) async {}
 
