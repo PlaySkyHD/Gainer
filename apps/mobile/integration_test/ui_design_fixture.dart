@@ -849,6 +849,9 @@ class _FixtureNativeFeatures
   Future<void> clear({required int minimumGeneration}) async {}
 
   @override
+  Future<void> clearWithoutSession({required int minimumGeneration}) async {}
+
+  @override
   Future<bool> start({required LiveActivityState state}) async => false;
 
   @override

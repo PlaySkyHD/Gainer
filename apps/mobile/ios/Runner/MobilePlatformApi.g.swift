@@ -2422,7 +2422,7 @@ protocol MobilePlatformApi {
   func exportCompletedWorkout(export: PlatformCompletedWorkoutExport) async throws -> PlatformWorkoutExportResult
   func publishNeutralExtensionSnapshot(schemaVersion: Int64, generation: Int64, updatedAtUtcEpochMilliseconds: Int64, availableRoutes: [String]) async throws
   func publishTodaySnapshot(snapshot: PlatformTodaySnapshot) async throws
-  func clearExtensionSnapshot(minimumGeneration: Int64) async throws
+  func clearExtensionSnapshot(minimumGeneration: Int64, keepPendingRoute: Bool) async throws
   func startLiveActivity(state: PlatformLiveActivityState) async throws -> Bool
   func updateLiveActivity(state: PlatformLiveActivityState) async throws -> Bool
   func endLiveActivity(sessionId: String) async throws
@@ -3086,9 +3086,10 @@ class MobilePlatformApiSetup {
       clearExtensionSnapshotChannel.setMessageHandler { message, reply in
         let args = message as! [Any?]
         let minimumGenerationArg = args[0] as! Int64
+        let keepPendingRouteArg = args[1] as! Bool
         Task { @MainActor in
           do {
-            try await api.clearExtensionSnapshot(minimumGeneration: minimumGenerationArg)
+            try await api.clearExtensionSnapshot(minimumGeneration: minimumGenerationArg, keepPendingRoute: keepPendingRouteArg)
             reply(wrapResult(nil))
           } catch {
             reply(wrapError(error))

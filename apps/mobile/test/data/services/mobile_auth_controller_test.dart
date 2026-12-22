@@ -67,11 +67,13 @@ void main() {
     await pumpEventQueue();
     expect(controller.state, MobileAuthState.signedOut);
     expect(native.cleared, hasLength(1));
+    expect(native.routePending, isTrue, reason: 'wartet auf die Anmeldung');
 
     await controller.login('a@example.test', 'password');
     await controller.account!.nativeLifecycle.todayWidget.flush();
     expect(native.todayGenerations.first, greaterThan(native.cleared.single));
     await controller.logout();
+    expect(native.routePending, isFalse);
     expect(native.cleared.last, greaterThan(native.todayGenerations.last));
     controller.dispose();
   });
@@ -1410,6 +1412,9 @@ class _MemorySecureSession implements SecureSessionPlatform {
 
 class _FakeNativeFeatures extends PigeonNativeFeaturesPlatform {
   final cleared = <int>[];
+
+  /// Vorgemerkter Einstieg aus Widget oder Kurzbefehl.
+  bool routePending = true;
   final todayGenerations = <int>[];
   String? _monitoring;
 
@@ -1438,7 +1443,13 @@ class _FakeNativeFeatures extends PigeonNativeFeaturesPlatform {
   Future<void> publish(NeutralExtensionSnapshot snapshot) async {}
 
   @override
-  Future<void> clear({required int minimumGeneration}) async =>
+  Future<void> clear({required int minimumGeneration}) async {
+    cleared.add(minimumGeneration);
+    routePending = false;
+  }
+
+  @override
+  Future<void> clearWithoutSession({required int minimumGeneration}) async =>
       cleared.add(minimumGeneration);
 
   @override

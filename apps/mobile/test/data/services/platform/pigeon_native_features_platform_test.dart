@@ -199,7 +199,10 @@ class _FakeMobilePlatformApi extends MobilePlatformApi {
       todaySnapshots.add(snapshot);
 
   @override
-  Future<void> clearExtensionSnapshot(int minimumGeneration) async {
+  Future<void> clearExtensionSnapshot(
+    int minimumGeneration,
+    bool keepPendingRoute,
+  ) async {
     clearedSnapshots++;
   }
 

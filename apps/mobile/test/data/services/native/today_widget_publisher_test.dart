@@ -133,11 +133,11 @@ void main() {
   test('eine Änderung ist nach zwei Sekunden geschrieben', () async {
     await start();
     await harness.food(_today, kcal: 100);
-    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    await Future<void>.delayed(const Duration(milliseconds: 1000));
     // Die zweite Änderung verlängert die Sammelzeit nicht.
     await harness.food(_today, kcal: 200);
     expect(written, hasLength(1));
-    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    await Future<void>.delayed(const Duration(milliseconds: 900));
     expect(written, hasLength(2));
     expect(written.last.energyEatenKcal, 300);
   });

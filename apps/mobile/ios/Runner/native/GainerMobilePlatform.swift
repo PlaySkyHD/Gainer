@@ -354,11 +354,14 @@ final class GainerMobilePlatform: MobilePlatformApi {
     )
   }
 
-  func clearExtensionSnapshot(minimumGeneration: Int64) async throws {
+  func clearExtensionSnapshot(minimumGeneration: Int64, keepPendingRoute: Bool) async throws {
     guard minimumGeneration <= Int64(Int.max), minimumGeneration >= 0 else {
       throw NativeExtensionSnapshotError.invalidSnapshot
     }
-    try extensionSnapshots.clear(minimumGeneration: Int(minimumGeneration))
+    try extensionSnapshots.clear(
+      minimumGeneration: Int(minimumGeneration),
+      keepPendingRoute: keepPendingRoute
+    )
   }
 
   func startLiveActivity(state: PlatformLiveActivityState) async throws -> Bool {

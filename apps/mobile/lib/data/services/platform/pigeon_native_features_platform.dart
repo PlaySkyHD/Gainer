@@ -351,7 +351,11 @@ class PigeonNativeFeaturesPlatform
 
   @override
   Future<void> clear({required int minimumGeneration}) =>
-      _api.clearExtensionSnapshot(minimumGeneration);
+      _api.clearExtensionSnapshot(minimumGeneration, false);
+
+  @override
+  Future<void> clearWithoutSession({required int minimumGeneration}) =>
+      _api.clearExtensionSnapshot(minimumGeneration, true);
 
   @override
   Future<bool> start({required LiveActivityState state}) =>

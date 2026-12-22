@@ -3406,7 +3406,10 @@ class MobilePlatformApi {
     );
   }
 
-  Future<void> clearExtensionSnapshot(int minimumGeneration) async {
+  Future<void> clearExtensionSnapshot(
+    int minimumGeneration,
+    bool keepPendingRoute,
+  ) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.clearExtensionSnapshot$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -3415,7 +3418,7 @@ class MobilePlatformApi {
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[minimumGeneration],
+      <Object?>[minimumGeneration, keepPendingRoute],
     );
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(

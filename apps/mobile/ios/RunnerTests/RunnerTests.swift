@@ -93,6 +93,21 @@ class RunnerTests: XCTestCase {
 
     try store.publish(snapshot(generation: 7))
     XCTAssertEqual(stored()?.generation, 7)
+
+    // Ein Start ohne Konto räumt auf, der Einstieg wartet auf die Anmeldung.
+    let route = try XCTUnwrap(
+      GainerPendingRoute(
+        destination: "training",
+        source: "widget",
+        createdAtUtcEpochMilliseconds: Int64(Date().timeIntervalSince1970 * 1000) - 1
+      )
+    )
+    try store.recordRoute(route)
+    try store.clear(minimumGeneration: 8, keepPendingRoute: true)
+    XCTAssertNil(stored())
+    XCTAssertEqual(try store.readPendingRoute(), route)
+    try store.clear(minimumGeneration: 9)
+    XCTAssertNil(try store.readPendingRoute())
   }
 
   func testExtensionSnapshotStoreRejectsStaleGenerationAndExpiresRoutes() throws {

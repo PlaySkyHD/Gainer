@@ -140,8 +140,13 @@ abstract interface class ExtensionSnapshotPlatform {
     required DateTime updatedAtUtc,
   });
 
-  /// Entfernt beide Stände und sperrt Generationen bis [minimumGeneration].
+  /// Sitzungsende: entfernt beide Stände und den vorgemerkten Einstieg und
+  /// sperrt Generationen bis [minimumGeneration].
   Future<void> clear({required int minimumGeneration});
+
+  /// Start ohne Konto: wie [clear], aber ein eben über Widget oder Kurzbefehl
+  /// vorgemerkter Einstieg wartet weiter auf die Anmeldung.
+  Future<void> clearWithoutSession({required int minimumGeneration});
 }
 
 abstract interface class LiveActivityPlatform {

@@ -727,7 +727,7 @@ abstract class MobilePlatformApi {
   void publishTodaySnapshot(PlatformTodaySnapshot snapshot);
 
   @async
-  void clearExtensionSnapshot(int minimumGeneration);
+  void clearExtensionSnapshot(int minimumGeneration, bool keepPendingRoute);
 
   @async
   bool startLiveActivity(PlatformLiveActivityState state);

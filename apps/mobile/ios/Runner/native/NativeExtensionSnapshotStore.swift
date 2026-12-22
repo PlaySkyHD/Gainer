@@ -63,7 +63,8 @@ final class NativeExtensionSnapshotStore {
       .generation ?? 0
   }
 
-  func clear(minimumGeneration: Int) throws {
+  /// Mit `keepPendingRoute` bleibt ein vorgemerkter Einstieg für die nächste Anmeldung erhalten.
+  func clear(minimumGeneration: Int, keepPendingRoute: Bool = false) throws {
     guard let defaults = defaultsProvider(GainerNeutralExtensionSnapshot.appGroupIdentifier) else {
       throw NativeExtensionSnapshotError.appGroupUnavailable
     }
@@ -86,7 +87,9 @@ final class NativeExtensionSnapshotStore {
     )
     defaults.removeObject(forKey: GainerNeutralExtensionSnapshot.snapshotDefaultsKey)
     defaults.removeObject(forKey: GainerTodaySnapshot.defaultsKey)
-    defaults.removeObject(forKey: GainerNeutralExtensionSnapshot.pendingRouteDefaultsKey)
+    if !keepPendingRoute {
+      defaults.removeObject(forKey: GainerNeutralExtensionSnapshot.pendingRouteDefaultsKey)
+    }
     reloadTimelines()
   }
 

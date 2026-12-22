@@ -24,9 +24,10 @@ class TodayWidgetPublisher {
   /// Schalter „Werte im Widget zeigen“, je Konto auf diesem Gerät.
   static const visibleKey = 'today-widget-values-visible';
 
-  /// So lange sammelt der Publisher Änderungen. Weitere Änderungen starten
-  /// die Zeit nicht neu.
-  static const collectFor = Duration(seconds: 2);
+  /// So lange sammelt der Publisher Änderungen; danach bleibt Zeit, den
+  /// Stand innerhalb der zugesagten zwei Sekunden zu bauen und zu schreiben.
+  /// Weitere Änderungen starten die Zeit nicht neu.
+  static const collectFor = Duration(milliseconds: 1500);
 
   final TrainingLogRepository training;
   final NutritionRepository nutrition;
@@ -59,7 +60,8 @@ class TodayWidgetPublisher {
     unawaited(refresh());
   }
 
-  /// Merkt eine Änderung vor; spätestens nach [collectFor] ist sie im Widget.
+  /// Merkt eine Änderung vor; spätestens zwei Sekunden später ist sie
+  /// geschrieben.
   void scheduleRefresh() {
     if (_closed || _write == null) return;
     _collect ??= Timer(collectFor, refresh);

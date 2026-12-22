@@ -284,7 +284,7 @@ class MobileAuthController extends ChangeNotifier
     final database = _installationDatabase;
     if (database == null) return;
     try {
-      await snapshots.clear(
+      await snapshots.clearWithoutSession(
         minimumGeneration: await ExtensionSnapshotGeneration(database).next(),
       );
     } catch (_) {

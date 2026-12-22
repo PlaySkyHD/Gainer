@@ -147,6 +147,10 @@ class _Snapshots implements ExtensionSnapshotPlatform {
   }
 
   @override
+  Future<void> clearWithoutSession({required int minimumGeneration}) =>
+      throw StateError('Der Coordinator beendet immer eine Sitzung.');
+
+  @override
   Future<void> clear({required int minimumGeneration}) async {
     order.add('clear');
     cleared.add(minimumGeneration);

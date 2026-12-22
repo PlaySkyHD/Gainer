@@ -171,9 +171,11 @@ private struct GainerTodaySmallView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
-      Text("HEUTE")
-        .font(.caption2.weight(.semibold))
-        .foregroundStyle(Color("GainerSecondaryText"))
+      if content != .openApp {
+        Text("HEUTE")
+          .font(.caption2.weight(.semibold))
+          .foregroundStyle(Color("GainerSecondaryText"))
+      }
       switch content {
       case .openApp:
         headline(GainerTodayContent.openAppText)
