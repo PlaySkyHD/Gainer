@@ -1782,13 +1782,16 @@ class AccountScope {
         ? null
         : healthWeight?.foregroundPhase;
     // Auch nach einem Abbruch: Schon übernommene Seiten eines Pulls können
-    // einen Anlass erledigt haben, und der nächste Lauf meldet sie nicht mehr.
+    // einen Anlass erledigt oder die Werte im Widget geändert haben, und der
+    // nächste Lauf meldet sie nicht mehr.
     final report = await sync
         .synchronize(takeOverWriting: takeOverWriting)
-        .whenComplete(() => reminders?.requestRefresh());
+        .whenComplete(() {
+          reminders?.requestRefresh();
+          nativeLifecycle.onSyncFinished();
+        });
     if (!isSessionActive()) return report;
     await _syncStatusTracker.recordRun(report, DateTime.now());
-    nativeLifecycle.onSyncFinished();
     // Vor dem Profil und vor dem Gewicht aus Apple Health: Sonst blitzte der
     // Hinweis auf fehlende Daten auf, und ein neues Konto mit Waage gälte als
     // bestehend.

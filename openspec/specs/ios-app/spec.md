@@ -552,6 +552,11 @@ Die App SHALL ein Widget „Heute“ für den Home-Bildschirm (klein, mittel) un
 - **WHEN** der Nutzer eine Mahlzeit speichert
 - **THEN** ist der neue Stand spätestens zwei Sekunden später oder beim Verlassen der App geschrieben
 
+#### Scenario: Abgebrochener Sync
+- **GIVEN** ein Sync hat neue Mahlzeiten von heute schon übernommen
+- **WHEN** er danach mit einem Fehler abbricht
+- **THEN** zeigt das Widget die übernommenen Werte
+
 #### Scenario: Neuer Tag ohne geöffnete App
 - **GIVEN** der letzte Stand ist von gestern und enthält für heute den Plan „Rücken“
 - **WHEN** Mitternacht nach der lokalen Zeit des iPhones vorbei ist
@@ -569,17 +574,27 @@ Die App SHALL ein Widget „Heute“ für den Home-Bildschirm (klein, mittel) un
 
 ### Requirement: Werte im Widget ausblenden
 
-Unter „Mehr“ SHALL der Schalter „Werte im Widget zeigen“ stehen, standardmäßig an und nur auf diesem Gerät gespeichert. Ist er aus oder kein Konto angemeldet, MUST der gemeinsame Speicher weder Planname noch Werte enthalten. Persönliche Werte MUST als sensibel markiert sein, damit iOS sie bei gesperrtem Gerät ausblenden kann.
+Unter „Mehr“ SHALL der Schalter „Werte im Widget zeigen“ stehen, standardmäßig an und nur auf diesem Gerät gespeichert. Ist er aus oder kein Konto angemeldet, MUST der gemeinsame Speicher weder Planname noch Werte enthalten. Persönliche Werte MUST als sensibel markiert sein, damit iOS sie bei gesperrtem Gerät ausblenden kann. Ausgeblendet SHALL das runde Widget sichtbar nur „Gainer öffnen“ zeigen.
 
 #### Scenario: Schalter ausschalten
 - **GIVEN** das Widget zeigt Plan und Kalorien
 - **WHEN** der Nutzer „Werte im Widget zeigen“ ausschaltet
 - **THEN** zeigt das Widget „Werte ausgeblendet“ und „Gainer öffnen“, und im gemeinsamen Speicher stehen weder Planname noch Werte
 
+#### Scenario: Schalter ausschalten, rundes Widget
+- **GIVEN** das runde Widget auf dem Sperrbildschirm zeigt den Kalorienbogen
+- **WHEN** der Nutzer „Werte im Widget zeigen“ ausschaltet
+- **THEN** zeigt es nur „Gainer öffnen“, und VoiceOver liest „Werte ausgeblendet“ und „Gainer öffnen“
+
 #### Scenario: Schreiben scheitert
 - **GIVEN** der gemeinsame Speicher ist nicht verfügbar
 - **WHEN** der Nutzer den Schalter umlegt
 - **THEN** springt der Schalter zurück und eine Fehlermeldung erscheint
+
+#### Scenario: Gespeicherte Wahl nicht lesbar
+- **GIVEN** das Widget zeigt Werte und die App kann die gespeicherte Wahl nicht lesen
+- **WHEN** der Nutzer „Werte im Widget zeigen“ ausschaltet
+- **THEN** steht der Schalter wieder auf an, und eine Fehlermeldung erscheint
 
 #### Scenario: Abmelden und Kontowechsel
 - **GIVEN** das Widget zeigt Werte von Konto A

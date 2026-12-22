@@ -236,6 +236,31 @@ void main() {
     expect(written.last.valuesVisible, isTrue);
   });
 
+  for (final stored in [true, false]) {
+    test('scheitert das Lesen, zeigt der Schalter weiter die geltende Wahl '
+        '($stored)', () async {
+      await start();
+      await publisher.setValuesVisible(stored);
+      final database = harness.training.database;
+      await database.customStatement(
+        'ALTER TABLE local_sync_metadata RENAME TO unreadable',
+      );
+      // Auch ein zweiter Tipp davor ändert daran nichts.
+      final first = publisher.setValuesVisible(!stored);
+      final second = publisher.setValuesVisible(!stored);
+      await expectLater(first, throwsA(anything));
+      await expectLater(second, throwsA(anything));
+      expect(publisher.valuesVisible.value, stored);
+
+      await database.customStatement(
+        'ALTER TABLE unreadable RENAME TO local_sync_metadata',
+      );
+      await publisher.refresh();
+      expect(publisher.valuesVisible.value, stored);
+      expect(written.last.valuesVisible, stored);
+    });
+  }
+
   test(
     'nach einem fehlgeschlagenen Schreiben folgt ein neuer Versuch',
     () async {

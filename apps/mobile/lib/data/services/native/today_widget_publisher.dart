@@ -56,6 +56,9 @@ class TodayWidgetPublisher {
   /// Danach ändert sie nur noch der Schalter, sonst spränge er kurz zurück.
   bool _visibleKnown = false;
 
+  /// Zuletzt gelesene oder vollständig übernommene Wahl.
+  bool _storedVisible = true;
+
   LocalSyncStore get _store => training.store;
 
   /// Aktuelle Wahl des Schalters; bis zum ersten Lesen an.
@@ -97,7 +100,7 @@ class TodayWidgetPublisher {
     }).catchError((Object _) {});
   }
 
-  /// Speichert die Wahl und schreibt sofort. Scheitert eines davon, gilt
+  /// Speichert die Wahl und schreibt sofort. Scheitert ein Schritt, gilt
   /// wieder die alte Wahl, und der Fehler erreicht den Aufrufer.
   Future<void> setValuesVisible(bool visible) async {
     if (_closed) return;
@@ -105,14 +108,22 @@ class TodayWidgetPublisher {
     _valuesVisible.value = visible;
     await _enqueue(() async {
       if (_closed) return;
-      final before = await _readVisible();
       try {
-        await _store.writeSyncMetadata(visibleKey, visible);
-        await _publish(visible: visible);
-        if (!_closed) _valuesVisible.value = visible;
+        final before = await _readVisible();
+        try {
+          await _store.writeSyncMetadata(visibleKey, visible);
+          await _publish(visible: visible);
+          _storedVisible = visible;
+          if (!_closed) _valuesVisible.value = visible;
+        } on Object {
+          await _store.writeSyncMetadata(visibleKey, before);
+          rethrow;
+        }
       } on Object {
-        if (!_closed) _valuesVisible.value = before;
-        await _store.writeSyncMetadata(visibleKey, before);
+        // Was gespeichert ist, kann hier unklar sein: Der nächste Lauf liest
+        // es und stellt den Schalter danach.
+        _visibleKnown = false;
+        if (!_closed) _valuesVisible.value = _storedVisible;
         rethrow;
       }
     });
@@ -137,7 +148,7 @@ class TodayWidgetPublisher {
   }
 
   Future<bool> _readVisible() async =>
-      await _store.readSyncMetadata(visibleKey) != false;
+      _storedVisible = await _store.readSyncMetadata(visibleKey) != false;
 
   Future<void> _publish({required bool visible}) async {
     final write = _write;

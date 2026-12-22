@@ -82,6 +82,40 @@ void main() {
     controller.dispose();
   });
 
+  test('ein nach der ersten Seite abgebrochener Pull erreicht das '
+      'Widget', () async {
+    final native = _FakeNativeFeatures();
+    final apiFactory = _FakeApiFactory();
+    final controller = _controller(
+      secure: _MemorySecureSession(),
+      databases: <String, LocalDatabase>{},
+      apiFactory: apiFactory,
+      native: native,
+    );
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final account = controller.account!;
+      await account.synchronize();
+      await account.nativeLifecycle.todayWidget.flush();
+      expect(native.todaySnapshots.last.energyEatenKcal, 0);
+
+      apiFactory
+        ..firstPullPage = _pageWithMealToday()
+        ..pullError = const ApiException(
+          statusCode: 503,
+          code: 'unavailable',
+          message: 'unavailable',
+        );
+      await expectLater(account.synchronize(), throwsA(isA<ApiException>()));
+      await account.nativeLifecycle.todayWidget.flush();
+      expect(native.todaySnapshots.last.energyEatenKcal, 450);
+    } finally {
+      await controller.logout();
+      controller.dispose();
+    }
+  });
+
   test('switching login accounts replaces the active account scope', () async {
     final secure = _MemorySecureSession();
     final databases = <String, LocalDatabase>{};
@@ -1499,6 +1533,51 @@ void _invitationAndRoleTests() {
   });
 }
 
+/// Seite mit einer Mahlzeit von heute, auf die weitere Seiten folgen.
+SyncPullResponse _pageWithMealToday() {
+  const dayId = '00000000-0000-4000-8000-000000000a00';
+  return SyncPullResponse.fromJson({
+    'protocolVersion': nativeSyncProtocolVersion,
+    'nextCursor': 1,
+    'hasMore': true,
+    'batches': [
+      {
+        'batchId': '00000000-0000-4000-8000-000000000901',
+        'revision': 1,
+        'originMutationId': '00000000-0000-4000-8000-000000000c01',
+        'changes': [
+          {
+            'resourceType': 'NutritionDay',
+            'resourceId': dayId,
+            'version': 1,
+            'isTombstone': false,
+            'snapshot': {
+              'nutritionDayId': dayId,
+              'localDate': LocalDay.of(DateTime.now()).toIso(),
+              'entries': [
+                {
+                  'entryId': '00000000-0000-4000-8000-000000000a02',
+                  'meal': 'Lunch',
+                  'position': 0,
+                  'productName': 'Mittagessen',
+                  'brand': null,
+                  'amountGrams': 100,
+                  'totals': {'kilocalories': 450},
+                  'per100Grams': {'kilocalories': 450},
+                  'source': null,
+                },
+              ],
+              'createdAtUtc': '2026-10-12T06:00:00Z',
+              'updatedAtUtc': '2026-10-12T06:00:00Z',
+              'version': 1,
+            },
+          },
+        ],
+      },
+    ],
+  });
+}
+
 MobileAuthController _controller({
   required _MemorySecureSession secure,
   required Map<String, LocalDatabase> databases,
@@ -1549,6 +1628,7 @@ class _FakeNativeFeatures extends PigeonNativeFeaturesPlatform {
   /// Vorgemerkter Einstieg aus Widget oder Kurzbefehl.
   bool routePending = true;
   final todayGenerations = <int>[];
+  final todaySnapshots = <TodayWidgetSnapshot>[];
   String? _monitoring;
 
   @override
@@ -1570,7 +1650,10 @@ class _FakeNativeFeatures extends PigeonNativeFeaturesPlatform {
     TodayWidgetSnapshot snapshot, {
     required int generation,
     required DateTime updatedAtUtc,
-  }) async => todayGenerations.add(generation);
+  }) async {
+    todayGenerations.add(generation);
+    todaySnapshots.add(snapshot);
+  }
 
   @override
   Future<void> publish(NeutralExtensionSnapshot snapshot) async {}
@@ -1605,6 +1688,9 @@ class _FakeApiFactory {
 
   /// Thrown by `pullChanges` when set: the pull never completes.
   Object? pullError;
+
+  /// Erste Seite eines Pulls; danach gilt [pullError].
+  SyncPullResponse? firstPullPage;
 
   /// Hält `pullChanges` an, bis der Test die Antwort freigibt.
   Future<void>? pullGate;
@@ -1821,6 +1907,9 @@ class _FakeApiClient extends ApiClient {
     int? protocolVersion,
   }) async {
     await factory.pullGate;
+    if (factory.firstPullPage case final page? when after < page.nextCursor) {
+      return page;
+    }
     return switch (factory.pullError) {
       final error? => throw error,
       null => _emptyPull(after, protocolVersion),

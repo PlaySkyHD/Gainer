@@ -21,9 +21,9 @@ Die Widget-Extension liest bisher keine gemeinsamen Daten. `NativeExtensionSnaps
 - **Ein Publisher je Konto.** Änderungen starten höchstens einen Timer von 1,5 Sekunden, damit der Stand nach zwei Sekunden geschrieben ist. Weitere Änderungen starten ihn nicht neu; sonst käme der Stand bei ständiger Eingabe nie an. Alle Läufe gehen durch eine Warteschlange. Geschrieben wird nur geänderter Inhalt, dazu nach einem Zonenwechsel derselbe Inhalt, damit das Widget neu lädt.
 - **Generation wie bisher** aus der Installationsdatenbank. Der Coordinator beendet den Publisher vor `clear`; `clear` schreibt die Sperrgeneration vor dem Löschen.
 - **Start ohne Konto löscht ebenfalls.** Endet die Sitzung, während die App nicht läuft (gesperrt, widerrufen, Absturz beim Abmelden), gibt es keinen Konto-Scope, der aufräumt. Bisher lagen dort nur neutrale Daten. Ein eben über Widget oder Kurzbefehl vorgemerkter Einstieg bleibt dabei erhalten und öffnet sich nach der Anmeldung.
-- **Schalter** in den Metadaten des `LocalSyncStore`, je Konto und Gerät. Scheitert das Schreiben in die App Group, stellt die App die alte Wahl wieder her und meldet den Fehler.
+- **Schalter** in den Metadaten des `LocalSyncStore`, je Konto und Gerät. Scheitert das Schreiben in die App Group, stellt die App die alte Wahl wieder her und meldet den Fehler. Ist schon die gespeicherte Wahl nicht lesbar, zeigt der Schalter die zuletzt bestätigte, und der nächste Lauf liest sie neu.
 - **Timeline:** ein Eintrag jetzt und je einer zu jeder folgenden lokalen Mitternacht. Zur nächsten Mitternacht fragt iOS neu an; so gilt nach einem Zeitzonenwechsel wieder der lokale Tag, und die übrigen Einträge sichern ab, falls iOS später lädt.
-- **Runder Sperrbildschirm:** Der Bogen trägt unten „kcal“, über dem Ziel „über“, damit die Zahl eindeutig bleibt. Ausgeblendet passt nur „Gainer öffnen“ hinein; VoiceOver nennt beides.
+- **Runder Sperrbildschirm:** Der Bogen trägt unten „kcal“, über dem Ziel „über“, damit die Zahl eindeutig bleibt. Ausgeblendet passt nur „Gainer öffnen“ hinein; VoiceOver nennt beides (Nutzerentscheidung vom 22.12.2026).
 - **Von iOS ausgeblendet:** Ist die Ansicht wegen `privacySensitive` geschwärzt, nennt auch das VoiceOver-Label keine Werte.
 
 ## Risks / Trade-offs
