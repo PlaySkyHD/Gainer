@@ -429,8 +429,8 @@ class _MoreScreen extends StatelessWidget {
       Navigator.of(context).push(CupertinoPageRoute<void>(builder: builder));
 
   /// Gruppen nach Aufgabe: Daten, Cardio und Gesundheit, Widgets,
-  /// Verbindungen, Konto, App, Info, Rechtliches; das Abmelden steht als eigene Gruppe am
-  /// Ende.
+  /// Verbindungen, Konto, App, Info, Rechtliches; das Abmelden steht als
+  /// eigene Gruppe am Ende.
   List<Widget> _moreSections(BuildContext context) => [
     const SizedBox(height: GainerSpacing.l),
     SyncNowSection(
