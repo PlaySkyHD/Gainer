@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: PR-Watch wertet bearbeitete Kommentare
-Der PR-Watch-Helfer SHALL Kommentare nach ihrer letzten Bearbeitung mit `--since` vergleichen. Ein Review-Bot-Kommentar mit Lade-Spinner SHALL ausstehend sein, von Gitar vor der Commit-Zeit des Heads nur Info. Ein vollständig erkannter Top-Level-Kommentar von `gitar-bot[bot]` ohne offenen Befund SHALL Info sein, eine CI-Analyse nur ohne fehlgeschlagenen Check; ungeprüfte Dependencies zählen als bekannt. Der Bericht SHALL den `--since`-Wert nennen, der genau die gemeldeten Handlungen ausblendet.
+Der Helfer SHALL Kommentare nach letzter Bearbeitung mit `--since` vergleichen. Ein Review-Bot-Kommentar mit Lade-Spinner SHALL ausstehend sein, von Gitar vor der Commit-Zeit des Heads und ohne offenen Befund nur Info. Ein vollständig erkannter Top-Level-Kommentar von `gitar-bot[bot]` ohne offenen Befund SHALL Info sein, eine CI-Analyse nur ohne roten Check; ungeprüfte Dependencies zählen als bekannt. Der Bericht SHALL den `--since`-Wert nennen, der genau die gemeldeten Handlungen ausblendet.
 
 #### Scenario: Befund per Edit nach dem Platzhalter
 - **GIVEN** ein Bot-Kommentar wurde vor `--since` erstellt und danach mit einem Ergebnis bearbeitet
@@ -44,10 +44,15 @@ Der PR-Watch-Helfer SHALL Kommentare nach ihrer letzten Bearbeitung mit `--since
 - **THEN** meldet er den Kommentar als Handlung.
 
 #### Scenario: Veralteter Spinner vor dem aktuellen Head
-- **GIVEN** ein Top-Level-Kommentar von `gitar-bot[bot]` mit Lade-Spinner, zuletzt vor dem Commit-Zeitpunkt des Heads bearbeitet, und ein noch älteres `--since`
+- **GIVEN** ein Top-Level-Kommentar von `gitar-bot[bot]` mit Lade-Spinner und ohne offenen Befund, zuletzt vor dem Commit-Zeitpunkt des Heads bearbeitet, und ein noch älteres `--since`
 - **WHEN** der Helfer den sonst grünen PR prüft
 - **THEN** steht der Kommentar als Info im Bericht und der Helfer endet mit `ready` und Exit 0
 - **AND** ein nach dem Commit-Zeitpunkt bearbeiteter Spinner-Kommentar, ein Inline-Kommentar oder ein anderer Autor bleibt ausstehend.
+
+#### Scenario: Veralteter Spinner über offenem Befund
+- **GIVEN** derselbe veraltete Kommentar, dessen Spinner wie in PR #1096 über einem Review mit offenem Befund oder über einem unbekannten Abschnitt steht
+- **WHEN** der Helfer den PR prüft
+- **THEN** meldet er den Kommentar als Handlung.
 
 ## ADDED Requirements
 

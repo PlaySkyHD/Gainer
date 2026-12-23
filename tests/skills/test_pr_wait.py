@@ -732,6 +732,22 @@ class GitarCommentTests(unittest.TestCase):
         verdict, report = pr_wait.evaluate(snapshot(comments=[gitar(body)], head_time="2026-12-01T10:59:59Z"))
         self.assertEqual((pr_wait.PENDING, []), (verdict, report.blockers))
 
+    def test_a_stale_spinner_above_open_or_unknown_content_needs_action(self):
+        # PR #1096: Gitar puts the spinner above its last review and leaves the open findings below it.
+        spinner, head_time = MONTHLY_LIMIT + SPINNER + "\n\n", "2026-12-01T12:00:00Z"
+        open_finding = REVIEW.replace("✅ <b>Edge Case:</b>", "⚠️ <b>Edge Case:</b>")
+        for name, body, expected in (
+            ("closed findings", spinner + REVIEW, pr_wait.READY),
+            ("open finding", spinner + open_finding, pr_wait.ACTION),
+            ("changes requested", spinner + REVIEW.replace("✅ Approved", "⚠️ Changes requested"), pr_wait.ACTION),
+            ("failed rule", spinner.replace("No rules evaluated", "1 rule failed"), pr_wait.ACTION),
+            ("unknown section", spinner + "<details>\n<summary><b>Security</b></summary>\n</details>", pr_wait.ACTION),
+            ("unbalanced", spinner + "<details>", pr_wait.ACTION),
+        ):
+            with self.subTest(name):
+                verdict, _report, text, code = run(snapshot(comments=[gitar(body)], head_time=head_time))
+                self.assertEqual((expected, pr_wait.EXIT_CODES[expected]), (verdict, code), text)
+
     def test_a_result_or_foreign_spinner_from_before_the_head_keeps_its_verdict(self):
         head_time = "2026-12-01T12:00:00Z"
         for foreign in (gitar(SPINNER, login="other-bot[bot]"), gitar(SPINNER, path="scripts/pr_wait.py")):

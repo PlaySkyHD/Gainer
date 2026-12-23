@@ -7,7 +7,7 @@
 
 ## 2. Veralteter Spinner
 
-- [x] 2.1 Tests: Gitar-Spinner bis einschließlich Commit-Zeit des Heads → Info und `ready` bei älterem `--since` (vor dem Fix rot); danach, von anderem Autor oder inline → `pending`; `fetch_snapshot` hält die Commit-Zeit auch mit `--since`.
+- [x] 2.1 Tests: Gitar-Spinner bis einschließlich Commit-Zeit des Heads → Info und `ready` bei älterem `--since` (vor dem Fix rot); über offenem Befund, fehlgeschlagener Regel oder unbekanntem Abschnitt → `action needed`; danach, von anderem Autor oder inline → `pending`; `fetch_snapshot` hält die Commit-Zeit auch mit `--since`.
 - [x] 2.2 Commit-Zeit im Snapshot halten und in `comment_lines` auswerten. Prüfung: Tests aus 2.1 grün.
 
 ## 3. Doku und Prüfungen

@@ -39,8 +39,8 @@ running, including a Sonar analysis that has not reached the head yet.
 touched, and Gitar summary comments that need nothing: a CI analysis while no
 check failed, an approval without open findings, a free plan or monthly limit
 notice without a review (it does not count as one), or a progress spinner from
-before the head commit. Exit codes: 0 ready or merged, 1 action needed,
-2 not readable, 3 still pending.
+before the head commit with no open finding below it. Exit codes: 0 ready or
+merged, 1 action needed, 2 not readable, 3 still pending.
 
 Handle every `action:` line before you report or wait again. Do not report the
 PR as ready unless this check exits 0 on the current head.
