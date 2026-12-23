@@ -364,3 +364,12 @@ In der Reihenfolge SHALL die Karte für heute in Trainings-Tab und Übersicht de
 - **GIVEN** die Reihenfolge A, B, C und heute wurde B beendet
 - **WHEN** der Nutzer die Übersicht öffnet
 - **THEN** zeigt die Karte „Heute erledigt: B · Als Nächstes: C“ und keine Taste
+
+### Requirement: Rhythmus nach dem Ende eines laufenden Trainings
+
+Endet ein laufendes Training, SHALL der Trainings-Tab (Pläne) den neuen Stand des Rhythmus ohne Neustart zeigen. Das MUST auch gelten, wenn das Training beim Aufbau des Tabs schon lief.
+
+#### Scenario: Training lief schon beim Aufbau
+- **GIVEN** ein Zyklus aus „Push A“ und „Pull B“, und ein Training aus „Push A“ läuft, bevor der Trainings-Tab aufgebaut wird
+- **WHEN** der Nutzer das Training beendet
+- **THEN** zeigt die Heute-Karte ohne Neustart „Heute erledigt: Push A“
