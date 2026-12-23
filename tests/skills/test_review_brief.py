@@ -3,6 +3,8 @@
 import contextlib
 import io
 import os
+import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -55,6 +57,24 @@ def assert_role_follows_goal(test, brief):
         test.assertIn(text, sections[2])
 
 
+def rules_of(brief):
+    return brief.split("## Pflichtpfade", 1)[1].split("\n## ", 1)[0]
+
+
+def read_commands(brief):
+    """Paths of every `cat` command in the rules section, one list per code block (#1179)."""
+    commands = [shlex.split(block) for block in re.findall(r"```bash\n(.*?)\n```", rules_of(brief), re.DOTALL)]
+    return [command[1:] for command in commands if command[0] == "cat"]
+
+
+def existing_rules(brief):
+    """Paths of the rules list without the entry files marked as missing."""
+    entries = re.findall(r"^- `([^`]+)`(.*)$", rules_of(brief), re.MULTILINE)
+    return [path for path, mark in entries if review_brief.MISSING not in mark]
+
+
+RUN_COMMANDS = "Führe zuerst jeden"
+SECURITY_RULES = ".agents/instructions/security.instructions.md"
 ACCEPTANCE = "## Akzeptanzkriterien\n"
 ACCEPTANCE_REPORT = "- Je Akzeptanzkriterium"
 DELTA_ONLY = "das der Delta-Scope berührt"
@@ -249,15 +269,32 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
     def test_rules_section_requires_active_read(self):
         result = self.brief(self.base, self.head, LOW)
         self.assertEqual(result.returncode, 0, result.stderr)
-        rules = result.stdout.split("## Pflichtpfade", 1)[1].split("\n## ", 1)[0]
+        rules = rules_of(result.stdout)
         for text in (
-            "`cat <pfad>`",
+            RUN_COMMANDS,
+            "auch wenn Regeln bereits automatisch geladen sind",
+            "gekürzt oder ausgelagert",
             "`git ls-files <pfad>`",
             "`code-review.instructions.md` wird nie automatisch geladen",
             "Alle Pfade ohne den Vermerk „fehlt (geprüft)“ existieren",
             "ein pauschales „Regeln berücksichtigt“ genügt nicht",
         ):
             self.assertIn(text, rules)
+
+    def test_read_commands_are_split_by_size(self):
+        shutil.rmtree(self.repo / review_brief.INSTRUCTIONS_DIR)
+        (self.repo / review_brief.INSTRUCTIONS_DIR).mkdir()
+        limit = review_brief.READ_COMMAND_BYTES
+        sizes = {"a": limit - 10, "b b": 10, "c": 1, "d": limit + 1}
+        paths = {name: f"{review_brief.INSTRUCTIONS_DIR}/{name}.instructions.md" for name in sizes}
+        for name, size in sizes.items():
+            (self.repo / paths[name]).write_text("x" * size)
+        result = self.brief(self.base, self.head, LOW)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            read_commands(result.stdout),
+            [[paths["a"], paths["b b"]], [paths["c"]], [paths["d"]], ["CLAUDE.md", ".claude/CLAUDE.md"]],
+        )
 
     def test_tooling_section_names_markdown_exception(self):
         result = self.brief(self.base, self.head, LOW)
@@ -507,10 +544,20 @@ class MergeRecheckTests(unittest.TestCase):
         self.assertIn(
             "- `.agents/instructions/security.instructions.md` (von main geändert, lesen und anwenden)", brief
         )
+        self.assertEqual(read_commands(brief), [[SECURITY_RULES]])
+        self.assertIn(RUN_COMMANDS, rules_of(brief))
         self.assertIn("- `.agents/instructions/code-review.instructions.md` (Abdeckung aus Vor-Head übernommen)", brief)
         self.assertIn("Runde 1: Task task-1", brief)
         self.assertIn(f"Task- oder Subagent-ID der Runde am Vor-Head `{prior_head}`", brief)
         assert_role_follows_goal(self, brief)
+
+    def test_merge_without_changed_rules_has_no_read_command(self):
+        prior_head = self.branch({OWN_FILE: "pr\n"}, {MAIN_ONLY: "m\n"})
+        self.merge_main()
+        brief = self.brief(prior_head)
+        self.assertIn(MERGE_SECTION, brief)
+        self.assertEqual(read_commands(brief), [])
+        self.assertNotIn(RUN_COMMANDS, rules_of(brief))
 
     def test_append_conflict_in_main_spec_limits_delta_to_the_spec(self):
         prior_head = self.branch(
@@ -644,6 +691,7 @@ class FixRecheckTests(unittest.TestCase):
         self.assertIn("„im Diff geprüft“", report)
         self.assertIn(f"Task- oder Subagent-ID der Runde am Vor-Head `{self.prior_head}`", brief)
         self.assertIn("Runde 1: Task task-1", brief)
+        self.assertEqual([path for command in read_commands(brief) for path in command], existing_rules(brief))
         assert_role_follows_goal(self, brief)
 
     def test_empty_fix_commit_has_empty_delta(self):
