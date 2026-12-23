@@ -38,9 +38,15 @@ running, including a Sonar analysis that has not reached the head yet.
 `info:` lines show how far `main` moved, which of this PR's files it
 touched, and Gitar summary comments that need nothing: a CI analysis while no
 check failed, an approval without open findings, a free plan or monthly limit
-notice without a review (it does not count as one), or a progress spinner from
-before the head commit with no open finding below it. Exit codes: 0 ready or
-merged, 1 action needed, 2 not readable, 3 still pending.
+notice without a review (it does not count as one), or a progress spinner with
+no open finding below it. A running Gitar check is info too; a failed one is
+an `action:` line. Exit codes: 0 ready or merged, 1 action needed, 2 not
+readable, 3 still pending.
+
+Never wait for Gitar. After a fix push its spinner may still stand above the
+old finding, which the script reports as `action:`. Once that finding is fixed
+or judged with a reason at the new head, recheck with the `--since` value the
+report names.
 
 Handle every `action:` line before you report or wait again. Do not report the
 PR as ready unless this check exits 0 on the current head.

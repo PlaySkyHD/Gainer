@@ -40,13 +40,13 @@ def pull(**changes):
     return data
 
 
-def check(name, status="completed", conclusion="success", check_id=1, title=None):
+def check(name, status="completed", conclusion="success", check_id=1, title=None, app="github-actions"):
     return {
         "id": check_id,
         "name": name,
         "status": status,
         "conclusion": conclusion,
-        "app": {"slug": "github-actions"},
+        "app": {"slug": app},
         "output": {"title": title},
         "html_url": f"https://ci/{name}",
     }
@@ -373,13 +373,14 @@ class EvaluateTests(unittest.TestCase):
         self.assertIn(f"comment from {GITAR}: Code Review: 1 finding", report.blockers[0])
 
     def test_a_review_bot_placeholder_is_pending_until_its_result_is_written(self):
-        placeholder = comment(GITAR, "2026-12-01T11:00:00Z", user_type="Bot", body=SPINNER + " old result")
+        bot = "other-bot[bot]"
+        placeholder = comment(bot, "2026-12-01T11:00:00Z", user_type="Bot", body=SPINNER + " old result")
         verdict, report = pr_wait.evaluate(snapshot(comments=[placeholder]))
         self.assertEqual(pr_wait.PENDING, verdict)
         self.assertEqual([], report.blockers)
-        self.assertIn(f"comment from {GITAR} is still being written", report.pending[0])
+        self.assertIn(f"comment from {bot} is still being written", report.pending[0])
         result = comment(
-            GITAR,
+            bot,
             "2026-12-01T11:00:00Z",
             updated="2026-12-01T11:01:00Z",
             user_type="Bot",
@@ -721,20 +722,23 @@ class GitarCommentTests(unittest.TestCase):
             for foreign in (gitar(body, login="reviewer"), gitar(body, path="scripts/pr_wait.py")):
                 self.assertEqual(pr_wait.ACTION, pr_wait.evaluate(snapshot(comments=[foreign]))[0])
 
-    def test_a_spinner_from_before_the_head_is_info(self):
-        body = SPINNER + MONTHLY_LIMIT  # last edited at 11:00
-        for head_time in ("2026-12-01T11:00:00Z", "2026-12-01T12:00:00Z"):
-            with self.subTest(head_time):
-                verdict, report, text, code = run(snapshot(comments=[gitar(body)], head_time=head_time))
+    def test_a_gitar_spinner_is_info_and_never_awaited(self):
+        # The default --since is the head commit's time, so each of these was edited after the head (PR #1172).
+        for name, body in (
+            ("alone", SPINNER),
+            ("above the limit notice", SPINNER + MONTHLY_LIMIT),
+            ("above an approval", SPINNER + APPROVED),
+            ("above unchecked dependencies", SPINNER + DEPENDENCIES),
+        ):
+            with self.subTest(name):
+                verdict, report, text, code = run(snapshot(comments=[gitar(body)]))
                 self.assertEqual((pr_wait.READY, 0), (verdict, code), text)
-                self.assertIn(f"info: comment from {GITAR} needs no action (progress spinner from before", text)
+                self.assertIn(f"info: comment from {GITAR} needs no action (progress spinner, no review result)", text)
                 self.assertFalse(any("--since" in line for line in report.info), report.info)
-        verdict, report = pr_wait.evaluate(snapshot(comments=[gitar(body)], head_time="2026-12-01T10:59:59Z"))
-        self.assertEqual((pr_wait.PENDING, []), (verdict, report.blockers))
 
-    def test_a_stale_spinner_above_open_or_unknown_content_needs_action(self):
+    def test_a_gitar_spinner_above_open_or_unknown_content_needs_action(self):
         # PR #1096: Gitar puts the spinner above its last review and leaves the open findings below it.
-        spinner, head_time = MONTHLY_LIMIT + SPINNER + "\n\n", "2026-12-01T12:00:00Z"
+        spinner = MONTHLY_LIMIT + SPINNER + "\n\n"
         open_finding = REVIEW.replace("✅ <b>Edge Case:</b>", "⚠️ <b>Edge Case:</b>")
         for name, body, expected in (
             ("closed findings", spinner + REVIEW, pr_wait.READY),
@@ -745,20 +749,46 @@ class GitarCommentTests(unittest.TestCase):
             ("unbalanced", spinner + "<details>", pr_wait.ACTION),
         ):
             with self.subTest(name):
-                verdict, _report, text, code = run(snapshot(comments=[gitar(body)], head_time=head_time))
+                verdict, _report, text, code = run(snapshot(comments=[gitar(body)]))
                 self.assertEqual((expected, pr_wait.EXIT_CODES[expected]), (verdict, code), text)
 
-    def test_a_result_or_foreign_spinner_from_before_the_head_keeps_its_verdict(self):
-        head_time = "2026-12-01T12:00:00Z"
+    def test_a_foreign_or_inline_spinner_is_pending(self):
         for foreign in (gitar(SPINNER, login="other-bot[bot]"), gitar(SPINNER, path="scripts/pr_wait.py")):
-            self.assertEqual(pr_wait.PENDING, pr_wait.evaluate(snapshot(comments=[foreign], head_time=head_time))[0])
-        finding = gitar(APPROVED.replace("No issues found.", "Found 1 issue."))
-        self.assertEqual(pr_wait.ACTION, pr_wait.evaluate(snapshot(comments=[finding], head_time=head_time))[0])
+            verdict, report, text, code = run(snapshot(comments=[foreign]))
+            self.assertEqual((pr_wait.PENDING, 3, []), (verdict, code, report.blockers), text)
 
-    def test_spinner_wins_over_an_approval(self):
-        verdict, report = pr_wait.evaluate(snapshot(comments=[gitar(SPINNER + APPROVED)]))
-        self.assertEqual(pr_wait.PENDING, verdict)
-        self.assertEqual([], report.blockers)
+    def test_a_running_gitar_check_or_suite_is_not_awaited(self):
+        running = check("Gitar", status="in_progress", conclusion=None, app="gitar-bot")
+        suite = {"status": "in_progress", "latest_check_runs_count": 1, "app": {"slug": "gitar-bot"}}
+        unstable = pull(mergeable_state="unstable")
+        verdict, _report, text, code = run(
+            snapshot(pr=unstable, checks=[check("Build and test"), running], suites=[suite])
+        )
+        self.assertEqual((pr_wait.READY, 0), (verdict, code), text)
+        self.assertIn("info: Gitar check still running, not awaited: Gitar", text)
+        verdict, _report, text, code = run(snapshot(pr=unstable, suites=[suite]))
+        self.assertEqual((pr_wait.READY, 0), (verdict, code), text)
+
+    def test_only_the_app_decides_whether_a_running_check_is_awaited(self):
+        gitar_check = check("Review", status="in_progress", conclusion=None, app="gitar-bot")
+        other = check("Gitar", status="in_progress", conclusion=None)
+        verdict, report, text, code = run(snapshot(checks=[other, gitar_check]))
+        self.assertEqual((pr_wait.PENDING, 3), (verdict, code), text)
+        self.assertEqual(["checks running: Gitar"], report.pending)
+
+    def test_a_failed_gitar_check_needs_action(self):
+        failed = check("Gitar", conclusion="failure", app="gitar-bot")
+        verdict, report, text, code = run(snapshot(checks=[check("Build and test"), failed]))
+        self.assertEqual((pr_wait.ACTION, 1), (verdict, code), text)
+        self.assertIn("failed check: Gitar (failure)", report.blockers[0])
+
+    def test_a_head_with_only_gitar_checks_is_pending(self):
+        for status, conclusion in (("in_progress", None), ("completed", "success")):
+            with self.subTest(status):
+                only = [check("Gitar", status=status, conclusion=conclusion, app="gitar-bot")]
+                verdict, report, text, code = run(snapshot(checks=only, runs=pr_runs()))
+                self.assertEqual((pr_wait.PENDING, 3), (verdict, code), text)
+                self.assertIn("no checks reported on the head yet", report.pending)
 
     def test_unchecked_dependencies_need_no_action_for_any_total(self):
         lines = "".join(f"⬜ `pkg{n}@1.0.{n}` <kbd>Not checked</kbd>\n" for n in range(5))
@@ -867,7 +897,7 @@ class GitarCommentTests(unittest.TestCase):
         cases = {
             "foreign author": (snapshot(comments=[gitar(DEPENDENCIES, login="reviewer")]), pr_wait.ACTION),
             "inline": (snapshot(comments=[gitar(DEPENDENCIES, path="lib/a.dart")]), pr_wait.ACTION),
-            "spinner": (snapshot(comments=[gitar(SPINNER + DEPENDENCIES)]), pr_wait.PENDING),
+            "spinner": (snapshot(comments=[gitar(SPINNER + DEPENDENCIES)]), pr_wait.READY),
             "running check": (snapshot(checks=running, comments=[gitar(DEPENDENCIES)]), pr_wait.PENDING),
             "failed check": (snapshot(checks=failed, comments=[gitar(DEPENDENCIES)]), pr_wait.ACTION),
         }
@@ -1008,18 +1038,17 @@ class ReadTests(unittest.TestCase):
         ):
             result = pr_wait.fetch_snapshot("o/r", 7)
         self.assertEqual(("agent", SINCE, 1, ["x"]), (result.viewer, result.since, result.behind, result.overlap))
-        self.assertEqual(SINCE, result.head_time)
         self.assertEqual(2, len(result.comments))
         self.assertEqual([{"path": ".github/workflows/ci.yml", "conclusion": "success"}], result.runs)
         sonar.assert_called_once_with(APP_KEY, 7, HEAD)
         with (
             patch.object(pr_wait, "gh_items", side_effect=items),
-            patch.object(pr_wait, "gh_text", side_effect=["agent", SINCE]),
+            patch.object(pr_wait, "gh_text", side_effect=["agent"]),
             patch.object(pr_wait, "read_sonar", return_value=pr_wait.SonarState()),
             patch.object(pr_wait, "read_base_drift", return_value=(0, [])),
         ):
             result = pr_wait.fetch_snapshot("o/r", 7, CREATED)
-        self.assertEqual((CREATED, SINCE), (result.since, result.head_time))
+        self.assertEqual(CREATED, result.since)
         with patch.object(pr_wait, "gh_items", return_value=[pull(merged=True)]) as closed:
             self.assertEqual([], pr_wait.fetch_snapshot("o/r", 7).checks)
         closed.assert_called_once()

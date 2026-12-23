@@ -11,7 +11,7 @@ metadata:
 
 Lies [die Architektur](../architecture.md) und [die Merge-Kriterien](../pr-delivery/references/merge-gate.md). Die Referenz ist ein Datenvertrag, kein Aufruf des L3-Skills. Eingabe: PR, erwartete Head-SHA, Issue und vollständige Review-/CI-/Sonar-/OpenSpec-Belege sowie Merge-Auftrag.
 
-Prüfe unmittelbar vor dem Merge den Remote-Head und alle Kriterien erneut. Bei neuer SHA, unbekannter Mergefähigkeit, Konflikt, ausstehendem Check oder fehlender erforderlicher Freigabe zurück zum Aufrufer, ohne Merge. Nutze nur die im Repository erlaubte Merge-Methode; Gainer verwendet Merge-Commit.
+Prüfe unmittelbar vor dem Merge den Remote-Head und alle Kriterien erneut. Bei neuer SHA, unbekannter Mergefähigkeit, Konflikt, ausstehendem Check (ein laufender Gitar-Check zählt nach den Merge-Kriterien nicht) oder fehlender erforderlicher Freigabe zurück zum Aufrufer, ohne Merge. Nutze nur die im Repository erlaubte Merge-Methode; Gainer verwendet Merge-Commit.
 
 Führe `gh pr merge <n> --repo <repo> --merge --match-head-commit <sha>` oder gleichwertige API mit erwarteter SHA aus. Kein Admin-Bypass, keine Branchschutz-Änderung, kein direktes Pushen nach main. Bei unklarer Antwort vor erneutem Versuch den PR-Zustand lesen. Ein autorisierter Delivery-Auftrag reicht, keine erneute Freigabe für denselben Merge verlangen.
 
