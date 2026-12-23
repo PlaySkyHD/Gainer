@@ -62,12 +62,13 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
 
   /// Zuletzt gesehenes aktives Training. Endet ein Plan-Training, rückt die
   /// Rotation weiter; der Vorschlag soll das ohne Neustart zeigen.
-  late String? _activeWorkoutId = widget.activeWorkout.active?.workoutId;
+  String? _activeWorkoutId;
 
   @override
   void initState() {
     super.initState();
     _viewModel.addListener(_reportEditable);
+    _activeWorkoutId = widget.activeWorkout.active?.workoutId;
     widget.activeWorkout.addListener(_onActiveWorkoutChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _viewModel.load());
   }
