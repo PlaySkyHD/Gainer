@@ -6,7 +6,7 @@ Codex verschiebt archivierte Sitzungen nach `~/.codex/archived_sessions/`. Schri
 
 ## What Changes
 
-- Retro Schritt 1 nennt beide Ordner und verlangt, die Zahl der gefundenen Dateien mit der Zahl der gestarteten Codex-Tasks abzugleichen und eine Lücke zu berichten.
+- Retro Schritt 1 nennt beide Ordner und verlangt, die Zahl der gefundenen Dateien mit der Zahl der gestarteten Codex-Tasks (plus eins, wenn der Thread selbst in Codex lief) abzugleichen und eine Lücke zu berichten.
 - Der Kopfkommentar von `scripts/agent-usage.py` nennt den Ordner archivierter Transkripte.
 
 Non-Goals: keine Codeänderung am Skript und keine automatische Suche darin, weil es die Zuordnung zum Thread nicht kennt. Die Regel, keine fremden Sitzungen auszuwerten oder nur nach Ordner oder Datum zuzuordnen, bleibt und gilt für beide Ordner. Keine Breaking Changes, keine Security-Auswirkungen. Zuordnung: Agent-Tooling, keine Produktjourney; keine APIs, Datenmodelle oder Backend-Komponenten betroffen.
