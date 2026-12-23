@@ -6,7 +6,7 @@ Die Delivery von #1149 (PR #1155) brauchte fünf Review-Runden. Fast alle Befund
 
 ## What Changes
 
-- `backend.instructions.md`, Abschnitt „MCP-Connector“: neue Regel für Kennzahlen aus nicht endlichen Quotienten (1RM, Mittel und Prozentwerte daraus), mit Abgrenzung zur bestehenden Regel für Werte mit festen Nachkommastellen.
+- `backend.instructions.md`, Abschnitt „MCP-Connector“: neue Regel für Kennzahlen aus nicht endlichen Quotienten (1RM, Mittel und Prozentwerte daraus), mit Abgrenzung zur bestehenden Regel für Werte mit festen Nachkommastellen, zu Fachspecs, die Runden vor dem Vergleich verlangen, und zu einstelligen Anzeigen.
 - Ebenda: neue Regel, geänderte gemeinsame Rechnungen, Rundungen und Schwellen vor dem ersten Review differenziell zwischen Dart und C# zu vergleichen.
 
 Non-Goals: kein dauerhaftes Vergleichsskript, keine Änderung an Produktcode, keine Kopien der Regel in anderen Instructions, kein universeller Rundungsmodus. Keine Breaking Changes, keine Security-Auswirkungen. Zuordnung: Agent-Tooling, keine Produktjourney; keine APIs, Datenmodelle oder Backend-Komponenten betroffen.
@@ -16,7 +16,7 @@ Non-Goals: kein dauerhaftes Vergleichsskript, keine Änderung an Produktcode, ke
 ### New Capabilities
 
 ### Modified Capabilities
-- `agent-workflows`: neue Anforderungen „Rundung von Kennzahlen aus nicht endlichen Quotienten“ und „Differenzieller Vergleich vor dem ersten Review“. „Gemeinsame Fixtures decken Schwellen und Rundung ab“ und „Mittel und Quotienten in ganzen Einheiten der letzten Stelle“ bleiben unverändert.
+- `agent-workflows`: neue Anforderungen „Rundung von Kennzahlen aus nicht endlichen Quotienten“ und „Differenzieller Vergleich vor dem ersten Review“. „Gemeinsame Fixtures decken Schwellen und Rundung ab“ und „Mittel und Quotienten in ganzen Einheiten der letzten Stelle“ sowie „Vergleich mit dem letzten Mal“ in `training-statistics` bleiben unverändert.
 
 ## Impact
 
