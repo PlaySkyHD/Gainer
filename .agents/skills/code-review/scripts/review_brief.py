@@ -4,7 +4,8 @@
 Resolves base and head over stdin (never as git arguments); base is replaced by the merge base of base
 and head, so a branch behind its base lists only its own changes. Lists the changed files, matches the
 `paths:` globs of every `.agents/instructions/*.instructions.md` against them and prints the fixed
-parts of the brief from code-review/SKILL.md, steps 4 and 6. Copies paths only, never rule texts.
+parts of the brief from code-review/SKILL.md, steps 4 and 6. Copies paths only, never rule texts; ready `cat`
+commands, split by READ_COMMAND_BYTES, name every rules file the round has to read.
 With `--merge-of <prior-head>` (requires `--prior`) a head that merges the base into a fully reviewed
 prior head gets a merge recheck: the scope shrinks to the files the merge can have changed, or the brief
 names the violated precondition and asks for a full round.
@@ -21,6 +22,7 @@ error.
 import argparse
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -35,8 +37,14 @@ ENTRY_FILES = ("CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md")
 OPENSPEC_CLI = "tools/openspec/openspec.sh"
 SUMMARY_LIMITS = {"medium": "höchstens 5 Befunde", "low": "höchstens 3 Befunde", "high": "ohne eigene Grenze"}
 MISSING = "fehlt (geprüft)"
+# Agent tools show only a preview of long command output, so one `cat` over all rules would hide most of them.
+READ_COMMAND_BYTES = 20_000
+RUN_COMMANDS = (
+    "Führe zuerst jeden der Befehle unter der Pfadliste einzeln aus der Git-Wurzel aus, auch wenn Regeln bereits "
+    "automatisch geladen sind; der geladene Kontext ersetzt das nicht. Ist eine Ausgabe gekürzt oder ausgelagert, "
+    "lies den Rest nach. "
+)
 RULES_INTRO = (
-    "Lies jeden Pfad selbst, etwa mit `cat <pfad>`, auch wenn Regeln bereits automatisch geladen sind. "
     f"`code-review.instructions.md` wird nie automatisch geladen. Alle Pfade ohne den Vermerk „{MISSING}“ "
     "existieren im Repository, aus dem dieser Brief erzeugt wurde; meldest du einen als fehlend, belege "
     "das mit `git ls-files <pfad>`. Bestätige im Bericht je Pfad einzeln, dass du die Datei gelesen und "
@@ -498,9 +506,25 @@ def fallback_section(check):
     ]
 
 
+def read_commands(root, paths):
+    """One `cat` code block per group of paths; only a single larger file exceeds READ_COMMAND_BYTES."""
+    groups: list[list[str]] = []
+    size = 0
+    for path in paths:
+        length = (Path(root) / path).stat().st_size
+        if not groups or size + length > READ_COMMAND_BYTES:
+            groups.append([])
+            size = 0
+        groups[-1].append(path)
+        size += length
+    return [line for group in groups for line in ("", "```bash", shlex.join(["cat", *group]), "```")]
+
+
 def rules_section(root, required, main_changed=None):
     """main_changed is the set of files main changed in a merge recheck; None outside of it."""
-    intro = [RULES_INTRO, ""]
+    existing = [*required, *(path for path in ENTRY_FILES if (Path(root) / path).is_file())]
+    commands = read_commands(root, [path for path in existing if main_changed is None or path in main_changed])
+    intro = [(RUN_COMMANDS if commands else "") + RULES_INTRO, ""]
     if main_changed is not None:
         intro[1:1] = [
             "",
@@ -516,9 +540,9 @@ def rules_section(root, required, main_changed=None):
     lines = ["", "## Pflichtpfade", "", *intro]
     lines.extend(f"- `{path}`{mark(path)}" for path in required)
     for path in ENTRY_FILES:
-        state = "vorhanden" if (Path(root) / path).is_file() else MISSING
+        state = "vorhanden" if path in existing else MISSING
         lines.append(f"- `{path}`: {state}{mark(path) if state != MISSING else ''}")
-    return lines
+    return lines + commands
 
 
 def tooling_section():
