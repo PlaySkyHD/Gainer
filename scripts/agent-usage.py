@@ -8,8 +8,9 @@ Eine einzelne Datei `<session-id>/subagents/agent-<id>.jsonl` wertet nur diesen 
 so übergibt ein über das Agent-Tool delegierter Subagent seinen Verbrauch (retro Schritt 1).
 
 Lief ein Thread in mehreren Providern, alle zugeordneten Transkripte übergeben, etwa zusätzlich
-das Codex-Transkript `~/.codex/sessions/<jahr>/<monat>/<tag>/rollout-<...>.jsonl`. Das Format
-(Claude, Codex, unbekannt) wird je Datei erkannt.
+das Codex-Transkript `~/.codex/sessions/<jahr>/<monat>/<tag>/rollout-<...>.jsonl`; archivierte Transkripte
+liegen direkt unter `~/.codex/archived_sessions/rollout-<...>.jsonl`. Das Format (Claude, Codex,
+unbekannt) wird je Datei erkannt.
 
 Der Slug ist der Pfad des Arbeitsverzeichnisses der Session mit '-' statt '/' und '.'
 (bei T3-Worktrees also der Worktree-Pfad, nicht der Repo-Pfad); `ls ~/.claude/projects | grep Gainer`
