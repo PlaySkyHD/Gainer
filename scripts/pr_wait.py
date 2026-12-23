@@ -10,6 +10,8 @@ behind, draft), change requests, and comments from people and review bots.
 A workflow that runs on every PR (PULL_REQUEST_WORKFLOWS) but has no
 pull_request run on the head keeps the PR pending: within 5 minutes of its
 creation as a wait, later with the repair from create-pull-request.
+A running check or unfinished suite of Gitar's app never keeps the PR pending;
+a running one is info, a failed one is action.
 
 --once prints one report. Without it, the script polls until the PR is ready,
 merged, or needs action, and prints the report once at the end, so a
@@ -25,14 +27,16 @@ may end somewhat after --timeout.
 Comments count when they were written or last edited after --since. The
 default is the head commit's time with --once and the start time while
 waiting. A review bot comment that still shows its progress spinner is
-pending, not action: the bot writes its result into it later. If Gitar last
-edited that top-level comment no later than the head commit's time, it belongs
-to an older head and is info, unless a section below the spinner shows an open
-finding or is unknown: then it is action. A finished top-level gitar-bot[bot]
-comment whose every section is known and harmless (a CI analysis while no check
-failed, an approval without open findings, its verification and options
-boilerplate, including dependencies it lists as not checked, and its usage and
-trial notices) is info, not action. So is one that holds only its free plan or
+pending, not action: the bot writes its result into it later. The merge never
+waits for Gitar, so a spinner in its top-level comment is info, unless a
+section below the spinner shows an open finding or is unknown: then it is
+action. After a fix push the spinner may still stand above the old finding;
+once that is fixed or judged at the new head, recheck with the named --since
+instead of waiting for Gitar. A finished top-level gitar-bot[bot] comment whose
+every section is known and harmless (a CI analysis while no check failed, an
+approval without open findings, its verification and options boilerplate,
+including dependencies it lists as not checked, and its usage and trial
+notices) is info, not action. So is one that holds only its free plan or
 monthly review limit notice and such boilerplate; that notice is no review. The
 report names the --since value that hides the comments it lists as action, so a
 recheck after handling them wakes only on new comments or new edits.
@@ -82,6 +86,8 @@ QUIET_BOTS = ("sonarqubecloud", "github-actions")
 WORKING_MARKERS = ("gitar-spin.svg",)
 # Gitar's summary comment: known <details> sections that may need no action (see gitar_reason).
 GITAR_BOT = "gitar-bot[bot]"
+# The app slug of its check runs and suites; the merge never waits for them.
+GITAR_APP = "gitar-bot"
 APPROVED_BADGE = "✅ Approved"
 CLOSED_MARK = "✅"
 # Gitar's newer summary prefix for a resolved finding (#1045), exact case and space.
@@ -206,7 +212,6 @@ class Snapshot:
     comments: list = field(default_factory=list)
     viewer: str = ""
     since: str = ""
-    head_time: str = ""
     sonar: dict = field(default_factory=dict)
     runs: list = field(default_factory=list)
     behind: int | None = None
@@ -354,8 +359,7 @@ def fetch_snapshot(repo, number, since=None):
         f"{base}/pulls/{number}/comments?{PER_PAGE}"
     )
     snapshot.viewer = gh_text("user", ".login")
-    snapshot.head_time = gh_text(f"{base}/commits/{head}", ".commit.committer.date")
-    snapshot.since = since or snapshot.head_time
+    snapshot.since = since or gh_text(f"{base}/commits/{head}", ".commit.committer.date")
     snapshot.runs = read_runs(base, head)
     expected = expected_sonar(snapshot.checks, lambda check: skips_sonar(repo, check))
     snapshot.sonar = {key: read_sonar(key, number, head) for key in expected}
@@ -363,18 +367,22 @@ def fetch_snapshot(repo, number, since=None):
     return snapshot
 
 
+def app_of(item):
+    return (item.get("app") or {}).get("slug")
+
+
 def latest_checks(checks):
     """The newest run of every check; a rerun replaces the run it repeats."""
     latest: dict[tuple, dict] = {}
     for check in checks:
-        key = ((check.get("app") or {}).get("slug"), check["name"])
+        key = (app_of(check), check["name"])
         if key not in latest or check["id"] > latest[key]["id"]:
             latest[key] = check
     return sorted(latest.values(), key=lambda check: check["name"])
 
 
 def is_unfinished_suite(suite):
-    has_runs = suite.get("latest_check_runs_count") or (suite.get("app") or {}).get("slug") == ACTIONS_APP
+    has_runs = suite.get("latest_check_runs_count") or app_of(suite) == ACTIONS_APP
     return bool(has_runs) and status_of(suite) != COMPLETED
 
 
@@ -386,16 +394,22 @@ def failed_checks(checks):
 
 
 def check_lines(snapshot, report):
+    """Failed, running and missing checks. Gitar's own running checks and suites are never awaited, and its checks
+    alone do not show that the head was tested."""
     checks = latest_checks(snapshot.checks)
-    if not checks:
+    if all(app_of(check) == GITAR_APP for check in checks):
         report.pending.append("no checks reported on the head yet")
-    running = [check["name"] for check in checks if status_of(check) != COMPLETED]
+    unfinished = [check for check in checks if status_of(check) != COMPLETED]
+    running = [check["name"] for check in unfinished if app_of(check) != GITAR_APP]
+    gitar_running = [check["name"] for check in unfinished if app_of(check) == GITAR_APP]
+    if gitar_running:
+        report.info.append("Gitar check still running, not awaited: " + ", ".join(gitar_running))
     for check in failed_checks(checks):
         title = (check.get("output") or {}).get("title") or check["conclusion"]
         report.blockers.append(f"failed check: {check['name']} ({title}) {url_of(check)}".rstrip())
     if running:
         report.pending.append("checks running: " + ", ".join(running))
-    starting = sum(map(is_unfinished_suite, snapshot.suites))
+    starting = sum(is_unfinished_suite(suite) for suite in snapshot.suites if app_of(suite) != GITAR_APP)
     if starting and not running:
         report.pending.append(f"{starting} check suite(s) not started or not finished")
     missing = missing_run_line(snapshot, checks)
@@ -794,25 +808,25 @@ def is_gitar_summary(comment):
     return login_of(comment) == GITAR_BOT and not comment.get("path")
 
 
-def is_awaited(comment, head_time):
-    """Whether a result is still to come: the comment shows its progress spinner. Gitar's own spinner from before
-    the head commit is about an older head; a result written into it later is a new edit and counts as usual."""
-    return is_being_written(comment) and not (is_gitar_summary(comment) and written_at(comment) <= head_time)
+def is_awaited(comment):
+    """Whether to wait for a result: the comment shows its progress spinner and is not Gitar's summary, which the
+    merge never waits for. A result Gitar writes into it later is a new edit and counts as usual."""
+    return is_being_written(comment) and not is_gitar_summary(comment)
 
 
-def stale_spinner_reason(body, checks_failed):
+def spinner_reason(body, checks_failed):
     """Gitar puts the spinner above its last review, so an open or unknown block below it still counts."""
     root = parse_sections(body)
     if root is None or None in section_reasons(root, checks_failed):
         return None
-    return "progress spinner from before the head"
+    return "progress spinner, no review result"
 
 
 def harmless_reason(comment, checks_failed):
     """Only Gitar's top-level summary comment can need no action; inline comments and other authors always do."""
     if not is_gitar_summary(comment):
         return None
-    reason = stale_spinner_reason if is_being_written(comment) else gitar_reason
+    reason = spinner_reason if is_being_written(comment) else gitar_reason
     return reason(comment.get("body") or "", checks_failed)
 
 
@@ -827,11 +841,11 @@ def comment_lines(snapshot, report, own):
     report.pending += [
         f"comment from {login_of(comment)} is still being written {url_of(comment)}".rstrip()
         for comment in fresh
-        if is_awaited(comment, snapshot.head_time)
+        if is_awaited(comment)
     ]
     checks_failed = bool(failed_checks(snapshot.checks))
     actionable = []
-    for comment in (comment for comment in fresh if not is_awaited(comment, snapshot.head_time)):
+    for comment in (comment for comment in fresh if not is_awaited(comment)):
         reason = harmless_reason(comment, checks_failed)
         if reason:
             report.info.append(f"comment from {login_of(comment)} needs no action ({reason}) {url_of(comment)}")

@@ -507,7 +507,7 @@ Das Repository SHALL `__pycache__/` und `*.pyc` in `.gitignore` ausschließen un
 - **THEN** schlägt `test_ci_changes` mit den nicht abgedeckten Dateien fehl.
 
 ### Requirement: PR-Watch wertet bearbeitete Kommentare
-Der Helfer SHALL Kommentare nach letzter Bearbeitung mit `--since` vergleichen. Ein Review-Bot-Kommentar mit Lade-Spinner SHALL ausstehend sein, von Gitar vor der Commit-Zeit des Heads und ohne offenen Befund nur Info. Ein vollständig erkannter Top-Level-Kommentar von `gitar-bot[bot]` ohne offenen Befund SHALL Info sein, eine CI-Analyse nur ohne roten Check; ungeprüfte Dependencies zählen als bekannt. Der Bericht SHALL den `--since`-Wert nennen, der genau die gemeldeten Handlungen ausblendet.
+Der Helfer SHALL Kommentare nach letzter Bearbeitung mit `--since` vergleichen. Ein Review-Bot-Kommentar mit Lade-Spinner SHALL ausstehend sein, außer top-level von `gitar-bot[bot]`: ohne offenen Befund Info. Ein vollständig erkannter Top-Level-Kommentar von `gitar-bot[bot]` ohne offenen Befund SHALL Info sein, eine CI-Analyse nur ohne roten Check; ungeprüfte Dependencies zählen als bekannt. Der Bericht SHALL den `--since`-Wert nennen, der genau die gemeldeten Handlungen ausblendet.
 
 #### Scenario: Befund per Edit nach dem Platzhalter
 - **GIVEN** ein Bot-Kommentar wurde vor `--since` erstellt und danach mit einem Ergebnis bearbeitet
@@ -515,7 +515,7 @@ Der Helfer SHALL Kommentare nach letzter Bearbeitung mit `--since` vergleichen. 
 - **THEN** meldet er den Kommentar als Handlung.
 
 #### Scenario: Platzhalter mit Spinner
-- **GIVEN** ein neuer Review-Bot-Kommentar zeigt noch seinen Lade-Spinner
+- **GIVEN** ein neuer Kommentar mit Lade-Spinner von einem anderen Autor als `gitar-bot[bot]` oder als Inline-Kommentar
 - **WHEN** der Helfer den PR prüft
 - **THEN** ist der PR ausstehend und der Kommentar keine Handlung.
 
@@ -550,13 +550,12 @@ Der Helfer SHALL Kommentare nach letzter Bearbeitung mit `--since` vergleichen. 
 - **THEN** meldet er den Kommentar als Handlung.
 
 #### Scenario: Veralteter Spinner vor dem aktuellen Head
-- **GIVEN** ein Top-Level-Kommentar von `gitar-bot[bot]` mit Lade-Spinner und ohne offenen Befund, zuletzt vor dem Commit-Zeitpunkt des Heads bearbeitet, und ein noch älteres `--since`
+- **GIVEN** ein Top-Level-Kommentar von `gitar-bot[bot]` mit Lade-Spinner und ohne offenen Befund, zuletzt vor oder nach dem Commit-Zeitpunkt des Heads bearbeitet, und ein noch älteres `--since`
 - **WHEN** der Helfer den sonst grünen PR prüft
-- **THEN** steht der Kommentar als Info im Bericht und der Helfer endet mit `ready` und Exit 0
-- **AND** ein nach dem Commit-Zeitpunkt bearbeiteter Spinner-Kommentar, ein Inline-Kommentar oder ein anderer Autor bleibt ausstehend.
+- **THEN** steht der Kommentar als Info ohne Review-Ergebnis im Bericht und der Helfer endet mit `ready` und Exit 0.
 
 #### Scenario: Veralteter Spinner über offenem Befund
-- **GIVEN** derselbe veraltete Kommentar, dessen Spinner wie in PR #1096 über einem Review mit offenem Befund oder über einem unbekannten Abschnitt steht
+- **GIVEN** derselbe Kommentar, vor oder nach dem Commit-Zeitpunkt des Heads bearbeitet, dessen Spinner wie in PR #1096 über einem Review mit offenem Befund oder über einem unbekannten Abschnitt steht
 - **WHEN** der Helfer den PR prüft
 - **THEN** meldet er den Kommentar als Handlung.
 
@@ -4086,3 +4085,27 @@ Für das heutige Aussehen bestehender Bildschirme SHALL `refinement-readiness.md
 - **GIVEN** ein Refinement braucht für einen Entwurf das heutige Aussehen eines Ernährungsbildschirms mit Golden-Test
 - **WHEN** der Agent dem Hinweis in `refinement-readiness.md` folgt
 - **THEN** findet er in `mobile.instructions.md` den Aufruf von `tool/preview_goldens.sh`, erhält PNGs mit lesbarer Schrift und baut keine eigene Testkopie von `apps/mobile`
+
+### Requirement: Merge wartet nicht auf Gitar
+Ein fehlendes, laufendes oder hängendes Gitar-Review SHALL weder den PR-Watch-Helfer ausstehend halten noch den Merge blockieren oder eine Nutzerfreigabe verlangen. Laufende Check-Runs und unfertige Suiten der App `gitar-bot` SHALL nicht als ausstehend zählen, auch nicht als alleinige Ursache von `mergeable_state=unstable`. Ein fehlgeschlagener Gitar-Check und offene Befunde SHALL Handlung bleiben. Hat der Head nur Gitar-Checks, SHALL er ausstehend bleiben.
+
+#### Scenario: Laufender Gitar-Check
+- **GIVEN** ein sonst grüner PR mit `mergeable_state=unstable`, dessen Check-Run oder Suite der App `gitar-bot` noch nicht fertig ist
+- **WHEN** der Helfer den PR prüft
+- **THEN** lautet das Verdikt `ready` mit Exit 0, und ein laufender Check-Run steht als Info im Bericht
+- **AND** der Agent merged ohne Nutzerfreigabe, sobald die übrigen Merge-Kriterien erfüllt sind.
+
+#### Scenario: Anderer Check läuft oder nur Gitar-Checks vorhanden
+- **GIVEN** am Head läuft ein Check einer anderen App, oder der Head hat ausschließlich Checks der App `gitar-bot`
+- **WHEN** der Helfer den PR prüft
+- **THEN** ist der PR ausstehend, und die ausstehende Zeile nennt keinen Gitar-Check.
+
+#### Scenario: Fehlgeschlagener Gitar-Check
+- **GIVEN** ein sonst grüner PR mit fehlgeschlagenem Check-Run der App `gitar-bot`
+- **WHEN** der Helfer den PR prüft
+- **THEN** meldet er den Check als Handlung.
+
+#### Scenario: Offener Befund bei laufendem Gitar-Review
+- **GIVEN** Gitars Lade-Spinner steht über einem offenen Befund
+- **WHEN** der Agent den PR zum Merge prüft
+- **THEN** behebt er den Befund oder stuft ihn begründet ein und prüft mit dem genannten `--since` erneut, ohne auf Gitar zu warten.
