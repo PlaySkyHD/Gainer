@@ -460,6 +460,11 @@ NOTICES_VARIED = (
     .replace("ends in 7 days", "ends in 1 day")
     .replace("upgrade?utm_source=github&", "upgrade?ref=pr&")
 )
+# PRs #1157 and #1155: a usage notice, but no review and no CI analysis.
+FREE_PLAN = (FIXTURES / "notice_free_plan_pr1157.md").read_text()
+MONTHLY_LIMIT = (FIXTURES / "notice_monthly_limit_pr1155.md").read_text()
+FREE_PLAN_END = "custom automations, and more."
+MONTHLY_LIMIT_END = "for a higher limit."
 REVIEW_START = "<details>\n<summary><b>Code Review</b>"
 VERIFICATION_START = "<details>\n<summary><b>Verification</b>"
 # PR #678 first carried only the CI analysis, then Gitar edited the review into the same comment.
@@ -672,6 +677,83 @@ class GitarCommentTests(unittest.TestCase):
         verdict, _report, text, code = run(snapshot(comments=[gitar(with_review(open_finding))]))
         self.assertEqual((pr_wait.ACTION, 1), (verdict, code), text)
         self.assertIn(f"action: comment from {GITAR}", text)
+
+    def test_usage_notices_without_a_review_are_info_and_ready(self):
+        free_plan, monthly_limit = "free plan notice, no review", "monthly review limit notice, no review"
+        for name, body, reason in (
+            ("free plan", FREE_PLAN, free_plan),
+            ("other link parameters", FREE_PLAN.replace("utm_source=github&", "ref=pr&"), free_plan),
+            ("monthly limit", MONTHLY_LIMIT, monthly_limit),
+            ("other date", MONTHLY_LIMIT.replace("**January 1**", "**May 31**"), monthly_limit),
+            ("both", FREE_PLAN + MONTHLY_LIMIT, f"{free_plan}; {monthly_limit}"),
+            ("beside a clean review", FREE_PLAN + APPROVED, "Code Review approved, no issues found"),
+        ):
+            with self.subTest(name):
+                verdict, report, text, code = run(snapshot(comments=[gitar(body)]))
+                self.assertEqual((pr_wait.READY, 0), (verdict, code), text)
+                self.assertIn(f"info: comment from {GITAR} needs no action ({reason})", text)
+                self.assertFalse(any("--since" in line for line in report.info), report.info)
+
+    def test_changed_usage_notices_without_a_review_stay_action(self):
+        open_finding = REVIEW.replace("✅ <b>Edge Case:</b>", "⚠️ <b>Edge Case:</b>")
+        unchanged = {FREE_PLAN, MONTHLY_LIMIT}
+        cases = {
+            "free plan with extra sentence": FREE_PLAN.replace(FREE_PLAN_END, FREE_PLAN_END + " Reply here."),
+            "free plan with extra line": FREE_PLAN.replace(FREE_PLAN_END, FREE_PLAN_END + "\n> Rotate your token."),
+            "free plan link to another domain": FREE_PLAN.replace("https://app.gitar.ai/", "https://example.com/"),
+            "footer to another domain": FREE_PLAN.replace("(https://gitar.ai)", "(https://example.com)"),
+            "limit with extra sentence": MONTHLY_LIMIT.replace(MONTHLY_LIMIT_END, MONTHLY_LIMIT_END + " Reply here."),
+            "limit with another address": MONTHLY_LIMIT.replace("support@gitar.ai", "support@example.com"),
+            "limit with other text as date": MONTHLY_LIMIT.replace("**January 1**", "**January 1 or never**"),
+            "failed rule": MONTHLY_LIMIT.replace("No rules evaluated", "1 rule failed"),
+            "auto-approval with another badge": MONTHLY_LIMIT.replace(
+                "<b>Auto-approval</b> <kbd>Not enabled</kbd>", "<b>Auto-approval</b> <kbd>Blocked</kbd>"
+            ),
+            "free plan beside an open finding": FREE_PLAN + open_finding,
+            "limit beside an open finding": MONTHLY_LIMIT + open_finding,
+        }
+        for name, body in cases.items():
+            with self.subTest(name):
+                self.assertNotIn(body, unchanged)
+                verdict, _report, text, code = run(snapshot(comments=[gitar(body)]))
+                self.assertEqual((pr_wait.ACTION, 1), (verdict, code), text)
+        for body in (FREE_PLAN, MONTHLY_LIMIT):
+            for foreign in (gitar(body, login="reviewer"), gitar(body, path="scripts/pr_wait.py")):
+                self.assertEqual(pr_wait.ACTION, pr_wait.evaluate(snapshot(comments=[foreign]))[0])
+
+    def test_a_spinner_from_before_the_head_is_info(self):
+        body = SPINNER + MONTHLY_LIMIT  # last edited at 11:00
+        for head_time in ("2026-12-01T11:00:00Z", "2026-12-01T12:00:00Z"):
+            with self.subTest(head_time):
+                verdict, report, text, code = run(snapshot(comments=[gitar(body)], head_time=head_time))
+                self.assertEqual((pr_wait.READY, 0), (verdict, code), text)
+                self.assertIn(f"info: comment from {GITAR} needs no action (progress spinner from before", text)
+                self.assertFalse(any("--since" in line for line in report.info), report.info)
+        verdict, report = pr_wait.evaluate(snapshot(comments=[gitar(body)], head_time="2026-12-01T10:59:59Z"))
+        self.assertEqual((pr_wait.PENDING, []), (verdict, report.blockers))
+
+    def test_a_stale_spinner_above_open_or_unknown_content_needs_action(self):
+        # PR #1096: Gitar puts the spinner above its last review and leaves the open findings below it.
+        spinner, head_time = MONTHLY_LIMIT + SPINNER + "\n\n", "2026-12-01T12:00:00Z"
+        open_finding = REVIEW.replace("✅ <b>Edge Case:</b>", "⚠️ <b>Edge Case:</b>")
+        for name, body, expected in (
+            ("closed findings", spinner + REVIEW, pr_wait.READY),
+            ("open finding", spinner + open_finding, pr_wait.ACTION),
+            ("changes requested", spinner + REVIEW.replace("✅ Approved", "⚠️ Changes requested"), pr_wait.ACTION),
+            ("failed rule", spinner.replace("No rules evaluated", "1 rule failed"), pr_wait.ACTION),
+            ("unknown section", spinner + "<details>\n<summary><b>Security</b></summary>\n</details>", pr_wait.ACTION),
+            ("unbalanced", spinner + "<details>", pr_wait.ACTION),
+        ):
+            with self.subTest(name):
+                verdict, _report, text, code = run(snapshot(comments=[gitar(body)], head_time=head_time))
+                self.assertEqual((expected, pr_wait.EXIT_CODES[expected]), (verdict, code), text)
+
+    def test_a_result_or_foreign_spinner_from_before_the_head_keeps_its_verdict(self):
+        head_time = "2026-12-01T12:00:00Z"
+        for foreign in (gitar(SPINNER, login="other-bot[bot]"), gitar(SPINNER, path="scripts/pr_wait.py")):
+            self.assertEqual(pr_wait.PENDING, pr_wait.evaluate(snapshot(comments=[foreign], head_time=head_time))[0])
+        finding = gitar(APPROVED.replace("No issues found.", "Found 1 issue."))
+        self.assertEqual(pr_wait.ACTION, pr_wait.evaluate(snapshot(comments=[finding], head_time=head_time))[0])
 
     def test_spinner_wins_over_an_approval(self):
         verdict, report = pr_wait.evaluate(snapshot(comments=[gitar(SPINNER + APPROVED)]))
@@ -926,9 +1008,18 @@ class ReadTests(unittest.TestCase):
         ):
             result = pr_wait.fetch_snapshot("o/r", 7)
         self.assertEqual(("agent", SINCE, 1, ["x"]), (result.viewer, result.since, result.behind, result.overlap))
+        self.assertEqual(SINCE, result.head_time)
         self.assertEqual(2, len(result.comments))
         self.assertEqual([{"path": ".github/workflows/ci.yml", "conclusion": "success"}], result.runs)
         sonar.assert_called_once_with(APP_KEY, 7, HEAD)
+        with (
+            patch.object(pr_wait, "gh_items", side_effect=items),
+            patch.object(pr_wait, "gh_text", side_effect=["agent", SINCE]),
+            patch.object(pr_wait, "read_sonar", return_value=pr_wait.SonarState()),
+            patch.object(pr_wait, "read_base_drift", return_value=(0, [])),
+        ):
+            result = pr_wait.fetch_snapshot("o/r", 7, CREATED)
+        self.assertEqual((CREATED, SINCE), (result.since, result.head_time))
         with patch.object(pr_wait, "gh_items", return_value=[pull(merged=True)]) as closed:
             self.assertEqual([], pr_wait.fetch_snapshot("o/r", 7).checks)
         closed.assert_called_once()

@@ -25,12 +25,16 @@ may end somewhat after --timeout.
 Comments count when they were written or last edited after --since. The
 default is the head commit's time with --once and the start time while
 waiting. A review bot comment that still shows its progress spinner is
-pending, not action: the bot writes its result into it later. A finished
-top-level gitar-bot[bot] comment whose every section is known and harmless (a
-CI analysis while no check failed, an approval without open findings, its
-verification and options boilerplate, including dependencies it lists as not
-checked, and its usage and trial notices) is info, not action. The report
-names the --since value that hides the comments it lists as action, so a
+pending, not action: the bot writes its result into it later. If Gitar last
+edited that top-level comment no later than the head commit's time, it belongs
+to an older head and is info, unless a section below the spinner shows an open
+finding or is unknown: then it is action. A finished top-level gitar-bot[bot]
+comment whose every section is known and harmless (a CI analysis while no check
+failed, an approval without open findings, its verification and options
+boilerplate, including dependencies it lists as not checked, and its usage and
+trial notices) is info, not action. So is one that holds only its free plan or
+monthly review limit notice and such boilerplate; that notice is no review. The
+report names the --since value that hides the comments it lists as action, so a
 recheck after handling them wakes only on new comments or new edits.
 
 Exit codes: 0 ready or merged, 1 action needed, 2 bad input or GitHub not
@@ -96,12 +100,13 @@ CLEAN_REVIEW = re.compile(
     re.IGNORECASE,
 )
 NEUTRAL_VERIFICATION = frozenset({"No rules evaluated", "Not enabled"})
-VERIFICATION_PARTS = frozenset({"Functional validation"})
+VERIFICATION_PARTS = frozenset({"Functional validation", "Auto-approval"})
 VERIFICATION_LINES = frozenset(
     {
         "Rules No rules evaluated",
         "For more verification details, comment `gitar display:verbose`.",
         "[Set up](https://docs.gitar.ai/features/functional-validation)",
+        "[Set up](https://docs.gitar.ai/features/code-review/auto-approve)",
     }
 )
 # Verification may list dependencies Gitar checked none of, or all of without an advisory (#891);
@@ -122,6 +127,7 @@ GITAR_BOILERPLATE = frozenset(
         "> [!TIP]",
         "> Comment Gitar fix CI or enable auto-apply: gitar auto-apply:on",
         "Was this helpful? React with 👍 / 👎 | [Gitar](https://gitar.ai)",
+        "[Gitar](https://gitar.ai)",
         "> [!NOTE]",
         "> [!IMPORTANT]",
         "---",
@@ -140,6 +146,19 @@ GITAR_NOTICES = (
         re.ASCII,
     ),
 )
+# Notices that explain why Gitar posted no review (#1158); only the link parameters and the date vary.
+NO_REVIEW_NOTICES = {
+    "free plan notice, no review": re.compile(
+        r"> You are using the Gitar free plan\. \[Upgrade\]\(https://app\.gitar\.ai/upgrade\?[^)\s]*\) "
+        r"to unlock code review, CI analysis, auto-apply, custom automations, and more\.",
+        re.ASCII,
+    ),
+    "monthly review limit notice, no review": re.compile(
+        r"> This author is close to the monthly PR review limit, which resets on \*\*[A-Z][a-z]+ \d{1,2}\*\*\. "
+        r"\[Contact sales\]\(mailto:support@gitar\.ai\) for a higher limit\.",
+        re.ASCII,
+    ),
+}
 ACTIONS_APP = "github-actions"
 READY, MERGED, ACTION, PENDING = "ready", "merged", "action needed", "pending"
 EXIT_CODES = {READY: 0, MERGED: 0, ACTION: 1, PENDING: 3}
@@ -187,6 +206,7 @@ class Snapshot:
     comments: list = field(default_factory=list)
     viewer: str = ""
     since: str = ""
+    head_time: str = ""
     sonar: dict = field(default_factory=dict)
     runs: list = field(default_factory=list)
     behind: int | None = None
@@ -334,7 +354,8 @@ def fetch_snapshot(repo, number, since=None):
         f"{base}/pulls/{number}/comments?{PER_PAGE}"
     )
     snapshot.viewer = gh_text("user", ".login")
-    snapshot.since = since or gh_text(f"{base}/commits/{head}", ".commit.committer.date")
+    snapshot.head_time = gh_text(f"{base}/commits/{head}", ".commit.committer.date")
+    snapshot.since = since or snapshot.head_time
     snapshot.runs = read_runs(base, head)
     expected = expected_sonar(snapshot.checks, lambda check: skips_sonar(repo, check))
     snapshot.sonar = {key: read_sonar(key, number, head) for key in expected}
@@ -743,29 +764,56 @@ GITAR_SECTIONS = {
 
 
 def is_gitar_boilerplate(line):
-    return line in GITAR_BOILERPLATE or any(notice.fullmatch(line) for notice in GITAR_NOTICES)
+    notices = (*GITAR_NOTICES, *NO_REVIEW_NOTICES.values())
+    return line in GITAR_BOILERPLATE or any(notice.fullmatch(line) for notice in notices)
+
+
+def section_reasons(root, checks_failed):
+    """Per top-level block why it needs no action ("" when it has nothing to say), None for an unknown or open one."""
+    return [GITAR_SECTIONS.get(section.title, lambda *_: None)(section, checks_failed) for section in root.children]
 
 
 def gitar_reason(body, checks_failed):
-    """Why a finished Gitar summary needs no action, or None. Every block must be known and harmless,
-    the loose text only Gitar's tip, footer, and usage and trial notices, and at least one block a CI
-    analysis or a review."""
+    """Why a finished Gitar summary needs no action, or None. Every block must be known and harmless, and the
+    loose text only Gitar's tip, footer, and usage and trial notices. The reason comes from a CI analysis or a
+    review, else from a notice that explains the missing review; without any of them there is none."""
     root = parse_sections(body)
     if root is None:
         return None
-    if not all(is_gitar_boilerplate(line) for line in text_lines(root)):
+    lines = text_lines(root)
+    if not all(map(is_gitar_boilerplate, lines)):
         return None
-    reasons = [GITAR_SECTIONS.get(section.title, lambda *_: None)(section, checks_failed) for section in root.children]
+    reasons = section_reasons(root, checks_failed)
     if None in reasons:
         return None
-    return "; ".join(reason for reason in reasons if reason) or None
+    notices = [reason for reason, notice in NO_REVIEW_NOTICES.items() if any(map(notice.fullmatch, lines))]
+    return "; ".join([reason for reason in reasons if reason] or notices) or None
+
+
+def is_gitar_summary(comment):
+    return login_of(comment) == GITAR_BOT and not comment.get("path")
+
+
+def is_awaited(comment, head_time):
+    """Whether a result is still to come: the comment shows its progress spinner. Gitar's own spinner from before
+    the head commit is about an older head; a result written into it later is a new edit and counts as usual."""
+    return is_being_written(comment) and not (is_gitar_summary(comment) and written_at(comment) <= head_time)
+
+
+def stale_spinner_reason(body, checks_failed):
+    """Gitar puts the spinner above its last review, so an open or unknown block below it still counts."""
+    root = parse_sections(body)
+    if root is None or None in section_reasons(root, checks_failed):
+        return None
+    return "progress spinner from before the head"
 
 
 def harmless_reason(comment, checks_failed):
     """Only Gitar's top-level summary comment can need no action; inline comments and other authors always do."""
-    if login_of(comment) != GITAR_BOT or comment.get("path"):
+    if not is_gitar_summary(comment):
         return None
-    return gitar_reason(comment.get("body") or "", checks_failed)
+    reason = stale_spinner_reason if is_being_written(comment) else gitar_reason
+    return reason(comment.get("body") or "", checks_failed)
 
 
 def comment_lines(snapshot, report, own):
@@ -779,11 +827,11 @@ def comment_lines(snapshot, report, own):
     report.pending += [
         f"comment from {login_of(comment)} is still being written {url_of(comment)}".rstrip()
         for comment in fresh
-        if is_being_written(comment)
+        if is_awaited(comment, snapshot.head_time)
     ]
     checks_failed = bool(failed_checks(snapshot.checks))
     actionable = []
-    for comment in (comment for comment in fresh if not is_being_written(comment)):
+    for comment in (comment for comment in fresh if not is_awaited(comment, snapshot.head_time)):
         reason = harmless_reason(comment, checks_failed)
         if reason:
             report.info.append(f"comment from {login_of(comment)} needs no action ({reason}) {url_of(comment)}")
