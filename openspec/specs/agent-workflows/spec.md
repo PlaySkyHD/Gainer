@@ -507,7 +507,7 @@ Das Repository SHALL `__pycache__/` und `*.pyc` in `.gitignore` ausschließen un
 - **THEN** schlägt `test_ci_changes` mit den nicht abgedeckten Dateien fehl.
 
 ### Requirement: PR-Watch wertet bearbeitete Kommentare
-Der PR-Watch-Helfer SHALL Kommentare nach ihrer letzten Bearbeitung mit `--since` vergleichen. Ein Review-Bot-Kommentar mit Lade-Spinner SHALL ausstehend sein, von Gitar vor der Commit-Zeit des Heads nur Info. Ein vollständig erkannter Top-Level-Kommentar von `gitar-bot[bot]` ohne offenen Befund SHALL Info sein, eine CI-Analyse nur ohne fehlgeschlagenen Check; ungeprüfte Dependencies zählen als bekannt. Der Bericht SHALL den `--since`-Wert nennen, der genau die gemeldeten Handlungen ausblendet.
+Der PR-Watch-Helfer SHALL Kommentare nach ihrer letzten Bearbeitung mit `--since` vergleichen. Ein Review-Bot-Kommentar mit Lade-Spinner SHALL ausstehend sein. Ein vollständig erkannter Top-Level-Kommentar von `gitar-bot[bot]` ohne offenen Befund SHALL Info sein, eine CI-Analyse nur ohne fehlgeschlagenen Check; nicht geprüfte Dependencies in Verification zählen als bekannt. Der Bericht SHALL den `--since`-Wert nennen, der genau die als Handlung gemeldeten Kommentare ausblendet.
 
 #### Scenario: Befund per Edit nach dem Platzhalter
 - **GIVEN** ein Bot-Kommentar wurde vor `--since` erstellt und danach mit einem Ergebnis bearbeitet
@@ -548,12 +548,6 @@ Der PR-Watch-Helfer SHALL Kommentare nach ihrer letzten Bearbeitung mit `--since
 - **GIVEN** derselbe Kommentar, aber mit einem Zähler, der weder `0/<N>` noch `<N>/<N>` mit `No known advisories` ist, widersprüchlichen Gesamtzahlen, einer Paketzeile mit anderem Status oder Zusatztext, einem unbekannten Unterabschnitt oder Dependency-Text außerhalb des Dependencies-Teils
 - **WHEN** der Helfer den PR prüft
 - **THEN** meldet er den Kommentar als Handlung.
-
-#### Scenario: Veralteter Spinner vor dem aktuellen Head
-- **GIVEN** ein Top-Level-Kommentar von `gitar-bot[bot]` mit Lade-Spinner, zuletzt vor dem Commit-Zeitpunkt des Heads bearbeitet, und ein noch älteres `--since`
-- **WHEN** der Helfer den sonst grünen PR prüft
-- **THEN** steht der Kommentar als Info im Bericht und der Helfer endet mit `ready` und Exit 0
-- **AND** ein nach dem Commit-Zeitpunkt bearbeiteter Spinner-Kommentar, ein Inline-Kommentar oder ein anderer Autor bleibt ausstehend.
 
 ### Requirement: Statuswechsel per Helfer
 Der Skill set-issue-status SHALL einen Helfer bereitstellen, der einen Zielstatus per eindeutigem Namen über alle Seiten auflöst, setzt und Status sowie open/closed durch erneutes Lesen bestätigt. GraphQL-Fehler SHALL auch bei HTTP 200 als Fehler gelten; bei passendem Status SHALL er nicht schreiben. Fremde Assignees, Wiederöffnen oder Rückstufung gestarteter Arbeit SHALL ohne Schreiben blockieren, die beiden letzten außer bei ausdrücklicher Freigabe.
@@ -3959,22 +3953,3 @@ Mit `--issue <n>` SHALL `review_brief.py` in jeder Variante direkt nach „Rolle
 - **WHEN** der Agent den Brief mit gültiger `--merge-of`- oder `--fix-of`-Nachprüfung erzeugt
 - **THEN** beschränkt der Abschnitt „Akzeptanzkriterien“ den Abgleich auf vom Delta-Scope berührte Kriterien
 - **AND** fällt das Skript auf die volle Runde zurück, verlangt der Abschnitt den Abgleich aller Kriterien
-
-### Requirement: Gitar-Nutzungshinweise ohne Review sind Info
-
-Der PR-Watch-Helfer SHALL einen Top-Level-Kommentar von `gitar-bot[bot]` ohne CI-Analyse und Review als Info mit Grund melden, wenn er den Free-Plan- oder Monatslimit-Hinweis enthält und alles Übrige bekannt und harmlos ist. Der Hinweis SHALL bis auf Link-Parameter beziehungsweise Datum dem bekannten Wortlaut entsprechen und zählt nicht als Review. Jeder andere Text und jeder offene Befund SHALL Handlung bleiben.
-
-#### Scenario: Nur Free-Plan-Hinweis
-- **GIVEN** ein sonst grüner PR mit dem Gitar-Kommentar aus PR #1157: Free-Plan-Hinweis und Fußzeile
-- **WHEN** `python3 scripts/pr_wait.py <pr> --once` läuft
-- **THEN** lautet das Verdikt `ready` mit Exit 0, die Info-Zeile nennt `free plan notice, no review` und der Bericht empfiehlt kein `--since`
-
-#### Scenario: Monatslimit-Hinweis mit neutraler Verification
-- **GIVEN** ein sonst grüner PR mit dem Gitar-Kommentar aus PR #1155: Monatslimit-Hinweis und Verification mit „No rules evaluated“ und „Not enabled“ für „Functional validation“ und „Auto-approval“
-- **WHEN** `python3 scripts/pr_wait.py <pr> --once` läuft
-- **THEN** lautet das Verdikt `ready` mit Exit 0, die Info-Zeile nennt `monthly review limit notice, no review` und der Bericht empfiehlt kein `--since`
-
-#### Scenario: Geänderter Text oder offener Befund
-- **GIVEN** einer dieser Kommentare mit zusätzlichem Satz, anderer Domain oder Adresse, „1 rule failed“ oder einem Review mit offenem Befund, oder derselbe Text von einem anderen Autor oder als Inline-Kommentar
-- **WHEN** `pr_wait.py` den Stand bewertet
-- **THEN** lautet das Verdikt `action needed`
