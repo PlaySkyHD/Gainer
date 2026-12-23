@@ -6,12 +6,14 @@ tree with fixture Swift files. A stub `docker` in front of PATH records its call
 """
 
 import os
+import re
 import shutil
 import stat
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/check_shared_swift.sh"
@@ -19,21 +21,19 @@ SHARED = "apps/mobile/ios/Shared"
 TESTS = "apps/mobile/ios/RunnerTests"
 FOUNDATION_ONLY = "import Foundation\n\nstruct Value {}\n"
 TEST_ONLY = "import XCTest\n@testable import Runner\n\nfinal class T: XCTestCase {}\n"
-LISTED_SOURCES = (
-    "GainerWatchContracts.swift",
-    "GainerWatchScreen.swift",
-    "GainerWatchSetDraft.swift",
-    "GainerTodaySnapshot.swift",
-    "GpsTrackFilter.swift",
-    "GainerWatchRecording.swift",
-    "WatchRecordingStore.swift",
-)
-LISTED_TESTS = (
-    "WatchScreenTests.swift",
-    "WatchSetDraftTests.swift",
-    "WatchRecordingTests.swift",
-    "TodaySnapshotTests.swift",
-)
+
+
+def listed(array: str) -> tuple[str, ...]:
+    """File names of an array in the script, so a new Swift file needs one list only."""
+    block = re.search(rf"^readonly -a {array}=\(\n(.*?)^\)", SCRIPT.read_text(), re.MULTILINE | re.DOTALL)
+    names = re.findall(r'^\s+"\$\w+/([^"/]+\.swift)"$', block[1], re.MULTILINE) if block else []
+    if not names:
+        raise AssertionError(f"{array} missing or empty in {SCRIPT}")
+    return tuple(names)
+
+
+LISTED_SOURCES = listed("SOURCES")
+LISTED_TESTS = listed("TESTS")
 SUMMARY = (
     "Test Suite 'All tests' passed at 2026-12-14 08:00:00.000\n"
     "\t Executed 66 tests, with 0 failures (0 unexpected) in 0.016 (0.016) seconds\n"
@@ -182,6 +182,15 @@ class CheckSharedSwiftTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn(f"{TESTS}/WatchSetDraftTests.swift fehlt (steht in TESTS)", result.stderr)
         self.assertEqual(self.docker_calls(), [])
+
+    def test_missing_or_empty_list_fails(self):
+        script = self.repo / "scripts/check_shared_swift.sh"
+        for content in ("", "readonly -a SOURCES=()\n", "readonly -a SOURCES=(\n)\n"):
+            with self.subTest(content=content), mock.patch(f"{__name__}.SCRIPT", script):
+                script.write_text(content)
+
+                with self.assertRaisesRegex(AssertionError, "^SOURCES missing or empty in .*check_shared_swift.sh$"):
+                    listed("SOURCES")
 
 
 if __name__ == "__main__":
