@@ -134,6 +134,37 @@ void main() {
     expect(find.byType(WorkoutScreen), findsOneWidget);
   });
 
+  testWidgets('Ende eines beim Aufbau laufenden Trainings lädt den Rhythmus', (
+    tester,
+  ) async {
+    late String workoutId;
+    await tester.runAsync(() async {
+      final push = await seedPlan(harness, name: 'Push A');
+      final pull = await seedPlan(harness, name: 'Pull B');
+      await harness.repository.schedule.saveRhythm(
+        mode: TrainingScheduleMode.cycle,
+        slots: [
+          TrainingScheduleSlot(planId: push.planId),
+          TrainingScheduleSlot(planId: pull.planId),
+        ],
+      );
+      final workout = await harness.repository.startFromPlan(push.planId);
+      workoutId = workout.workoutId;
+      await activeWorkout.load();
+    });
+    await pumpSection(tester);
+    expect(find.text('Läuft: Push A'), findsOneWidget);
+
+    harness.now = harness.now.add(const Duration(hours: 1));
+    await tester.runAsync(() async {
+      await harness.repository.finishWorkout(workoutId);
+      await activeWorkout.load();
+    });
+    await settle(tester);
+
+    expect(find.text('Heute erledigt: Push A'), findsOneWidget);
+  });
+
   testWidgets('Archivieren braucht eine Bestätigung', (tester) async {
     await tester.runAsync(() async {
       await seedPlan(harness, name: 'Push');
