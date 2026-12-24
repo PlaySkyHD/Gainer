@@ -555,7 +555,12 @@ Die App SHALL ein Widget „Heute“ für den Home-Bildschirm (klein, mittel) un
 #### Scenario: Abgebrochener Sync
 - **GIVEN** ein Sync hat neue Mahlzeiten von heute schon übernommen
 - **WHEN** er danach mit einem Fehler abbricht
-- **THEN** zeigt das Widget die übernommenen Werte; beim Sync nach „Lokalen Stand erzwingen“ erst nach dem Schließen von „Sync & Gerät“ oder der Rückkehr in die App
+- **THEN** zeigt das Widget die übernommenen Werte
+
+#### Scenario: Sync nach dem Erzwingen
+- **GIVEN** die Seite „Sync & Gerät“ ist offen und auf dem Server liegt eine neue Mahlzeit von heute
+- **WHEN** der Nutzer „Lokalen Stand erzwingen“ wählt und der folgende Sync die Mahlzeit übernimmt
+- **THEN** ist der neue Stand spätestens zwei Sekunden nach dem Ende des Syncs geschrieben, während die Seite offen bleibt
 
 #### Scenario: Neuer Tag ohne geöffnete App
 - **GIVEN** der letzte Stand ist von gestern und enthält für heute den Plan „Rücken“

@@ -2292,6 +2292,113 @@ void main() {
     },
   );
 
+  group('meldet übernommene Serverdaten', () {
+    const handoverId = 'f1234567-1234-4234-8234-123456789abc';
+    const sourceClientId = 'e1234567-1234-4234-8234-123456789abc';
+
+    test('nach einem Lauf und nach einem abgebrochenen Pull', () async {
+      final (_, database, api, repository) = await fixture();
+      var signals = 0;
+      repository.onServerStateApplied = () => signals++;
+
+      await repository.synchronize();
+      expect(signals, 1);
+
+      pullFailureStatus = 503;
+      pullFailureCode = 'unavailable';
+      await expectLater(repository.synchronize(), throwsA(isA<ApiException>()));
+      expect(signals, 2);
+      api.close();
+      await database.close();
+    });
+
+    test('nach „Serverstand nutzen“', () async {
+      mutationFailureCode = 'invalid_payload';
+      mutationFailureStatus = 422;
+      final (store, database, api, repository) = await fixture();
+      await commitCheckInCreate(store);
+      await repository.synchronize();
+      final conflict = (await repository.readConflicts()).single;
+      var signals = 0;
+      repository.onServerStateApplied = () => signals++;
+
+      await repository.acceptConflictServerState(conflict.conflictId);
+      expect(await repository.readConflicts(), isEmpty);
+      expect(signals, 1);
+
+      await expectLater(
+        repository.acceptConflictServerState(conflict.conflictId),
+        throwsStateError,
+      );
+      expect(signals, 2);
+      api.close();
+      await database.close();
+    });
+
+    test('nach dem Gerätewechsel, auch wenn der Abschluss scheitert', () async {
+      final (_, database, api, repository) = await fixture(
+        handoverSecrets: _MemoryPendingHandoverSecretStore(),
+      );
+      var signals = 0;
+      repository.onServerStateApplied = () => signals++;
+      Future<void> complete() => repository.completeHandover(
+        handoverId: handoverId,
+        oneTimeCode: 'target-one-time-code',
+        frozenRevision: 1,
+        sourceClientId: sourceClientId,
+        expiresAtUtc: DateTime.now().toUtc().add(const Duration(minutes: 10)),
+      );
+
+      pullRevision = 7;
+      handoverCompleteStatus = 503;
+      await expectLater(complete(), throwsA(isA<ApiException>()));
+      expect(signals, 1);
+
+      handoverCompleteStatus = 200;
+      handoverCompleteRevision = 1;
+      await complete();
+      expect(signals, 2);
+      api.close();
+      await database.close();
+    });
+
+    test('nach der Bereinigung eines abgelaufenen Gerätewechsels', () async {
+      handoverCompleteStatus = 409;
+      activeWriter = false;
+      final secretStore = _MemoryPendingHandoverSecretStore();
+      final (_, database, api, repository) = await fixture(
+        handoverSecrets: secretStore,
+      );
+      var signals = 0;
+      repository.onServerStateApplied = () => signals++;
+
+      await expectLater(
+        repository.recoverExpiredTargetHandover(),
+        throwsStateError,
+      );
+      expect(signals, 1);
+
+      secretStore.value = PendingHandoverRecord(
+        apiOrigin: api.configuration.canonicalApiOrigin,
+        accountId: accountId,
+        requestId: handoverId,
+        sourceClientId: sourceClientId,
+        targetClientId: clientId,
+        handoverId: handoverId,
+        phase: 'targetCompletePending',
+        frozenRevision: 1,
+        expiresAtUtc: DateTime.now().toUtc().subtract(
+          const Duration(minutes: 1),
+        ),
+        oneTimeCode: 'target-one-time-code',
+      ).encode();
+      expect(await repository.recoverExpiredTargetHandover(), isFalse);
+      expect(signals, 2);
+      api.close();
+      await database.close();
+    });
+  });
+
   test('complete persists the secret before requests and sends only the frozen revision', () async {
     pullRevision = 7;
     handoverCompleteRevision = 1;
