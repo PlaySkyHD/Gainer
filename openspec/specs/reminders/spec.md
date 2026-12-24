@@ -54,6 +54,11 @@ Eine Erinnerung SHALL nur kommen, wenn an dem Tag ein geplantes Training offen i
 - **WHEN** die App mehrmals neu plant oder ein Planen nach einem Fehler wiederholt
 - **THEN** gibt es höchstens 29 Erinnerungen und keine doppelt
 
+#### Scenario: Check-in vom Server übernommen
+- **GIVEN** die Erinnerung an den Check-in ist an, für heute geplant, und die Seite „Sync & Gerät“ ist offen
+- **WHEN** der Sync nach „Lokalen Stand erzwingen“ den Check-in von heute mit Gewicht übernimmt
+- **THEN** plant die App neu, und die Erinnerung von heute verschwindet
+
 ### Requirement: Erinnerungen gehören dem Konto
 
 Beim Abmelden, Kontowechsel oder Löschen des Kontos MUST die App alle Erinnerungen des Kontos entfernen. Verspätete Planungen des alten Kontos MUST wirkungslos bleiben.
