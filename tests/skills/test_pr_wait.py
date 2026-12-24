@@ -464,6 +464,9 @@ NOTICES_VARIED = (
 # PRs #1157 and #1155: a usage notice, but no review and no CI analysis.
 FREE_PLAN = (FIXTURES / "notice_free_plan_pr1157.md").read_text()
 MONTHLY_LIMIT = (FIXTURES / "notice_monthly_limit_pr1155.md").read_text()
+# PR #1183: the first review under the open source plan, with its own footer.
+OPEN_SOURCE = (FIXTURES / "approved_open_source_pr1183.md").read_text()
+OPEN_SOURCE_END = "free for open source"
 FREE_PLAN_END = "custom automations, and more."
 MONTHLY_LIMIT_END = "for a higher limit."
 REVIEW_START = "<details>\n<summary><b>Code Review</b>"
@@ -500,6 +503,7 @@ class GitarCommentTests(unittest.TestCase):
             ("pr982", APPROVED_NO_OPEN_FINDINGS[982]),
             ("pr985", APPROVED_NO_OPEN_FINDINGS[985]),
             ("pr1040", APPROVED_CLOSED_PREFIX),
+            ("pr1183", OPEN_SOURCE),
             ("verdict as own paragraph", APPROVED.replace(" No issues found.", "\n\nNo issues found.")),
             ("verdict after a heading", APPROVED.replace(" No issues found.", " Summary\n\nNo issues found.")),
         ):
@@ -721,6 +725,20 @@ class GitarCommentTests(unittest.TestCase):
         for body in (FREE_PLAN, MONTHLY_LIMIT):
             for foreign in (gitar(body, login="reviewer"), gitar(body, path="scripts/pr_wait.py")):
                 self.assertEqual(pr_wait.ACTION, pr_wait.evaluate(snapshot(comments=[foreign]))[0])
+
+    def test_open_source_footer_counts_only_with_its_exact_text(self):
+        open_finding = REVIEW.replace("✅ <b>Edge Case:</b>", "⚠️ <b>Edge Case:</b>")
+        self.assertNotEqual(REVIEW, open_finding)
+        cases = {
+            "extra sentence": OPEN_SOURCE.replace(OPEN_SOURCE_END, OPEN_SOURCE_END + ". Reply here."),
+            "another domain": OPEN_SOURCE.replace("(https://gitar.ai)", "(https://example.com)"),
+            "beside an open finding": OPEN_SOURCE + open_finding,
+        }
+        for name, body in cases.items():
+            with self.subTest(name):
+                self.assertNotEqual(OPEN_SOURCE, body)
+                verdict, _report, text, code = run(snapshot(comments=[gitar(body)]))
+                self.assertEqual((pr_wait.ACTION, 1), (verdict, code), text)
 
     def test_a_gitar_spinner_is_info_and_never_awaited(self):
         # The default --since is the head commit's time, so each of these was edited after the head (PR #1172).

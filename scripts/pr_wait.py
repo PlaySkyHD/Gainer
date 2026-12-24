@@ -133,6 +133,7 @@ GITAR_BOILERPLATE = frozenset(
         "> [!TIP]",
         "> Comment Gitar fix CI or enable auto-apply: gitar auto-apply:on",
         "Was this helpful? React with 👍 / 👎 | [Gitar](https://gitar.ai)",
+        "Was this helpful? React with 👍 / 👎 | Powered by [Gitar](https://gitar.ai) — free for open source",
         "[Gitar](https://gitar.ai)",
         "> [!NOTE]",
         "> [!IMPORTANT]",
