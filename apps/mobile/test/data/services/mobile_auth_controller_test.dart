@@ -18,14 +18,17 @@ import 'package:gainer_mobile/data/repositories/sync/sync_repository.dart';
 import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/data/services/auth/mobile_auth_controller.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
+import 'package:gainer_mobile/data/services/local/pending_handover_secret_store.dart';
 import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/pigeon_native_features_platform.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
+import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/reminders/reminder_preferences.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/domain/models/widget/today_widget_snapshot.dart';
 import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
+import 'package:gainer_mobile/ui/features/sync/sync_view_model.dart';
 
 import '../../support/fake_health_platform.dart';
 import 'native/reminder_test_support.dart';
@@ -115,6 +118,74 @@ void main() {
       controller.dispose();
     }
   });
+
+  for (final aborts in [false, true]) {
+    test('der Sync nach „Lokalen Stand erzwingen“ erreicht Widget und '
+        'Erinnerungen${aborts ? ', auch wenn er abbricht' : ''}', () async {
+      final native = _FakeNativeFeatures();
+      final reminders = FakeReminderPlatform();
+      // Bleibt auch nach dem Erzwingen ein Konflikt; der Pull läuft weiter.
+      final apiFactory = _FakeApiFactory()
+        ..pushError = const ApiException(
+          statusCode: 422,
+          code: 'validation_failed',
+          message: 'invalid',
+        );
+      final controller = _controller(
+        secure: _MemorySecureSession(),
+        databases: <String, LocalDatabase>{},
+        apiFactory: apiFactory,
+        native: native,
+        reminders: reminders,
+        handoverSecrets: _NoPendingHandover(),
+      );
+      try {
+        await controller.initialize();
+        await controller.login('a@example.test', 'password');
+        final account = controller.account!;
+        await account.reminders!.change(ReminderKind.checkIn, enabled: true);
+        await account.bodyViewModel.repository.saveCheckIn(
+          DailyCheckInInput(
+            localDate: LocalDay.of(DateTime.now()).toIso(),
+            weightKg: 80,
+          ),
+        );
+        await account.synchronize(takeOverWriting: true);
+        account.syncScheduler.pause();
+        // Alle bisherigen Auslöser sind gesammelt und erledigt.
+        await Future<void>.delayed(const Duration(milliseconds: 2500));
+        expect(native.todaySnapshots.last.energyEatenKcal, 0);
+        final plannedBefore = reminders.replaceCalls;
+
+        // Wie die offene Seite „Sync & Gerät“.
+        final page = SyncViewModel(
+          sync: account.sync,
+          isOnline: true,
+          expectedAccountId: account.store.accountId,
+          expectedApiOrigin: account.api.configuration.canonicalApiOrigin,
+        );
+        addTearDown(page.dispose);
+        await page.load();
+        expect(page.conflicts, hasLength(1));
+        apiFactory.firstPullPage = _pageWithMealToday();
+        if (aborts) {
+          apiFactory.pullError = const ApiException(
+            statusCode: 503,
+            code: 'unavailable',
+            message: 'unavailable',
+          );
+        }
+        await page.forceLocalStates([page.conflicts.single.conflictId]);
+
+        await Future<void>.delayed(const Duration(milliseconds: 2500));
+        expect(native.todaySnapshots.last.energyEatenKcal, 450);
+        expect(reminders.replaceCalls, greaterThan(plannedBefore));
+      } finally {
+        await controller.logout();
+        controller.dispose();
+      }
+    });
+  }
 
   test('switching login accounts replaces the active account scope', () async {
     final secure = _MemorySecureSession();
@@ -1588,7 +1659,9 @@ MobileAuthController _controller({
   HealthPlatform? health,
   _FakeNativeFeatures? native,
   ReminderPlatform? reminders,
+  PendingHandoverSecretStore? handoverSecrets,
 }) => MobileAuthController(
+  handoverSecrets: handoverSecrets,
   passkeys: passkeys ?? _FakePasskeys(),
   health: health,
   configuration: MobileAppConfiguration(
@@ -1607,6 +1680,28 @@ MobileAuthController _controller({
   accountDatabaseDeleter:
       deleter ?? (accountId) async => databases.remove(accountId),
 )..reminderPlatform = reminders ?? FakeReminderPlatform();
+
+/// Kein offener Gerätewechsel; ohne ihn lädt „Sync & Gerät“ nicht.
+class _NoPendingHandover implements PendingHandoverSecretStore {
+  @override
+  Future<Uint8List?> read({
+    required String apiOrigin,
+    required String accountId,
+  }) async => null;
+
+  @override
+  Future<void> write({
+    required String apiOrigin,
+    required String accountId,
+    required Uint8List record,
+  }) async {}
+
+  @override
+  Future<void> clear({
+    required String apiOrigin,
+    required String accountId,
+  }) async {}
+}
 
 class _MemorySecureSession implements SecureSessionPlatform {
   Uint8List? value;

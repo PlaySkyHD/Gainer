@@ -131,6 +131,12 @@ class SyncRepository implements MobileSyncActions {
   final InstallationIdentityStore installationIdentity;
   final String displayName;
   final PendingHandoverSecretStore? handoverSecrets;
+
+  /// Meldet, dass der Server lokale Daten geändert haben kann: nach jedem
+  /// Lauf, dem Gerätewechsel und „Serverstand nutzen“. [LocalSyncStore]
+  /// meldet nur eigene Änderungen. Auch nach einem Fehler, denn schon
+  /// übernommene Seiten eines Pulls meldet der nächste Lauf nicht mehr.
+  void Function()? onServerStateApplied;
   ({Future<SyncRunReport> run, bool takesOver})? _activeSync;
   ({Completer<SyncRunReport> report, DateTime? now})? _queuedTakeOver;
   final String _leaseOwnerId = _newLeaseOwnerId();
@@ -184,7 +190,7 @@ class SyncRepository implements MobileSyncActions {
 
   @override
   Future<void> acceptConflictServerState(String conflictId) =>
-      store.acceptConflictServerState(conflictId);
+      _reporting(store.acceptConflictServerState(conflictId));
 
   @override
   Future<String> retryConflictOnCurrentServerVersion({
@@ -248,7 +254,7 @@ class SyncRepository implements MobileSyncActions {
       now: now,
     );
     _activeSync = (run: run, takesOver: takeOverWriting);
-    return run.whenComplete(() {
+    return _reporting(run).whenComplete(() {
       if (!identical(_activeSync?.run, run)) return;
       _activeSync = null;
       final queued = _queuedTakeOver;
@@ -259,6 +265,11 @@ class SyncRepository implements MobileSyncActions {
       queued.report.complete(_startRun(takeOverWriting: true, now: queued.now));
     });
   }
+
+  /// Meldet das Ende von [action] über [onServerStateApplied]; Ergebnis und
+  /// Fehler bleiben unverändert.
+  Future<T> _reporting<T>(Future<T> action) =>
+      action.whenComplete(() => onServerStateApplied?.call());
 
   Future<SyncRunReport> _synchronizeWithLease({
     required bool takeOverWriting,
@@ -792,17 +803,19 @@ class SyncRepository implements MobileSyncActions {
     required int frozenRevision,
     required String sourceClientId,
     required DateTime expiresAtUtc,
-  }) => _handover.complete(
-    handoverId: handoverId,
-    oneTimeCode: oneTimeCode,
-    frozenRevision: frozenRevision,
-    sourceClientId: sourceClientId,
-    expiresAtUtc: expiresAtUtc,
+  }) => _reporting(
+    _handover.complete(
+      handoverId: handoverId,
+      oneTimeCode: oneTimeCode,
+      frozenRevision: frozenRevision,
+      sourceClientId: sourceClientId,
+      expiresAtUtc: expiresAtUtc,
+    ),
   );
 
   @override
   Future<bool> recoverExpiredTargetHandover() =>
-      _handover.recoverExpiredTargetHandover();
+      _reporting(_handover.recoverExpiredTargetHandover());
 
   @override
   Future<void> cancelHandover({required String handoverId}) =>

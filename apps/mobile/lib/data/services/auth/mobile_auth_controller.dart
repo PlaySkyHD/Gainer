@@ -1606,6 +1606,12 @@ class AccountScope {
     this.healthWorkoutExport,
     this.healthWeight,
   }) {
+    // Übernommene Serverdaten können einen Anlass erledigt oder die Werte im
+    // Widget geändert haben, egal welche Stelle den Lauf gestartet hat.
+    sync.onServerStateApplied = () {
+      reminders?.requestRefresh();
+      nativeLifecycle.onSyncFinished();
+    };
     _syncStatusTracker = SyncStatusTracker(store: store);
     syncStatusLoaded = _syncStatusTracker.load();
     _localCommitSubscription = store.committedMutations.listen((mutation) {
@@ -1781,15 +1787,7 @@ class AccountScope {
     final weightPhase = sync.joinsRunningSync(takeOverWriting: takeOverWriting)
         ? null
         : healthWeight?.foregroundPhase;
-    // Auch nach einem Abbruch: Schon übernommene Seiten eines Pulls können
-    // einen Anlass erledigt oder die Werte im Widget geändert haben, und der
-    // nächste Lauf meldet sie nicht mehr.
-    final report = await sync
-        .synchronize(takeOverWriting: takeOverWriting)
-        .whenComplete(() {
-          reminders?.requestRefresh();
-          nativeLifecycle.onSyncFinished();
-        });
+    final report = await sync.synchronize(takeOverWriting: takeOverWriting);
     if (!isSessionActive()) return report;
     await _syncStatusTracker.recordRun(report, DateTime.now());
     // Vor dem Profil und vor dem Gewicht aus Apple Health: Sonst blitzte der
