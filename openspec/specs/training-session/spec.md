@@ -1498,11 +1498,6 @@ Ist zusätzlich „Vorschlag-Hinweis anzeigen“ an, SHALL über Aufwärmhinweis
 - **WHEN** die Hinweiszeile erscheint
 - **THEN** bricht sie um, ohne abgeschnitten zu werden oder Satzzeilen zu überdecken, und VoiceOver liest sie als ein Element
 
-#### Scenario: Hinweis bei Erholungsbremse
-- **GIVEN** die Erholungsbremse hält Bankdrücken bei 90 kg × 12
-- **WHEN** das Training angezeigt wird
-- **THEN** steht über den Sätzen „Vorschlag: 90 kg × 12 · Gewicht halten: Ruhepuls 62 bpm (Schnitt 56) und HRV 38 ms (Schnitt 52) deutlich schlechter als dein Schnitt.“
-
 ### Requirement: Schalter für Vorschläge im Trainingsmenü
 
 Das Trainingsmenü SHALL nach „Aufwärmhinweis“ und vor „Details in Live-Aktivität“ den Schalter „Vorschläge als Vorwerte“ mit dem Untertitel „Aus: Werte vom letzten Mal; Vorschläge nur in der Trainingsanalyse“ zeigen und nur bei eingeschaltetem Zustand darunter „Vorschlag-Hinweis anzeigen“. Ein Umschalten MUST sofort auf offene Platzhalter und Hinweiszeile wirken.
@@ -1716,7 +1711,7 @@ Hat eine laufende Tastatureingabe einen Satz vollständig gemacht und würde kei
 
 ### Requirement: Vergleich und Ausblick in der Zusammenfassung
 
-Die Zusammenfassung SHALL je Übung den besten Satz mit dem letzten Mal vergleichen und ohne Vorwert „erstes Mal“ zeigen. Ein Rückgang MUST neutral erscheinen. Rekorde einer Übung MUST in einer Karte stehen. Bei eingeschaltetem „Vorschläge als Vorwerte“ SHALL „Nächstes Mal“ die Empfehlung der Trainingsanalyse ohne Bremsen nennen; ohne ausreichende Daten fehlt sie.
+Die Zusammenfassung SHALL je Übung den besten Satz mit dem letzten Mal vergleichen und ohne Vorwert „erstes Mal“ zeigen. Ein Rückgang MUST neutral erscheinen. Rekorde einer Übung MUST in einer Karte stehen. Bei eingeschaltetem „Vorschläge als Vorwerte“ SHALL „Nächstes Mal“ die Empfehlung der Trainingsanalyse ohne Schlafbremse nennen; ohne ausreichende Daten fehlt sie.
 
 #### Scenario: Vergleich je Übung
 - **GIVEN** Kniebeugen am 10. Oktober mit 125 kg × 6 und heute mit 130 kg × 6
@@ -1752,11 +1747,6 @@ Die Zusammenfassung SHALL je Übung den besten Satz mit dem letzten Mal vergleic
 - **GIVEN** 320 pt Breite und Textgröße 2
 - **WHEN** die Zusammenfassung erscheint
 - **THEN** stehen die Werte unter dem Übungsnamen, nichts wird abgeschnitten, und „Fertig“ ist ohne Scrollen erreichbar
-
-#### Scenario: Ausblick trotz Erholungsbremse
-- **GIVEN** heute hielt die Erholungsbremse das Gewicht bei Bankdrücken
-- **WHEN** die Zusammenfassung erscheint
-- **THEN** nennt „NÄCHSTES MAL“ „Gewicht erhöhen“
 
 ### Requirement: Cardio-Block im Training starten
 
