@@ -13,17 +13,17 @@ public static class StrengthActiveTime
     public static double Seconds(DateTime startedAtUtc, DateTime endedAtUtc, IEnumerable<CardioPeriod> cardio)
     {
         ArgumentNullException.ThrowIfNull(cardio);
-        double cardioSeconds = 0;
+        TimeSpan cardioTime = TimeSpan.Zero;
         DateTime counted = startedAtUtc;
         foreach ((DateTime from, DateTime to) in cardio.SelectMany(Active).OrderBy(part => part.From))
         {
             DateTime begin = from > counted ? from : counted;
             DateTime end = to < endedAtUtc ? to : endedAtUtc;
             if (end <= begin) continue;
-            cardioSeconds += (end - begin).TotalSeconds;
+            cardioTime += end - begin;
             counted = end;
         }
-        return Math.Max(0, (endedAtUtc - startedAtUtc).TotalSeconds - cardioSeconds);
+        return Math.Max(0, (endedAtUtc - startedAtUtc - cardioTime).TotalSeconds);
     }
 
     /// <summary>The parts of a session between its pauses, which are sorted and do not overlap.</summary>

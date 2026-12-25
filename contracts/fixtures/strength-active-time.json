@@ -1,7 +1,8 @@
 {
   "rules": [
     "Aktive Zeit eines Krafttrainings für die geschätzte Energie: Dauer minus die aktive Zeit der Cardio-Einheiten in seinem Zeitraum (#1186). Pausen einer Einheit (Sekunden ab ihrem Start) zählen nicht als Cardio.",
-    "Teile vor dem Start oder nach dem Ende des Trainings zählen nicht. Überlappende Einheiten zählen einmal (Vereinigung). Nie negativ. Einheiten können unsortiert sein."
+    "Teile vor dem Start oder nach dem Ende des Trainings zählen nicht. Überlappende Einheiten zählen einmal (Vereinigung). Nie negativ. Einheiten können unsortiert sein.",
+    "Gerechnet wird in ganzen Mikrosekunden, erst das Ergebnis wird in Sekunden umgerechnet. Sonst weichen App und Server bei Sekundenbruchteilen ab."
   ],
   "cases": [
     {
@@ -118,6 +119,24 @@
         }
       ],
       "expectedSeconds": 0
+    },
+    {
+      "name": "sekundenbruchteile",
+      "startedAtUtc": "2026-12-09T17:00:00Z",
+      "endedAtUtc": "2026-12-09T17:40:00Z",
+      "cardio": [
+        {
+          "startedAtUtc": "2026-12-09T17:07:48.744Z",
+          "endedAtUtc": "2026-12-09T17:16:22.533Z",
+          "pauses": []
+        },
+        {
+          "startedAtUtc": "2026-12-09T17:17:03.342Z",
+          "endedAtUtc": "2026-12-09T17:18:05.550Z",
+          "pauses": []
+        }
+      ],
+      "expectedSeconds": 1824.003
     }
   ]
 }
