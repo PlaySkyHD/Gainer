@@ -196,3 +196,12 @@ Wird eine Einheit mit `source` `manual` einzeln gesendet, MUST der Worker sie ü
 - **GIVEN** ein nachgetragener Lauf soll an Strava gehen, und Strava antwortet auf das Anlegen mit 429
 - **WHEN** der Worker läuft und nach der Pause erneut läuft
 - **THEN** bleibt der Eintrag zunächst `Pending` und wird danach angelegt
+
+### Requirement: Zeit- und Streckensätze im Strava-Text
+
+Der Beschreibungstext eines Krafttrainings SHALL Sätze auf Zeit und Strecke mit ihren Einheiten nennen und gleiche aufeinanderfolgende Sätze zusammenfassen.
+
+#### Scenario: Drei gleiche Haltezeiten
+- **GIVEN** ein Training mit drei Sätzen Unterarmstütz zu je 45 Sekunden
+- **WHEN** es zu Strava gesendet wird
+- **THEN** enthält der Text für den Unterarmstütz „3 × 45 s“
