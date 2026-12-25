@@ -442,9 +442,12 @@ void main() {
       await importer.run();
       health.recovery = HealthRecoveryReading(nights: [night()]);
 
-      // Ergänzte Freigaben über eine andere Health-Funktion.
+      // Ergänzte Freigaben über eine andere Health-Funktion. Kein eigener Lauf
+      // im Test: Er verdeckte einen fehlenden Auslöser.
+      final imported = Completer<void>();
+      importer.recoveryChanges.addListener(imported.complete);
       expect(await authorization.request(), isTrue);
-      await importer.run();
+      await imported.future.timeout(const Duration(seconds: 5));
       expect((await recovery.read(today))!.sleepMinutes, 455);
 
       // Ohne offene Typen gibt es keinen Dialog und keinen weiteren Lauf.
