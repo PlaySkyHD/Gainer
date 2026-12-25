@@ -12,9 +12,10 @@ class TimedSet {
     this.distanceMeters,
   });
 
-  /// Werte, die nicht zur Messart gehören (Strecke eines Halts), zählen nicht.
+  /// Werte, die nicht zum Übungstyp gehören (Strecke eines Halts, Gewicht bei
+  /// „auf Zeit“), zählen nicht.
   factory TimedSet.of(LoggedSet set, ExerciseKind kind, double weightFactor) {
-    final weightKg = set.weightKg ?? 0;
+    final weightKg = kind.hasWeight ? set.weightKg ?? 0 : 0.0;
     final duration = set.durationSeconds ?? 0;
     final distance = set.distanceMeters ?? 0;
     return TimedSet(

@@ -846,7 +846,7 @@ class WorkoutViewModel extends ChangeNotifier {
   }
 
   /// Ersetzt die Übung eines Blocks. Blocknotiz und Satzwerte bleiben, soweit
-  /// die neue Übung sie misst (`setForMeasure`); Vorwerte
+  /// die neue Übung sie misst (`setForKind`); Vorwerte
   /// beziehen sich danach auf die neue Übung. Liefert true, wenn der Tausch
   /// gespeichert ist.
   Future<bool> replaceExercise(String blockId, CatalogExercise exercise) =>
@@ -858,7 +858,7 @@ class WorkoutViewModel extends ChangeNotifier {
           exerciseTypeSnapshot: exercise.exerciseType,
           sets: [
             for (final set in block.sets)
-              setForMeasure(set, exercise.exerciseType.measure),
+              setForKind(set, exercise.exerciseType),
           ],
         ),
       );
@@ -1026,9 +1026,9 @@ class WorkoutViewModel extends ChangeNotifier {
     settleSet(setId);
     final block = _blockById(blockId)!;
     final kind = block.exerciseTypeSnapshot;
-    final fromWatch = setForMeasure(
+    final fromWatch = setForKind(
       LoggedSet.withValues(setId: setId, values: values),
-      kind.measure,
+      kind,
     );
     LoggedSet merge(LoggedSet set) {
       final merged = onlyEmpty

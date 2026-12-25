@@ -317,7 +317,7 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
       targetText: previous == null
           ? null
           : targetSetText(
-              previous,
+              watchPrevious(previous, block.exerciseTypeSnapshot),
               block.exerciseTypeSnapshot,
               training.preferences.weightUnit.value,
             ),

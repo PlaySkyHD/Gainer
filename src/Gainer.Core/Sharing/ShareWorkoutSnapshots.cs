@@ -279,7 +279,7 @@ public static class ShareWorkoutSnapshots
         return new SharedSet
         {
             Type = WorkoutSetTypes.ToStorageValue(set.Type),
-            WeightKg = set.WeightKg,
+            WeightKg = TimedSets.WeightOf(block.Type, set.WeightKg),
             Reps = set.Reps,
             Rir = set.Rir,
             DurationSeconds = set.DurationSeconds,
@@ -295,15 +295,17 @@ public static class ShareWorkoutSnapshots
     }
 
     /// <summary>
-    /// The set that carries the exercise's record in this block: best 1RM, else heaviest, else most reps; measured in time
-    /// or carries the heaviest, else farthest, else longest.
+    /// The set that carries the exercise's record in this block: best 1RM, else heaviest, else most reps. For blocks measured
+    /// in time or distance see <see cref="TimedRecordSetIndex" />.
     /// </summary>
     private static int? RecordSetIndex(Context context, ShareExerciseInput block, IReadOnlyList<NewRecord> newRecords)
     {
-        RecordKind[] kinds = newRecords
+        NewRecord[] records = newRecords
             .Where(record => record.ExerciseId == block.SourceExerciseId && context.RecordVisible(record))
-            .Select(record => record.Kind)
             .ToArray();
+        if (IsTimed(block.Type)) return TimedRecordSetIndex(context, block, records);
+
+        RecordKind[] kinds = records.Select(record => record.Kind).ToArray();
         (int Index, RecordedSet Set)[] working = block.Sets
             .Select((set, index) => (index, set))
             .Where(item => IsWorking(item.set, block.Type))
@@ -314,18 +316,6 @@ public static class ShareWorkoutSnapshots
             return null;
         }
 
-        if (IsTimed(block.Type))
-        {
-            Func<ShareSetInput, decimal>? timed = kinds switch
-            {
-                _ when kinds.Contains(RecordKind.MaxLoad) => set => set.WeightKg ?? 0m,
-                _ when kinds.Contains(RecordKind.MaxDistance) => set => set.DistanceMeters ?? 0,
-                _ when kinds.Contains(RecordKind.MaxDuration) => set => set.DurationSeconds ?? 0,
-                _ => null,
-            };
-            return timed is null ? null : working.MaxBy(item => timed(block.Sets[item.Index])).Index;
-        }
-
         Func<RecordedSet, decimal>? measure = kinds switch
         {
             _ when kinds.Contains(RecordKind.EstimatedOneRepMax) => set => set.EstimatedOneRepMaxKg,
@@ -334,6 +324,32 @@ public static class ShareWorkoutSnapshots
             _ => null,
         };
         return measure is null ? null : working.MaxBy(item => measure(item.Set)).Index;
+    }
+
+    /// <summary>
+    /// The first set that reaches a new record: heaviest, else farthest, else longest. The exercise may have further blocks
+    /// in another measure, so a set only counts when it has the value of the record itself.
+    /// </summary>
+    private static int? TimedRecordSetIndex(Context context, ShareExerciseInput block, NewRecord[] records)
+    {
+        (int Index, TimedSet Set)[] working = block.Sets
+            .Select((set, index) => (index, set))
+            .Where(item => IsWorking(item.set, block.Type))
+            .Select(item => (item.index, context.Timed(block, item.set)))
+            .ToArray();
+        (RecordKind Kind, Func<TimedSet, decimal?> Value)[] measures =
+        [
+            (RecordKind.MaxLoad, set => TrainingStatistics.RoundForOutput(set.LoadKg)),
+            (RecordKind.MaxDistance, set => set.DistanceMeters),
+            (RecordKind.MaxDuration, set => set.DurationSeconds),
+        ];
+        return measures
+            .SelectMany(measure => records
+                .Where(record => record.Kind == measure.Kind)
+                .SelectMany(record => working
+                    .Where(item => measure.Value(item.Set) == TrainingStatistics.RoundForOutput(record.Value))
+                    .Select(item => (int?)item.Index)))
+            .FirstOrDefault();
     }
 
     private static List<SharedMuscle> Muscles(ShareWorkoutData data)
@@ -507,14 +523,20 @@ public static class ShareWorkoutSnapshots
 
         /// <summary>
         /// Weight records reveal the body weight; excluded exercises keep repetition records and those in time, distance and
-        /// carried weight, which never contain body weight.
+        /// carried weight, which never contain body weight. One excluded block is enough: the exercise may have further blocks
+        /// in another measure.
         /// </summary>
         public bool RecordVisible(NewRecord record)
         {
-            ShareExerciseInput? block = Data.Workout.Exercises
-                .FirstOrDefault(item => item.SourceExerciseId == record.ExerciseId);
-            return block is not null && (!Excluded(block) || !SharePeriods.ShowsBodyweight(record.Kind));
+            ShareExerciseInput[] blocks = Data.Workout.Exercises
+                .Where(item => item.SourceExerciseId == record.ExerciseId)
+                .ToArray();
+            return blocks.Length > 0 && (!blocks.Any(Excluded) || !SharePeriods.ShowsBodyweight(record.Kind));
         }
+
+        /// <summary>The values of a set measured in time or distance as the statistics count them.</summary>
+        public TimedSet Timed(ShareExerciseInput block, ShareSetInput set) =>
+            TimedSets.Of(block.Type, set.ToStatistics(), FactorOf(block.SourceExerciseId, block.Type).Weight);
 
         public string NameOf(Guid exerciseId) =>
             Data.Workout.Exercises.First(item => item.SourceExerciseId == exerciseId).Name;

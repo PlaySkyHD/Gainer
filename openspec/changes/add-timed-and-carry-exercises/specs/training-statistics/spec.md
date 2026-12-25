@@ -2,12 +2,21 @@
 
 ### Requirement: Kennzahlen für Zeit und Strecke
 
-Erfasste Sätze auf Zeit oder Strecke SHALL als Sätze zählen, auch je Muskel. Sie MUST NOT in Wiederholungen, Volumen, 1RM, maximales Gewicht und Wiederholungsrekorde eingehen; „Wdh. je Satz“ im Verlauf teilt nur durch Sätze in Wiederholungen. Je Training und Übung kommen längste Zeit, weiteste Strecke und höchstes Gewicht (eingetragenes Gewicht × Gewichtsfaktor, ohne Körpergewicht) dazu. App und Server MUST gleich rechnen.
+Erfasste Sätze auf Zeit oder Strecke SHALL als Sätze zählen, auch je Muskel. Sie MUST NOT in Wiederholungen, Volumen, 1RM, maximales Gewicht und Wiederholungsrekorde eingehen; „Wdh. je Satz“ im Verlauf teilt nur durch Sätze in Wiederholungen. Je Training und Übung kommen längste Zeit, weiteste Strecke und höchstes Gewicht (eingetragenes Gewicht × Gewichtsfaktor, ohne Körpergewicht) dazu. „Auf Zeit“ hat kein Gewicht; ein gespeicherter Wert zählt dort nicht. App und Server MUST gleich rechnen.
 
 #### Scenario: Gemischtes Training
 - **GIVEN** ein Training mit zwei Sätzen Bankdrücken 50 kg × 10 und drei Sätzen Unterarmstütz mit 60, 50 und 45 Sekunden
 - **WHEN** die Kennzahlen berechnet werden
 - **THEN** sind es 5 Sätze, 20 Wiederholungen und 1.000 kg Volumen, und die längste Zeit ist 60 Sekunden
+
+### Requirement: Übungsliste mit Zeit und Strecke
+
+Hat das jüngste Training einer Übung nur Sätze auf Zeit oder Strecke, SHALL ihre Zeile in der Statistik statt des 1RM die weiteste Strecke, ohne Strecke die längste Zeit zeigen, dazu das höchste Gewicht, wenn es eines gibt.
+
+#### Scenario: Unterarmstütz in der Übungsliste
+- **GIVEN** Unterarmstütz mit einer längsten Zeit von 90 Sekunden
+- **WHEN** der Nutzer die Statistik öffnet
+- **THEN** zeigt die Zeile „Max. 1:30 min“ und kein 1RM
 
 ### Requirement: Rekorde für Zeit und Strecke
 

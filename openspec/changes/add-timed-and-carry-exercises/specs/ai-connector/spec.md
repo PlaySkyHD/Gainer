@@ -2,7 +2,7 @@
 
 ### Requirement: Zeit- und Streckensätze über MCP
 
-Lesetools SHALL Dauer und Strecke der Sätze, die neuen Rekordarten und den Vergleich bei Zeit und Strecke liefern. `log_workout` und `update_workout` MUST Dauer und Strecke schreiben und Werte ablehnen, die nicht zum Übungstyp passen; die Meldung nennt die erwarteten Felder. `save_exercise` SHALL die neuen Übungstypen annehmen. Diese Schreibtools verlangen eine App ab `SyncProtocol.TimedSetsVersion`.
+Lesetools SHALL Dauer und Strecke der Sätze, die neuen Rekordarten und den Vergleich bei Zeit und Strecke liefern. `log_workout` und `update_workout` MUST Dauer und Strecke schreiben und Werte ablehnen, die nicht zum Übungstyp passen, auch ein Gewicht bei „auf Zeit“; die Meldung nennt die erwarteten Felder. `save_exercise` SHALL die neuen Übungstypen annehmen. Diese Schreibtools verlangen eine App ab `SyncProtocol.TimedSetsVersion`.
 
 #### Scenario: Unterarmstütz nachtragen
 - **GIVEN** Nutzer A mit einer aktuellen App

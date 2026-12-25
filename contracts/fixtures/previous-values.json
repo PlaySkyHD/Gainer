@@ -6,6 +6,7 @@
     "Geeignet ist ein Block mit erfasstem Satz: Kraft Wiederholungen > 0, sonst isSetRecorded (Körpergewicht Wiederholungen >= 1, unterstützt zusätzlich ein Gewicht, auf Zeit eine Dauer, Tragen ein Gewicht und Dauer oder Strecke) und derselben Messart: Wiederholungen, Zeit (duration und durationLoaded) oder Tragen.",
     "Das n-te Vorkommen einer Übung im aktuellen Training trifft den n-ten geeigneten Block des Quelltrainings, sonst den ersten.",
     "Zuordnung je Position innerhalb desselben Satztyps; ohne Gegenstück null.",
+    "Der Übungstyp duration hat kein Gewicht: Sein Vorwert hat weightKg null, auch wenn der Quellblock eines trägt.",
     "expected: je workoutExerciseId des aktuellen Trainings je Satz setType, weightKg, repetitions, durationSeconds und distanceMeters (fehlend = null) des Vorwerts oder null."
   ],
   "cases": [
@@ -1344,7 +1345,7 @@
     },
     {
       "name": "zeit-ueberspringt-wiederholungen",
-      "description": "Nach dem Typwechsel zählt ein neueres Training in Wiederholungen nicht als Vorwert; auf Zeit mit Gewicht ist dieselbe Messart.",
+      "description": "Nach dem Typwechsel zählt ein neueres Training in Wiederholungen nicht als Vorwert; auf Zeit mit Gewicht ist dieselbe Messart, das Gewicht kennt „auf Zeit“ aber nicht.",
       "current": {
         "workoutId": "heute",
         "title": "heute",
@@ -1360,6 +1361,122 @@
             "sourceExerciseId": "plank",
             "exerciseNameSnapshot": "plank",
             "exerciseTypeSnapshot": "duration",
+            "sets": [
+              {
+                "setId": "heute-b0-s0",
+                "setType": "normal"
+              },
+              {
+                "setId": "heute-b0-s1",
+                "setType": "normal"
+              },
+              {
+                "setId": "heute-b0-s2",
+                "setType": "normal"
+              }
+            ]
+          }
+        ]
+      },
+      "history": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-12-01T08:00:00Z",
+          "endedAtUtc": "2026-12-01T09:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": null,
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-b0",
+              "sourceExerciseId": "plank",
+              "exerciseNameSnapshot": "plank",
+              "exerciseTypeSnapshot": "durationLoaded",
+              "sets": [
+                {
+                  "setId": "w1-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "durationSeconds": 45
+                },
+                {
+                  "setId": "w1-b0-s1",
+                  "setType": "normal",
+                  "durationSeconds": 40
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-12-05T08:00:00Z",
+          "endedAtUtc": "2026-12-05T09:00:00Z",
+          "deletedAtUtc": null,
+          "previousValueSource": "exercise",
+          "sourcePlanId": null,
+          "sourceWorkoutId": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-b0",
+              "sourceExerciseId": "plank",
+              "exerciseNameSnapshot": "plank",
+              "exerciseTypeSnapshot": "bodyweightOnly",
+              "sets": [
+                {
+                  "setId": "w2-b0-s0",
+                  "setType": "normal",
+                  "repetitions": 60
+                },
+                {
+                  "setId": "w2-b0-s1",
+                  "setType": "normal",
+                  "repetitions": 60
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "heute-b0": [
+          {
+            "setType": "normal",
+            "weightKg": null,
+            "repetitions": null,
+            "durationSeconds": 45
+          },
+          {
+            "setType": "normal",
+            "weightKg": null,
+            "repetitions": null,
+            "durationSeconds": 40
+          },
+          null
+        ]
+      }
+    },
+    {
+      "name": "zeit-mit-gewicht-behaelt-gewicht",
+      "description": "Auf Zeit mit Gewicht übernimmt Gewicht und Dauer; ohne Gewicht im Quellsatz bleibt es leer.",
+      "current": {
+        "workoutId": "heute",
+        "title": "heute",
+        "startedAtUtc": "2026-12-08T08:00:00Z",
+        "endedAtUtc": null,
+        "deletedAtUtc": null,
+        "previousValueSource": "exercise",
+        "sourcePlanId": null,
+        "sourceWorkoutId": null,
+        "exercises": [
+          {
+            "workoutExerciseId": "heute-b0",
+            "sourceExerciseId": "plank",
+            "exerciseNameSnapshot": "plank",
+            "exerciseTypeSnapshot": "durationLoaded",
             "sets": [
               {
                 "setId": "heute-b0-s0",

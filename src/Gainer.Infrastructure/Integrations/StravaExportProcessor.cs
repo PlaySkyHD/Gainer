@@ -369,7 +369,11 @@ public sealed class StravaExportProcessor(
             exercises.Select(exercise => new StravaStrengthExercise(
                 exercise.ExerciseNameSnapshot,
                 sets[exercise.Id].Select(set => new StravaStrengthSet(
-                    set.SetType, set.WeightKg, set.Repetitions, set.DurationSeconds, set.DistanceMeters)).ToArray()))
+                    set.SetType,
+                    TimedSets.WeightOf(exercise.ExerciseTypeSnapshot, set.WeightKg),
+                    set.Repetitions,
+                    set.DurationSeconds,
+                    set.DistanceMeters)).ToArray()))
             .ToArray());
     }
 

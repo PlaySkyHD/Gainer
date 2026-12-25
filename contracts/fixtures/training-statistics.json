@@ -2335,7 +2335,7 @@
     },
     {
       "name": "zeit-und-strecke",
-      "description": "Unterarmstütz vor dem Typwechsel in Wiederholungen, danach auf Zeit, und Tragen mit zwei Hanteln: Sätze zählen, Wiederholungen und Volumen nur vom Bankdrücken; Rekorde je Messart getrennt.",
+      "description": "Unterarmstütz vor dem Typwechsel in Wiederholungen, danach auf Zeit, und Tragen mit zwei Hanteln: Sätze zählen, Wiederholungen und Volumen nur vom Bankdrücken; Rekorde je Messart getrennt. Ein gespeichertes Gewicht (80 kg) zählt bei „auf Zeit“ nicht.",
       "timeZone": "Europe/Berlin",
       "includeWarmups": false,
       "exercises": [
@@ -2393,6 +2393,7 @@
                 {
                   "setId": "w1-b0-s0",
                   "setType": "normal",
+                  "weightKg": 80,
                   "durationSeconds": 45
                 },
                 {

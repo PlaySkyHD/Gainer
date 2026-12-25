@@ -30,12 +30,18 @@ public sealed record TimedComparison(
 /// </summary>
 public static class TimedSets
 {
-    /// <summary>Werte, die nicht zur Messart gehören (Strecke eines Halts), zählen nicht.</summary>
-    internal static TimedSet Of(SetMeasure measure, TrainingSetInput set, decimal weightFactor) => new(
-        measure,
-        set.WeightKg is > 0m ? set.WeightKg * weightFactor : null,
+    /// <summary>
+    /// Gewicht, das ein Satz dieses Typs zeigt und zählt. „Auf Zeit“ hat kein Gewichtsfeld; ein gespeicherter Wert, etwa
+    /// aus der Zeit vor einem Typwechsel, bleibt liegen und zählt nicht.
+    /// </summary>
+    public static decimal? WeightOf(ExerciseType type, decimal? weightKg) => type == ExerciseType.Duration ? null : weightKg;
+
+    /// <summary>Werte, die nicht zum Übungstyp gehören (Strecke eines Halts), zählen nicht.</summary>
+    internal static TimedSet Of(ExerciseType type, TrainingSetInput set, decimal weightFactor) => new(
+        ExerciseTypes.MeasureOf(type),
+        WeightOf(type, set.WeightKg) is > 0m and var weightKg ? weightKg * weightFactor : null,
         set.DurationSeconds is >= 1 ? set.DurationSeconds : null,
-        measure == SetMeasure.Carry && set.DistanceMeters is >= 1 ? set.DistanceMeters : null);
+        type == ExerciseType.Carry && set.DistanceMeters is >= 1 ? set.DistanceMeters : null);
 
     /// <summary>Höchstes Gewicht, dann weiteste Strecke, dann längste Dauer; bei Gleichstand der erste.</summary>
     public static TimedSet? Best(IEnumerable<TimedSet> sets) => sets

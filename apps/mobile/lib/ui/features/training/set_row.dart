@@ -7,6 +7,7 @@ import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import 'timed_values_format.dart';
 
 /// Zahlenfelder einer Satzzeile.
 enum SetField { weight, repetitions, distance, duration, rir }
@@ -367,7 +368,7 @@ class SetRow extends StatelessWidget {
 
   Widget _input(SetField field, bool reserveSuggestion) => switch (field) {
     SetField.weight => _NumberInput<double>(
-      label: setWeightLabel(kind, unit),
+      label: _spokenWeightLabel(kind, unit),
       text: _weightText(loggedSet.weightKg),
       placeholder: _placeholderOf(field),
       reserveSuggestion: reserveSuggestion,
@@ -474,6 +475,17 @@ String setWeightLabel(ExerciseKind kind, WeightUnit unit) {
     ExerciseKind.bodyweightLoaded || ExerciseKind.durationLoaded => '+$base',
     _ => base,
   };
+}
+
+/// VoiceOver-Name des Gewichtsfelds: „Gewicht in Kilogramm“ statt „Kg“.
+String _spokenWeightLabel(ExerciseKind kind, WeightUnit unit) {
+  final base = switch (kind) {
+    ExerciseKind.assisted => 'Unterstützung',
+    ExerciseKind.bodyweightLoaded ||
+    ExerciseKind.durationLoaded => 'Zusatzgewicht',
+    _ => 'Gewicht',
+  };
+  return '$base in ${spokenWeightUnit(unit)}';
 }
 
 /// Rundung der getönten erledigten Zeile (R5 D.6).

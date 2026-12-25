@@ -39,14 +39,15 @@ public static class PreviousValues
             int occurrence = occurrences.TryGetValue(block.SourceExerciseId, out int count) ? count + 1 : 0;
             occurrences[block.SourceExerciseId] = occurrence;
             TrainingBlockInput? source = SourceBlock(current, candidates, block, occurrence);
-            result[block.WorkoutExerciseId] = MatchBySetType(block.Sets, source);
+            result[block.WorkoutExerciseId] = MatchBySetType(block, source);
         }
 
         return result;
     }
 
-    private static TrainingSetInput?[] MatchBySetType(IReadOnlyList<TrainingSetInput> sets, TrainingBlockInput? source)
+    private static TrainingSetInput?[] MatchBySetType(TrainingBlockInput target, TrainingBlockInput? source)
     {
+        IReadOnlyList<TrainingSetInput> sets = target.Sets;
         if (source is null) return new TrainingSetInput?[sets.Count];
         Dictionary<WorkoutSetType, TrainingSetInput[]> sourceByType = source.Sets
             .GroupBy(set => set.SetType)
@@ -59,7 +60,7 @@ public static class PreviousValues
             int index = seen.TryGetValue(type, out int count) ? count + 1 : 0;
             seen[type] = index;
             matched[i] = sourceByType.TryGetValue(type, out TrainingSetInput[]? candidates) && index < candidates.Length
-                ? candidates[index]
+                ? candidates[index] with { WeightKg = TimedSets.WeightOf(target.ExerciseType, candidates[index].WeightKg) }
                 : null;
         }
 

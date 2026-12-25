@@ -321,9 +321,11 @@ public sealed class GainerWorkoutWriteTools(
     /// </summary>
     private static void EnsureMeasure(WorkoutExerciseValues block, string field)
     {
-        SetMeasure measure = ExerciseTypes.MeasureOf(ExerciseTypes.Parse(block.ExerciseTypeSnapshot));
-        (bool Fits, string Expected) = measure switch
+        ExerciseType type = ExerciseTypes.Parse(block.ExerciseTypeSnapshot);
+        (bool Fits, string Expected) = ExerciseTypes.MeasureOf(type) switch
         {
+            SetMeasure.Duration when type == ExerciseType.Duration && block.Sets.Any(set => set.WeightKg is not null) =>
+                (false, "is measured in time without weight: pass DurationSeconds, without WeightKg"),
             SetMeasure.Duration => (block.Sets.All(set => set is { Repetitions: null, Rir: null, DistanceMeters: null }),
                 "is measured in time: pass DurationSeconds, without Repetitions, Rir and DistanceMeters"),
             SetMeasure.Carry => (block.Sets.All(set => set is { Repetitions: null, Rir: null }),

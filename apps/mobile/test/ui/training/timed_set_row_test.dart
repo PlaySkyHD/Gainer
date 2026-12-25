@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
@@ -7,6 +8,7 @@ import 'package:gainer_mobile/ui/features/training/set_row.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
 
 import 'contrast_test_support.dart';
+import 'rest_timer_test_support.dart';
 import 'training_test_support.dart';
 import 'workout_flow_test_support.dart';
 
@@ -162,6 +164,48 @@ void main() {
     await settle(tester);
     expect((await storedSet(tester, id)).durationSeconds, greaterThan(0));
     await finishConfirmation(tester);
+  });
+
+  testWidgets('Stoppuhr beendet eine laufende Pause', (tester) async {
+    final fixture = RestTimerFixture();
+    final timed = activeWorkoutWithTimers(harness, fixture);
+    addTearDown(() {
+      fixture.disposeControllers();
+      timed.dispose();
+    });
+    final id = await startActiveWorkout(
+      tester,
+      harness,
+      timed,
+      blocks: [
+        _plank('b1', const [LoggedSet(setId: 's1')]),
+      ],
+    );
+    await pumpWorkoutFromHost(tester, harness, timed, id);
+    await tester.runAsync(timed.restTimer!.start);
+    await tester.pump();
+    expect(timed.restTimer!.phase, RestTimerPhase.running);
+
+    await tester.tap(find.byKey(const ValueKey('set-stopwatch-s1')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byKey(const ValueKey('set-stopwatch-apply')), findsOneWidget);
+    expect(timed.restTimer!.phase, RestTimerPhase.ready);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('VoiceOver nennt das Gewichtsfeld beim Namen', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester, [
+      _walk('b1', const [LoggedSet(setId: 's1')]),
+    ]);
+
+    expect(_input('Gewicht in Kilogramm'), findsOneWidget);
+    expect(_input('Meter'), findsOneWidget);
+    expect(_input('Sekunden'), findsOneWidget);
+    semantics.dispose();
   });
 
   for (final scale in [1.3, 1.5, 2.0]) {

@@ -45,6 +45,51 @@ void main() {
     expect(find.text('Kniebeuge'), findsNothing);
   });
 
+  testWidgets('Übungsliste nennt Zeit und Strecke statt leerem 1RM', (
+    tester,
+  ) async {
+    _phoneSize(tester);
+    LoggedSet timed(String id, {double? kg, int? seconds, int? meters}) =>
+        LoggedSet.withValues(
+          setId: id,
+          values: (
+            weightKg: kg,
+            repetitions: null,
+            durationSeconds: seconds,
+            distanceMeters: meters,
+          ),
+        );
+    await tester.runAsync(
+      () => harness.seedWorkout(
+        title: 'Rumpf',
+        start: DateTime(2026, 10, 9, 18).toUtc(),
+        end: DateTime(2026, 10, 9, 19).toUtc(),
+        blocks: [
+          statBlock(
+            exerciseId: 'plank',
+            name: 'Unterarmstütz',
+            kind: ExerciseKind.duration,
+            sets: [timed('p1', seconds: 90)],
+          ),
+          statBlock(
+            exerciseId: 'walk',
+            name: 'Farmer’s Walk',
+            kind: ExerciseKind.carry,
+            sets: [timed('c1', kg: 32, meters: 40, seconds: 35)],
+          ),
+        ],
+      ),
+    );
+
+    await pumpSection(tester);
+
+    expect(find.text('Max. 1:30 min'), findsOneWidget);
+    expect(find.textContaining(RegExp('^Zuletzt ')), findsOneWidget);
+    expect(find.text('Max. 40 m'), findsOneWidget);
+    expect(find.textContaining('Max. 32 kg · zuletzt '), findsOneWidget);
+    expect(find.textContaining('1RM'), findsNothing);
+  });
+
   testWidgets('Leerer Zustand ohne Trainings und Check-in: keine Suche, kein '
       'Verlauf, keine Heatmap', (tester) async {
     _phoneSize(tester);

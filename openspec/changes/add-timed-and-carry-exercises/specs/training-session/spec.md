@@ -30,7 +30,7 @@ Der aktuelle Satz mit Sekundenfeld SHALL „Stoppuhr“ anbieten. Sie startet be
 
 ### Requirement: Vorwerte nur aus derselben Messart
 
-Vorwerte MUST nur aus Blöcken stammen, die wie der aktuelle Block messen: in Wiederholungen, auf Zeit (mit und ohne Gewicht) oder als Tragen. Blöcke anderer Messart SHALL die Suche überspringen. Dauer und Strecke eines Vorwerts füllen einen Satz nur, wenn er noch keines von beiden hat; beim Tragen bleibt ein Feld ohne Vorwert leer.
+Vorwerte MUST nur aus Blöcken stammen, die wie der aktuelle Block messen: in Wiederholungen, auf Zeit (mit und ohne Gewicht) oder als Tragen. Blöcke anderer Messart SHALL die Suche überspringen. Dauer und Strecke eines Vorwerts füllen einen Satz nur, wenn er noch keines von beiden hat; beim Tragen bleibt ein Feld ohne Vorwert leer. Für „auf Zeit“ entfällt das Gewicht des Vorwerts.
 
 #### Scenario: Unterarmstütz nach dem Wechsel
 - **GIVEN** das letzte Training hatte Unterarmstütz mit 60 Wiederholungen, das davor einen Satz mit 45 Sekunden
@@ -53,7 +53,7 @@ Vorwerte MUST nur aus Blöcken stammen, die wie der aktuelle Block messen: in Wi
 
 ### Requirement: Zeit und Strecke auf der Uhr
 
-„Satz bereit“ SHALL bei Übungen auf Zeit „Sek.“ und beim Tragen das Gewicht mit genau einem Maß zeigen: Meter, oder Sekunden, wenn der Startwert nur eine Dauer hat. Hat er beides, bleibt die Dauer beim Erledigen erhalten. Die Digital Crown MUST Sekunden und Meter in Fünferschritten innerhalb der Grenzen des iPhones einstellen. „Satz erledigt“ folgt der Erfassungsregel des Übungstyps und der Regel „Letzte Änderung gilt“.
+„Satz bereit“ SHALL bei Übungen auf Zeit „Sek.“ und beim Tragen das Gewicht mit genau einem Maß zeigen: Meter, oder Sekunden, wenn der Startwert nur eine Dauer hat. Hat er beides, bleibt die Dauer beim Erledigen erhalten; auch „zuletzt“ und das Ziel nennen dann nur die Meter. Die Digital Crown MUST Sekunden und Meter in Fünferschritten innerhalb der Grenzen des iPhones einstellen. „Satz erledigt“ folgt der Erfassungsregel des Übungstyps und der Regel „Letzte Änderung gilt“.
 
 #### Scenario: Farmer's Walk auf der Uhr
 - **GIVEN** der nächste Satz ist Farmer's Walk mit den Startwerten 32 kg und 40 m
@@ -85,3 +85,22 @@ Ein Satz MUST als erfasst gelten, wenn alle Pflichtfelder seines Übungstyps ges
 - **GIVEN** ein Satz Farmer's Walk mit 32 kg ohne Strecke und Dauer
 - **WHEN** der Nutzer 45 Sekunden einträgt
 - **THEN** gilt der Satz als erfasst, und das leere Feld „Meter“ ändert daran nichts
+
+### Requirement: Übungen umordnen, ersetzen und entfernen
+
+Der Nutzer SHALL Blöcke in einer eigenen Ansicht per Ziehgriff umordnen und dort entfernen können. Über das Blockmenü kann eine Übung durch eine andere ersetzt werden; erfasste Satzwerte bleiben dabei erhalten. Misst die neue Übung anders oder läuft sie „auf Zeit“ ohne Gewicht, MUST wegfallen, was sie nicht erfasst. Die Auswahl beim Ersetzen folgt „Alternativen beim Ersetzen“. Nach dem Tausch bestätigt die App „Ersetzt durch …“.
+
+#### Scenario: Reihenfolge ändern
+- **GIVEN** die Blöcke Bankdrücken, Rudern, Kniebeuge
+- **WHEN** der Nutzer Kniebeuge an die erste Position zieht und bestätigt
+- **THEN** lautet die gespeicherte Reihenfolge Kniebeuge, Bankdrücken, Rudern
+
+#### Scenario: Übung ersetzen
+- **GIVEN** ein Block „Langhantel-Bankdrücken“ mit zwei erfassten Sätzen
+- **WHEN** der Nutzer die Übung durch „Kurzhantel-Bankdrücken“ ersetzt
+- **THEN** zeigt der Block die neue Übung mit denselben zwei Satzwerten und die Vorwerte beziehen sich auf die neue Übung
+
+#### Scenario: Durch eine Übung auf Zeit ersetzen
+- **GIVEN** ein Block „Beinheben“ mit einem Satz 10 kg × 12
+- **WHEN** der Nutzer die Übung durch „Unterarmstütz (Plank)“ ersetzt
+- **THEN** ist der Satz leer und verlangt Sekunden

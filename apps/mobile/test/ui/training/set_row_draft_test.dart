@@ -46,7 +46,10 @@ String? _fieldValue(WidgetTester tester, int index) => tester
             matching: find.byWidgetPredicate(
               (widget) =>
                   widget is Semantics &&
-                  {'Kg', 'Wdh.'}.contains(widget.properties.label),
+                  {
+                    'Gewicht in Kilogramm',
+                    'Wdh.',
+                  }.contains(widget.properties.label),
             ),
           )
           .first,

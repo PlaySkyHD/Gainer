@@ -64,7 +64,7 @@ void main() {
     }
   });
 
-  test('beim Tausch bleibt nur, was die neue Messart kennt', () {
+  test('beim Tausch bleibt nur, was der neue Übungstyp kennt', () {
     final full = _set(
       kg: 32,
       reps: 8,
@@ -72,13 +72,18 @@ void main() {
       meters: 40,
     ).copyWith(rir: () => 2);
 
-    final repetitions = setForMeasure(full, SetMeasure.repetitions);
+    final repetitions = setForKind(full, ExerciseKind.strength);
     expect(repetitions.values, _set(kg: 32, reps: 8).values);
     expect(repetitions.rir, 2);
-    final held = setForMeasure(full, SetMeasure.duration);
+    final held = setForKind(full, ExerciseKind.durationLoaded);
     expect(held.values, _set(kg: 32, seconds: 45).values);
+    // „Auf Zeit“ hat kein Gewichtsfeld: Ein Rest wäre unsichtbar.
+    expect(
+      setForKind(full, ExerciseKind.duration).values,
+      _set(seconds: 45).values,
+    );
     expect(held.rir, isNull);
-    final carried = setForMeasure(full, SetMeasure.carry);
+    final carried = setForKind(full, ExerciseKind.carry);
     expect(carried.values, _set(kg: 32, seconds: 45, meters: 40).values);
     expect(carried.rir, isNull);
   });

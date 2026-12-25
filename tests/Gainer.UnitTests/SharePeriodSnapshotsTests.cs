@@ -313,6 +313,67 @@ public sealed class SharePeriodSnapshotsTests
         }
     }
 
+    /// <summary>A month with holds only has no 1RM for them; the link still works and lists the lifts (#1189).</summary>
+    [TestMethod]
+    public void MonthWithTimedExerciseListsOnlyLiftsInRepetitions()
+    {
+        ShareMonthInput input = MonthInput(Hidden);
+        SharePeriodWorkout hold = Workout("Rumpf", new DateOnly(2026, 11, 12), 17, [Hold(Guid.NewGuid(), 45), Hold(Bench, 30)]);
+        input = input with
+        {
+            Period = input.Period with
+            {
+                Training = input.Period.Training with { Workouts = [.. input.Period.Training.Workouts, hold] },
+            },
+        };
+
+        IReadOnlyList<SharedLift> lifts = ShareMonthSnapshots.Lifts(input.Period);
+
+        SharedLift bench = lifts.Single();
+        Assert.AreEqual(("Bankdrücken", 6, 2), (bench.Exercise, bench.WorkingSets, bench.Sessions));
+        Assert.HasCount(4, input.Period.Training.Workouts);
+        Assert.IsNotNull(ShareMonthSnapshots.Build(input));
+    }
+
+    /// <summary>
+    /// An exercise held for time earlier and done in repetitions with body weight now: its weight records stay hidden
+    /// without the body weight switch, whatever block comes first (#1189).
+    /// </summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void WeekHidesBodyweightRecordsAfterATypeChange(bool timedFirst)
+    {
+        Guid own = Guid.NewGuid();
+        ShareWeekInput input = WeekInput(Hidden);
+        TrainingWorkoutInput[] workouts =
+        [
+            Review(Workout("A", Monday.AddDays(-6), 12, [Hold(own, 45)])),
+            Review(Workout("B", Monday, 12, [Block(own, "Eigene", 0m, 10, 1) with { Type = ExerciseType.BodyweightOnly }])),
+            Review(Workout("C", Monday.AddDays(2), 12, [Block(own, "Eigene", 0m, 12, 1) with { Type = ExerciseType.BodyweightOnly }])),
+        ];
+        if (!timedFirst) Array.Reverse(workouts);
+        input = input with
+        {
+            Review = new WeekReviewInput
+            {
+                WeekStart = Monday,
+                TimeZone = Berlin,
+                Workouts = [.. workouts, .. input.Review.Workouts],
+                ExerciseFactors = Factors,
+                CheckIns = input.Review.CheckIns,
+            },
+        };
+
+        SharedRecord[] records = ShareWeekSnapshots.Build(input).Records.Where(record => record.Exercise == "Eigene").ToArray();
+
+        Assert.AreEqual("maxRepetitions", string.Join(", ", records.Select(record => record.Kind)));
+    }
+
+    private static ShareExerciseInput Hold(Guid exercise, int seconds) => new(
+        Guid.NewGuid(), exercise, exercise == Bench ? "Bankdrücken" : "Eigene", ExerciseType.Duration, null,
+        [new ShareSetInput(WorkoutSetType.Normal, null, null, null, null, DurationSeconds: seconds)]);
+
     private static ShareWeekInput WeekInput(ShareLinkInclude include)
     {
         SharePeriodWorkout previous = Workout("Push A", Monday.AddDays(-6), 17, [Block(Bench, "Bankdrücken", 90m, 5, 2), Block(PullUp, "Klimmzug", 0m, 8, 1)]);
@@ -455,7 +516,7 @@ public sealed class SharePeriodSnapshotsTests
                 block.WorkoutExerciseId,
                 block.SourceExerciseId,
                 block.Type,
-                block.Sets.Select(set => new TrainingSetInput(set.Type, set.WeightKg, set.Reps)).ToArray(),
+                block.Sets.Select(set => set.ToStatistics()).ToArray(),
                 block.Name))
             .ToArray());
 }

@@ -200,6 +200,20 @@ void main() {
       expect(carry.measured, (durationSeconds: null, distanceMeters: 40));
       expect(carry.previousText, '32 kg · 40 m');
 
+      // Mit Strecke und Dauer vom letzten Mal steht auf der Uhr nur die Strecke.
+      final both = LoggedSet.withValues(
+        setId: 'old',
+        values: _values(weightKg: 32, distanceMeters: 40, durationSeconds: 35),
+      );
+      expect(
+        input(ExerciseKind.carry, const [
+          LoggedSet(setId: 's1'),
+        ], previous: both).previousText,
+        '32 kg · 40 m',
+      );
+      expect(watchPrevious(both, ExerciseKind.carry).durationSeconds, isNull);
+      expect(watchPrevious(both, ExerciseKind.duration), same(both));
+
       // Am iPhone steht schon eine Zeit: Die Uhr zeigt nicht zusätzlich Meter.
       final typed = input(ExerciseKind.carry, [
         LoggedSet.withValues(setId: 's1', values: _values(durationSeconds: 45)),

@@ -317,7 +317,8 @@ class TrainingLogRepository {
     return _createWorkout(
       rules.workoutFromRepeat(
         source,
-        await readExercises(includeArchived: true),
+        // Ohne Netz: Fehlt der Katalog, genügt der Typ aus [source].
+        await readExercisesOffline(),
         _ids,
         _clock(),
         previousValueSource,

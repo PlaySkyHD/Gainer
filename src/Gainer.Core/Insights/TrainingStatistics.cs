@@ -219,7 +219,7 @@ public static class TrainingStatistics
             if (!IsRecorded(set, block.ExerciseType)) continue;
             if (measure != SetMeasure.Repetitions)
             {
-                timed.Add(TimedSets.Of(measure, set, weightFactor));
+                timed.Add(TimedSets.Of(block.ExerciseType, set, weightFactor));
                 continue;
             }
             sets.Add(new RecordedSet(

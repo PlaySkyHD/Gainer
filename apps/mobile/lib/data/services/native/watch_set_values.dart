@@ -88,6 +88,16 @@ SetValues? validWatchValues(WatchSetValues values) {
 bool _isWithin(int? value, int max) =>
     value == null || (value >= 1 && value <= max);
 
+/// Vorwert, wie die Uhr ihn als Text zeigt: beim Tragen genau ein Maß, die
+/// Strecke, außer er hat nur eine Dauer.
+LoggedSet watchPrevious(LoggedSet previous, ExerciseKind kind) =>
+    kind == ExerciseKind.carry && previous.distanceMeters != null
+    ? previous.copyWithMeasured((
+        durationSeconds: null,
+        distanceMeters: previous.distanceMeters,
+      ))
+    : previous;
+
 /// Werte-Eingabe der Uhr für den offenen Satz an Stelle [index] von [block].
 /// Startwerte je Feld: Wert im Satz, Vorwert [previous] derselben Position,
 /// sonst der letzte erfasste Satz desselben Satztyps davor in der Übung.
@@ -117,7 +127,9 @@ WatchSetInput watchSetInput({
         ? set.repetitions ?? previous?.repetitions ?? earlier?.repetitions
         : null,
     measured: measured?.measured ?? notMeasured,
-    previousText: previousSetText(previous, kind, unit),
+    previousText: previous == null
+        ? null
+        : previousSetText(watchPrevious(previous, kind), kind, unit),
     valuesChangedAtUtc: changedAt,
   );
 }

@@ -149,6 +149,7 @@ public sealed partial class ConnectorFlowTests
         [
             (plank, new { repetitions = 12 }, "DurationSeconds"),
             (plank, new { durationSeconds = 60, distanceMeters = 5 }, "DurationSeconds"),
+            (plank, new { weightKg = 10m, durationSeconds = 60 }, "without WeightKg"),
             (walk, new { weightKg = 32m, repetitions = 10 }, "DistanceMeters or DurationSeconds"),
         ];
         foreach ((Guid exercise, object set, string reason) in refused)

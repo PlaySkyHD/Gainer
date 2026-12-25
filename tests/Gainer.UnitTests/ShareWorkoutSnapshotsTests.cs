@@ -111,6 +111,49 @@ public sealed class ShareWorkoutSnapshotsTests
         Assert.HasCount(1, workout.Comparison!.Rows);
     }
 
+    /// <summary>
+    /// An exercise with blocks in time and in repetitions: weight records contain body weight and stay hidden in either
+    /// order, and each record marks the set that reached it (#1189).
+    /// </summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void MixedMeasuresHideBodyweightAndMarkTheirOwnRecord(bool timedFirst)
+    {
+        Guid own = Guid.NewGuid();
+        ShareExerciseInput hold = new(Guid.NewGuid(), own, "Eigene", ExerciseType.Duration, null,
+        [
+            new ShareSetInput(WorkoutSetType.Normal, 80m, null, null, null, DurationSeconds: 45),
+            new ShareSetInput(WorkoutSetType.Normal, null, null, null, null, DurationSeconds: 60),
+        ]);
+        ShareExerciseInput carry = new(Guid.NewGuid(), own, "Eigene", ExerciseType.Carry, null,
+            [new ShareSetInput(WorkoutSetType.Normal, 32m, null, null, null, DurationSeconds: 20, DistanceMeters: 40)]);
+        ShareExerciseInput repetitions = new(Guid.NewGuid(), own, "Eigene", ExerciseType.BodyweightOnly, null,
+            [new ShareSetInput(WorkoutSetType.Normal, null, 12, null, null)]);
+        ShareWorkoutData data = Data();
+        data = data with
+        {
+            Workout = data.Workout with { Exercises = timedFirst ? [hold, carry, repetitions] : [repetitions, carry, hold] },
+        };
+        NewRecord[] records =
+        [
+            new NewRecord(own, RecordKind.MaxWeight, 80m), new NewRecord(own, RecordKind.EstimatedOneRepMax, 112m),
+            new NewRecord(own, RecordKind.MaxRepetitions, 12m), new NewRecord(own, RecordKind.MaxLoad, 32m),
+            new NewRecord(own, RecordKind.MaxDistance, 40m), new NewRecord(own, RecordKind.MaxDuration, 60m),
+        ];
+
+        SharedWorkout hidden = ShareWorkoutSnapshots.Build(data, records, Hidden, Berlin);
+
+        Assert.AreEqual(
+            "maxRepetitions, maxLoad, maxDistance, maxDuration", string.Join(", ", hidden.Records.Select(record => record.Kind)));
+        SharedExercise sharedHold = hidden.Exercises[timedFirst ? 0 : 2];
+        Assert.IsNull(sharedHold.Sets[0].WeightKg, "The type has no weight; the stored value stays invisible.");
+        Assert.AreEqual((false, true), (sharedHold.Sets[0].Record, sharedHold.Sets[1].Record));
+        Assert.IsTrue(hidden.Exercises[1].Sets.Single().Record);
+        SharedWorkout shown = ShareWorkoutSnapshots.Build(data, records, Everything, Berlin);
+        Assert.HasCount(6, shown.Records);
+    }
+
     [TestMethod]
     public void NotesAppearOnlyWithTheirSwitch()
     {

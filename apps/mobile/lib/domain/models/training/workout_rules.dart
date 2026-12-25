@@ -23,18 +23,28 @@ bool isSetRecorded(LoggedSet set, ExerciseKind kind) {
   };
 }
 
-/// Der Satz für eine Übung der Messart [measure]: Werte, die sie nicht kennt,
-/// fallen weg. Nötig beim Tausch einer Übung, sonst bliebe ein unsichtbarer
-/// Wert gespeichert.
-LoggedSet setForMeasure(LoggedSet set, SetMeasure measure) => switch (measure) {
-  SetMeasure.repetitions => set.copyWithMeasured(notMeasured),
-  SetMeasure.duration =>
-    set.copyWith(repetitions: () => null, rir: () => null).copyWithMeasured((
-      durationSeconds: set.durationSeconds,
-      distanceMeters: null,
-    )),
-  SetMeasure.carry => set.copyWith(repetitions: () => null, rir: () => null),
-};
+/// Der Satz für eine Übung des Typs [kind]: Werte, die ihre Messart nicht
+/// kennt, fallen weg, bei „auf Zeit“ auch das Gewicht. Nötig beim Tausch einer
+/// Übung, sonst bliebe ein unsichtbarer Wert gespeichert.
+LoggedSet setForKind(LoggedSet set, ExerciseKind kind) =>
+    switch (kind.measure) {
+      SetMeasure.repetitions => set.copyWithMeasured(notMeasured),
+      SetMeasure.duration => withoutHiddenWeight(
+        set.copyWith(repetitions: () => null, rir: () => null).copyWithMeasured(
+          (durationSeconds: set.durationSeconds, distanceMeters: null),
+        ),
+        kind,
+      ),
+      SetMeasure.carry => set.copyWith(
+        repetitions: () => null,
+        rir: () => null,
+      ),
+    };
+
+/// [set] ohne Gewicht, wenn die Übung nur auf Zeit läuft: Sie hat kein
+/// Gewichtsfeld (Server: `TimedSets.WeightOf`).
+LoggedSet withoutHiddenWeight(LoggedSet set, ExerciseKind kind) =>
+    kind == ExerciseKind.duration ? set.copyWith(weightKg: () => null) : set;
 
 /// Satzzeiten (#804): Ein vorhandener Satz, der im aktiven Training
 /// vollständig wird, bekommt [now] sekundengenau als Satzzeit; ein Satz, der

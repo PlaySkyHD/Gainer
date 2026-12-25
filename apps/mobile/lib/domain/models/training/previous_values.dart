@@ -35,12 +35,13 @@ Map<String, List<LoggedSet?>> previousValuesFor(
       ifAbsent: () => 0,
     );
     final source = _sourceBlock(current, candidates, block, occurrence);
-    result[block.workoutExerciseId] = _matchBySetType(block.sets, source);
+    result[block.workoutExerciseId] = _matchBySetType(block, source);
   }
   return result;
 }
 
-List<LoggedSet?> _matchBySetType(List<LoggedSet> sets, WorkoutBlock? source) {
+List<LoggedSet?> _matchBySetType(WorkoutBlock target, WorkoutBlock? source) {
+  final sets = target.sets;
   if (source == null) return List<LoggedSet?>.filled(sets.length, null);
   final sourceByType = <SetType, List<LoggedSet>>{};
   for (final set in source.sets) {
@@ -57,7 +58,10 @@ List<LoggedSet?> _matchBySetType(List<LoggedSet> sets, WorkoutBlock? source) {
         );
         final candidates = sourceByType[set.setType];
         return candidates != null && index < candidates.length
-            ? candidates[index]
+            ? withoutHiddenWeight(
+                candidates[index],
+                target.exerciseTypeSnapshot,
+              )
             : null;
       }(),
   ];
