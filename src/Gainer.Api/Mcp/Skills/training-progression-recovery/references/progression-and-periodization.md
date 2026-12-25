@@ -89,7 +89,7 @@ Checklist, in this order (Derivation; technique is not covered by the report and
 | Is it really a stall? | `get_exercise_context`, `get_exercise_progress` | At least 3 sessions; reps rising at the same weight count as progress |
 | Gainer's causes | `Causes` in `get_training_analysis` | `MuscleVolumeDecreased` (fewer weekly sets), `SharedMuscleFatigue`, `OverallFatigue` |
 | Weekly volume | `get_muscle_volume`, `get_training_trends` | Weekly sets for the muscle well below about 10, or a recent drop |
-| Sleep | `list_check_ins` (sleep minutes) | Repeated short nights; see `recovery-and-deload.md` |
+| Sleep | `get_recovery` (check-in or Apple Health) | Repeated short nights; see `recovery-and-deload.md` |
 | Intake | `get_nutrition_averages`, `list_check_ins` | A deficit, falling weight trend, low protein; strength usually holds in a moderate deficit |
 | Stress, illness, pain | Ask the user | High-stress weeks slow recovery; pain goes to a professional |
 | Effort and technique | Ask the user | RIR drifting (sets far from or always at failure), range of motion shrinking, form changes as load rises |

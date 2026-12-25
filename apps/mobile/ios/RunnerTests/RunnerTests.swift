@@ -498,6 +498,12 @@ class RunnerTests: XCTestCase {
     XCTAssertNil(NativeSleepAnalysis.summarize([segment(.inBed, 0, 480), segment(.awake, 0, 30)]))
   }
 
+  func testATypeNotYetAskedForCountsAsNoSamples() {
+    XCTAssertTrue(NativeHealthActivity.meansNoSamples(HKError(.errorAuthorizationNotDetermined)))
+    XCTAssertTrue(NativeHealthActivity.meansNoSamples(HKError(.errorNoData)))
+    XCTAssertFalse(NativeHealthActivity.meansNoSamples(HKError(.errorDatabaseInaccessible)))
+  }
+
   func testRecoveryNightsBelongToTheDayAfterTheEvening() throws {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Berlin"))

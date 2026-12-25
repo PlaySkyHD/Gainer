@@ -677,6 +677,13 @@ const dailyActivityAggregateType = 'daily-activity-day';
 /// `DailyRecoveryDay`).
 const dailyRecoveryAggregateType = 'daily-recovery-day';
 
+/// Tageswerte aus Apple Health. Ihre ID ist je Konto und Tag fest
+/// (`HealthDayRepository`), auch auf anderen Geräten.
+const healthDayAggregateTypes = {
+  dailyActivityAggregateType,
+  dailyRecoveryAggregateType,
+};
+
 /// Lokaler Typ des Nutzerprofils (Server: `UserProfile`). Es ist nicht
 /// erzwingbar: Der Mutationsbody trägt die ausdrücklich geänderten Felder und
 /// den Übernahmemodus, die Arbeitskopie nicht.

@@ -29,6 +29,11 @@ Nach der gemeinsamen Health-Anfrage MUST die App bei Start und Rückkehr je loka
 - **WHEN** die App übernimmt
 - **THEN** bleiben Schlaf und HRV des Tages leer
 
+#### Scenario: Ruhepuls noch nicht freigegeben
+- **GIVEN** Gainer hat vor einem Update nach Schlaf und HRV gefragt, nach dem Ruhepuls aber noch nicht
+- **WHEN** die App startet oder zurückkehrt
+- **THEN** übernimmt sie Schlaf und HRV, der Ruhepuls bleibt leer, und es erscheint kein Dialog
+
 ### Requirement: Erholungswerte auf dem Server
 
 Der Server MUST je Nutzer und Datum höchstens einen Tag mit Schlaf (1–1440 min), Ruhepuls (25–150 bpm) und HRV als SDNN (1–300 ms) halten, jeder Wert optional. Er MUST Basisversionen prüfen, Nutzer isolieren und die Werte bei der Kontolöschung löschen; der Datenexport MUST sie enthalten.

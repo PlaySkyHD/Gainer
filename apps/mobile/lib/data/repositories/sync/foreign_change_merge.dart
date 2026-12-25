@@ -7,6 +7,7 @@ import '../../models/local/local_mutation.dart';
 import '../../services/local/local_database.dart';
 import 'local_conflict_recovery.dart'
     show
+        healthDayAggregateTypes,
         replacementMutations,
         trainingRestSettingsAggregateType,
         userProfileAggregateType;
@@ -35,7 +36,8 @@ const _staleBaseVersion = 'stale_base_version';
 ///
 /// Gibt `null` zurück, wenn kein sicherer Merge möglich ist; dann bleibt das
 /// bisherige Verhalten (sichtbarer Konflikt). Kein Merge, wenn:
-/// - die Basis fehlt oder nicht die Basis des ersten wartenden Eintrags ist,
+/// - die Basis fehlt (außer bei neuen Tagen aus Apple Health,
+///   [_isNewHealthDay]) oder nicht die Basis des ersten wartenden Eintrags ist,
 /// - ein Eintrag gesendet wird, schon bestätigt ist oder kein `update` ist
 ///   (Anlage, Löschung, Zusammenführen, Umsortieren),
 /// - ein Eintrag oder Konflikt einen anderen Grund als `stale_base_version`
@@ -71,9 +73,12 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
     );
   }
   if (!supportsThreeWayMerge(aggregateType)) return null;
-  final base = local.serverSnapshot;
-  final baseVersion = local.serverVersion;
   final working = local.workingCopy;
+  final newHealthDay = _isNewHealthDay(aggregateType, local);
+  final base = newHealthDay
+      ? {'localDate': (working! as Map)['localDate']}
+      : local.serverSnapshot;
+  final baseVersion = newHealthDay ? 0 : local.serverVersion;
   if (base == null ||
       baseVersion == null ||
       version <= baseVersion ||
@@ -88,8 +93,8 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
     aggregateId,
   );
   if (rows.isEmpty ||
-      rows.first.baseVersion != baseVersion ||
-      !rows.every(_mergeableRow) ||
+      (rows.first.baseVersion ?? 0) != baseVersion ||
+      !rows.every(newHealthDay ? _mergeableSingletonEdit : _mergeableRow) ||
       await _hasOtherConflicts(database, aggregateType, aggregateId)) {
     return null;
   }
@@ -285,6 +290,18 @@ Future<LocalAggregateEnvelope<Object?>?> _mergeForeignRestSettingsChange({
   );
 }
 
+/// Hier angelegter, nie gezogener Tag aus Apple Health. Jedes Gerät bildet
+/// dieselbe ID je Tag; legt ein anderes den Tag zuerst an, ist die Basis der
+/// leere Tag in Version 0, und die Werte beider Geräte ergänzen sich.
+bool _isNewHealthDay(
+  String aggregateType,
+  LocalAggregateEnvelope<Object?> local,
+) =>
+    healthDayAggregateTypes.contains(aggregateType) &&
+    local.serverSnapshot == null &&
+    local.serverVersion == null &&
+    local.workingCopy is Map;
+
 /// Gezogener Stand einer Ressource mit fester ID; ohne gezogenen Stand
 /// [empty], der Stand in Version 0.
 Map<String, dynamic>? _baseOrEmpty(
@@ -444,7 +461,7 @@ bool _mergeableRow(LocalOutboxData row) =>
     _waitsUnsent(row);
 
 /// Wie [_mergeableRow], bei Ressourcen mit fester ID (Profil,
-/// Pausenvorgaben) zählt auch die Anlage: Der Server speichert sie wie eine
+/// Pausenvorgaben, Tage aus Apple Health) zählt auch die Anlage: Sie gilt als
 /// Änderung auf Version 0.
 bool _mergeableSingletonEdit(LocalOutboxData row) {
   final operation = _operationOf(row);

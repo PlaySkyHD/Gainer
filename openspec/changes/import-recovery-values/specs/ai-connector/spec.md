@@ -42,3 +42,12 @@ Der MCP-Server SHALL das lesende Tool `get_training_analysis(period, exerciseId?
 - **GIVEN** Nutzer A hat zuletzt 3 × 12 bei 65 kg trainiert, und Ruhepuls 62 bpm und HRV 38 ms von heute sind beide auffällig schlechter als sein Schnitt
 - **WHEN** die verbundene App von Nutzer A `get_training_analysis` aufruft
 - **THEN** ist die Empfehlung `KeepWeight` mit 65 kg × 12, beiden Werten und beiden Schnitten
+
+### Requirement: Körperziel in der Trainingsanalyse über MCP
+
+`get_training_analysis` und `get_exercise_context` MUST das aktive Körperziel des angemeldeten Nutzers aus derselben Lesetransaktion wie die Trainings verwenden und das berücksichtigte Ziel nennen. Die Beschreibung von `get_training_analysis` SHALL die Körperziel-Regeln samt −10-%-Heuristik, `Holding` und `Hold` nennen.
+
+#### Scenario: Körperziel Cut
+- **GIVEN** Nutzer A hat ein aktives Cut-Ziel und eine eigene Übung, die seit mindestens vier Einheiten bei 3 × 8 mit 60 kg stagniert; Nutzer B hat dieselben Trainings, ein beendetes Cut-Ziel und ein aktives Bulk-Ziel
+- **WHEN** die verbundenen Apps von A und B `get_training_analysis` und `get_exercise_context` für ihre Übung aufrufen
+- **THEN** liefern beide Tools für A `BodyGoal` `Cut`, Status `Holding` und Empfehlung `Hold` mit 60 kg × 8, für B `BodyGoal` `Bulk`, Status `Stagnating` und `ChangeStimulus`; die Analyse trägt Version `training-analysis-v4`

@@ -678,7 +678,7 @@ class _BodyScreenState extends State<BodyScreen> {
     }
     final entry = _todayEntry(model);
     if (entry == null) return const [];
-    final recovery = _recovery(model);
+    final origin = _recovery(model) == null ? null : _fromCheckIn;
     return [
       // Die Dashboard-Karte zeigt Körperfett und fettfreie Masse selbst.
       if (!_showsOverview)
@@ -699,22 +699,16 @@ class _BodyScreenState extends State<BodyScreen> {
       if (entry.steps case final steps?)
         GainerListRow(title: 'Schritte', value: formatStepCount(steps)),
       // Der Schlaf steht mit Vergleich unter „Erholung“. Ruhepuls und HRV des
-      // Check-ins sind eigene Messungen und nennen neben den Werten aus Apple
-      // Health ihre Herkunft.
+      // Check-ins sind eigene Messungen und nennen neben „Erholung“ ihre
+      // Herkunft.
       if (entry.restingHeartRateBpm case final rate?)
         GainerListRow(
           title: 'Ruhepuls',
-          subtitle: (recovery?.restingHeartRate.hasData ?? false)
-              ? _fromCheckIn
-              : null,
+          subtitle: origin,
           value: formatBpm(rate),
         ),
       if (entry.restingHrvMs case final hrv?)
-        GainerListRow(
-          title: 'HRV (RMSSD)',
-          subtitle: (recovery?.hrvSdnn.hasData ?? false) ? _fromCheckIn : null,
-          value: '$hrv ms',
-        ),
+        GainerListRow(title: 'HRV (RMSSD)', subtitle: origin, value: '$hrv ms'),
     ];
   }
 

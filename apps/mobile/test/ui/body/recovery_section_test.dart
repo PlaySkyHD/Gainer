@@ -184,6 +184,23 @@ void main() {
     expect(find.text('aus dem Check-in'), findsNWidgets(2));
   });
 
+  testWidgets('die Herkunft steht auch ohne Werte aus Apple Health', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      checkIn: DailyCheckInInput(
+        localDate: _today.toIso(),
+        weightKg: 82.4,
+        sleepMinutes: 420,
+        restingHeartRateBpm: 60,
+        restingHrvMs: 40,
+      ),
+    );
+    expect(_sleep, findsOneWidget);
+    expect(find.text('aus dem Check-in'), findsNWidgets(2));
+  });
+
   for (final scale in [1.3, 2.0]) {
     testWidgets('läuft bei Textgröße $scale auf 320 pt nicht über', (
       tester,

@@ -27,7 +27,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 - Vorlagen mit Phasen und Aufwärmen, Live Activity während der Einheit
 - Outdoor-Einheiten (Laufen, Gehen, Wandern, Rad draußen) mit GPS-Strecke am iPhone: Live-Karte, Auto-Pause und Kilometeransage, danach Karte, Splits, Höhenprofil und Bestzeiten; Export mit Strecke nach Apple Health und Strava
 - HRV-Messung, Fortschrittsdiagramme und Export der Einheiten nach Apple Health
-- Automatischer Import von Lauf-, Geh-, Wander-, Rad- und Geräte-Workouts sowie Tagesschritten und aktiver Energie aus Apple Health
+- Automatischer Import von Lauf-, Geh-, Wander-, Rad- und Geräte-Workouts sowie Tagesschritten, aktiver Energie, Schlaf, Ruhepuls und HRV aus Apple Health
 - Strava-Export ist implementiert, aber nicht aktiv: Die Strava-API-App braucht ein kostenpflichtiges Strava-Abo
 
 ### Ernährung

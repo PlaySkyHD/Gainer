@@ -141,7 +141,7 @@ final class NativeHealthActivity: HealthActivityApi {
         limit: HKObjectQueryNoLimit,
         sortDescriptors: [sort]
       ) { _, results, error in
-        if error != nil {
+        if let error, !NativeHealthActivity.meansNoSamples(error) {
           continuation.resume(
             throwing: NativeHealthActivity.failure(
               "health_query_failed", "Apple Health could not complete the requested query."))
@@ -298,6 +298,15 @@ final class NativeHealthActivity: HealthActivityApi {
   }
 
   // MARK: - Reine Hilfsfunktionen
+
+  /// Ein Typ ohne Proben oder einer, nach dem Gainer noch nicht gefragt hat (neu nach einem
+  /// Update). Die übrigen Erholungswerte bleiben lesbar.
+  static func meansNoSamples(_ error: Error) -> Bool {
+    switch (error as? HKError)?.code {
+    case .errorNoData, .errorAuthorizationNotDetermined: return true
+    default: return false
+    }
+  }
 
   /// Nacht zum Tag wie im Check-in: 18:00 des Vortags bis 14:00 des Tags (lokal).
   static func nightWindow(of day: Date, calendar: Calendar) -> DateInterval? {

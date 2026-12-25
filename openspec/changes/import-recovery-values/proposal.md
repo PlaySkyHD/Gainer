@@ -23,8 +23,8 @@ Keine.
 - `training-statistics`: Schlaf aus Apple Health, Erholungsbremse, Version v4.
 - `overview`: Erholungswerte des Tages, neuer Hinweis in „Heute wichtig“.
 - `training-session`: Hinweiszeile mit Erholungsbremse, Ausblick ohne Bremsen.
-- `ai-connector`: `get_recovery`, Bremswerte in der Analyse.
-- `offline-sync`: neue Ressource mit Mindestprotokoll.
+- `ai-connector`: `get_recovery`, Bremswerte und Version v4 in der Analyse.
+- `offline-sync`: neue Ressource mit Mindestprotokoll; neu angelegte Tage aus Apple Health führen zwei Geräte ohne Basis zusammen (auch Tagesaktivität).
 - `ios-app`: Datenschutzseite.
 
 ## Non-Goals
