@@ -111,8 +111,17 @@ final class CardioBlockTemplate extends CardioBlockTarget {
         CardioBlockLimits.maxTargetMinutes,
       );
 
+  static final _uuid = RegExp(
+    r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+    caseSensitive: false,
+  );
+
+  /// Wie der Server: eine mitgelieferte Vorlage oder die UUID einer eigenen.
+  /// Alte Geräte-IDs (`tpl-…`) kennt er nicht.
   @override
-  bool get isValid => templateId.isNotEmpty;
+  bool get isValid =>
+      CardioTemplate.builtIns.any((template) => template.id == templateId) ||
+      _uuid.hasMatch(templateId);
 
   @override
   Map<String, Object?> toJson() => {
@@ -140,18 +149,33 @@ class PlanCardioBlock {
     required this.targetMinutes,
     this.intensity,
     this.target,
-  });
+  }) : _targetKnown = true;
 
-  factory PlanCardioBlock.fromJson(Map<String, Object?> json) =>
-      PlanCardioBlock(
-        cardioBlockId: json['cardioBlockId'] as String,
-        placement: CardioBlockPlacement.fromWireName(json['placement']),
-        kind: CardioBlockKind.fromWireName(json['kind']),
-        activityType: CardioActivityType.fromWireName(json['activityType']),
-        targetMinutes: (json['targetMinutes'] as num).toInt(),
-        intensity: json['intensity'] as String?,
-        target: CardioBlockTarget.fromJson(json['target']),
-      );
+  /// [block] ohne Angabe zum Ziel.
+  PlanCardioBlock._targetUnknown(PlanCardioBlock block)
+    : cardioBlockId = block.cardioBlockId,
+      placement = block.placement,
+      kind = block.kind,
+      activityType = block.activityType,
+      targetMinutes = block.targetMinutes,
+      intensity = block.intensity,
+      target = null,
+      _targetKnown = false;
+
+  factory PlanCardioBlock.fromJson(Map<String, Object?> json) {
+    final block = PlanCardioBlock(
+      cardioBlockId: json['cardioBlockId'] as String,
+      placement: CardioBlockPlacement.fromWireName(json['placement']),
+      kind: CardioBlockKind.fromWireName(json['kind']),
+      activityType: CardioActivityType.fromWireName(json['activityType']),
+      targetMinutes: (json['targetMinutes'] as num).toInt(),
+      intensity: json['intensity'] as String?,
+      target: CardioBlockTarget.fromJson(json['target']),
+    );
+    return json.containsKey('target')
+        ? block
+        : PlanCardioBlock._targetUnknown(block);
+  }
 
   final String cardioBlockId;
   final CardioBlockPlacement placement;
@@ -167,6 +191,11 @@ class PlanCardioBlock {
   /// Zone, bpm-Bereich oder Vorlage; null ohne Ziel.
   final CardioBlockTarget? target;
 
+  /// false: Der gelesene Stand nennt kein Ziel, etwa weil ihn eine ältere
+  /// App-Version geschrieben hat. Dann schreibt [toJson] das Feld auch nicht,
+  /// und der Server behält ein gespeichertes Ziel.
+  final bool _targetKnown;
+
   PlanCardioBlock copyWith({
     String? cardioBlockId,
     CardioBlockPlacement? placement,
@@ -175,15 +204,20 @@ class PlanCardioBlock {
     int? targetMinutes,
     String? Function()? intensity,
     CardioBlockTarget? Function()? target,
-  }) => PlanCardioBlock(
-    cardioBlockId: cardioBlockId ?? this.cardioBlockId,
-    placement: placement ?? this.placement,
-    kind: kind ?? this.kind,
-    activityType: activityType ?? this.activityType,
-    targetMinutes: targetMinutes ?? this.targetMinutes,
-    intensity: intensity != null ? intensity() : this.intensity,
-    target: target != null ? target() : this.target,
-  );
+  }) {
+    final block = PlanCardioBlock(
+      cardioBlockId: cardioBlockId ?? this.cardioBlockId,
+      placement: placement ?? this.placement,
+      kind: kind ?? this.kind,
+      activityType: activityType ?? this.activityType,
+      targetMinutes: targetMinutes ?? this.targetMinutes,
+      intensity: intensity != null ? intensity() : this.intensity,
+      target: target != null ? target() : this.target,
+    );
+    return _targetKnown || block.target != null
+        ? block
+        : PlanCardioBlock._targetUnknown(block);
+  }
 
   Map<String, Object?> toJson() => {
     'cardioBlockId': cardioBlockId,
@@ -192,7 +226,7 @@ class PlanCardioBlock {
     'activityType': activityType.wireName,
     'targetMinutes': targetMinutes,
     'intensity': intensity,
-    'target': target?.toJson(),
+    if (_targetKnown) 'target': target?.toJson(),
   };
 
   @override

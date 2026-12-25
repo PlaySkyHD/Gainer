@@ -175,17 +175,23 @@ void main() {
           entries: entries,
           cardioBlocks: const [_warmup, _cooldown],
         );
-    CardioSession session(String? blockId, DateTime startedAtUtc) =>
-        CardioSession(
-          sessionId: 's-$blockId-$startedAtUtc',
-          startedAtUtc: startedAtUtc,
-          endedAtUtc: startedAtUtc.add(const Duration(minutes: 10)),
-          heartRateBpm: const [],
-          rrIntervalsMs: const [],
-          origin: CardioSessionOrigin(cardioBlockId: blockId),
-          createdAtUtc: startedAtUtc,
-          updatedAtUtc: startedAtUtc,
-        );
+    CardioSession session(
+      String? blockId,
+      DateTime startedAtUtc, {
+      String? completedPlanId,
+    }) => CardioSession(
+      sessionId: 's-$blockId-$startedAtUtc',
+      startedAtUtc: startedAtUtc,
+      endedAtUtc: startedAtUtc.add(const Duration(minutes: 10)),
+      heartRateBpm: const [],
+      rrIntervalsMs: const [],
+      origin: CardioSessionOrigin(
+        cardioBlockId: blockId,
+        completedPlanId: completedPlanId,
+      ),
+      createdAtUtc: startedAtUtc,
+      updatedAtUtc: startedAtUtc,
+    );
     String? completed(
       CardioSession finished, {
       List<CardioSession> before = const [],
@@ -208,6 +214,27 @@ void main() {
           before: [session('c1', start.subtract(const Duration(days: 1)))],
         ),
         isNull,
+      );
+    });
+
+    test('nur einmal am Tag, nach dem Löschen wieder', () {
+      final first = session('c1', start);
+      final second = session(
+        'c2',
+        start.add(const Duration(minutes: 20)),
+        completedPlanId: 'plan-cardio',
+      );
+      final again = session('c1', start.add(const Duration(hours: 2)));
+
+      expect(completed(again, before: [first, second]), isNull);
+      // [second] gelöscht: Erst eine neue Einheit aus c2 erledigt den Plan.
+      expect(completed(again, before: [first]), isNull);
+      expect(
+        completed(
+          session('c2', start.add(const Duration(hours: 3))),
+          before: [first, again],
+        ),
+        'plan-cardio',
       );
     });
 
@@ -245,6 +272,34 @@ void main() {
   });
 
   group('Modell', () {
+    test('ein Stand ohne Ziel bleibt ohne Angabe, bis eines gesetzt ist', () {
+      // Von einer älteren App-Version geschrieben: Der Server behält sein Ziel.
+      final old = PlanCardioBlock.fromJson(_warmup.toJson()..remove('target'));
+      Map<String, Object?> json(PlanCardioBlock block) => block.toJson();
+
+      expect(json(old).containsKey('target'), isFalse);
+      expect(
+        json(old.copyWith(targetMinutes: 10, target: () => null))
+            .containsKey('target'),
+        isFalse,
+      );
+      const zone = CardioBlockRange(CardioZoneTarget(2));
+      final set = old.copyWith(target: () => zone);
+      expect(json(set)['target'], zone.toJson());
+      final cleared = json(set.copyWith(target: () => null));
+      expect(cleared.containsKey('target'), isTrue);
+      expect(cleared['target'], isNull);
+    });
+
+    test('Vorlage als Ziel: nur IDs, die der Server kennt', () {
+      bool valid(String id) => CardioBlockTemplate(id).isValid;
+
+      expect(valid(CardioTemplate.norwegianId), isTrue);
+      expect(valid('99999999-9999-4999-8999-999999999999'), isTrue);
+      expect(valid('tpl-1733750000000'), isFalse);
+      expect(valid(''), isFalse);
+    });
+
     test('Plan ohne Feld (ältere Stände) hat keine Blöcke', () {
       final json = _plan().toJson()..remove('cardioBlocks');
 

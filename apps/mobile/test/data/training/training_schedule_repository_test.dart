@@ -840,5 +840,15 @@ void main() {
     final projection = await training.schedule.readProjection();
     expect(projection.hasFinishedOn(projection.today), isFalse);
     expect(projection.lastCompletedOn(projection.today), 'Ausdauer');
+
+    // Noch einmal aus dem Plan: Der Abschluss bleibt bei der ersten Einheit.
+    await row('11111111-0000-4000-8000-000000000003', 'block-1');
+    expect(
+      {
+        for (final session in await cardio.readSessions())
+          session.sessionId.substring(35): session.completedPlanId,
+      },
+      {'1': null, '2': endurance.planId, '3': null},
+    );
   });
 }

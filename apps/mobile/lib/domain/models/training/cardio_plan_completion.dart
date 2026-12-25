@@ -21,7 +21,9 @@ List<ScheduleCardioCompletion> cardioCompletionsOf(
 /// Plan ohne Übungen, den [finished] erledigt (#1186): [finished] wurde aus
 /// einem seiner Blöcke gestartet, und mit ihr ist jeder Block durch eine am
 /// selben lokalen Tag aus dem Plan gestartete Einheit erledigt. Sonst `null`.
-/// Der Rhythmus zählt den Plan damit an diesem Tag als erledigt.
+/// Der Rhythmus zählt den Plan damit an diesem Tag als erledigt. Hat ihn an dem
+/// Tag schon eine Einheit erledigt, bleibt es bei ihr: Eine weitere würde die
+/// Reihenfolge zurücksetzen und das Löschen der ersten wirkungslos machen.
 String? planCompletedByCardio(
   CardioSession finished, {
   required Iterable<TrainingPlanModel> plans,
@@ -39,13 +41,14 @@ String? planCompletedByCardio(
       .firstOrNull;
   if (plan == null) return null;
   final day = localDayOf(finished.startedAtUtc);
-  final done = {
-    blockId,
+  final sameDay = [
     for (final session in sessions)
-      if (session.cardioBlockId case final id?
-          when localDayOf(session.startedAtUtc) == day)
-        id,
-  };
+      if (localDayOf(session.startedAtUtc) == day) session,
+  ];
+  if (sameDay.any((session) => session.completedPlanId == plan.planId)) {
+    return null;
+  }
+  final done = {blockId, for (final session in sameDay) ?session.cardioBlockId};
   return plan.cardioBlocks.every((block) => done.contains(block.cardioBlockId))
       ? plan.planId
       : null;

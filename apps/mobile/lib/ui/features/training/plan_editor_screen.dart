@@ -112,6 +112,12 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
   /// sobald geladen, eigene.
   List<CardioTemplate> _templates = CardioTemplate.builtIns;
 
+  /// Als Ziel wählbar: ohne Vorlagen, die der Server noch nicht kennt.
+  List<CardioTemplate> get _targetTemplates => [
+    for (final template in _templates)
+      if (CardioBlockTemplate(template.id).isValid) template,
+  ];
+
   Future<void> _loadTemplates() async {
     final templates =
         widget.activeWorkout.cardio?.repository.preferences.templates;
@@ -692,7 +698,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
       context,
       block: newPlanCardioBlock(widget.repository.newId()),
       isNew: true,
-      templates: _templates,
+      templates: _targetTemplates,
     );
     final block = edit?.block;
     if (!mounted || block == null) return;
@@ -704,7 +710,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
       context,
       block: block,
       isNew: false,
-      templates: _templates,
+      templates: _targetTemplates,
     );
     if (!mounted || edit == null) return;
     final edited = edit.block;

@@ -405,6 +405,10 @@ final class CardioTests: XCTestCase {
 
     var late = CardioTargetDuration(targetSeconds: 300, activeSeconds: 300)
     XCTAssertFalse(late.due(activeSeconds: 301))
+    // iOS hatte die App angehalten: Die Mitteilung kam schon, keine Ansage danach.
+    var suspended = CardioTargetDuration(targetSeconds: 300, activeSeconds: 0)
+    XCTAssertFalse(suspended.due(activeSeconds: 420))
+    XCTAssertFalse(suspended.due(activeSeconds: 421))
     var none = CardioTargetDuration(targetSeconds: nil, activeSeconds: 0)
     XCTAssertFalse(none.due(activeSeconds: 10_000))
   }

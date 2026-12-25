@@ -92,11 +92,14 @@ struct CardioTargetDuration: Equatable {
     reached = targetSeconds.map { activeSeconds >= TimeInterval($0) } ?? true
   }
 
-  /// True genau einmal, sobald die aktive Zeit das Ziel erreicht.
+  /// Spätere Takte, etwa nachdem iOS die App angehalten hatte, sagen nichts mehr an.
+  static let announcementWindowSeconds: TimeInterval = 10
+
+  /// True höchstens einmal, sobald die aktive Zeit das Ziel erreicht.
   mutating func due(activeSeconds: TimeInterval) -> Bool {
     guard !reached, let targetSeconds, activeSeconds >= targetSeconds else { return false }
     reached = true
-    return true
+    return activeSeconds < targetSeconds + Self.announcementWindowSeconds
   }
 
   /// Zeitpunkt der Mitteilung; nil ohne Ziel, in der Pause und nach dem Erreichen.

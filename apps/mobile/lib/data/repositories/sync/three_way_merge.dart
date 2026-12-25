@@ -73,10 +73,13 @@ Map<String, Object?>? threeWayMerge({
     return null;
   }
   try {
+    final baseState = _clone(base) as Map<String, dynamic>;
+    final ourState = _clone(ours) as Map<String, dynamic>;
+    _keepCardioFields(baseState, ourState);
     return _merge(
       spec,
-      _clone(base) as Map<String, dynamic>,
-      _clone(ours) as Map<String, dynamic>,
+      baseState,
+      ourState,
       _clone(theirs) as Map<String, dynamic>,
     );
   } on Object {
@@ -318,7 +321,40 @@ Map<String, Object?> _profileMarkers(
   };
 }
 
+/// Felder eines Cardio-Blocks, die eine ältere App-Version nicht kennt und
+/// deshalb beim Speichern weglässt (#1186).
+const _optionalCardioFields = ['target', 'planCardioBlockId'];
+
+Iterable<Map<String, dynamic>> _cardioBlocks(Map<String, dynamic> state) =>
+    (state['cardioBlocks'] as List? ?? const []).cast<Map<String, dynamic>>();
+
+/// Fehlt ein solches Feld im eigenen Stand, hat der Nutzer es nicht geändert:
+/// Es gilt der Wert der Basis, wie der Server ihn behält.
+void _keepCardioFields(Map<String, dynamic> base, Map<String, dynamic> ours) {
+  final stored = {
+    for (final block in _cardioBlocks(base)) block['cardioBlockId']: block,
+  };
+  for (final block in _cardioBlocks(ours)) {
+    final previous = stored[block['cardioBlockId']];
+    if (previous == null) continue;
+    for (final field in _optionalCardioFields) {
+      if (previous.containsKey(field)) {
+        block.putIfAbsent(field, () => previous[field]);
+      }
+    }
+  }
+}
+
+/// Schreibt „kein Ziel“ ausdrücklich, damit ein fehlendes Feld beim
+/// Vergleichen keine Änderung ist.
+void _nameMissingTargets(Map<String, dynamic> json) {
+  for (final block in _cardioBlocks(json)) {
+    block.putIfAbsent('target', () => null);
+  }
+}
+
 Map<String, Object?> _normalizedPlan(Map<String, dynamic> json) {
+  _nameMissingTargets(json);
   final plan = TrainingPlanModel.fromJson(json);
   validateTrainingPlan(plan);
   return plan.toJson();
@@ -337,6 +373,7 @@ Map<String, Object?> _normalizedSchedule(Map<String, dynamic> json) {
 }
 
 Map<String, Object?> _normalizedWorkout(Map<String, dynamic> json) {
+  _nameMissingTargets(json);
   final workout = Workout.fromJson(json);
   validateWorkout(workout);
   return workout.toJson();

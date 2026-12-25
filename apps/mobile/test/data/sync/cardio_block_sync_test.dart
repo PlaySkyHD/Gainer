@@ -243,6 +243,47 @@ void main() {
       expect(merged['name'], 'Push B');
     });
 
+    test('eigener Stand einer älteren App-Version behält das Ziel', () {
+      const zone = {'type': 'zone', 'zone': 2};
+      final merged = mergePlans(
+        _plan(
+          cardio: [
+            {..._block('a'), 'target': zone},
+          ],
+        ),
+        _plan(cardio: [_block('a', minutes: 10)]),
+        _plan(
+          name: 'Push B',
+          cardio: [
+            {..._block('a'), 'target': zone},
+          ],
+        ),
+      );
+
+      expect(merged!['cardioBlocks'], [
+        {..._block('a', minutes: 10), 'target': zone},
+      ]);
+      expect(merged['name'], 'Push B');
+    });
+
+    test('nur eine Seite nennt „kein Ziel“: keine fremde Änderung', () {
+      final merged = mergePlans(
+        _plan(cardio: [_block('a')]),
+        _plan(cardio: [_block('a', minutes: 10)]),
+        _plan(
+          name: 'Push B',
+          cardio: [
+            {..._block('a'), 'target': null},
+          ],
+        ),
+      );
+
+      expect(merged!['cardioBlocks'], [
+        {..._block('a', minutes: 10), 'target': null},
+      ]);
+      expect(merged['name'], 'Push B');
+    });
+
     test('beide Seiten ändern die Blöcke verschieden: Konflikt', () {
       expect(
         mergePlans(
