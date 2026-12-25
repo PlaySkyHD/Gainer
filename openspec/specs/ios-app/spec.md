@@ -646,3 +646,11 @@ An Pausentagen ohne offenes, laufendes oder abgeschlossenes Training SHALL das W
 - **GIVEN** eine Pause bis heute, und morgen ist „Beine“ geplant
 - **WHEN** das Widget nach Mitternacht ohne geöffnete App neu lädt
 - **THEN** zeigt es „Beine“ statt „Pause“
+
+### Requirement: Datenschutzseite nennt Körpermaße
+
+`/datenschutz` und der Einwilligungsbildschirm SHALL Körpermaße unter den gespeicherten Gesundheitsdaten nennen. Die Datenschutzseite MUST die erfassten Maße aufzählen und sagen, dass Gainer sie nur auf Eingabe speichert.
+
+#### Scenario: Körpermaße auf der Datenschutzseite
+- **WHEN** jemand `/datenschutz` öffnet
+- **THEN** stehen Umfang von Taille, Hüfte, Brust, Oberarmen und Oberschenkeln unter „Welche Daten Gainer speichert“ und Körpermaße bei der Rechtsgrundlage für Gesundheitsdaten
