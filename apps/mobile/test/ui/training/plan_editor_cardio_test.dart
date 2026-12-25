@@ -210,6 +210,10 @@ void main() {
 
     await open('Crosstrainer · 5 min');
     await tapInSheet(tester, find.text('Bereich'));
+    // Auch ein leeres Feld sperrt „Fertig“ und nennt den Grund.
+    await tester.enterText(find.byKey(const ValueKey('cardio-zone-low')), '');
+    await settle(tester);
+    expect(find.byKey(const ValueKey('cardio-zone-error')), findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('cardio-zone-low')),
       '150',

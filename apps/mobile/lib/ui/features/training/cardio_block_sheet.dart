@@ -425,6 +425,7 @@ class _CardioBlockSheetState extends State<_CardioBlockSheet> {
           key: const ValueKey('cardio-block-range'),
           initial: _initialRange,
           suggestZones: false,
+          explainEmpty: true,
           onChanged: (zone) => setState(() => _range = zone),
         ),
       ],

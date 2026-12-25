@@ -306,7 +306,8 @@ class WorkoutCardioBlock {
   Map<String, Object?> toJson() => {
     ...content.toJson(),
     'completed': completed,
-    'planCardioBlockId': planCardioBlockId,
+    // Fehlt es, kennt der gelesene Stand es nicht oder es gibt keinen.
+    'planCardioBlockId': ?planCardioBlockId,
   };
 
   @override

@@ -71,7 +71,6 @@ const Map<String, Object?> contractWorkoutJson = {
       'intensity': 'locker',
       'completed': true,
       'target': null,
-      'planCardioBlockId': null,
     },
   ],
   'deletedAtUtc': null,

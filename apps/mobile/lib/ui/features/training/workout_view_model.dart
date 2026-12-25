@@ -735,15 +735,18 @@ class WorkoutViewModel extends ChangeNotifier {
   }
 
   /// Ungültige Zeiten bleiben unverändert; die Ansicht zeigt dann den Feldfehler.
-  Future<void> setStartedAt(DateTime startedAt) {
+  Future<void> setStartedAt(DateTime startedAt) async {
     final utc = startedAt.toUtc();
-    if (validateStartedAt(utc) != null) return Future.value();
-    return edit(
+    if (validateStartedAt(utc) != null) return;
+    await edit(
       (w) => w.copyWith(
         startedAtUtc: utc,
         heartRate: () => _heartRateFrom(w, utc),
       ),
     );
+    // An einem anderen Tag erledigen andere Einheiten die Cardio-Blöcke.
+    await _tryLoad(_loadCardioSessions);
+    _notify();
   }
 
   /// Die Pulsreihe zählt ab dem Start; ihre Werte behalten die Uhrzeit. Bleibt

@@ -306,6 +306,35 @@ void main() {
       );
     });
 
+    test('Training: neu gespeicherter Stand einer älteren App-Version behält '
+        'Ziel und Planblock', () {
+      const zone = {'type': 'zone', 'zone': 2};
+      final stored = {
+        ..._block('a'),
+        'completed': false,
+        'target': zone,
+        'planCardioBlockId': 'p',
+      };
+      final merged = threeWayMerge(
+        base: _workout(cardio: [stored]),
+        // Die neue App hat den alten Stand gelesen und erneut gespeichert.
+        ours: Workout.fromJson(
+          _workout(
+            cardio: [
+              {..._block('a'), 'completed': true},
+            ],
+          ),
+        ).toJson(),
+        theirs: _workout(cardio: [stored], title: 'Push am Abend'),
+        aggregateType: 'workout',
+      );
+
+      expect(merged!['cardioBlocks'], [
+        {...stored, 'completed': true},
+      ]);
+      expect(merged['title'], 'Push am Abend');
+    });
+
     test('Training: eigener Haken bleibt bei fremdem Titel', () {
       final merged = threeWayMerge(
         base: _workout(
@@ -328,12 +357,7 @@ void main() {
       );
 
       expect(merged!['cardioBlocks'], [
-        {
-          ..._block('a'),
-          'completed': true,
-          'target': null,
-          'planCardioBlockId': null,
-        },
+        {..._block('a'), 'completed': true, 'target': null},
       ]);
       expect(merged['title'], 'Push am Abend');
     });

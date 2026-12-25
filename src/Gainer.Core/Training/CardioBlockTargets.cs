@@ -62,6 +62,7 @@ public sealed record CardioBlockTarget(string Type)
         };
     }
 
+    /// <summary>Own templates only in the hyphenated form, as the app compares and accepts them.</summary>
     private static bool IsTemplateId(string? templateId) =>
-        CardioTemplateBuiltIns.IsBuiltIn(templateId) || (Guid.TryParse(templateId, out Guid id) && id != Guid.Empty);
+        CardioTemplateBuiltIns.IsBuiltIn(templateId) || (Guid.TryParseExact(templateId, "D", out Guid id) && id != Guid.Empty);
 }

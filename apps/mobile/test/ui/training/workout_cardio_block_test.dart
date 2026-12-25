@@ -4,6 +4,7 @@ import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/training/cardio_block.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
+import 'package:gainer_mobile/ui/features/training/workout_view_model.dart';
 
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
@@ -185,6 +186,37 @@ void main() {
     stored = await storedWorkout(tester, harness, id);
     expect(stored!.cardioBlocks.first.completed, isFalse);
   });
+
+  test(
+    'nach einer Änderung des Starts zählen die Einheiten des neuen Tags',
+    () async {
+      final started = await harness.repository.startEmpty(title: 'Push');
+      await harness.repository.saveWorkout(
+        started.copyWith(cardioBlocks: const [_warmup]),
+      );
+      final dayBefore = started.startedAtUtc.subtract(const Duration(days: 1));
+      await harness.repository.cardio!.saveFinished(
+        _session(
+          '11111111-0000-4000-8000-000000000001',
+          CardioActivityType.elliptical,
+          start: dayBefore,
+        ),
+      );
+      await active.load();
+      final model = WorkoutViewModel(
+        repository: harness.repository,
+        activeWorkout: active,
+        workoutId: started.workoutId,
+      );
+      addTearDown(model.dispose);
+      await model.load();
+      expect(model.cardioDoneBy(_warmup), isNull);
+
+      await model.setStartedAt(dayBefore);
+
+      expect(model.cardioDoneBy(_warmup), CardioBlockDoneBy.cardioSession);
+    },
+  );
 
   testWidgets('Einheit derselben Sportart am selben Tag erledigt den Block', (
     tester,

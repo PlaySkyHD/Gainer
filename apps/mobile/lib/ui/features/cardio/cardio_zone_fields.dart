@@ -19,6 +19,7 @@ class CardioZoneFields extends StatefulWidget {
     this.zones = const [],
     this.onOpenSettings,
     this.suggestZones = true,
+    this.explainEmpty = false,
     super.key,
   });
 
@@ -31,6 +32,10 @@ class CardioZoneFields extends StatefulWidget {
 
   /// false: nur die Felder, ohne Zonen-Chips und Hinweis.
   final bool suggestZones;
+
+  /// true: Auch ein leeres Feld zeigt den erlaubten Bereich, weil es das
+  /// Sichern sperrt.
+  final bool explainEmpty;
 
   @override
   State<CardioZoneFields> createState() => CardioZoneFieldsState();
@@ -108,7 +113,7 @@ class CardioZoneFieldsState extends State<CardioZoneFields> {
         ),
         // Fehler mit Achteck unter den Feldern (Spec 3.4); er wechselt beim
         // Tippen, deshalb ohne Haptik, nur angesagt.
-        if (zone == null && typed)
+        if (zone == null && (typed || widget.explainEmpty))
           const GainerErrorText(
             zoneRangeError,
             key: ValueKey('cardio-zone-error'),

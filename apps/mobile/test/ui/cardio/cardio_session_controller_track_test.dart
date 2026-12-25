@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_preferences.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
+import 'package:gainer_mobile/domain/models/cardio/cardio_draft.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/training/watch_metrics.dart';
 import 'package:gainer_mobile/ui/features/cardio/cardio_session_controller.dart';
@@ -85,6 +86,22 @@ void main() {
       expect(gps.recordingSessionId, controller.active!.sessionId);
       expect(controller.gpsSignal, GpsSignal.searching);
       expect((await harness.repository.readDraft())!.trackRecording, isTrue);
+    });
+
+    test('aus einem Cardio-Block merkt er die Wahl nicht (#1186)', () async {
+      Future<bool> remembered() async =>
+          (await harness.repository.preferences.readOutdoor()).recordsTrack(
+            CardioActivityType.running,
+          );
+      expect(await remembered(), isTrue);
+
+      await controller.start(
+        activityType: CardioActivityType.running,
+        block: const CardioBlockLink(cardioBlockId: 'block-1', minutes: 5),
+      );
+      await pumpEventQueue();
+
+      expect(await remembered(), isTrue);
     });
 
     test('mit Freigabe kein Dialog', () async {

@@ -66,6 +66,9 @@ public sealed class CardioBlockTests
         [new CardioBlockTarget("bpm") { LowBpm = 100 }],
         [CardioBlockTarget.ForTemplate("builtin-unknown")],
         [CardioBlockTarget.ForTemplate(Guid.Empty.ToString())],
+        // The app knows own templates only in the hyphenated form.
+        [CardioBlockTarget.ForTemplate(Guid.NewGuid().ToString("N"))],
+        [CardioBlockTarget.ForTemplate(Guid.NewGuid().ToString("B"))],
         [CardioBlockTarget.ForTemplate(Guid.NewGuid().ToString()) with { Zone = 2 }],
     ];
 

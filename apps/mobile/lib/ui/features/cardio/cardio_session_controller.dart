@@ -717,7 +717,10 @@ class CardioSessionController extends ChangeNotifier {
       zone: zone,
       warmupSeconds: warmupSeconds,
       sensor: sensor,
-      track: (record: recordTrack ?? false, remember: recordTrack != null),
+      track: (
+        record: recordTrack ?? false,
+        remember: recordTrack != null && block == null,
+      ),
       block: block,
     ).whenComplete(() => _starting = null);
   }
