@@ -24,10 +24,11 @@ enum BodyMeasure {
       value <= maximum &&
       (value * 10 - (value * 10).round()).abs() < 1e-6;
 
-  /// Eingabe mit Komma oder Punkt; null, wenn sie nicht gültig ist.
+  /// Eingabe mit Komma oder Punkt; null, wenn sie nicht gültig ist. Nach der
+  /// ersten Nachkommastelle zählen nur Nullen, denn der Server prüft exakt.
   double? parse(String text) {
     final input = text.trim();
-    if (!RegExp(r'^\d+([.,]\d*)?$').hasMatch(input)) return null;
+    if (!RegExp(r'^\d+([.,]\d?0*)?$').hasMatch(input)) return null;
     final value = double.tryParse(input.replaceAll(',', '.'));
     return value != null && accepts(value) ? value : null;
   }

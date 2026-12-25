@@ -18,7 +18,7 @@ Keine.
 ### Modified Capabilities
 
 - `body-tracking`: Erfassung, Grenzen, Anzeige, Verlauf und Veränderung der Körpermaße.
-- `offline-sync`: neue Ressource mit Mindestprotokoll, Zusammenführen je Feld.
+- `offline-sync`: neue Ressource mit Mindestprotokoll, Zusammenführen je Feld; ein neuer Tag mit fester ID hat einen leeren Tag als Basis, nicht nur aus Apple Health.
 - `ai-connector`: Lese- und Schreib-Tool.
 - `ios-app`: Datenschutzseite nennt Körpermaße.
 

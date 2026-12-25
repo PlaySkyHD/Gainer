@@ -1,6 +1,6 @@
 ## 1. Server
 
-- [x] 1.1 Maße, Grenzen, Mutation und Auswertung mit Fixture `contracts/fixtures/body-measurements.json` (`BodyMeasurementFixtureTests`, `BodyMeasurementTests`)
+- [x] 1.1 Maße, Grenzen, Mutation und Auswertung mit Fixture `contracts/fixtures/body-measurements.json` (`BodyMeasurementFixtureTests`)
 - [x] 1.2 `BodyMeasurementDay`: Tabelle, Handler, Queries, Migration, Protokoll, Kontolöschung, Export (`BodyMeasurementSyncTests` mit zwei Nutzern, `SyncContractTests`, `AccountDeletionTests`)
 - [x] 1.3 MCP: `list_body_measurements`, `save_body_measurements`, `GainerMcpGuidance`, Skills (`ConnectorFlowTests` mit zwei Nutzern, Parität)
 

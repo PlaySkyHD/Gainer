@@ -36,7 +36,7 @@ const _staleBaseVersion = 'stale_base_version';
 ///
 /// Gibt `null` zurück, wenn kein sicherer Merge möglich ist; dann bleibt das
 /// bisherige Verhalten (sichtbarer Konflikt). Kein Merge, wenn:
-/// - die Basis fehlt (außer bei neuen Tagen aus Apple Health,
+/// - die Basis fehlt (außer bei neuen Tagen mit fester ID,
 ///   [_isNewFixedDay]) oder nicht die Basis des ersten wartenden Eintrags ist,
 /// - ein Eintrag gesendet wird, schon bestätigt ist oder kein `update` ist
 ///   (Anlage, Löschung, Zusammenführen, Umsortieren),
@@ -461,7 +461,7 @@ bool _mergeableRow(LocalOutboxData row) =>
     _waitsUnsent(row);
 
 /// Wie [_mergeableRow], bei Ressourcen mit fester ID (Profil,
-/// Pausenvorgaben, Tage aus Apple Health) zählt auch die Anlage: Sie gilt als
+/// Pausenvorgaben, Tage mit fester ID) zählt auch die Anlage: Sie gilt als
 /// Änderung auf Version 0.
 bool _mergeableSingletonEdit(LocalOutboxData row) {
   final operation = _operationOf(row);

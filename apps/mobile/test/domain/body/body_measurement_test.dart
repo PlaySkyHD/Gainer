@@ -45,7 +45,16 @@ void main() {
     expect(waist.parse(' 82,5 '), 82.5);
     expect(waist.parse('82.5'), 82.5);
     expect(waist.parse('82,'), 82);
-    for (final text in ['', '82,55', '8,2,5', '-82', '1e2', 'NaN']) {
+    expect(waist.parse('82,50'), 82.5);
+    for (final text in [
+      '',
+      '82,55',
+      '82,50000001',
+      '8,2,5',
+      '-82',
+      '1e2',
+      'NaN',
+    ]) {
       expect(waist.parse(text), isNull, reason: text);
     }
   });

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,6 +44,19 @@ Finder _inRow(String key, String text) =>
 String _text(WidgetTester tester, BodyMeasure measure) =>
     tester.widget<CupertinoTextField>(_field(measure)).controller!.text;
 
+/// Lehnt auf Wunsch jede Änderung ab, wie eine volle oder gesperrte Datenbank.
+class _Repository extends BodyMeasurementRepository {
+  _Repository({required super.store, required super.ids, required super.clock});
+
+  bool failing = false;
+
+  @override
+  Future<bool> change(String localDate, Map<BodyMeasure, double?> changes) =>
+      failing
+      ? Future.error(StateError('database is locked'))
+      : super.change(localDate, changes);
+}
+
 /// Schreibt über echte Zeit und Frames zugleich, bis die Datenbank fertig ist.
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 20; i++) {
@@ -59,6 +74,7 @@ Future<BodyMeasurementsViewModel> _pump(
   Widget Function(BodyMeasurementsViewModel model)? home,
   double textScale = 1,
   Size size = const Size(393, 1100),
+  bool failChanges = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -68,7 +84,7 @@ Future<BodyMeasurementsViewModel> _pump(
   addTearDown(database.close);
   var id = 900;
   final model = BodyMeasurementsViewModel(
-    BodyMeasurementRepository(
+    _Repository(
       store: LocalSyncStore(database: database, accountId: _account),
       ids: () =>
           '00000000-0000-4000-8000-${(id++).toString().padLeft(12, '0')}',
@@ -82,6 +98,7 @@ Future<BodyMeasurementsViewModel> _pump(
     }
     await model.load();
   });
+  (model.repository as _Repository).failing = failChanges;
   await tester.pumpWidget(
     trainingTestApp(
       textScale: textScale,
@@ -180,6 +197,67 @@ void main() {
     await _settle(tester);
     expect(model.dayOf(_yesterday)!.values, {_waist: 82.5, _hip: 97});
     expect(model.dayOf(_today)!.values, {_hip: 98, _chest: 101});
+  });
+
+  testWidgets('eine Eingabe übersteht einen Tag mit demselben Wert', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      days: {
+        _yesterday: {_waist: 82.5},
+      },
+    );
+    await _openToday(tester);
+    await tester.enterText(_field(_waist), '82,5');
+    await tester.pump();
+    for (final day in ['Gestern', 'Heute']) {
+      await tester.tap(find.text(day));
+      await tester.pumpAndSettle();
+    }
+    expect(_text(tester, _waist), '82,5');
+  });
+
+  testWidgets('ein Fehler außerhalb des Bilds wird gezeigt und angesagt', (
+    tester,
+  ) async {
+    await _pump(tester, days: _history, size: const Size(375, 667));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+    addTearDown(tester.view.resetViewInsets);
+    await _openToday(tester);
+    await tester.enterText(_field(_waist), '9');
+    await tester.ensureVisible(_field(BodyMeasure.thighRight));
+    await tester.pumpAndSettle();
+    final hint = find.textContaining('Zwischen 40 und 250 cm');
+    tester.takeAnnouncements();
+
+    await tester.tap(_save);
+    await tester.pumpAndSettle();
+
+    expect(hint.hitTestable(), findsOneWidget);
+    expect(
+      tester.takeAnnouncements().single.message,
+      startsWith('Taille: Zwischen 40 und 250 cm'),
+    );
+  });
+
+  testWidgets('scheitert das Sichern, bleibt die Eingabe; scheitert das '
+      'Löschen, kommt die Zeile zurück', (tester) async {
+    final model = await _pump(tester, days: _history, failChanges: true);
+    await _openToday(tester);
+    await tester.enterText(_field(_waist), '81');
+    await tester.pump();
+    await tester.tap(_save);
+    await _settle(tester);
+    expect(find.textContaining('konnten nicht gesichert werden'), findsOne);
+    expect(_text(tester, _waist), '81');
+
+    late bool deleted;
+    unawaited(model.delete(_today).then((result) => deleted = result));
+    expect(model.dayOf(_today), isNull);
+    await _settle(tester);
+    expect(deleted, isFalse);
+    expect(model.dayOf(_today)!.values[_waist], 82.5);
   });
 
   testWidgets('Schließen mit Eingabe fragt nach', (tester) async {
