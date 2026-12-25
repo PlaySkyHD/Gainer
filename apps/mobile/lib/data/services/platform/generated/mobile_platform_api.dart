@@ -2432,11 +2432,13 @@ class PlatformWatchSetInput {
     required this.weightUnit,
     this.weightKg,
     this.repetitions,
+    this.durationSeconds,
+    this.distanceMeters,
     this.previousText,
     this.valuesChangedAtUtcEpochMilliseconds,
   });
 
-  /// `strength`, `bodyweightLoaded`, `bodyweightOnly` oder `assisted`.
+  /// Wire-Wert der Übungsart, etwa `strength`, `duration` oder `carry`.
   String exerciseKind;
 
   /// `kg` oder `lbs`.
@@ -2447,10 +2449,15 @@ class PlatformWatchSetInput {
 
   int? repetitions;
 
+  /// Sekunden und Meter bei Übungen auf Zeit oder Strecke (#1189).
+  int? durationSeconds;
+
+  int? distanceMeters;
+
   /// Werte vom letzten Mal, etwa „80 × 8“; null ohne Vorwert.
   String? previousText;
 
-  /// Letzte Änderung von Gewicht oder Wiederholungen am iPhone; null ohne.
+  /// Letzte Änderung eines Werts am iPhone; null ohne.
   int? valuesChangedAtUtcEpochMilliseconds;
 
   List<Object?> _toList() {
@@ -2459,6 +2466,8 @@ class PlatformWatchSetInput {
       weightUnit,
       weightKg,
       repetitions,
+      durationSeconds,
+      distanceMeters,
       previousText,
       valuesChangedAtUtcEpochMilliseconds,
     ];
@@ -2475,8 +2484,10 @@ class PlatformWatchSetInput {
       weightUnit: result[1]! as String,
       weightKg: result[2] as double?,
       repetitions: result[3] as int?,
-      previousText: result[4] as String?,
-      valuesChangedAtUtcEpochMilliseconds: result[5] as int?,
+      durationSeconds: result[4] as int?,
+      distanceMeters: result[5] as int?,
+      previousText: result[6] as String?,
+      valuesChangedAtUtcEpochMilliseconds: result[7] as int?,
     );
   }
 
@@ -2493,6 +2504,8 @@ class PlatformWatchSetInput {
         _deepEquals(weightUnit, other.weightUnit) &&
         _deepEquals(weightKg, other.weightKg) &&
         _deepEquals(repetitions, other.repetitions) &&
+        _deepEquals(durationSeconds, other.durationSeconds) &&
+        _deepEquals(distanceMeters, other.distanceMeters) &&
         _deepEquals(previousText, other.previousText) &&
         _deepEquals(
           valuesChangedAtUtcEpochMilliseconds,
@@ -2506,7 +2519,7 @@ class PlatformWatchSetInput {
 
   @override
   String toString() {
-    return 'PlatformWatchSetInput(exerciseKind: $exerciseKind, weightUnit: $weightUnit, weightKg: $weightKg, repetitions: $repetitions, previousText: $previousText, valuesChangedAtUtcEpochMilliseconds: $valuesChangedAtUtcEpochMilliseconds)';
+    return 'PlatformWatchSetInput(exerciseKind: $exerciseKind, weightUnit: $weightUnit, weightKg: $weightKg, repetitions: $repetitions, durationSeconds: $durationSeconds, distanceMeters: $distanceMeters, previousText: $previousText, valuesChangedAtUtcEpochMilliseconds: $valuesChangedAtUtcEpochMilliseconds)';
   }
 }
 
@@ -2520,6 +2533,8 @@ class PlatformWatchCommand {
     this.deltaSeconds,
     this.weightKg,
     this.repetitions,
+    this.durationSeconds,
+    this.distanceMeters,
     this.editedAtUtcEpochMilliseconds,
   });
 
@@ -2538,6 +2553,10 @@ class PlatformWatchCommand {
 
   int? repetitions;
 
+  int? durationSeconds;
+
+  int? distanceMeters;
+
   /// Zeitpunkt der letzten Drehung; null ohne Drehung.
   int? editedAtUtcEpochMilliseconds;
 
@@ -2549,6 +2568,8 @@ class PlatformWatchCommand {
       deltaSeconds,
       weightKg,
       repetitions,
+      durationSeconds,
+      distanceMeters,
       editedAtUtcEpochMilliseconds,
     ];
   }
@@ -2566,7 +2587,9 @@ class PlatformWatchCommand {
       deltaSeconds: result[3] as int?,
       weightKg: result[4] as double?,
       repetitions: result[5] as int?,
-      editedAtUtcEpochMilliseconds: result[6] as int?,
+      durationSeconds: result[6] as int?,
+      distanceMeters: result[7] as int?,
+      editedAtUtcEpochMilliseconds: result[8] as int?,
     );
   }
 
@@ -2585,6 +2608,8 @@ class PlatformWatchCommand {
         _deepEquals(deltaSeconds, other.deltaSeconds) &&
         _deepEquals(weightKg, other.weightKg) &&
         _deepEquals(repetitions, other.repetitions) &&
+        _deepEquals(durationSeconds, other.durationSeconds) &&
+        _deepEquals(distanceMeters, other.distanceMeters) &&
         _deepEquals(
           editedAtUtcEpochMilliseconds,
           other.editedAtUtcEpochMilliseconds,
@@ -2597,7 +2622,7 @@ class PlatformWatchCommand {
 
   @override
   String toString() {
-    return 'PlatformWatchCommand(type: $type, sessionId: $sessionId, setId: $setId, deltaSeconds: $deltaSeconds, weightKg: $weightKg, repetitions: $repetitions, editedAtUtcEpochMilliseconds: $editedAtUtcEpochMilliseconds)';
+    return 'PlatformWatchCommand(type: $type, sessionId: $sessionId, setId: $setId, deltaSeconds: $deltaSeconds, weightKg: $weightKg, repetitions: $repetitions, durationSeconds: $durationSeconds, distanceMeters: $distanceMeters, editedAtUtcEpochMilliseconds: $editedAtUtcEpochMilliseconds)';
   }
 }
 

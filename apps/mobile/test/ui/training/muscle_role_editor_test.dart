@@ -71,6 +71,7 @@ void main() {
     tester,
   ) async {
     await openEditorFor(tester, harness, await custom(tester));
+    await scrollIntoView(tester, _chip(Muscle.chest));
 
     expect(_chipText(tester, Muscle.chest), 'Brust');
     await _tap(tester, Muscle.chest);

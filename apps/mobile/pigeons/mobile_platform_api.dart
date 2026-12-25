@@ -1160,11 +1160,13 @@ class PlatformWatchSetInput {
     required this.weightUnit,
     this.weightKg,
     this.repetitions,
+    this.durationSeconds,
+    this.distanceMeters,
     this.previousText,
     this.valuesChangedAtUtcEpochMilliseconds,
   });
 
-  /// `strength`, `bodyweightLoaded`, `bodyweightOnly` oder `assisted`.
+  /// Wire-Wert der Übungsart, etwa `strength`, `duration` oder `carry`.
   final String exerciseKind;
 
   /// `kg` oder `lbs`.
@@ -1174,10 +1176,14 @@ class PlatformWatchSetInput {
   final double? weightKg;
   final int? repetitions;
 
+  /// Sekunden und Meter bei Übungen auf Zeit oder Strecke (#1189).
+  final int? durationSeconds;
+  final int? distanceMeters;
+
   /// Werte vom letzten Mal, etwa „80 × 8“; null ohne Vorwert.
   final String? previousText;
 
-  /// Letzte Änderung von Gewicht oder Wiederholungen am iPhone; null ohne.
+  /// Letzte Änderung eines Werts am iPhone; null ohne.
   final int? valuesChangedAtUtcEpochMilliseconds;
 }
 
@@ -1191,6 +1197,8 @@ class PlatformWatchCommand {
     this.deltaSeconds,
     this.weightKg,
     this.repetitions,
+    this.durationSeconds,
+    this.distanceMeters,
     this.editedAtUtcEpochMilliseconds,
   });
 
@@ -1205,6 +1213,8 @@ class PlatformWatchCommand {
   /// ohne Krone.
   final double? weightKg;
   final int? repetitions;
+  final int? durationSeconds;
+  final int? distanceMeters;
 
   /// Zeitpunkt der letzten Drehung; null ohne Drehung.
   final int? editedAtUtcEpochMilliseconds;

@@ -329,7 +329,7 @@ struct WatchSetEntryInput {
 }
 
 /// Wertfelder der Kronen-Eingabe (#832): darüber „zuletzt …“ bzw. 2 s der Grenzhinweis,
-/// darunter „Kg“ und „Wdh.“ nebeneinander, in Bedienungshilfen-Größen untereinander. Die Krone
+/// darunter „Kg“ und das Maß („Wdh.“, „Sek.“ oder „Meter“) nebeneinander, in Bedienungshilfen-Größen untereinander. Die Krone
 /// liegt auf dem grün umrandeten Feld, Antippen wechselt es. In Bedienungshilfen-Größen hat
 /// zu Beginn kein Feld die Krone (sie scrollt); erneutes Antippen gibt sie dem Scrollen zurück.
 /// Abgedunkelt ändert die Krone nichts und die Umrandung fehlt.

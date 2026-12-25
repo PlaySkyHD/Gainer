@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/timer/training_rest_settings.dart';
+import 'package:gainer_mobile/domain/models/training/timed_sets.dart';
 import 'package:gainer_mobile/domain/models/training/training_statistics.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart'
     show WeightUnit;
@@ -61,6 +62,19 @@ ExerciseComparison _comparison(
   trend: trend,
 );
 
+TrainingSummary _summary({
+  List<ExerciseComparison> repetitions = const [],
+  List<TimedComparison> timed = const [],
+}) => TrainingSummary(
+  duration: Duration.zero,
+  setCount: 0,
+  totalRepetitions: 0,
+  volumeKg: 0,
+  bestSets: const [],
+  newRecords: const [],
+  lastTime: (repetitions: repetitions, timed: timed),
+);
+
 /// Schalter, deren Lesen scheitert.
 class _BrokenSettings extends FakeTrainingRestSettings {
   @override
@@ -77,7 +91,8 @@ void main() {
     trainingTestApp(
       home: CupertinoPageScaffold(
         child: SummaryComparisonCard(
-          comparisons: [comparison],
+          summary: _summary(repetitions: [comparison]),
+          exerciseIds: const ['bench'],
           nameOf: (id) => _names[id]!,
           unit: unit,
           startedAtUtc: DateTime.utc(2026, 10, 17, 8),
@@ -165,6 +180,175 @@ void main() {
       semantics.dispose();
     });
   }
+
+  group('auf Zeit und Strecke (#1189)', () {
+    TimedSetResult result(
+      ExerciseKind kind, {
+      double? kg,
+      int? seconds,
+      int? meters,
+    }) {
+      final set = LoggedSet.withValues(
+        setId: 's',
+        values: (
+          weightKg: kg,
+          repetitions: null,
+          durationSeconds: seconds,
+          distanceMeters: meters,
+        ),
+      );
+      return TimedSetResult(
+        set: set,
+        kind: kind,
+        values: TimedSet.of(set, kind, 1),
+      );
+    }
+
+    PreviousTimedBest previous(TimedSetResult best) => PreviousTimedBest(
+      workoutId: 'before',
+      startedAtUtc: DateTime.utc(2026, 10, 10, 8),
+      best: best,
+    );
+
+    Future<void> pump(WidgetTester tester, TimedComparison comparison) =>
+        tester.pumpWidget(
+          trainingTestApp(
+            home: CupertinoPageScaffold(
+              child: SummaryComparisonCard(
+                summary: _summary(timed: [comparison]),
+                exerciseIds: const ['plank', 'plank'],
+                nameOf: (_) => 'Unterarmstütz',
+                unit: WeightUnit.kg,
+                startedAtUtc: DateTime.utc(2026, 10, 17, 8),
+              ),
+            ),
+          ),
+        );
+
+    testWidgets('längere Haltezeit mit Pfeil und Ansage', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pump(
+        tester,
+        TimedComparison(
+          sourceExerciseId: 'plank',
+          best: result(ExerciseKind.duration, seconds: 60),
+          previous: previous(result(ExerciseKind.duration, seconds: 50)),
+          loadChangeKg: 0,
+          durationChangeSeconds: 10,
+          trend: ComparisonTrend.up,
+        ),
+      );
+
+      expect(find.text('1:00 min'), findsOneWidget);
+      expect(find.text('zuletzt 50 s · 10. Okt.'), findsOneWidget);
+      expect(find.text('↑ +10 s'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+          'Unterarmstütz, 1 Minute, zuletzt 50 Sekunden am 10. Oktober, '
+          '10 Sekunden mehr',
+        ),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('mehr Gewicht, weniger Strecke', (tester) async {
+      await pump(
+        tester,
+        TimedComparison(
+          sourceExerciseId: 'plank',
+          best: result(ExerciseKind.carry, kg: 34, meters: 30),
+          previous: previous(result(ExerciseKind.carry, kg: 32, meters: 40)),
+          loadChangeKg: 2,
+          distanceChangeMeters: -10,
+          trend: ComparisonTrend.up,
+        ),
+      );
+
+      expect(find.text('34 kg · 30 m'), findsOneWidget);
+      expect(find.text('↑ +2 kg · −10 m'), findsOneWidget);
+    });
+
+    testWidgets('Strecke gegen Dauer ohne Änderung, erstes Mal, gleich', (
+      tester,
+    ) async {
+      final walk = result(ExerciseKind.carry, kg: 32, meters: 40);
+      await pump(
+        tester,
+        TimedComparison(
+          sourceExerciseId: 'plank',
+          best: result(ExerciseKind.carry, kg: 32, seconds: 45),
+          previous: previous(walk),
+        ),
+      );
+      expect(find.text('32 kg · 45 s'), findsOneWidget);
+      expect(find.text('zuletzt 32 kg · 40 m · 10. Okt.'), findsOneWidget);
+      expect(find.textContaining('↑'), findsNothing);
+      expect(find.text('= gleich'), findsNothing);
+
+      await pump(
+        tester,
+        TimedComparison(sourceExerciseId: 'plank', best: walk),
+      );
+      expect(find.text('erstes Mal'), findsOneWidget);
+
+      await pump(
+        tester,
+        TimedComparison(
+          sourceExerciseId: 'plank',
+          best: walk,
+          previous: previous(walk),
+          loadChangeKg: 0,
+          distanceChangeMeters: 0,
+          trend: ComparisonTrend.same,
+        ),
+      );
+      expect(find.text('= gleich'), findsOneWidget);
+    });
+
+    testWidgets('Rekorde nennen Zeit, Strecke und Gewicht', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: const CupertinoPageScaffold(
+            child: SummaryRecordCard(
+              name: 'Farmer’s Walk',
+              unit: WeightUnit.kg,
+              records: [
+                NewRecord(
+                  sourceExerciseId: 'walk',
+                  kind: RecordKind.maxLoad,
+                  value: 64,
+                ),
+                NewRecord(
+                  sourceExerciseId: 'walk',
+                  kind: RecordKind.maxDuration,
+                  value: 90,
+                ),
+                NewRecord(
+                  sourceExerciseId: 'walk',
+                  kind: RecordKind.maxDistance,
+                  value: 40,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(
+        find.text('Gewicht 64 kg · Zeit 1:30 min · Strecke 40 m'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(
+          'Farmer’s Walk, neuer Rekord, Gewicht 64 Kilogramm, '
+          'Zeit 1 Minute 30 Sekunden, Strecke 40 Meter',
+        ),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+  });
 
   group('Zusammenfassung', () {
     late TrainingHarness harness;

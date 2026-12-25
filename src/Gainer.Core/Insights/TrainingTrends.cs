@@ -9,8 +9,17 @@ public enum TrendPeriod
     All,
 }
 
-/// <summary>Totals of one counted workout for the trends.</summary>
-public sealed record WorkoutTrendEntry(DateOnly Day, TimeSpan Duration, int SetCount, int Repetitions, decimal VolumeKg);
+/// <summary>
+/// Totals of one counted workout for the trends. <paramref name="RepetitionSets"/> are the sets of
+/// <paramref name="SetCount"/> that are not measured in time or carries.
+/// </summary>
+public sealed record WorkoutTrendEntry(
+    DateOnly Day,
+    TimeSpan Duration,
+    int SetCount,
+    int RepetitionSets,
+    int Repetitions,
+    decimal VolumeKg);
 
 /// <summary>Figures of one week or month of the period; null means no data in it, not zero.</summary>
 public sealed record TrendBucket(
@@ -63,6 +72,7 @@ public static class TrainingTrends
                 LocalDays.DateOf(workout.StartedAtUtc, timeZone),
                 duration < TimeSpan.Zero ? TimeSpan.Zero : duration,
                 blocks.Sum(block => block.SetCount),
+                blocks.Sum(block => block.Sets.Count),
                 blocks.Sum(block => block.TotalRepetitions),
                 blocks.Sum(block => block.VolumeKg)));
         }
@@ -116,7 +126,7 @@ public static class TrainingTrends
             buckets.Sum(item => item.VolumeKg),
             sets,
             repetitions,
-            Ratio(repetitions, sets),
+            Ratio(repetitions, buckets.Sum(item => item.RepetitionSets)),
             latestKg,
             starts.Select((bucketStart, index) => buckets[index].ToBucket(bucketStart)).ToList());
     }
@@ -181,6 +191,8 @@ public static class TrainingTrends
 
         public int Sets { get; private set; }
 
+        public int RepetitionSets { get; private set; }
+
         public int Repetitions { get; private set; }
 
         public void Add(WorkoutTrendEntry entry)
@@ -189,6 +201,7 @@ public static class TrainingTrends
             Minutes += entry.Duration.Ticks / TimeSpan.TicksPerSecond / 60m;
             VolumeKg += entry.VolumeKg;
             Sets += entry.SetCount;
+            RepetitionSets += entry.RepetitionSets;
             Repetitions += entry.Repetitions;
         }
 
@@ -206,7 +219,7 @@ public static class TrainingTrends
             VolumeKg,
             Sets,
             Repetitions,
-            Ratio(Repetitions, Sets),
+            Ratio(Repetitions, RepetitionSets),
             Ratio(weightSum, weightCount));
     }
 }

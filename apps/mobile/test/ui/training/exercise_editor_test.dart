@@ -184,6 +184,17 @@ void main() {
       });
       await _openEditor(tester, harness, exercise: exercise);
 
+      // Andere Messart: Eingetragene Sätze bleiben, wie sie sind (#1189).
+      await tester.tap(find.byKey(const ValueKey('exercise-kind-duration')));
+      await settle(tester);
+      await _save(tester);
+      expect(
+        find.textContaining('Bestehende Sätze behalten ihre Werte'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Abbrechen').last);
+      await settle(tester);
+
       await tester.tap(
         find.byKey(const ValueKey('exercise-kind-bodyweightOnly')),
       );

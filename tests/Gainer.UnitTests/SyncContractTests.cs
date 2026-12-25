@@ -11,6 +11,8 @@ public sealed class SyncContractTests
     [
         nameof(ResourceKind.TrainingPlan), nameof(ResourceKind.Workout), nameof(ResourceKind.CardioSession),
         nameof(ResourceKind.CardioTemplate), nameof(ResourceKind.DailyRecoveryDay),
+        // Protocol 22 brings sets measured in time or distance (#1189) to workouts and own exercises.
+        nameof(ResourceKind.CustomExercise),
     ];
 
     [TestMethod]
@@ -63,7 +65,7 @@ public sealed class SyncContractTests
         Assert.AreSequenceEqual(
             new[]
             {
-                nameof(ResourceKind.Workout),
+                nameof(ResourceKind.Workout), nameof(ResourceKind.CustomExercise),
                 nameof(ResourceKind.UserProfile), nameof(ResourceKind.CardioSession), nameof(ResourceKind.DailyActivityDay),
                 nameof(ResourceKind.TrainingSchedule), nameof(ResourceKind.TrainingRestSettings),
                 nameof(ResourceKind.SavedFood), nameof(ResourceKind.CardioTemplate),
@@ -73,7 +75,7 @@ public sealed class SyncContractTests
         Assert.AreSequenceEqual(
             new[]
             {
-                nameof(ResourceKind.Workout),
+                nameof(ResourceKind.Workout), nameof(ResourceKind.CustomExercise),
                 nameof(ResourceKind.CardioSession), nameof(ResourceKind.DailyActivityDay), nameof(ResourceKind.TrainingSchedule),
                 nameof(ResourceKind.TrainingRestSettings), nameof(ResourceKind.SavedFood), nameof(ResourceKind.CardioTemplate),
                 nameof(ResourceKind.TrainingPlan), nameof(ResourceKind.DailyRecoveryDay),
@@ -82,7 +84,7 @@ public sealed class SyncContractTests
         Assert.AreSequenceEqual(
             new[]
             {
-                nameof(ResourceKind.Workout), nameof(ResourceKind.CardioSession),
+                nameof(ResourceKind.Workout), nameof(ResourceKind.CustomExercise), nameof(ResourceKind.CardioSession),
                 nameof(ResourceKind.DailyActivityDay), nameof(ResourceKind.TrainingSchedule),
                 nameof(ResourceKind.TrainingRestSettings), nameof(ResourceKind.SavedFood), nameof(ResourceKind.CardioTemplate),
                 nameof(ResourceKind.TrainingPlan), nameof(ResourceKind.DailyRecoveryDay),
@@ -91,7 +93,7 @@ public sealed class SyncContractTests
         Assert.AreSequenceEqual(
             new[]
             {
-                nameof(ResourceKind.Workout), nameof(ResourceKind.CardioSession), nameof(ResourceKind.TrainingSchedule),
+                nameof(ResourceKind.Workout), nameof(ResourceKind.CustomExercise), nameof(ResourceKind.CardioSession), nameof(ResourceKind.TrainingSchedule),
                 nameof(ResourceKind.TrainingRestSettings), nameof(ResourceKind.SavedFood), nameof(ResourceKind.CardioTemplate),
                 nameof(ResourceKind.TrainingPlan), nameof(ResourceKind.DailyRecoveryDay),
             },
@@ -99,7 +101,7 @@ public sealed class SyncContractTests
         Assert.AreSequenceEqual(
             new[]
             {
-                nameof(ResourceKind.Workout), nameof(ResourceKind.CardioSession),
+                nameof(ResourceKind.Workout), nameof(ResourceKind.CustomExercise), nameof(ResourceKind.CardioSession),
                 nameof(ResourceKind.TrainingRestSettings), nameof(ResourceKind.SavedFood), nameof(ResourceKind.CardioTemplate),
                 nameof(ResourceKind.TrainingPlan), nameof(ResourceKind.DailyRecoveryDay),
             },
@@ -107,7 +109,7 @@ public sealed class SyncContractTests
         Assert.AreSequenceEqual(
             new[]
             {
-                nameof(ResourceKind.Workout), nameof(ResourceKind.CardioSession), nameof(ResourceKind.SavedFood),
+                nameof(ResourceKind.Workout), nameof(ResourceKind.CustomExercise), nameof(ResourceKind.CardioSession), nameof(ResourceKind.SavedFood),
                 nameof(ResourceKind.CardioTemplate),
                 nameof(ResourceKind.TrainingPlan), nameof(ResourceKind.DailyRecoveryDay),
             },
@@ -170,17 +172,26 @@ public sealed class SyncContractTests
         string[] treadmillTypes =
             [nameof(ResourceKind.TrainingPlan), nameof(ResourceKind.Workout), nameof(ResourceKind.CardioSession)];
         Assert.AreSequenceEqual(
-            treadmillTypes.Append(nameof(ResourceKind.DailyRecoveryDay)).ToArray(), SyncResourceProtocol.TypesNewerThan(SyncProtocol.TreadmillVersion - 1).ToArray(),
-            SequenceOrder.InAnyOrder);
+            treadmillTypes.Append(nameof(ResourceKind.DailyRecoveryDay)).Append(nameof(ResourceKind.CustomExercise)).ToArray(),
+            SyncResourceProtocol.TypesNewerThan(SyncProtocol.TreadmillVersion - 1).ToArray(), SequenceOrder.InAnyOrder);
         foreach (string type in treadmillTypes)
         {
             Assert.IsFalse(SyncResourceProtocol.Supports(SyncProtocol.TreadmillVersion - 1, type), type);
-            Assert.IsTrue(SyncResourceProtocol.Supports(SyncProtocol.TreadmillVersion, type), type);
         }
+        Assert.IsTrue(SyncResourceProtocol.Supports(SyncProtocol.TreadmillVersion, nameof(ResourceKind.TrainingPlan)));
+        Assert.IsTrue(SyncResourceProtocol.Supports(SyncProtocol.TreadmillVersion, nameof(ResourceKind.CardioSession)));
         // Recovery values from Apple Health (#1187) are a type of their own.
+        string[] timedSetTypes = [nameof(ResourceKind.Workout), nameof(ResourceKind.CustomExercise)];
         Assert.AreSequenceEqual(
-            new[] { nameof(ResourceKind.DailyRecoveryDay) },
+            timedSetTypes.Append(nameof(ResourceKind.DailyRecoveryDay)).ToArray(),
             SyncResourceProtocol.TypesNewerThan(SyncProtocol.DailyRecoveryVersion - 1).ToArray(), SequenceOrder.InAnyOrder);
+        // Sets measured in time or distance (#1189) come in workouts and own exercises; plans hold neither values nor types.
+        Assert.AreSequenceEqual(
+            timedSetTypes, SyncResourceProtocol.TypesNewerThan(SyncProtocol.TimedSetsVersion - 1).ToArray(), SequenceOrder.InAnyOrder);
+        foreach (string type in timedSetTypes)
+        {
+            Assert.IsTrue(SyncResourceProtocol.Supports(SyncProtocol.TimedSetsVersion, type), type);
+        }
         Assert.IsEmpty(SyncResourceProtocol.TypesNewerThan(SyncProtocol.CurrentVersion));
         Assert.IsTrue(SyncResourceProtocol.Supports(SyncProtocol.PreviousVersion, nameof(ResourceKind.NutritionDay)));
     }
@@ -215,7 +226,7 @@ public sealed class SyncContractTests
                 SyncProtocol.SavedFoodsVersion, SyncProtocol.WorkoutHeartRateVersion,
                 SyncProtocol.UnitEnergyVersion, SyncProtocol.ActivityAdjustmentVersion, SyncProtocol.ManualCardioVersion,
                 SyncProtocol.OutdoorCardioVersion, SyncProtocol.CardioTemplatesVersion, SyncProtocol.TreadmillVersion,
-                SyncProtocol.DailyRecoveryVersion, SyncProtocol.CurrentVersion,
+                SyncProtocol.DailyRecoveryVersion, SyncProtocol.TimedSetsVersion, SyncProtocol.CurrentVersion,
             },
             new[]
             {
@@ -228,7 +239,8 @@ public sealed class SyncContractTests
                 SyncResourceProtocol.ProtocolFifteen, SyncResourceProtocol.ProtocolSixteen,
                 SyncResourceProtocol.ProtocolSeventeen, SyncResourceProtocol.ProtocolEighteen,
                 SyncResourceProtocol.ProtocolNineteen, SyncResourceProtocol.ProtocolTwenty,
-                SyncResourceProtocol.ProtocolTwentyOne, SyncResourceProtocol.CurrentVersion,
+                SyncResourceProtocol.ProtocolTwentyOne, SyncResourceProtocol.ProtocolTwentyTwo,
+                SyncResourceProtocol.CurrentVersion,
             });
     }
 

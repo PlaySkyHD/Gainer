@@ -974,6 +974,197 @@
         ],
         "exercisesWithoutMuscles": []
       }
+    },
+    {
+      "name": "trainiert-zeit-und-strecke",
+      "description": "Sätze auf Zeit und beim Tragen zählen wie andere Arbeitssätze; Aufwärmsätze und Sätze ohne Dauer oder Strecke nicht.",
+      "source": "trained",
+      "fromUtc": "2026-11-19T10:00:00Z",
+      "toUtc": "2026-11-26T10:00:00Z",
+      "weeks": 1,
+      "exercises": [
+        {
+          "id": "plank",
+          "name": "plank",
+          "exerciseType": "duration",
+          "primaryMuscles": [
+            "abs"
+          ],
+          "secondaryMuscles": [
+            "obliques"
+          ]
+        },
+        {
+          "id": "carry",
+          "name": "carry",
+          "exerciseType": "carry",
+          "primaryMuscles": [
+            "forearms"
+          ],
+          "secondaryMuscles": [
+            "traps"
+          ]
+        }
+      ],
+      "workouts": [
+        {
+          "workoutId": "t1",
+          "title": "t1",
+          "startedAtUtc": "2026-11-20T08:00:00Z",
+          "endedAtUtc": "2026-11-20T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "t1-b0",
+              "sourceExerciseId": "plank",
+              "exerciseNameSnapshot": "plank",
+              "exerciseTypeSnapshot": "duration",
+              "sets": [
+                {
+                  "setId": "t1-b0-s0",
+                  "setType": "warmup",
+                  "durationSeconds": 30
+                },
+                {
+                  "setId": "t1-b0-s1",
+                  "setType": "normal",
+                  "durationSeconds": 60
+                },
+                {
+                  "setId": "t1-b0-s2",
+                  "setType": "normal",
+                  "durationSeconds": 50
+                },
+                {
+                  "setId": "t1-b0-s3",
+                  "setType": "normal",
+                  "durationSeconds": 1
+                },
+                {
+                  "setId": "t1-b0-s4",
+                  "setType": "normal"
+                },
+                {
+                  "setId": "t1-b0-s5",
+                  "setType": "normal",
+                  "repetitions": 60
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "t1-b1",
+              "sourceExerciseId": "carry",
+              "exerciseNameSnapshot": "carry",
+              "exerciseTypeSnapshot": "carry",
+              "sets": [
+                {
+                  "setId": "t1-b1-s0",
+                  "setType": "normal",
+                  "weightKg": 32,
+                  "distanceMeters": 40
+                },
+                {
+                  "setId": "t1-b1-s1",
+                  "setType": "normal",
+                  "weightKg": 32,
+                  "durationSeconds": 45
+                },
+                {
+                  "setId": "t1-b1-s2",
+                  "setType": "normal",
+                  "distanceMeters": 40
+                },
+                {
+                  "setId": "t1-b1-s3",
+                  "setType": "normal",
+                  "weightKg": 32
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "ranked": [
+          "abs",
+          "forearms",
+          "obliques",
+          "traps",
+          "chest",
+          "frontDelts",
+          "sideDelts",
+          "rearDelts",
+          "rotatorCuff",
+          "biceps",
+          "triceps",
+          "lats",
+          "lowerBack",
+          "glutes",
+          "quads",
+          "hamstrings",
+          "adductors",
+          "calves"
+        ],
+        "muscles": [
+          {
+            "muscle": "abs",
+            "sets": 3,
+            "level": "low",
+            "contributions": [
+              {
+                "exerciseId": "plank",
+                "exerciseName": "plank",
+                "role": "primary",
+                "workingSets": 3,
+                "sets": 3
+              }
+            ]
+          },
+          {
+            "muscle": "forearms",
+            "sets": 2,
+            "level": "low",
+            "contributions": [
+              {
+                "exerciseId": "carry",
+                "exerciseName": "carry",
+                "role": "primary",
+                "workingSets": 2,
+                "sets": 2
+              }
+            ]
+          },
+          {
+            "muscle": "obliques",
+            "sets": 1.5,
+            "level": "low",
+            "contributions": [
+              {
+                "exerciseId": "plank",
+                "exerciseName": "plank",
+                "role": "secondary",
+                "workingSets": 3,
+                "sets": 1.5
+              }
+            ]
+          },
+          {
+            "muscle": "traps",
+            "sets": 1,
+            "level": "low",
+            "contributions": [
+              {
+                "exerciseId": "carry",
+                "exerciseName": "carry",
+                "role": "secondary",
+                "workingSets": 2,
+                "sets": 1
+              }
+            ]
+          }
+        ],
+        "exercisesWithoutMuscles": []
+      }
     }
   ]
 }

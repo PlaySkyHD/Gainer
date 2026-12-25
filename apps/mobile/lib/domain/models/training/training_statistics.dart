@@ -1,5 +1,6 @@
 import '../body/body_tracking.dart';
 import 'exercise_catalog_model.dart';
+import 'timed_sets.dart';
 import 'workout_model.dart';
 import 'workout_rules.dart';
 
@@ -17,7 +18,21 @@ String formatCalendarDay(DateTime day) =>
 /// Wiederholungszahlen, für die je Übung das maximale Gewicht ausgewiesen wird.
 const repetitionRecordThresholds = [1, 3, 5, 8, 10, 12];
 
-enum RecordKind { maxWeight, estimatedOneRepMax, volume, maxRepetitions }
+enum RecordKind {
+  maxWeight,
+  estimatedOneRepMax,
+  volume,
+  maxRepetitions,
+
+  /// Höchstes Gewicht eines Satzes auf Zeit oder Strecke, ohne Körpergewicht.
+  maxLoad,
+
+  /// Längste Zeit eines Satzes in Sekunden.
+  maxDuration,
+
+  /// Weiteste Strecke eines Satzes in Metern.
+  maxDistance,
+}
 
 /// So viele Einheiten der achten Nachkommastelle ergeben 1. Feiner werden
 /// Werte nicht unterschieden: 1,005 liegt als `double` knapp unter der
@@ -112,7 +127,9 @@ class SetResult {
       epleyOneRepMaxKg(effectiveWeightKg, repetitions);
 }
 
-/// Kennzahlen eines Blocks (Übung) in einem Training. Nur erfasste Sätze fließen ein.
+/// Kennzahlen eines Blocks (Übung) in einem Training. Nur erfasste Sätze fließen
+/// ein. [sets] und alle Kennzahlen daraus gelten nur für Sätze in
+/// Wiederholungen; Sätze auf Zeit oder Strecke stehen in [timedSets].
 class ExerciseStats {
   const ExerciseStats({
     required this.workoutId,
@@ -121,18 +138,20 @@ class ExerciseStats {
     required this.sets,
     required this.bodyweightKg,
     required this.bodyweightMissing,
+    this.timedSets = const [],
   });
 
   final String workoutId;
   final String workoutExerciseId;
   final String sourceExerciseId;
   final List<SetResult> sets;
+  final List<TimedSetResult> timedSets;
   final double? bodyweightKg;
 
   /// Körpergewicht fehlt, obwohl die Übung einen Körpergewichtsanteil hat.
   final bool bodyweightMissing;
 
-  int get setCount => sets.length;
+  int get setCount => sets.length + timedSets.length;
 
   int get totalRepetitions => sets.fold(0, (sum, set) => sum + set.repetitions);
 
@@ -170,6 +189,19 @@ class ExerciseStats {
   }
 }
 
+/// Ein erfasster Satz auf Zeit oder Strecke mit seinen Kennzahlen.
+class TimedSetResult {
+  const TimedSetResult({
+    required this.set,
+    required this.kind,
+    required this.values,
+  });
+
+  final LoggedSet set;
+  final ExerciseKind kind;
+  final TimedSet values;
+}
+
 class RecordEvent {
   const RecordEvent({required this.workoutId, required this.value});
 
@@ -179,28 +211,21 @@ class RecordEvent {
 
 /// Rekordverläufe einer Übung über alle beendeten, nicht gelöschten Trainings.
 class ExerciseRecords {
-  const ExerciseRecords({
-    required this.maxWeight,
-    required this.estimatedOneRepMax,
-    required this.volume,
-    required this.maxRepetitions,
-    required this.repRecords,
-  });
+  const ExerciseRecords({required this.events, required this.repRecords});
 
-  final List<RecordEvent> maxWeight;
-  final List<RecordEvent> estimatedOneRepMax;
-  final List<RecordEvent> volume;
-  final List<RecordEvent> maxRepetitions;
+  /// Rekorde je Art, chronologisch.
+  final Map<RecordKind, List<RecordEvent>> events;
+
+  List<RecordEvent> get maxWeight => eventsOf(RecordKind.maxWeight);
+  List<RecordEvent> get estimatedOneRepMax =>
+      eventsOf(RecordKind.estimatedOneRepMax);
+  List<RecordEvent> get volume => eventsOf(RecordKind.volume);
+  List<RecordEvent> get maxRepetitions => eventsOf(RecordKind.maxRepetitions);
 
   /// Maximales Gewicht je Wiederholungszahl aus [repetitionRecordThresholds]; `null` ohne passenden Satz.
   final Map<int, double?> repRecords;
 
-  List<RecordEvent> eventsOf(RecordKind kind) => switch (kind) {
-    RecordKind.maxWeight => maxWeight,
-    RecordKind.estimatedOneRepMax => estimatedOneRepMax,
-    RecordKind.volume => volume,
-    RecordKind.maxRepetitions => maxRepetitions,
-  };
+  List<RecordEvent> eventsOf(RecordKind kind) => events[kind] ?? const [];
 }
 
 class BestSet {
@@ -279,6 +304,53 @@ class ExerciseComparison {
   final ComparisonTrend? trend;
 }
 
+/// Bester Satz des letzten Trainings, in dem die Übung in derselben Messart
+/// erfasst wurde.
+class PreviousTimedBest {
+  const PreviousTimedBest({
+    required this.workoutId,
+    required this.startedAtUtc,
+    required this.best,
+  });
+
+  final String workoutId;
+  final DateTime startedAtUtc;
+  final TimedSetResult best;
+}
+
+/// Vergleich einer Übung auf Zeit oder Strecke mit dem letzten Mal (#1189).
+class TimedComparison {
+  const TimedComparison({
+    required this.sourceExerciseId,
+    required this.best,
+    this.previous,
+    this.loadChangeKg,
+    this.durationChangeSeconds,
+    this.distanceChangeMeters,
+    this.trend,
+  });
+
+  final String sourceExerciseId;
+  final TimedSetResult best;
+
+  /// `null` beim ersten Mal in dieser Messart.
+  final PreviousTimedBest? previous;
+
+  /// Änderungen und Richtung fehlen ohne [previous] und wenn nur einer der
+  /// beiden Sätze eine Strecke hat.
+  final double? loadChangeKg;
+  final int? durationChangeSeconds;
+  final int? distanceChangeMeters;
+  final ComparisonTrend? trend;
+}
+
+/// Vergleiche eines Trainings mit dem letzten Mal, getrennt nach Sätzen in
+/// Wiederholungen und auf Zeit oder Strecke.
+typedef LastTimeComparisons = ({
+  List<ExerciseComparison> repetitions,
+  List<TimedComparison> timed,
+});
+
 class TrainingSummary {
   const TrainingSummary({
     required this.duration,
@@ -287,7 +359,7 @@ class TrainingSummary {
     required this.volumeKg,
     required this.bestSets,
     required this.newRecords,
-    required this.comparisons,
+    required this.lastTime,
   });
 
   final Duration duration;
@@ -297,8 +369,13 @@ class TrainingSummary {
   final List<BestSet> bestSets;
   final List<NewRecord> newRecords;
 
+  final LastTimeComparisons lastTime;
+
   /// Je Übung mit erfasstem Satz einmal, in Trainingsreihenfolge.
-  final List<ExerciseComparison> comparisons;
+  List<ExerciseComparison> get comparisons => lastTime.repetitions;
+
+  /// Dasselbe für Sätze auf Zeit oder Strecke, je Messart einmal.
+  List<TimedComparison> get timedComparisons => lastTime.timed;
 }
 
 class WorkoutCounts {
@@ -398,47 +475,59 @@ Map<String, List<ExerciseWorkoutTotals>> _exerciseHistory(
   final catalogById = catalogIndex(catalog);
   final history = <String, List<ExerciseWorkoutTotals>>{};
   for (final workout in _finishedChronological(workouts)) {
-    final bodyweightKg = bodyweightForWorkout(
+    final stats = blockStatsOf(
       workout,
-      checkIns,
-      localDayOf: localDayOf,
-    );
-    final sets = <String, List<SetResult>>{};
-    final best = <String, SetResult>{};
-    final names = <String, String>{};
-    final missing = <String>{};
-    for (final block in workout.exercises) {
-      final stats = _blockStats(
+      bodyweightKg: bodyweightForWorkout(
         workout,
+        checkIns,
+        localDayOf: localDayOf,
+      ),
+      catalogById: catalogById,
+      includeWarmups: includeWarmups,
+    );
+    final byExercise = <String, List<(WorkoutBlock, ExerciseStats)>>{};
+    for (final (index, block) in workout.exercises.indexed) {
+      byExercise.putIfAbsent(block.sourceExerciseId, () => []).add((
         block,
-        bodyweightKg: bodyweightKg,
-        catalogById: catalogById,
-        includeWarmups: includeWarmups,
-      );
-      final exerciseId = block.sourceExerciseId;
-      history.putIfAbsent(exerciseId, () => []);
-      sets.putIfAbsent(exerciseId, () => []).addAll(stats.sets);
-      final blockBest = stats.bestSet;
-      if (blockBest == null) continue;
-      best[exerciseId] = _betterSet(best[exerciseId], blockBest);
-      names[exerciseId] = block.exerciseNameSnapshot;
-      if (stats.bodyweightMissing) missing.add(exerciseId);
+        stats[index],
+      ));
     }
-    for (final entry in sets.entries) {
-      if (entry.value.isEmpty) continue;
-      history[entry.key]!.add(
-        ExerciseWorkoutTotals(
-          workoutId: workout.workoutId,
-          startedAtUtc: workout.startedAtUtc,
-          exerciseName: names[entry.key]!,
-          sets: entry.value,
-          best: best[entry.key]!,
-          bodyweightMissing: missing.contains(entry.key),
-        ),
-      );
+    for (final MapEntry(key: id, value: blocks) in byExercise.entries) {
+      final entries = history.putIfAbsent(id, () => []);
+      if (_totalsOf(workout, blocks) case final totals?) entries.add(totals);
     }
   }
   return history;
+}
+
+/// Kennzahlen einer Übung über alle ihre Blöcke in [workout]; `null` ohne
+/// gezählten Satz.
+ExerciseWorkoutTotals? _totalsOf(
+  Workout workout,
+  List<(WorkoutBlock, ExerciseStats)> blocks,
+) {
+  final counted = [
+    for (final entry in blocks)
+      if (entry.$2.setCount > 0) entry,
+  ];
+  if (counted.isEmpty) return null;
+  SetResult? best;
+  for (final (_, stats) in counted) {
+    if (stats.bestSet case final candidate?) {
+      best = _betterSet(best, candidate);
+    }
+  }
+  return ExerciseWorkoutTotals(
+    workoutId: workout.workoutId,
+    startedAtUtc: workout.startedAtUtc,
+    exerciseName: counted.last.$1.exerciseNameSnapshot,
+    sets: [for (final (_, stats) in counted) ...stats.sets],
+    timedSets: [for (final (_, stats) in counted) ...stats.timedSets],
+    best: best,
+    bodyweightMissing: counted.any(
+      (entry) => entry.$2.sets.isNotEmpty && entry.$2.bodyweightMissing,
+    ),
+  );
 }
 
 /// Zusammenfassung eines beendeten Trainings. [history] darf das Training selbst enthalten.
@@ -486,9 +575,16 @@ TrainingSummary summarizeTraining(
     volumeKg: stats.fold<double>(0, (sum, stat) => sum + stat.volumeKg),
     bestSets: _bestSetsOf(stats),
     newRecords: _newRecordsOf(workout, exerciseIds, performed),
-    comparisons: [
-      for (final id in exerciseIds) ?_comparisonOf(workout, id, performed[id]!),
-    ],
+    lastTime: (
+      repetitions: [
+        for (final id in exerciseIds)
+          ?_comparisonOf(workout, id, performed[id]!),
+      ],
+      timed: [
+        for (final id in exerciseIds)
+          ..._timedComparisonsOf(workout, id, performed[id]!),
+      ],
+    ),
   );
 }
 
@@ -523,9 +619,10 @@ List<NewRecord> _newRecordsOf(
   return newRecords;
 }
 
-/// Vergleicht die Übung in [workout] mit dem Eintrag davor in ihrem Verlauf
-/// [entries]; `null` ohne erfassten Satz in [workout]. Beide Seiten werden
-/// erst gerundet, dann verglichen und abgezogen.
+/// Vergleicht die Übung in [workout] mit dem letzten Eintrag davor in ihrem
+/// Verlauf [entries], der einen Satz in Wiederholungen hat; `null` ohne solchen
+/// Satz in [workout]. Beide Seiten werden erst gerundet, dann verglichen und
+/// abgezogen.
 ExerciseComparison? _comparisonOf(
   Workout workout,
   String exerciseId,
@@ -534,16 +631,17 @@ ExerciseComparison? _comparisonOf(
   final index = entries.indexWhere(
     (entry) => entry.workoutId == workout.workoutId,
   );
-  if (index < 0) return null;
-  final best = ComparedSet(entries[index].best);
-  if (index == 0) {
+  final now = index < 0 ? null : entries[index].best;
+  if (now == null) return null;
+  final best = ComparedSet(now);
+  final before = _lastBefore(entries, index, (entry) => entry.best != null);
+  if (before == null) {
     return ExerciseComparison(sourceExerciseId: exerciseId, best: best);
   }
-  final before = entries[index - 1];
   final previous = PreviousBest(
     workoutId: before.workoutId,
     startedAtUtc: before.startedAtUtc,
-    best: ComparedSet(before.best),
+    best: ComparedSet(before.best!),
   );
   if (before.bodyweightMissing != entries[index].bodyweightMissing) {
     return ExerciseComparison(
@@ -562,12 +660,105 @@ ExerciseComparison? _comparisonOf(
   );
 }
 
+/// Jüngster Eintrag vor [index], der [matches] erfüllt.
+ExerciseWorkoutTotals? _lastBefore(
+  List<ExerciseWorkoutTotals> entries,
+  int index,
+  bool Function(ExerciseWorkoutTotals entry) matches,
+) {
+  for (var i = index - 1; i >= 0; i--) {
+    if (matches(entries[i])) return entries[i];
+  }
+  return null;
+}
+
+/// Je Messart dieses Trainings ein Vergleich mit dem letzten Eintrag davor in
+/// derselben Messart.
+List<TimedComparison> _timedComparisonsOf(
+  Workout workout,
+  String exerciseId,
+  List<ExerciseWorkoutTotals> entries,
+) {
+  final index = entries.indexWhere(
+    (entry) => entry.workoutId == workout.workoutId,
+  );
+  if (index < 0) return const [];
+  final measures = {
+    for (final set in entries[index].timedSets) set.values.measure,
+  };
+  return [
+    for (final measure in measures)
+      _timedComparison(
+        exerciseId,
+        entries[index].bestTimed(measure)!,
+        _lastBefore(
+          entries,
+          index,
+          (entry) => entry.bestTimed(measure) != null,
+        ),
+      ),
+  ];
+}
+
+TimedComparison _timedComparison(
+  String exerciseId,
+  TimedSetResult now,
+  ExerciseWorkoutTotals? last,
+) {
+  final before = last?.bestTimed(now.values.measure);
+  if (last == null || before == null) {
+    return TimedComparison(sourceExerciseId: exerciseId, best: now);
+  }
+  final previous = PreviousTimedBest(
+    workoutId: last.workoutId,
+    startedAtUtc: last.startedAtUtc,
+    best: before,
+  );
+  final distance = now.values.distanceMeters;
+  final distanceBefore = before.values.distanceMeters;
+  if ((distance == null) != (distanceBefore == null)) {
+    return TimedComparison(
+      sourceExerciseId: exerciseId,
+      best: now,
+      previous: previous,
+    );
+  }
+  final load = roundToTwoDecimals(
+    roundToTwoDecimals(now.values.loadKg ?? 0) -
+        roundToTwoDecimals(before.values.loadKg ?? 0),
+  );
+  final distanceChange = _difference(distance, distanceBefore);
+  final durationChange = _difference(
+    now.values.durationSeconds,
+    before.values.durationSeconds,
+  );
+  var order = load.compareTo(0);
+  if (order == 0) order = (distanceChange ?? 0).compareTo(0);
+  if (order == 0) order = (durationChange ?? 0).compareTo(0);
+  return TimedComparison(
+    sourceExerciseId: exerciseId,
+    best: now,
+    previous: previous,
+    loadChangeKg: load,
+    distanceChangeMeters: distanceChange,
+    durationChangeSeconds: durationChange,
+    trend: _trendOfOrder(order),
+  );
+}
+
+int? _difference(int? now, int? before) =>
+    now == null || before == null ? null : now - before;
+
+ComparisonTrend _trendOfOrder(int order) {
+  if (order == 0) return ComparisonTrend.same;
+  return order > 0 ? ComparisonTrend.up : ComparisonTrend.down;
+}
+
 ComparisonTrend _trendOf(ComparedSet now, ComparedSet before) {
   var order = now.estimatedOneRepMaxKg.compareTo(before.estimatedOneRepMaxKg);
   if (order == 0) order = now.weightKg.compareTo(before.weightKg);
   if (order == 0) order = now.repetitions.compareTo(before.repetitions);
-  if (order == 0) return ComparisonTrend.same;
-  return order > 0 ? ComparisonTrend.up : ComparisonTrend.down;
+  return _trendOfOrder(order);
 }
 
 /// Der bessere der beiden Sätze; bei Gleichstand bleibt [current].
@@ -623,6 +814,7 @@ class ExerciseWorkoutTotals {
     required this.sets,
     required this.best,
     required this.bodyweightMissing,
+    this.timedSets = const [],
   });
 
   final String workoutId;
@@ -632,14 +824,19 @@ class ExerciseWorkoutTotals {
   final String exerciseName;
   final List<SetResult> sets;
 
+  /// Sätze auf Zeit oder Strecke; [sets] und Volumen, Wiederholungen und 1RM
+  /// daraus gelten nur für Sätze in Wiederholungen.
+  final List<TimedSetResult> timedSets;
+
   /// Bester Satz über alle Blöcke der Übung: höchstes 1RM, dann Gewicht, dann
-  /// Wiederholungen, wie `TrainingStatistics.BestOf` auf dem Server.
-  final SetResult best;
+  /// Wiederholungen, wie `TrainingStatistics.BestOf` auf dem Server. `null`,
+  /// wenn das Training die Übung nur auf Zeit oder Strecke enthält.
+  final SetResult? best;
 
   /// Mindestens ein Block dieser Übung hat keinen Körpergewichtswert, obwohl er nötig wäre.
   final bool bodyweightMissing;
 
-  int get setCount => sets.length;
+  int get setCount => sets.length + timedSets.length;
 
   int get maxRepetitions =>
       sets.fold(0, (max, set) => set.repetitions > max ? set.repetitions : max);
@@ -651,42 +848,59 @@ class ExerciseWorkoutTotals {
 
   double? get estimatedOneRepMaxKg =>
       _maxOrNull(sets.map((set) => set.estimatedOneRepMaxKg));
+
+  double? get maxLoadKg => _maxTimed((values) => values.loadKg);
+
+  double? get maxDurationSeconds =>
+      _maxTimed((values) => values.durationSeconds?.toDouble());
+
+  double? get maxDistanceMeters =>
+      _maxTimed((values) => values.distanceMeters?.toDouble());
+
+  double? _maxTimed(double? Function(TimedSet values) value) =>
+      _maxOrNull([for (final set in timedSets) ?value(set.values)]);
+
+  /// Bester Satz einer Messart nach [bestTimedSet].
+  TimedSetResult? bestTimed(SetMeasure measure) {
+    final results = [
+      for (final set in timedSets)
+        if (set.values.measure == measure) set,
+    ];
+    final best = bestTimedSet([
+      for (final set in results) set.values,
+    ], compareStatisticsValues);
+    for (final set in results) {
+      if (identical(set.values, best)) return set;
+    }
+    return null;
+  }
 }
 
-ExerciseRecords _recordsFor(List<ExerciseWorkoutTotals> entries) {
-  return ExerciseRecords(
-    maxWeight: _strictRecords([
-      for (final entry in entries)
-        if (entry.maxWeightKg case final value?)
-          RecordEvent(workoutId: entry.workoutId, value: value),
-    ]),
-    estimatedOneRepMax: _strictRecords([
-      for (final entry in entries)
-        if (entry.estimatedOneRepMaxKg case final value?)
-          RecordEvent(workoutId: entry.workoutId, value: value),
-    ]),
-    volume: _volumeRecords(entries),
-    maxRepetitions: _maxRepetitionRecords(entries),
-    repRecords: _repRecordsOf([for (final entry in entries) ...entry.sets]),
-  );
-}
+ExerciseRecords _recordsFor(List<ExerciseWorkoutTotals> entries) =>
+    ExerciseRecords(
+      events: {
+        for (final kind in RecordKind.values)
+          kind: _strictRecords([
+            for (final entry in entries)
+              if (_recordValueOf(entry, kind) case final value?)
+                RecordEvent(workoutId: entry.workoutId, value: value),
+          ]),
+      },
+      repRecords: _repRecordsOf([for (final entry in entries) ...entry.sets]),
+    );
 
-List<RecordEvent> _volumeRecords(List<ExerciseWorkoutTotals> entries) =>
-    _strictRecords([
-      for (final entry in entries)
-        if (entry.setCount > 0)
-          RecordEvent(workoutId: entry.workoutId, value: entry.volumeKg),
-    ]);
-
-List<RecordEvent> _maxRepetitionRecords(List<ExerciseWorkoutTotals> entries) =>
-    _strictRecords([
-      for (final entry in entries)
-        if (entry.setCount > 0)
-          RecordEvent(
-            workoutId: entry.workoutId,
-            value: entry.maxRepetitions.toDouble(),
-          ),
-    ]);
+/// Wert eines Trainings für eine Rekordart; `null` ohne passenden Satz.
+double? _recordValueOf(ExerciseWorkoutTotals entry, RecordKind kind) =>
+    switch (kind) {
+      RecordKind.maxWeight => entry.maxWeightKg,
+      RecordKind.estimatedOneRepMax => entry.estimatedOneRepMaxKg,
+      RecordKind.volume => entry.sets.isEmpty ? null : entry.volumeKg,
+      RecordKind.maxRepetitions =>
+        entry.sets.isEmpty ? null : entry.maxRepetitions.toDouble(),
+      RecordKind.maxLoad => entry.maxLoadKg,
+      RecordKind.maxDuration => entry.maxDurationSeconds,
+      RecordKind.maxDistance => entry.maxDistanceMeters,
+    };
 
 Map<int, double?> _repRecordsOf(List<SetResult> sets) => {
   for (final threshold in repetitionRecordThresholds)
@@ -723,9 +937,20 @@ ExerciseStats _blockStats(
   final weightFactor = exercise?.weightFactor ?? 1;
 
   final sets = <SetResult>[];
+  final timedSets = <TimedSetResult>[];
   for (final set in block.sets) {
     if (!includeWarmups && set.setType == SetType.warmup) continue;
     if (!isSetRecorded(set, kind)) continue;
+    if (!kind.hasRepetitions) {
+      timedSets.add(
+        TimedSetResult(
+          set: set,
+          kind: kind,
+          values: TimedSet.of(set, kind, weightFactor),
+        ),
+      );
+      continue;
+    }
     sets.add(
       SetResult(
         set: set,
@@ -746,15 +971,16 @@ ExerciseStats _blockStats(
     workoutExerciseId: block.workoutExerciseId,
     sourceExerciseId: block.sourceExerciseId,
     sets: sets,
+    timedSets: timedSets,
     bodyweightKg: bodyweightKg,
     bodyweightMissing:
         bodyweightKg == null && bodyweightFactor > 0 && sets.isNotEmpty,
   );
 }
 
-/// Ohne Katalogwert: Kraft hat keinen Körpergewichtsanteil, alle anderen Typen 100 %.
+/// Ohne Katalogwert: Körpergewichtsübungen und assistierte 100 %, sonst 0.
 double _defaultBodyweightFactor(ExerciseKind kind) =>
-    kind == ExerciseKind.strength ? 0 : 1;
+    kind.hasRepetitions && kind != ExerciseKind.strength ? 1 : 0;
 
 /// Katalog nach ID.
 Map<String, CatalogExercise> catalogIndex(List<CatalogExercise> catalog) => {

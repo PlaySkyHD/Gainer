@@ -91,7 +91,7 @@ public sealed class ExerciseCatalogSyncPersistenceTests
     }
 
     [TestMethod]
-    public async Task AccountWithACustomExerciseRequiresProtocolFiveToRegisterAndPull()
+    public async Task AccountWithACustomExerciseRequiresTheTimedSetsProtocolToRegisterAndPull()
     {
         (string connectionString, Guid userId, Guid otherUser) = await CreateDatabaseAsync();
         Guid clientId = Guid.NewGuid();
@@ -100,28 +100,28 @@ public sealed class ExerciseCatalogSyncPersistenceTests
         await ProcessAsync(connectionString, userId, Command(
             Guid.NewGuid(), clientId, 1, "createCustomExercise", "CustomExercise", exerciseId, 0,
             new { exerciseId, values = Values("Mine", "strength") }));
-        const int protocolFour = SyncResourceProtocol.ProtocolFour;
+        const int oldProtocol = Gainer.Contracts.Sync.SyncProtocol.TimedSetsVersion - 1;
 
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
-        SyncChangeFeedPage old = await new SyncChangeFeed(context).GetAsync(0, 10, protocolFour, TestContext.CancellationToken);
+        SyncChangeFeedPage old = await new SyncChangeFeed(context).GetAsync(0, 10, oldProtocol, TestContext.CancellationToken);
         Assert.IsTrue(old.UpgradeRequired);
         Assert.IsEmpty(old.Batches);
         Assert.AreEqual(0, old.NextCursor);
         SyncChangeFeedPage current = await new SyncChangeFeed(context).GetAsync(
-            0, 10, SyncResourceProtocol.ProtocolFive, TestContext.CancellationToken);
+            0, 10, Gainer.Contracts.Sync.SyncProtocol.TimedSetsVersion, TestContext.CancellationToken);
         Assert.IsFalse(current.UpgradeRequired);
         Assert.AreEqual(exerciseId, current.Batches.Single().Changes.Single().ResourceId);
 
         SyncUpgradeRequiredException upgrade = await Assert.ThrowsAsync<SyncUpgradeRequiredException>(() =>
             new SyncClientRegistry(context, new TestUserContext(userId), TimeProvider.System).RegisterAsync(
-                new RegisterSyncClientCommand(Guid.NewGuid(), "Old phone", protocolFour, false),
+                new RegisterSyncClientCommand(Guid.NewGuid(), "Old phone", oldProtocol, false),
                 TestContext.CancellationToken));
         Assert.AreEqual("upgrade_required", upgrade.Code);
 
         await using AppDbContext other = PostgreSqlTestFixture.CreateContext(connectionString, otherUser);
         RegisteredSyncClient foreign = await new SyncClientRegistry(other, new TestUserContext(otherUser), TimeProvider.System)
-            .RegisterAsync(new RegisterSyncClientCommand(Guid.NewGuid(), "Other account", protocolFour, false), TestContext.CancellationToken);
-        Assert.AreEqual(protocolFour, foreign.ProtocolVersion);
+            .RegisterAsync(new RegisterSyncClientCommand(Guid.NewGuid(), "Other account", oldProtocol, false), TestContext.CancellationToken);
+        Assert.AreEqual(oldProtocol, foreign.ProtocolVersion);
     }
 
     [TestMethod]
@@ -219,9 +219,9 @@ public sealed class ExerciseCatalogSyncPersistenceTests
         await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner);
         var controller = new Gainer.Api.Controllers.ExerciseCatalogController(new ExerciseCatalogQueries(context, new TestUserContext(owner)));
         // The base catalog has more than one page; search for the custom exercises by name.
-        var result = (Microsoft.AspNetCore.Mvc.OkObjectResult)(await controller.Search("Movement", null, null, null, 0, 100, TestContext.CancellationToken)).Result!;
+        var result = (Microsoft.AspNetCore.Mvc.OkObjectResult)(await controller.Search("Movement", null, null, null, new() { Limit = 100 }, TestContext.CancellationToken)).Result!;
         var response = (Gainer.Contracts.Training.ExerciseCatalogResponse)result.Value!;
-        var basePage = (Microsoft.AspNetCore.Mvc.OkObjectResult)(await controller.Search(null, null, null, null, 0, 100, TestContext.CancellationToken)).Result!;
+        var basePage = (Microsoft.AspNetCore.Mvc.OkObjectResult)(await controller.Search(null, null, null, null, new() { Limit = 100 }, TestContext.CancellationToken)).Result!;
         var baseResponse = (Gainer.Contracts.Training.ExerciseCatalogResponse)basePage.Value!;
 
         Assert.DoesNotContain(item => item.Name == "Other Movement", response.Items);
@@ -235,7 +235,7 @@ public sealed class ExerciseCatalogSyncPersistenceTests
 
         await using AppDbContext otherContext = PostgreSqlTestFixture.CreateContext(connectionString, other);
         var otherController = new Gainer.Api.Controllers.ExerciseCatalogController(new ExerciseCatalogQueries(otherContext, new TestUserContext(other)));
-        var otherResult = (Microsoft.AspNetCore.Mvc.OkObjectResult)(await otherController.Search("Movement", null, null, null, 0, 100, TestContext.CancellationToken)).Result!;
+        var otherResult = (Microsoft.AspNetCore.Mvc.OkObjectResult)(await otherController.Search("Movement", null, null, null, new() { Limit = 100 }, TestContext.CancellationToken)).Result!;
         var otherResponse = (Gainer.Contracts.Training.ExerciseCatalogResponse)otherResult.Value!;
         Assert.DoesNotContain(item => item.Name == "Owner Movement", otherResponse.Items);
     }

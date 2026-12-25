@@ -112,5 +112,7 @@ public sealed class TrainingTrendsFixtureTests
     internal static TrainingSetInput ToSet(JsonElement set) => new(
         WorkoutSetTypes.ParseOrNormal(set.GetProperty("setType").GetString()),
         OptionalDecimal(set, "weightKg"),
-        OptionalInt(set, "repetitions"));
+        OptionalInt(set, "repetitions"),
+        DurationSeconds: OptionalInt(set, "durationSeconds"),
+        DistanceMeters: OptionalInt(set, "distanceMeters"));
 }

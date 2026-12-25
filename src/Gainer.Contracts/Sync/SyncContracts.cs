@@ -9,6 +9,8 @@ public static class SyncProtocol
     public const int PreviousVersion = 2;
 
     /// <summary>
+    /// Protocol 22 adds sets measured in time or distance (exercise types <c>duration</c>, <c>durationLoaded</c> and
+    /// <c>carry</c>, duration and distance of a set); workouts and own exercises need it.
     /// Protocol 20 adds the treadmill (activity type <c>Treadmill</c> in cardio sessions and cardio blocks, average
     /// incline of a cardio session); cardio sessions, training plans and workouts need it.
     /// Protocol 19 adds cardio interval templates (own templates with phases, synchronized and written by assistants).
@@ -29,7 +31,7 @@ public static class SyncProtocol
     /// <c>categoryIds</c> on custom exercises); protocol 4 added the water intake resource. Older clients cannot apply
     /// these changes.
     /// </summary>
-    public const int CurrentVersion = 21;
+    public const int CurrentVersion = 22;
 
     /// <summary>Lowest protocol of an active writer that lets connected assistants write.</summary>
     public const int ForeignMergeVersion = 6;
@@ -129,6 +131,14 @@ public static class SyncProtocol
     /// pull or write them or register for an account with them.
     /// </summary>
     public const int DailyRecoveryVersion = 21;
+
+    /// <summary>
+    /// Lowest protocol that knows exercises measured in time or distance (#1189): the exercise types <c>duration</c>,
+    /// <c>durationLoaded</c> and <c>carry</c> and the duration and distance of a set. Older apps must update before they
+    /// pull or write workouts or own exercises or register for an account with them, and connected assistants write both
+    /// only while the active writer speaks it. The exercise catalog lists the former types for older apps.
+    /// </summary>
+    public const int TimedSetsVersion = 22;
 
     /// <summary>
     /// Protocol of a pull without <c>protocolVersion</c>. Apps before protocol 4 do not send it and expect

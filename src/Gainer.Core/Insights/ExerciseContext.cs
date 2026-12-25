@@ -115,7 +115,7 @@ public static class ExerciseContext
         ExerciseCatalogIndex catalog)
     {
         Dictionary<string, Dictionary<Guid, decimal>> sets = AnalysisMuscleSets.Of(
-            analysis.Exercises, catalog.Muscles, analysis.Start, analysis.Today);
+            analysis.Loads, catalog.Muscles, analysis.Start, analysis.Today);
         int days = analysis.Today.DayNumber - analysis.Start.DayNumber + 1;
         return catalog.MusclesOf(exercise).All
             .Select(pair =>

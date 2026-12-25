@@ -234,7 +234,9 @@ public sealed class TrainingAnalysisFixtureTests
                         WorkoutSetTypes.ParseOrNormal(set.GetProperty("setType").GetString()),
                         OptionalDecimal(set, "weightKg"),
                         OptionalInt(set, "repetitions"),
-                        OptionalDecimal(set, "rir")))
+                        OptionalDecimal(set, "rir"),
+                        OptionalInt(set, "durationSeconds"),
+                        OptionalInt(set, "distanceMeters")))
                     .ToArray(),
                 block.GetProperty("exerciseNameSnapshot").GetString()))
             .ToArray());

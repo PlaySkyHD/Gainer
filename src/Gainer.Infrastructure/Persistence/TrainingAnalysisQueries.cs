@@ -231,11 +231,12 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
         var sets = await context.WorkoutSets.AsNoTracking()
             .Where(item => blockIds.Contains(item.WorkoutExerciseId))
             .OrderBy(item => item.Position)
-            .Select(item => new { item.WorkoutExerciseId, item.SetType, item.WeightKg, item.Repetitions })
+            .Select(item => new { item.WorkoutExerciseId, item.SetType, item.WeightKg, item.Repetitions, item.DurationSeconds, item.DistanceMeters })
             .ToListAsync(cancellationToken);
 
         ILookup<Guid, TrainingSetInput> setsByBlock = sets.ToLookup(
-            item => item.WorkoutExerciseId, item => new TrainingSetInput(item.SetType, item.WeightKg, item.Repetitions));
+            item => item.WorkoutExerciseId, item => new TrainingSetInput(
+                item.SetType, item.WeightKg, item.Repetitions, DurationSeconds: item.DurationSeconds, DistanceMeters: item.DistanceMeters));
         ILookup<Guid, MuscleBlockInput> blocksByWorkout = blocks.ToLookup(
             item => item.WorkoutId,
             item => new MuscleBlockInput(item.SourceExerciseId, item.ExerciseNameSnapshot, item.ExerciseTypeSnapshot,

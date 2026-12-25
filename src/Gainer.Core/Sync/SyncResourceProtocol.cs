@@ -14,8 +14,8 @@ namespace Gainer.Core.Sync;
 /// <c>DailyActivityVersion</c>, <c>SequenceScheduleVersion</c>,
 /// <c>TrainingRestSettingsVersion</c>, <c>SavedFoodsVersion</c>, <c>WorkoutHeartRateVersion</c>,
 /// <c>UnitEnergyVersion</c>, <c>ActivityAdjustmentVersion</c>, <c>ManualCardioVersion</c>, <c>OutdoorCardioVersion</c>,
-/// <c>CardioTemplatesVersion</c>, <c>TreadmillVersion</c>, <c>DailyRecoveryVersion</c>
-/// and <c>CurrentVersion</c>.
+/// <c>CardioTemplatesVersion</c>, <c>TreadmillVersion</c>, <c>DailyRecoveryVersion</c>,
+/// <c>TimedSetsVersion</c> and <c>CurrentVersion</c>.
 /// </remarks>
 public static class SyncResourceProtocol
 {
@@ -145,8 +145,15 @@ public static class SyncResourceProtocol
     /// </summary>
     public const int ProtocolTwentyOne = 21;
 
+    /// <summary>
+    /// Exercises measured in time or distance (#1189): new exercise types and the duration and distance of a set.
+    /// Protocol-21 apps fail on the unknown types and would drop both values when saving a workout, so workouts and own
+    /// exercises need this version.
+    /// </summary>
+    public const int ProtocolTwentyTwo = 22;
+
     /// <summary>Newest protocol this server speaks.</summary>
-    public const int CurrentVersion = ProtocolTwentyOne;
+    public const int CurrentVersion = ProtocolTwentyTwo;
 
     private static readonly Dictionary<string, int> MinimumVersions = new(StringComparer.Ordinal)
     {
@@ -155,9 +162,9 @@ public static class SyncResourceProtocol
         [nameof(ResourceKind.NutritionDay)] = ProtocolTwo,
         [nameof(ResourceKind.ReusableMeal)] = ProtocolTwo,
         [nameof(ResourceKind.NutritionTargetSchedule)] = ProtocolTwo,
-        [nameof(ResourceKind.CustomExercise)] = ProtocolFive,
+        [nameof(ResourceKind.CustomExercise)] = ProtocolTwentyTwo,
         [nameof(ResourceKind.TrainingPlan)] = ProtocolTwenty,
-        [nameof(ResourceKind.Workout)] = ProtocolTwenty,
+        [nameof(ResourceKind.Workout)] = ProtocolTwentyTwo,
         [nameof(ResourceKind.CardioSession)] = ProtocolTwenty,
         [nameof(ResourceKind.TrainingSchedule)] = ProtocolEleven,
         [nameof(ResourceKind.NutritionDayTemplate)] = ProtocolFour,

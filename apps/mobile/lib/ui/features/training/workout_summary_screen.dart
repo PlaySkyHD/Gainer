@@ -518,10 +518,14 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
               null => null,
             },
           ),
-        if (summary.comparisons.isNotEmpty) ...[
+        if (summary.comparisons.isNotEmpty ||
+            summary.timedComparisons.isNotEmpty) ...[
           const SizedBox(height: GainerSpacing.m),
           SummaryComparisonCard(
-            comparisons: summary.comparisons,
+            summary: summary,
+            exerciseIds: workout.exercises.map(
+              (block) => block.sourceExerciseId,
+            ),
             nameOf: data.exerciseName,
             unit: unit,
             startedAtUtc: workout.startedAtUtc,

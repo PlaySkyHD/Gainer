@@ -94,7 +94,7 @@ public sealed partial class ConnectorFlowTests
     }
 
     [TestMethod]
-    public async Task WorkoutWritesWaitForProtocolFourteenAndCorrectionsKeepSeriesAndSetTimes()
+    public async Task WorkoutWritesWaitForTheTimedSetsProtocolAndCorrectionsKeepSeriesAndSetTimes()
     {
         await using WebApplication app = await CreateApplicationAsync();
         Guid owner = await CreateUserAsync(app, "owner@example.test");
@@ -106,11 +106,11 @@ public sealed partial class ConnectorFlowTests
         using HttpClient appClient = CreateClient(app);
         await appClient.AuthenticateAsync("owner@example.test", Password);
         await RegisterPasskeyAsync(appClient, authenticator);
-        Guid writer = await RegisterWriterAsync(appClient, SyncProtocol.WorkoutHeartRateVersion - 1);
+        Guid writer = await RegisterWriterAsync(appClient, SyncProtocol.TimedSetsVersion - 1);
         OAuthTokens tokens = await ConnectWithScopeAsync(app, authenticator, allowWrite: true);
         await using McpClient mcp = await ConnectMcpAsync(app, tokens.AccessToken);
 
-        // Protocol 13 does not know set times or the series: a logged workout waits for the update.
+        // An app before TimedSetsVersion would drop values of a set (#1189): a logged workout waits for the update.
         CallToolResult oldApp = await CallAsync(mcp, "log_workout", new()
         {
             ["date"] = Iso(Today.AddDays(-1)),
@@ -122,7 +122,7 @@ public sealed partial class ConnectorFlowTests
         Assert.Contains("update the app", Text(oldApp));
         Assert.AreEqual(0, await ServerBatchesAsync(owner));
 
-        await RegisterWriterAsync(appClient, SyncProtocol.UnitEnergyVersion, writer);
+        await RegisterWriterAsync(appClient, SyncProtocol.TimedSetsVersion, writer);
         await ConfirmAndWriteAsync(mcp, "update_workout", new()
         {
             ["workoutId"] = workoutId,

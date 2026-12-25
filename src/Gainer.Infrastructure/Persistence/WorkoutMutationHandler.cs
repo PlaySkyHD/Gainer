@@ -228,6 +228,8 @@ public sealed class WorkoutMutationHandler(
                     WeightKg = set.WeightKg,
                     Repetitions = set.Repetitions,
                     Rir = set.Rir,
+                    DurationSeconds = set.DurationSeconds,
+                    DistanceMeters = set.DistanceMeters,
                     Notes = set.Notes,
                     CompletedAtUtc = set.CompletedAtUtc,
                 });

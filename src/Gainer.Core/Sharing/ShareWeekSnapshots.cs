@@ -96,21 +96,19 @@ public static class ShareWeekSnapshots
 
     /// <summary>
     /// The week's records, 1RM first. Without body weight, exercises with a body weight share keep only repetition
-    /// records, as on a shared workout.
+    /// records, as on a shared workout. Any block of the exercise with such a share counts, because its type may have
+    /// changed between the workouts.
     /// </summary>
     private static SharedRecord[] Records(ShareWeekInput input, WeekReview review)
     {
         bool withBodyweight = input.Period.Include.BodyWeight;
-        Dictionary<Guid, ExerciseType> types = input.Review.Workouts
+        HashSet<Guid> withShare = input.Review.Workouts
             .SelectMany(workout => workout.Exercises)
-            .GroupBy(block => block.SourceExerciseId)
-            .ToDictionary(group => group.Key, group => group.First().ExerciseType);
+            .Where(block => SharePeriods.HasBodyweightShare(block.SourceExerciseId, block.ExerciseType, input.Review.ExerciseFactors))
+            .Select(block => block.SourceExerciseId)
+            .ToHashSet();
         return (review.Training?.Records ?? [])
-            .Where(record => withBodyweight || record.Kind == RecordKind.MaxRepetitions ||
-                !SharePeriods.HasBodyweightShare(
-                    record.ExerciseId,
-                    types.GetValueOrDefault(record.ExerciseId),
-                    input.Review.ExerciseFactors))
+            .Where(record => withBodyweight || !SharePeriods.ShowsBodyweight(record.Kind) || !withShare.Contains(record.ExerciseId))
             .OrderBy(record => record.Kind == RecordKind.EstimatedOneRepMax ? 0 : 1)
             .ThenBy(record => record.ExerciseName, StringComparer.Ordinal)
             .Select(record => new SharedRecord(
@@ -231,7 +229,7 @@ public static class ShareWeekSnapshots
                 block.SourceExerciseId,
                 block.Name,
                 block.Type,
-                block.Sets.Select(set => new TrainingSetInput(set.Type, set.WeightKg, set.Reps, set.Rir)).ToArray()))
+                block.Sets.Select(set => set.ToStatistics()).ToArray()))
             .ToArray());
 
     private static int Minute(string time) =>

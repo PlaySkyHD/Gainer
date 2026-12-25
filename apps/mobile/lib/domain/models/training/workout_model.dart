@@ -10,9 +10,34 @@ enum ExerciseKind {
   strength,
   bodyweightLoaded,
   bodyweightOnly,
-  assisted;
+  assisted,
+
+  /// Auf Zeit gehalten, etwa Unterarmstütz (#1189).
+  duration,
+
+  /// Auf Zeit gehalten, Zusatzgewicht freiwillig.
+  durationLoaded,
+
+  /// Gewicht über eine Strecke oder Zeit getragen, etwa Farmer's Walk.
+  carry;
 
   String get wireValue => name;
+
+  /// Messart der Sätze.
+  SetMeasure get measure => switch (this) {
+    duration || durationLoaded => SetMeasure.duration,
+    carry => SetMeasure.carry,
+    strength ||
+    bodyweightLoaded ||
+    bodyweightOnly ||
+    assisted => SetMeasure.repetitions,
+  };
+
+  /// Ob die Sätze Wiederholungen haben, nicht Zeit oder Strecke.
+  bool get hasRepetitions => measure == SetMeasure.repetitions;
+
+  /// Ob die Sätze ein Gewichtsfeld haben.
+  bool get hasWeight => this != bodyweightOnly && this != duration;
 
   static ExerciseKind fromWireValue(String value) {
     final kind = _enumByName(values, value);
@@ -22,6 +47,10 @@ enum ExerciseKind {
     return kind;
   }
 }
+
+/// Was die Sätze einer Übung messen. Vorwerte, Rekorde und Vergleiche mischen
+/// Messarten nie (#1189).
+enum SetMeasure { repetitions, duration, carry }
 
 enum SetType {
   normal,
@@ -51,7 +80,32 @@ enum PreviousValueSource {
   }
 }
 
+/// Eingetragene Werte eines Satzes ohne RIR und Notiz.
+typedef SetValues = ({
+  double? weightKg,
+  int? repetitions,
+  int? durationSeconds,
+  int? distanceMeters,
+});
+
+const SetValues noSetValues = (
+  weightKg: null,
+  repetitions: null,
+  durationSeconds: null,
+  distanceMeters: null,
+);
+
+/// Dauer und Strecke eines Satzes (#1189).
+typedef MeasuredValues = ({int? durationSeconds, int? distanceMeters});
+
+const MeasuredValues notMeasured = (
+  durationSeconds: null,
+  distanceMeters: null,
+);
+
 class LoggedSet {
+  /// Satz in Wiederholungen oder ohne Werte; Sätze auf Zeit oder Strecke baut
+  /// [LoggedSet.withValues].
   const LoggedSet({
     required this.setId,
     this.setType = SetType.normal,
@@ -60,13 +114,30 @@ class LoggedSet {
     this.rir,
     this.notes,
     this.completedAtUtc,
-  });
+  }) : durationSeconds = null,
+       distanceMeters = null;
 
-  factory LoggedSet.fromJson(Map<String, Object?> json) => LoggedSet(
+  LoggedSet.withValues({
+    required this.setId,
+    required SetValues values,
+    this.setType = SetType.normal,
+    this.rir,
+    this.notes,
+    this.completedAtUtc,
+  }) : weightKg = values.weightKg,
+       repetitions = values.repetitions,
+       durationSeconds = values.durationSeconds,
+       distanceMeters = values.distanceMeters;
+
+  factory LoggedSet.fromJson(Map<String, Object?> json) => LoggedSet.withValues(
     setId: json['setId'] as String,
     setType: SetType.fromWireValue(json['setType'] as String?),
-    weightKg: (json['weightKg'] as num?)?.toDouble(),
-    repetitions: (json['repetitions'] as num?)?.toInt(),
+    values: (
+      weightKg: (json['weightKg'] as num?)?.toDouble(),
+      repetitions: (json['repetitions'] as num?)?.toInt(),
+      durationSeconds: (json['durationSeconds'] as num?)?.toInt(),
+      distanceMeters: (json['distanceMeters'] as num?)?.toInt(),
+    ),
     rir: (json['rir'] as num?)?.toDouble(),
     notes: json['notes'] as String?,
     // Ältere Stände und Sätze ohne Satzzeit kennen das Feld nicht.
@@ -88,6 +159,23 @@ class LoggedSet {
   /// beendeten Trainings erfassten und vom Assistenten angelegten Sätzen.
   final DateTime? completedAtUtc;
 
+  /// Gehaltene oder getragene Zeit in Sekunden, nur bei Übungen auf Zeit oder
+  /// Strecke.
+  final int? durationSeconds;
+
+  /// Getragene Strecke in Metern.
+  final int? distanceMeters;
+
+  MeasuredValues get measured =>
+      (durationSeconds: durationSeconds, distanceMeters: distanceMeters);
+
+  SetValues get values => (
+    weightKg: weightKg,
+    repetitions: repetitions,
+    durationSeconds: durationSeconds,
+    distanceMeters: distanceMeters,
+  );
+
   LoggedSet copyWith({
     String? setId,
     SetType? setType,
@@ -96,17 +184,39 @@ class LoggedSet {
     double? Function()? rir,
     String? Function()? notes,
     DateTime? Function()? completedAtUtc,
-  }) => LoggedSet(
+  }) => LoggedSet.withValues(
     setId: setId ?? this.setId,
     setType: setType ?? this.setType,
-    weightKg: weightKg != null ? weightKg() : this.weightKg,
-    repetitions: repetitions != null ? repetitions() : this.repetitions,
+    values: (
+      weightKg: weightKg != null ? weightKg() : this.weightKg,
+      repetitions: repetitions != null ? repetitions() : this.repetitions,
+      durationSeconds: durationSeconds,
+      distanceMeters: distanceMeters,
+    ),
     rir: rir != null ? rir() : this.rir,
     notes: notes != null ? notes() : this.notes,
     completedAtUtc: completedAtUtc != null
         ? completedAtUtc()
         : this.completedAtUtc,
   );
+
+  /// Derselbe Satz mit anderen Werten; RIR, Notiz und Satzzeit bleiben.
+  LoggedSet copyWithValues(SetValues values) => LoggedSet.withValues(
+    setId: setId,
+    setType: setType,
+    values: values,
+    rir: rir,
+    notes: notes,
+    completedAtUtc: completedAtUtc,
+  );
+
+  /// Derselbe Satz mit anderer Dauer und Strecke.
+  LoggedSet copyWithMeasured(MeasuredValues measured) => copyWithValues((
+    weightKg: weightKg,
+    repetitions: repetitions,
+    durationSeconds: measured.durationSeconds,
+    distanceMeters: measured.distanceMeters,
+  ));
 
   Map<String, Object?> toJson() => {
     'setId': setId,
@@ -118,6 +228,8 @@ class LoggedSet {
     'completedAtUtc': completedAtUtc == null
         ? null
         : _dateTimeToJson(completedAtUtc!),
+    'durationSeconds': durationSeconds,
+    'distanceMeters': distanceMeters,
   };
 
   @override
@@ -129,7 +241,9 @@ class LoggedSet {
       other.repetitions == repetitions &&
       other.rir == rir &&
       other.notes == notes &&
-      other.completedAtUtc == completedAtUtc;
+      other.completedAtUtc == completedAtUtc &&
+      other.durationSeconds == durationSeconds &&
+      other.distanceMeters == distanceMeters;
 
   @override
   int get hashCode => Object.hash(
@@ -140,6 +254,8 @@ class LoggedSet {
     rir,
     notes,
     completedAtUtc,
+    durationSeconds,
+    distanceMeters,
   );
 }
 

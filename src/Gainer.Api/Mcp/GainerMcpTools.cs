@@ -281,7 +281,9 @@ public sealed class GainerMcpTools(
             heartRate?.PeakBpm,
             heartRate?.RiseBpm,
             heartRate?.Recovery60Bpm,
-            HeartRateNote(heartRate?.Note));
+            HeartRateNote(heartRate?.Note),
+            set.DurationSeconds,
+            set.DistanceMeters);
 
     /// <summary>Wire name of a set's heart rate note; null without a note.</summary>
     internal static string? HeartRateNote(WorkoutSetHeartRateNote? note) => note switch
@@ -379,7 +381,10 @@ public sealed class GainerMcpTools(
     [McpServerTool(Name = "get_exercise_progress", Title = "Übungsentwicklung", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
     [Description("Development of one exercise: per workout the volume, max weight, max repetitions and estimated " +
-        "one-rep max (Epley), plus current personal records.")]
+        "one-rep max (Epley), plus current personal records. Exercises measured in time (Duration, DurationLoaded) or " +
+        "carries (Carry) have maxLoadKg (entered weight without body weight), maxDurationSeconds and maxDistanceMeters " +
+        "instead; a workout with only such sets has volume and maxRepetitions 0. An exercise that changed its type " +
+        "keeps the values of both kinds; nothing is converted.")]
     public async Task<ExerciseProgressResult> GetExerciseProgress(
         [Description("ID of the exercise from search_exercises.")] Guid exerciseId,
         [Description("Window in days: 7, 30 or 90; omit for all time.")] int? days = null,
@@ -406,13 +411,19 @@ public sealed class GainerMcpTools(
                     point.MaxWeightKg,
                     point.MaxRepetitions,
                     Round(point.EstimatedOneRepMaxKg),
-                    point.BodyweightMissing))
+                    point.BodyweightMissing,
+                    Round(point.MaxLoadKg),
+                    point.MaxDurationSeconds,
+                    point.MaxDistanceMeters))
                 .ToList(),
             new RecordsResult(
                 Round(data.Records.Current(RecordKind.MaxWeight)?.Value),
                 Round(data.Records.Current(RecordKind.EstimatedOneRepMax)?.Value),
                 Round(data.Records.Current(RecordKind.Volume)?.Value),
-                Round(data.Records.Current(RecordKind.MaxRepetitions)?.Value)));
+                Round(data.Records.Current(RecordKind.MaxRepetitions)?.Value),
+                Round(data.Records.Current(RecordKind.MaxLoad)?.Value),
+                Round(data.Records.Current(RecordKind.MaxDuration)?.Value),
+                Round(data.Records.Current(RecordKind.MaxDistance)?.Value)));
     }
 
     private static decimal Round(decimal value) => TrainingStatistics.RoundForOutput(value);
@@ -555,7 +566,9 @@ public sealed record WorkoutSetResult(
     int? PeakHeartRateBpm = null,
     int? HeartRateRiseBpm = null,
     int? HeartRateRecovery60Bpm = null,
-    string? HeartRateNote = null);
+    string? HeartRateNote = null,
+    int? DurationSeconds = null,
+    int? DistanceMeters = null);
 
 public sealed record ExerciseListResult(IReadOnlyList<ExerciseResult> Exercises, IReadOnlyList<MuscleRegionResult> Regions);
 
@@ -584,10 +597,16 @@ public sealed record ExerciseProgressPointResult(
     decimal? MaxWeightKg,
     int MaxRepetitions,
     decimal? EstimatedOneRepMaxKg,
-    bool BodyweightMissing);
+    bool BodyweightMissing,
+    decimal? MaxLoadKg = null,
+    int? MaxDurationSeconds = null,
+    int? MaxDistanceMeters = null);
 
 public sealed record RecordsResult(
     decimal? MaxWeightKg,
     decimal? EstimatedOneRepMaxKg,
     decimal? VolumeKgRepetitions,
-    decimal? MaxRepetitions);
+    decimal? MaxRepetitions,
+    decimal? MaxLoadKg = null,
+    decimal? MaxDurationSeconds = null,
+    decimal? MaxDistanceMeters = null);

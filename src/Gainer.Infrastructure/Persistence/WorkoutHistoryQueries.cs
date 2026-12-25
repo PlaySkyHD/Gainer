@@ -32,7 +32,8 @@ public sealed class WorkoutHistoryQueries(AppDbContext context) : IWorkoutHistor
         }
 
         // Die Satzregel in der Zählung unten spiegelt TrainingStatistics.IsRecorded (Core): Wiederholungen >= 1,
-        // Gewicht nur bei Kraft- und Assisted-Übungen nötig. Beide Stellen gemeinsam pflegen.
+        // Gewicht nur bei Kraft- und Assisted-Übungen nötig, Dauer bei Zeit, Gewicht und Strecke oder Dauer beim
+        // Tragen. Beide Stellen gemeinsam pflegen.
         return await workouts
             .OrderByDescending(item => item.EndedAtUtc)
             .ThenByDescending(item => item.Id)
@@ -46,10 +47,18 @@ public sealed class WorkoutHistoryQueries(AppDbContext context) : IWorkoutHistor
                  join block in context.WorkoutExercises on set.WorkoutExerciseId equals block.Id
                  where set.WorkoutId == item.Id
                     && set.SetType != WorkoutSetType.Warmup
-                    && set.Repetitions >= 1
-                    && (set.WeightKg != null
-                        || (block.ExerciseTypeSnapshot != ExerciseType.Strength
-                            && block.ExerciseTypeSnapshot != ExerciseType.Assisted))
+                    && (((block.ExerciseTypeSnapshot == ExerciseType.Strength
+                                || block.ExerciseTypeSnapshot == ExerciseType.Assisted)
+                            && set.WeightKg != null && set.Repetitions >= 1)
+                        || ((block.ExerciseTypeSnapshot == ExerciseType.BodyweightLoaded
+                                || block.ExerciseTypeSnapshot == ExerciseType.BodyweightOnly)
+                            && set.Repetitions >= 1)
+                        || ((block.ExerciseTypeSnapshot == ExerciseType.Duration
+                                || block.ExerciseTypeSnapshot == ExerciseType.DurationLoaded)
+                            && set.DurationSeconds >= 1)
+                        || (block.ExerciseTypeSnapshot == ExerciseType.Carry
+                            && set.WeightKg != null
+                            && (set.DistanceMeters >= 1 || set.DurationSeconds >= 1)))
                  select set.Id).Count(),
                 item.Version,
                 item.SourcePlanId,

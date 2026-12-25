@@ -41,6 +41,57 @@ public sealed partial class SharePageTests
     }
 
     [TestMethod]
+    public void WorkoutPageShowsTimeAndDistanceWithTheirChanges()
+    {
+        var include = new ShareLinkInclude(false, false, false);
+        SharedWorkout workout = Workout(include) with
+        {
+            Exercises =
+            [
+                new SharedExercise
+                {
+                    Name = "Unterarmstütz",
+                    Sets =
+                    [
+                        new SharedSet { Type = "normal", DurationSeconds = 90, Previous = new SharedPreviousSet(null, null, 50) },
+                        new SharedSet { Type = "normal", DurationSeconds = 45, Previous = new SharedPreviousSet(null, null, 45) },
+                    ],
+                },
+                new SharedExercise
+                {
+                    Name = "Kofferlauf",
+                    Sets =
+                    [
+                        new SharedSet { Type = "normal", WeightKg = 32m, DistanceMeters = 40, Previous = new SharedPreviousSet(32m, null, null, 30) },
+                        new SharedSet { Type = "normal", WeightKg = 32m, DurationSeconds = 45, Previous = new SharedPreviousSet(32m, null, null, 30) },
+                    ],
+                },
+            ],
+        };
+        // The page names the first record.
+        (SharedRecord Record, string Text)[] records =
+        [
+            (new SharedRecord("Unterarmstütz", "maxDuration", 90m), "Neuer Bestwert: Längste Zeit Unterarmstütz 1:30 min"),
+            (new SharedRecord("Kofferlauf", "maxLoad", 32m), "Neuer Bestwert: Höchstes Gewicht Kofferlauf 32 kg"),
+            (new SharedRecord("Kofferlauf", "maxDistance", 40m), "Neuer Bestwert: Weiteste Strecke Kofferlauf 40 m"),
+        ];
+        string html = "";
+        foreach ((SharedRecord record, string text) in records)
+        {
+            ShareSnapshot snapshot = WorkoutSnapshot(include) with { Workouts = [workout with { Records = [record] }] };
+            html = SharePage.Render(snapshot, Page(snapshot, null, null), Origin);
+            Assert.Contains(text, html);
+        }
+
+        Assert.Contains("<th scope=\"col\">Leistung</th>", html);
+        Assert.DoesNotContain("kg × Wdh.", html);
+        foreach (string cell in new[] { "1:30 min", "50 s", "+40 s", "gleich", "32 kg · 40 m", "+10 m", "32 kg · 45 s", "–" })
+        {
+            Assert.Contains($"<td>{cell}</td>", html, cell);
+        }
+    }
+
+    [TestMethod]
     public void PageNamesTheOwnerAndTheOpenEndAndEscapesText()
     {
         ShareSnapshot snapshot = WorkoutSnapshot(new ShareLinkInclude(true, true, false)) with

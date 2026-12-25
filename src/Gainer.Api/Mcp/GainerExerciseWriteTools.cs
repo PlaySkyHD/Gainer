@@ -18,6 +18,9 @@ public sealed class GainerExerciseWriteTools(
     ConnectorConfirmations confirmations,
     IUserContext userContext)
 {
+    private const string TypeNames = "Strength, BodyweightLoaded, BodyweightOnly or Assisted for repetitions, Duration (held for " +
+        "a time), DurationLoaded (held with added weight) or Carry (weight over a distance or time)";
+
     private const string MuscleHint = "Muscle keys as in search_exercises: " +
         "chest, frontDelts, sideDelts, rearDelts, rotatorCuff, biceps, triceps, forearms, abs, obliques, lats, traps, " +
         "lowerBack, glutes, quads, hamstrings, adductors, calves.";
@@ -25,7 +28,7 @@ public sealed class GainerExerciseWriteTools(
     [McpServerTool(Name = "save_exercise", Title = "Eigene Übung speichern", ReadOnly = false, Destructive = true,
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Creates an own exercise or changes one (exerciseId of an own exercise from search_exercises): name, " +
-        "type (Strength, BodyweightLoaded, BodyweightOnly or Assisted), up to 3 primary and 6 secondary muscles, " +
+        "type (" + TypeNames + "), up to 3 primary and 6 secondary muscles, " +
         "equipment, description, notes, body-weight share (0 to 1) and weight factor (above 0 to 10). Omitted fields " +
         "keep their values; an empty string clears a text, an empty list a muscle list. Catalog exercises cannot be " +
         "changed. A new exercise must not repeat the name of an active exercise; use that one instead. " + MuscleHint +
@@ -34,7 +37,7 @@ public sealed class GainerExerciseWriteTools(
         RequestContext<CallToolRequestParams> request,
         [Description("ID of an own exercise to change; omit to create one.")] Guid? exerciseId = null,
         [Description("Name, 1 to 160 characters; required for a new exercise.")] string? name = null,
-        [Description("Strength, BodyweightLoaded, BodyweightOnly or Assisted; required for a new exercise.")] string? type = null,
+        [Description(TypeNames + "; required for a new exercise.")] string? type = null,
         [Description("Primary muscles (at most 3).")] IReadOnlyList<string>? primaryMuscles = null,
         [Description("Secondary muscles (at most 6).")] IReadOnlyList<string>? secondaryMuscles = null,
         [Description("Equipment, e.g. Kurzhantel.")] string? equipment = null,
@@ -82,7 +85,7 @@ public sealed class GainerExerciseWriteTools(
             }
         }
 
-        return await TrainingWrites.RunAsync(writer, async (session, token) =>
+        return await TrainingWrites.RunTimedSetsAsync(writer, async (session, token) =>
         {
             CustomExerciseSnapshot saved;
             if (existing is null)
@@ -133,7 +136,7 @@ public sealed class GainerExerciseWriteTools(
             return pending;
         }
 
-        return await TrainingWrites.RunAsync(writer, async (session, token) =>
+        return await TrainingWrites.RunTimedSetsAsync(writer, async (session, token) =>
         {
             await CurrentAsync(item.Id, item.Version, token);
             CustomExerciseSnapshot saved = await session.ArchiveCustomExerciseAsync(item.Id, item.Version, token);
@@ -179,7 +182,7 @@ public sealed class GainerExerciseWriteTools(
             return pending;
         }
 
-        return await TrainingWrites.RunAsync(writer, async (session, token) =>
+        return await TrainingWrites.RunTimedSetsAsync(writer, async (session, token) =>
         {
             await CurrentAsync(source.ExerciseId, sourceVersion, token);
             if (targetVersion is { } version) await CurrentAsync(target.ExerciseId, version, token);
@@ -280,7 +283,7 @@ public sealed class GainerExerciseWriteTools(
     private static string Type(string type) =>
         ExerciseTypes.TryParse(type.Trim(), out ExerciseType parsed)
             ? ExerciseTypes.ToStorageValue(parsed)
-            : throw new McpException("type must be Strength, BodyweightLoaded, BodyweightOnly or Assisted.");
+            : throw new McpException($"type must be {TypeNames}.");
 
     /// <summary>Muscle keys in their canonical spelling; unknown keys stay and the handler rejects them.</summary>
     private static IReadOnlyList<string> Muscles(IReadOnlyList<string>? argument, IReadOnlyList<string>? current) =>

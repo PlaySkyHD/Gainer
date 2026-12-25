@@ -86,7 +86,10 @@ class CatalogExercise {
 
   /// Eigener Faktor vor Katalogwert. Ohne beides: 0 bei Kraft, sonst 1.
   double get effectiveBodyweightFactor =>
-      bodyweightFactor ?? (exerciseType == ExerciseKind.strength ? 0 : 1);
+      bodyweightFactor ??
+      (exerciseType.hasRepetitions && exerciseType != ExerciseKind.strength
+          ? 1
+          : 0);
 
   /// Eigener Faktor vor Katalogwert. Ohne beides: 1.
   double get effectiveWeightFactor => weightFactor ?? 1;

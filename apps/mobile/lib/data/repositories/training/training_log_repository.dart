@@ -315,7 +315,14 @@ class TrainingLogRepository {
     final source = await readWorkout(sourceWorkoutId);
     if (source == null) throw StateError('Das Training ist nicht verfügbar.');
     return _createWorkout(
-      rules.workoutFromRepeat(source, _ids, _clock(), previousValueSource),
+      rules.workoutFromRepeat(
+        source,
+        // Ohne Netz: Fehlt der Katalog, genügt der Typ aus [source].
+        await readExercisesOffline(),
+        _ids,
+        _clock(),
+        previousValueSource,
+      ),
     );
   });
 

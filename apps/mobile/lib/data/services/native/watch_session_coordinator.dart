@@ -8,7 +8,6 @@ import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/cardio/cardio_zones.dart';
 import '../../../domain/models/timer/rest_timer_state.dart';
 import '../../../domain/models/training/previous_values.dart';
-import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_rules.dart';
 import '../../../ui/features/cardio/cardio_session_controller.dart';
@@ -315,7 +314,13 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
             pendingSetId: pending,
           ),
       ],
-      targetText: previous == null ? null : _targetText(previous),
+      targetText: previous == null
+          ? null
+          : targetSetText(
+              watchPrevious(previous, block.exerciseTypeSnapshot),
+              block.exerciseTypeSnapshot,
+              training.preferences.weightUnit.value,
+            ),
       isWarmup: open.set.setType == SetType.warmup,
       nextIsNewExercise:
           lastBlockId != null && lastBlockId != block.workoutExerciseId,
@@ -356,10 +361,7 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
     final completable =
         previous != null &&
         isSetRecorded(
-          set.copyWith(
-            weightKg: () => set.weightKg ?? previous.weightKg,
-            repetitions: () => set.repetitions ?? previous.repetitions,
-          ),
+          withPreviousValues(set, previous),
           open.block.exerciseTypeSnapshot,
         );
     return (
@@ -370,20 +372,6 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
       previous: previous,
       completable: completable,
     );
-  }
-
-  /// „80 kg × 8“, „80 kg“ oder „8 Wdh.“; null ohne Werte.
-  String? _targetText(LoggedSet previous) {
-    final unit = training.preferences.weightUnit.value;
-    final kg = previous.weightKg;
-    final weight = kg == null
-        ? null
-        : '${formatWeight(kg, unit)} ${unit.label}';
-    final reps = previous.repetitions;
-    if (weight != null && reps != null) return '$weight × $reps';
-    if (weight != null) return weight;
-    if (reps != null) return '$reps Wdh.';
-    return null;
   }
 
   WatchRestState? _restState() {

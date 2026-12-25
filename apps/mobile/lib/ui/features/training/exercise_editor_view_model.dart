@@ -157,6 +157,11 @@ class ExerciseEditorViewModel extends ChangeNotifier {
     return original != null && isUsed && kind != original.exerciseType;
   }
 
+  /// Der Typ misst die Sätze anders als bisher, etwa Zeit statt Wiederholungen.
+  /// Eingetragene Sätze behalten dann ihre Messart (#1189).
+  bool changesMeasure(ExerciseKind kind) =>
+      exercise != null && exercise!.exerciseType.measure != kind.measure;
+
   /// Speichert die Übung. Liefert true bei Erfolg; sonst stehen Fehler in
   /// [fieldErrors] oder [errorMessage].
   Future<bool> save(ExerciseEditorInput input) async {

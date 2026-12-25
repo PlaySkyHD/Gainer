@@ -62,7 +62,9 @@ public sealed class ShareWorkoutHeartRates
                         set.Reps,
                         set.Rir,
                         null,
-                        set.CompletedAtUtc))
+                        set.CompletedAtUtc,
+                        set.DurationSeconds,
+                        set.DistanceMeters))
                     .ToArray()))
             .ToArray();
         WorkoutHeartRateAnalysis? analysis = WorkoutHeartRate.Analyze(workout.StartedAtUtc, series, exercises);

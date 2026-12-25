@@ -20,6 +20,18 @@ WorkoutBlock _block(ExerciseKind kind, List<LoggedSet> sets) => WorkoutBlock(
   sets: sets,
 );
 
+SetValues _values({
+  double? weightKg,
+  int? repetitions,
+  int? durationSeconds,
+  int? distanceMeters,
+}) => (
+  weightKg: weightKg,
+  repetitions: repetitions,
+  durationSeconds: durationSeconds,
+  distanceMeters: distanceMeters,
+);
+
 void main() {
   group('Änderungszeiten am iPhone', () {
     var now = DateTime.utc(2026, 12, 10, 9);
@@ -97,7 +109,7 @@ void main() {
   test('Werte der Uhr gelten nur in den Grenzen einer Eingabe am iPhone', () {
     expect(
       validWatchValues(const WatchSetValues(weightKg: 0, repetitions: 1)),
-      (weightKg: 0.0, repetitions: 1),
+      _values(weightKg: 0, repetitions: 1),
     );
     expect(
       validWatchValues(
@@ -106,15 +118,34 @@ void main() {
           repetitions: maxRepetitions,
         ),
       ),
-      (weightKg: maxWeightKg, repetitions: maxRepetitions),
+      _values(weightKg: maxWeightKg, repetitions: maxRepetitions),
     );
-    expect(validWatchValues(const WatchSetValues(repetitions: 8)), (
-      weightKg: null,
-      repetitions: 8,
-    ));
+    expect(
+      validWatchValues(const WatchSetValues(repetitions: 8)),
+      _values(repetitions: 8),
+    );
+    expect(
+      validWatchValues(
+        const WatchSetValues(
+          weightKg: 32,
+          durationSeconds: maxSetDurationSeconds,
+        ),
+      ),
+      _values(weightKg: 32, durationSeconds: maxSetDurationSeconds),
+    );
+    expect(
+      validWatchValues(
+        const WatchSetValues(distanceMeters: maxSetDistanceMeters),
+      ),
+      _values(distanceMeters: maxSetDistanceMeters),
+    );
     for (final values in [
       const WatchSetValues(weightKg: 80),
       const WatchSetValues(weightKg: 80, repetitions: 0),
+      const WatchSetValues(durationSeconds: 0),
+      const WatchSetValues(durationSeconds: maxSetDurationSeconds + 1),
+      const WatchSetValues(weightKg: 32, distanceMeters: 0),
+      const WatchSetValues(distanceMeters: maxSetDistanceMeters + 1),
       const WatchSetValues(weightKg: 80, repetitions: 10001),
       const WatchSetValues(weightKg: -0.5, repetitions: 8),
       const WatchSetValues(weightKg: 10000.5, repetitions: 8),
@@ -154,6 +185,52 @@ void main() {
       ]);
       expect((earlier.weightKg, earlier.repetitions), (60, 8));
       expect(earlier.previousText, isNull);
+    });
+
+    test('Dauer und Strecke kommen gemeinsam aus einer Quelle', () {
+      final walk = LoggedSet.withValues(
+        setId: 'old',
+        values: _values(weightKg: 32, distanceMeters: 40),
+      );
+      final carry = input(ExerciseKind.carry, const [
+        LoggedSet(setId: 's1'),
+      ], previous: walk);
+      expect(carry.weightKg, 32);
+      expect(carry.repetitions, isNull);
+      expect(carry.measured, (durationSeconds: null, distanceMeters: 40));
+      expect(carry.previousText, '32 kg · 40 m');
+
+      // Mit Strecke und Dauer vom letzten Mal steht auf der Uhr nur die Strecke.
+      final both = LoggedSet.withValues(
+        setId: 'old',
+        values: _values(weightKg: 32, distanceMeters: 40, durationSeconds: 35),
+      );
+      expect(
+        input(ExerciseKind.carry, const [
+          LoggedSet(setId: 's1'),
+        ], previous: both).previousText,
+        '32 kg · 40 m',
+      );
+      expect(watchPrevious(both, ExerciseKind.carry).durationSeconds, isNull);
+      expect(watchPrevious(both, ExerciseKind.duration), same(both));
+
+      // Am iPhone steht schon eine Zeit: Die Uhr zeigt nicht zusätzlich Meter.
+      final typed = input(ExerciseKind.carry, [
+        LoggedSet.withValues(setId: 's1', values: _values(durationSeconds: 45)),
+      ], previous: walk);
+      expect(typed.measured, (durationSeconds: 45, distanceMeters: null));
+
+      final hold = input(
+        ExerciseKind.duration,
+        const [LoggedSet(setId: 's1')],
+        previous: LoggedSet.withValues(
+          setId: 'old',
+          values: _values(durationSeconds: 60),
+        ),
+      );
+      expect(hold.weightKg, isNull);
+      expect(hold.measured.durationSeconds, 60);
+      expect(hold.previousText, '1:00 min');
     });
 
     test('Aufwärmsätze und nicht erfasste Sätze belegen nichts vor', () {

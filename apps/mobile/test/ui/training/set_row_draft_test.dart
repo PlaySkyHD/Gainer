@@ -46,7 +46,10 @@ String? _fieldValue(WidgetTester tester, int index) => tester
             matching: find.byWidgetPredicate(
               (widget) =>
                   widget is Semantics &&
-                  {'Kg', 'Wdh.'}.contains(widget.properties.label),
+                  {
+                    'Gewicht in Kilogramm',
+                    'Wdh.',
+                  }.contains(widget.properties.label),
             ),
           )
           .first,
@@ -239,12 +242,12 @@ void main() {
   // Notizaktion läuft bei Textgröße 2,0 nichts über. Die Satzzeile hat keine
   // Stapel-Schwelle.
   testWidgets('Vorschlag auf 320 pt bei Textgröße 2.0', (tester) async {
-    final weight = FocusNode();
-    final repetitions = FocusNode();
-    final rir = FocusNode();
-    addTearDown(weight.dispose);
-    addTearDown(repetitions.dispose);
-    addTearDown(rir.dispose);
+    final focus = {for (final field in SetField.values) field: FocusNode()};
+    addTearDown(() {
+      for (final node in focus.values) {
+        node.dispose();
+      }
+    });
     await tester.pumpWidget(
       inPalette(
         brightness: Brightness.light,
@@ -267,12 +270,8 @@ void main() {
                 unit: WeightUnit.kg,
                 showRir: true,
                 current: true,
-                weightFocus: weight,
-                repetitionsFocus: repetitions,
-                rirFocus: rir,
-                onWeightChanged: (_) {},
-                onRepetitionsChanged: (_) {},
-                onRirChanged: (_) {},
+                focusOf: (field) => focus[field]!,
+                onChanged: (_, _) {},
                 status: SetStatusActions(applyPrevious: () {}),
                 onNotesTap: () {},
                 menuSections: const [],

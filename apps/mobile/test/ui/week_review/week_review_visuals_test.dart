@@ -385,6 +385,41 @@ void main() {
     expect(sections[3].rows, isEmpty);
   });
 
+  test('Rekorde auf Zeit und Strecke nennen ihre Einheit (#1189)', () {
+    final values = {
+      RecordKind.maxLoad: '32 kg',
+      RecordKind.maxDuration: '1:30 min',
+      RecordKind.maxDistance: '32 m',
+    };
+    for (final MapEntry(key: kind, value: text) in values.entries) {
+      final sections = weekReviewSections(
+        WeekReview(
+          weekStart: _monday,
+          training: WeekReviewTraining(
+            trainingDays: 1,
+            weeklyGoal: null,
+            workouts: 1,
+            sets: 3,
+            volumeKg: 0,
+            previousVolumeKg: 0,
+            volumeChangePercent: null,
+            records: [
+              (
+                exerciseId: 'e',
+                exerciseName: 'Kofferlauf',
+                kind: kind,
+                value: kind == RecordKind.maxDuration ? 90 : 32,
+              ),
+            ],
+          ),
+        ),
+        unit: WeightUnit.kg,
+        cardioTargetMinutes: 150,
+      );
+      expect(sections.first.rows.last.value, text);
+    }
+  });
+
   group('weekReviewStripStacked', () {
     // „Kalorien“ ist in Geist 12 pt 44,5 pt breit. Sheet-Inhalt bei 390 pt
     // Bildschirm: 390 − 2 × 8 Sheet-Rand − 14 − 2 Streifenrand = 358 pt.

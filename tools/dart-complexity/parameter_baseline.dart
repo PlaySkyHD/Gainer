@@ -154,7 +154,7 @@ const parameterBaseline = <String, int>{
   'lib/ui/features/progress/today_overview.dart _WeightCard': 10,
   'lib/ui/features/sync/sync_screen.dart SyncScreen': 10,
   'lib/ui/features/training/rest_timer_controller.dart RestTimerController': 9,
-  'lib/ui/features/training/set_row.dart SetRow': 22,
+  'lib/ui/features/training/set_row.dart SetRow': 19,
   'lib/ui/features/training/set_row.dart _NumberInput': 13,
   'lib/ui/features/training/training_diary_section.dart TrainingDiarySection':
       9,

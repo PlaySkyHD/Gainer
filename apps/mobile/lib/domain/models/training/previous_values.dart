@@ -1,3 +1,4 @@
+import 'timed_sets.dart';
 import 'workout_input.dart';
 import 'workout_model.dart';
 import 'workout_rules.dart';
@@ -33,18 +34,14 @@ Map<String, List<LoggedSet?>> previousValuesFor(
       (count) => count + 1,
       ifAbsent: () => 0,
     );
-    final source = _sourceBlock(
-      current,
-      candidates,
-      block.sourceExerciseId,
-      occurrence,
-    );
-    result[block.workoutExerciseId] = _matchBySetType(block.sets, source);
+    final source = _sourceBlock(current, candidates, block, occurrence);
+    result[block.workoutExerciseId] = _matchBySetType(block, source);
   }
   return result;
 }
 
-List<LoggedSet?> _matchBySetType(List<LoggedSet> sets, WorkoutBlock? source) {
+List<LoggedSet?> _matchBySetType(WorkoutBlock target, WorkoutBlock? source) {
+  final sets = target.sets;
   if (source == null) return List<LoggedSet?>.filled(sets.length, null);
   final sourceByType = <SetType, List<LoggedSet>>{};
   for (final set in source.sets) {
@@ -61,13 +58,16 @@ List<LoggedSet?> _matchBySetType(List<LoggedSet> sets, WorkoutBlock? source) {
         );
         final candidates = sourceByType[set.setType];
         return candidates != null && index < candidates.length
-            ? candidates[index]
+            ? withoutHiddenWeight(
+                candidates[index],
+                target.exerciseTypeSnapshot,
+              )
             : null;
       }(),
   ];
 }
 
-/// Füllt nur leere Gewichts- und Wiederholungsfelder aus dem Vorwert derselben
+/// Füllt nur leere Wertfelder (nicht RIR) aus dem Vorwert derselben
 /// Position. Ohne Vorwert bleibt ein Feld leer; es wird nie 0 eingesetzt.
 Workout applyPreviousValues(
   Workout workout,
@@ -78,7 +78,7 @@ Workout applyPreviousValues(
       block.copyWith(
         sets: [
           for (var i = 0; i < block.sets.length; i++)
-            _fillEmptyFields(
+            withPreviousValues(
               block.sets[i],
               _at(previous[block.workoutExerciseId], i),
             ),
@@ -87,12 +87,19 @@ Workout applyPreviousValues(
   ],
 );
 
-LoggedSet _fillEmptyFields(LoggedSet set, LoggedSet? previous) {
+/// [set] mit den Werten von [previous] in leeren Feldern. Dauer und Strecke
+/// füllt nur ein Satz ohne beide: Wer beim Tragen die Zeit misst, bekommt nicht
+/// die Strecke vom letzten Mal dazu.
+LoggedSet withPreviousValues(LoggedSet set, LoggedSet? previous) {
   if (previous == null) return set;
-  return set.copyWith(
-    weightKg: () => set.weightKg ?? previous.weightKg,
-    repetitions: () => set.repetitions ?? previous.repetitions,
-  );
+  final measured = set.durationSeconds != null || set.distanceMeters != null;
+  final source = measured ? set : previous;
+  return set.copyWithValues((
+    weightKg: set.weightKg ?? previous.weightKg,
+    repetitions: set.repetitions ?? previous.repetitions,
+    durationSeconds: source.durationSeconds,
+    distanceMeters: source.distanceMeters,
+  ));
 }
 
 LoggedSet? _at(List<LoggedSet?>? sets, int index) =>
@@ -101,7 +108,7 @@ LoggedSet? _at(List<LoggedSet?>? sets, int index) =>
 WorkoutBlock? _sourceBlock(
   Workout current,
   List<Workout> candidates,
-  String exerciseId,
+  WorkoutBlock target,
   int occurrence,
 ) {
   if (current.previousValueSource == PreviousValueSource.workout) {
@@ -112,7 +119,7 @@ WorkoutBlock? _sourceBlock(
     );
     final block = source == null
         ? null
-        : _pickBlock(source, exerciseId, occurrence);
+        : _pickBlock(source, target, occurrence);
     if (block != null) return block;
   }
   if (current.previousValueSource == PreviousValueSource.plan) {
@@ -120,35 +127,41 @@ WorkoutBlock? _sourceBlock(
     if (planId != null) {
       final block = _latestBlock(
         candidates,
-        exerciseId,
+        target,
         occurrence,
         (workout) => workout.sourcePlanId == planId,
       );
       if (block != null) return block;
     }
   }
-  return _latestBlock(candidates, exerciseId, occurrence, (_) => true);
+  return _latestBlock(candidates, target, occurrence, (_) => true);
 }
 
 WorkoutBlock? _latestBlock(
   List<Workout> candidates,
-  String exerciseId,
+  WorkoutBlock target,
   int occurrence,
   bool Function(Workout workout) matches,
 ) {
   for (final workout in candidates) {
     if (!matches(workout)) continue;
-    final block = _pickBlock(workout, exerciseId, occurrence);
+    final block = _pickBlock(workout, target, occurrence);
     if (block != null) return block;
   }
   return null;
 }
 
 /// Das n-te Vorkommen trifft den n-ten geeigneten Block, sonst den ersten.
-WorkoutBlock? _pickBlock(Workout workout, String exerciseId, int occurrence) {
+/// Geeignet sind nur Blöcke derselben Messart: Wiederholungen sind kein Vorwert
+/// für eine Übung auf Zeit (#1189).
+WorkoutBlock? _pickBlock(Workout workout, WorkoutBlock target, int occurrence) {
   final eligible = [
     for (final block in workout.exercises)
-      if (block.sourceExerciseId == exerciseId && _hasRecordedSet(block)) block,
+      if (block.sourceExerciseId == target.sourceExerciseId &&
+          block.exerciseTypeSnapshot.measure ==
+              target.exerciseTypeSnapshot.measure &&
+          _hasRecordedSet(block))
+        block,
   ];
   if (eligible.isEmpty) return null;
   return occurrence < eligible.length ? eligible[occurrence] : eligible.first;
@@ -176,16 +189,30 @@ Workout? _firstWhereOrNull(
   return null;
 }
 
+/// Zielwerte aus dem Vorwert für Live-Aktivität und Uhr: „80 kg × 8“, „80 kg“,
+/// „8 Wdh.“, auf Zeit oder Strecke „45 s“ bzw. „32 kg · 40 m“; null ohne Werte.
+String? targetSetText(LoggedSet previous, ExerciseKind kind, WeightUnit unit) {
+  if (!kind.hasRepetitions) return timedSetText(previous, kind, unit);
+  final weight = previous.weightKg == null
+      ? null
+      : '${formatWeight(previous.weightKg!, unit)} ${unit.label}';
+  final reps = previous.repetitions;
+  if (weight != null && reps != null) return '$weight × $reps';
+  return weight ?? (reps == null ? null : '$reps Wdh.');
+}
+
 /// Werte vom letzten Mal für „zuletzt 95 × 8“: Gewicht ohne Einheit und
 /// Wiederholungen wie die Felder; ohne Gewicht „8 Wdh.“, ohne
-/// Wiederholungen „95 kg“. Ohne Vorwert null.
+/// Wiederholungen „95 kg“. Auf Zeit oder Strecke „45 s“ bzw. „32 kg · 40 m“.
+/// Ohne Vorwert null.
 String? previousSetText(
   LoggedSet? previous,
   ExerciseKind kind,
   WeightUnit unit,
 ) {
   if (previous == null) return null;
-  final weight = kind == ExerciseKind.bodyweightOnly ? null : previous.weightKg;
+  if (!kind.hasRepetitions) return timedSetText(previous, kind, unit);
+  final weight = kind.hasWeight ? previous.weightKg : null;
   final repetitions = previous.repetitions;
   return switch ((weight, repetitions)) {
     (final kg?, final reps?) => '${formatWeight(kg, unit)} × $reps',

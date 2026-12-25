@@ -4,17 +4,47 @@ import 'training_plan_model.dart';
 import 'workout_model.dart';
 import 'workout_validation.dart';
 
-/// Ein Satz gilt als erfasst, wenn die Pflichtwerte seines Übungstyps gesetzt sind.
+/// Ein Satz gilt als erfasst, wenn die Pflichtwerte seines Übungstyps gesetzt
+/// sind. Diese Regel gilt überall in der App; Server
+/// (`TrainingStatistics.IsRecorded`) und Uhr (`GainerWatchSetDraft`) spiegeln
+/// sie.
 bool isSetRecorded(LoggedSet set, ExerciseKind kind) {
   final repetitions = set.repetitions;
   final hasRepetitions = repetitions != null && repetitions >= 1;
+  final hasDuration = (set.durationSeconds ?? 0) >= 1;
   return switch (kind) {
     ExerciseKind.strength ||
     ExerciseKind.assisted => set.weightKg != null && hasRepetitions,
     ExerciseKind.bodyweightLoaded ||
     ExerciseKind.bodyweightOnly => hasRepetitions,
+    ExerciseKind.duration || ExerciseKind.durationLoaded => hasDuration,
+    ExerciseKind.carry =>
+      set.weightKg != null && (hasDuration || (set.distanceMeters ?? 0) >= 1),
   };
 }
+
+/// Der Satz für eine Übung des Typs [kind]: Werte, die ihre Messart nicht
+/// kennt, fallen weg, bei „auf Zeit“ auch das Gewicht. Nötig beim Tausch einer
+/// Übung, sonst bliebe ein unsichtbarer Wert gespeichert.
+LoggedSet setForKind(LoggedSet set, ExerciseKind kind) =>
+    switch (kind.measure) {
+      SetMeasure.repetitions => set.copyWithMeasured(notMeasured),
+      SetMeasure.duration => withoutHiddenWeight(
+        set.copyWith(repetitions: () => null, rir: () => null).copyWithMeasured(
+          (durationSeconds: set.durationSeconds, distanceMeters: null),
+        ),
+        kind,
+      ),
+      SetMeasure.carry => set.copyWith(
+        repetitions: () => null,
+        rir: () => null,
+      ),
+    };
+
+/// [set] ohne Gewicht, wenn die Übung nur auf Zeit läuft: Sie hat kein
+/// Gewichtsfeld (Server: `TimedSets.WeightOf`).
+LoggedSet withoutHiddenWeight(LoggedSet set, ExerciseKind kind) =>
+    kind == ExerciseKind.duration ? set.copyWith(weightKg: () => null) : set;
 
 /// Satzzeiten (#804): Ein vorhandener Satz, der im aktiven Training
 /// vollständig wird, bekommt [now] sekundengenau als Satzzeit; ein Satz, der
@@ -293,22 +323,30 @@ Workout workoutFromPlan(
   return workout;
 }
 
-/// Wiederholt ein Training: Struktur und Satztypen bleiben, Satzwerte fallen weg.
+/// Wiederholt ein Training: Struktur und Satztypen bleiben, Satzwerte fallen
+/// weg. Der Übungstyp kommt aus [catalog], damit eine Übung, die inzwischen auf
+/// Zeit läuft, keine Wiederholungen mehr verlangt (#1189); fehlt sie dort, gilt
+/// der Typ aus [source].
 Workout workoutFromRepeat(
   Workout source,
+  List<CatalogExercise> catalog,
   IdFactory ids,
   DateTime now,
   PreviousValueSource previousValueSource,
 ) {
   final workoutId = ids();
   final newSupersetIds = <String, String>{};
+  final kinds = {
+    for (final exercise in catalog) exercise.id: exercise.exerciseType,
+  };
   final blocks = [
     for (final block in source.exercises)
       WorkoutBlock(
         workoutExerciseId: ids(),
         sourceExerciseId: block.sourceExerciseId,
         exerciseNameSnapshot: block.exerciseNameSnapshot,
-        exerciseTypeSnapshot: block.exerciseTypeSnapshot,
+        exerciseTypeSnapshot:
+            kinds[block.sourceExerciseId] ?? block.exerciseTypeSnapshot,
         notes: block.notes,
         supersetId: _freshSupersetId(block.supersetId, newSupersetIds, ids),
         sets: [

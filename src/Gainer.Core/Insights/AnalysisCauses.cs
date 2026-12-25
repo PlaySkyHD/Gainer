@@ -33,22 +33,23 @@ public sealed record AnalysisCause(
     int? ExercisesWithFatigue = null,
     int? EligibleExercises = null);
 
-/// <summary>Weighted working sets per muscle and exercise from the sessions of a training analysis.</summary>
+/// <summary>Weighted working sets per muscle and exercise from the loads of a training analysis.</summary>
 internal static class AnalysisMuscleSets
 {
-    /// <summary>Sets of the sessions whose day lies in [<paramref name="from"/>, <paramref name="through"/>].</summary>
+    /// <summary>Sets of the loads whose day lies in [<paramref name="from"/>, <paramref name="through"/>].</summary>
     public static Dictionary<string, Dictionary<Guid, decimal>> Of(
-        IEnumerable<ExerciseAnalysis> analyses,
+        IEnumerable<AnalysisLoad> loads,
         IReadOnlyDictionary<Guid, ExerciseMuscles> muscles,
         DateOnly from,
         DateOnly through)
     {
         var result = new Dictionary<string, Dictionary<Guid, decimal>>(StringComparer.Ordinal);
-        foreach (ExerciseAnalysis analysis in analyses)
+        foreach (IGrouping<Guid, AnalysisLoad> group in loads
+                     .Where(item => item.Day >= from && item.Day <= through)
+                     .GroupBy(item => item.ExerciseId))
         {
-            if (!muscles.TryGetValue(analysis.ExerciseId, out ExerciseMuscles? exercise)) continue;
-            int sets = analysis.Sessions.Where(item => item.Day >= from && item.Day <= through).Sum(item => item.WorkingSets);
-            if (sets == 0) continue;
+            if (!muscles.TryGetValue(group.Key, out ExerciseMuscles? exercise)) continue;
+            int sets = group.Sum(item => item.WorkingSets);
             foreach ((string muscle, MuscleRole role) in exercise.All)
             {
                 if (!result.TryGetValue(muscle, out Dictionary<Guid, decimal>? byExercise))
@@ -56,7 +57,7 @@ internal static class AnalysisMuscleSets
                     byExercise = [];
                     result[muscle] = byExercise;
                 }
-                byExercise[analysis.ExerciseId] = byExercise.GetValueOrDefault(analysis.ExerciseId)
+                byExercise[group.Key] = byExercise.GetValueOrDefault(group.Key)
                     + (role == MuscleRole.Primary ? sets : sets * 0.5m);
             }
         }
@@ -78,7 +79,7 @@ internal sealed record AnalysisHalves(
     int SecondDays)
 {
     public static AnalysisHalves Of(
-        IReadOnlyList<ExerciseAnalysis> analyses,
+        IReadOnlyList<AnalysisLoad> loads,
         IReadOnlyDictionary<Guid, ExerciseMuscles> muscles,
         DateOnly start,
         DateOnly today)
@@ -87,8 +88,8 @@ internal sealed record AnalysisHalves(
         int firstDays = days / 2;
         DateOnly middle = start.AddDays(firstDays);
         return new AnalysisHalves(
-            AnalysisMuscleSets.Of(analyses, muscles, start, middle.AddDays(-1)),
-            AnalysisMuscleSets.Of(analyses, muscles, middle, today),
+            AnalysisMuscleSets.Of(loads, muscles, start, middle.AddDays(-1)),
+            AnalysisMuscleSets.Of(loads, muscles, middle, today),
             firstDays,
             days - firstDays);
     }

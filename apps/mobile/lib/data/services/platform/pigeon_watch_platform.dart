@@ -135,6 +135,8 @@ PlatformWatchSetInput? _platformSetInput(WatchSetInput? input) {
     weightUnit: input.weightUnit.name,
     weightKg: input.weightKg,
     repetitions: input.repetitions,
+    durationSeconds: input.measured.durationSeconds,
+    distanceMeters: input.measured.distanceMeters,
     previousText: input.previousText,
     valuesChangedAtUtcEpochMilliseconds: input.valuesChangedAtUtc
         ?.toUtc()
@@ -166,10 +168,17 @@ WatchCommand? watchCommandFrom(PlatformWatchCommand command) {
 /// Werte von „Satz erledigt“; null, wenn die Uhr keine sendet.
 WatchSetValues? _setValues(PlatformWatchCommand command) {
   final edited = command.editedAtUtcEpochMilliseconds;
-  if (command.weightKg == null && command.repetitions == null) return null;
+  if (command.weightKg == null &&
+      command.repetitions == null &&
+      command.durationSeconds == null &&
+      command.distanceMeters == null) {
+    return null;
+  }
   return WatchSetValues(
     weightKg: command.weightKg,
     repetitions: command.repetitions,
+    durationSeconds: command.durationSeconds,
+    distanceMeters: command.distanceMeters,
     editedAtUtc: edited == null || edited <= 0
         ? null
         : DateTime.fromMillisecondsSinceEpoch(edited, isUtc: true),

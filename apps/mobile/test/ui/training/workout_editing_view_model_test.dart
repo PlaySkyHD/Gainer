@@ -55,6 +55,13 @@ WorkoutBlock _block(
   sets: sets,
 );
 
+SetValues _repetitions(double? weightKg, int repetitions) => (
+  weightKg: weightKg,
+  repetitions: repetitions,
+  durationSeconds: null,
+  distanceMeters: null,
+);
+
 void main() {
   late TrainingHarness harness;
   late TrainingLogRepository repository;
@@ -442,10 +449,12 @@ void main() {
 
     // Nur leere Felder: Die Wiederholungen am iPhone bleiben.
     expect(
-      await model.applySetValues('b1', 's1', (
-        weightKg: 80,
-        repetitions: 7,
-      ), onlyEmpty: true),
+      await model.applySetValues(
+        'b1',
+        's1',
+        _repetitions(80, 7),
+        onlyEmpty: true,
+      ),
       isTrue,
     );
     expect((set('s1').weightKg, set('s1').repetitions), (80, 10));
@@ -453,26 +462,23 @@ void main() {
     expect(set('s1').completedAtUtc, isNotNull);
 
     // Ersetzen: Ein erfasster Satz bleibt erfasst und behält seine Satzzeit.
-    await model.applySetValues('b1', 's2', (weightKg: 62.5, repetitions: 8));
+    await model.applySetValues('b1', 's2', _repetitions(62.5, 8));
     expect((set('s2').weightKg, set('s2').repetitions), (62.5, 8));
     expect(set('s2').completedAtUtc, DateTime.utc(2026, 10, 17, 8, 5));
 
     // Macht das Ergebnis den Satz nicht vollständig, ändert sich nichts.
     expect(
-      await model.applySetValues('b1', 's3', (weightKg: null, repetitions: 8)),
+      await model.applySetValues('b1', 's3', _repetitions(null, 8)),
       isFalse,
     );
     expect(set('s3').repetitions, isNull);
 
     // Zusatzgewicht darf leer werden, wenn die Uhr keines zeigt.
-    await model.applySetValues('b2', 'p1', (weightKg: null, repetitions: 6));
+    await model.applySetValues('b2', 'p1', _repetitions(null, 6));
     expect((set('p1').weightKg, set('p1').repetitions), (null, 6));
 
     expect(
-      await model.applySetValues('b1', 'missing', (
-        weightKg: 80,
-        repetitions: 8,
-      )),
+      await model.applySetValues('b1', 'missing', _repetitions(80, 8)),
       isFalse,
     );
   });

@@ -39,6 +39,9 @@ String catalogKindLabel(ExerciseKind kind) => switch (kind) {
   ExerciseKind.bodyweightLoaded => 'Körpergewicht mit Zusatzlast',
   ExerciseKind.bodyweightOnly => 'Reines Körpergewicht',
   ExerciseKind.assisted => 'Assistiert',
+  ExerciseKind.duration => 'Auf Zeit',
+  ExerciseKind.durationLoaded => 'Auf Zeit mit Gewicht',
+  ExerciseKind.carry => 'Tragen (Strecke oder Zeit)',
 };
 
 /// Anzeige eines Körpergewichtsfaktors (0–1) als Prozent, z. B. 0,64 → „64“.

@@ -20,6 +20,7 @@ dependencies:
   path_provider: 2.1.7
   provider: 6.1.6
   sqlite3: 3.9.3
+  meta: any
 dev_dependencies:
   integration_test:
     sdk: flutter

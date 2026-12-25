@@ -28,7 +28,8 @@ public sealed class GainerExerciseTools(
         "range is in the recommendation); the last sessions of the period, newest first (day, working sets, best " +
         "estimated one-rep max, volume); its training analysis of the period exactly as in get_training_analysis " +
         "(status, trend, fatigue, recommendation with alternatives, causes) but without SessionDetails, which " +
-        "RecentSessions replaces (null without a session in the period); BodyGoal, the active body goal the analysis " +
+        "RecentSessions replaces (null without a session in the period and for exercises measured in time or carries, " +
+        "which get no recommendation; get_exercise_progress shows them); BodyGoal, the active body goal the analysis " +
         "considered as in get_training_analysis (null without one); " +
         "and per muscle of the exercise its share of the muscle's weekly working sets over the period (all " +
         "exercises, secondary muscles count half as on the muscle map; SharePercent rounded to two decimals, null " +

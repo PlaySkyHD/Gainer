@@ -60,7 +60,9 @@ internal static class WorkoutSnapshots
                         set.Repetitions,
                         set.Rir,
                         set.Notes,
-                        set.CompletedAtUtc))
+                        set.CompletedAtUtc,
+                        set.DurationSeconds,
+                        set.DistanceMeters))
                     .ToList()))
             .ToList();
 }

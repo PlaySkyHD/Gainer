@@ -86,6 +86,7 @@ class TrainedExerciseSummary {
     required this.lastTrainedAtUtc,
     required this.estimatedOneRepMaxKg,
     required this.maxWeightKg,
+    this.timed,
   });
 
   final String exerciseId;
@@ -95,6 +96,30 @@ class TrainedExerciseSummary {
   final DateTime lastTrainedAtUtc;
   final double? estimatedOneRepMaxKg;
   final double? maxWeightKg;
+
+  /// Rekorde auf Zeit oder Strecke, wenn das jüngste Training der Übung nur
+  /// solche Sätze hat; sonst null.
+  final TimedRecordValues? timed;
+}
+
+/// Höchstes Gewicht, weiteste Strecke und längste Zeit einer Übung.
+typedef TimedRecordValues = ({
+  double? loadKg,
+  int? distanceMeters,
+  int? durationSeconds,
+});
+
+TimedRecordValues? _timedRecords(
+  ExerciseWorkoutTotals last,
+  ExerciseRecords? records,
+) {
+  if (last.sets.isNotEmpty || last.timedSets.isEmpty) return null;
+  double? best(RecordKind kind) => records?.eventsOf(kind).lastOrNull?.value;
+  return (
+    loadKg: best(RecordKind.maxLoad),
+    distanceMeters: best(RecordKind.maxDistance)?.round(),
+    durationSeconds: best(RecordKind.maxDuration)?.round(),
+  );
 }
 
 /// Nur Übungen mit mindestens einem gezählten Satz. Die Reihenfolge ist
@@ -124,6 +149,7 @@ List<TrainedExerciseSummary> summarizeTrainedExercises(
         estimatedOneRepMaxKg:
             records[entry.key]?.estimatedOneRepMax.lastOrNull?.value,
         maxWeightKg: records[entry.key]?.maxWeight.lastOrNull?.value,
+        timed: _timedRecords(entry.value.last, records[entry.key]),
       ),
   ];
   summaries.sort((a, b) {

@@ -382,6 +382,58 @@ void main() {
       expect(((exercises[1] as Map)['sets'] as List).length, 2);
     });
 
+    test('Dauer und Strecke der App überstehen eine fremde Änderung', () {
+      Map<String, Object?> carry(int? meters, int? seconds) => {
+        ..._set('x1', weightKg: 32, repetitions: null),
+        'durationSeconds': seconds,
+        'distanceMeters': meters,
+      };
+      Map<String, Object?> block(Map<String, Object?> set) => {
+        ..._block('x', [set], name: 'Farmer’s Walk'),
+        'exerciseTypeSnapshot': 'carry',
+      };
+      final merged = _mergeWorkouts(
+        _workout([block(carry(30, null))]),
+        _workout([block(carry(40, 45))], server: false),
+        _workout([block(carry(30, null))], title: 'Tragen'),
+      );
+
+      expect(merged!['title'], 'Tragen');
+      final set =
+          (((merged['exercises']! as List).single as Map)['sets'] as List)
+                  .single
+              as Map;
+      expect((set['distanceMeters'], set['durationSeconds']), (40, 45));
+      // Beide Seiten ändern den Satz: sichtbarer Konflikt statt Verlust.
+      expect(
+        _mergeWorkouts(
+          _workout([block(carry(30, null))]),
+          _workout([block(carry(40, null))], server: false),
+          _workout([block(carry(30, 60))]),
+        ),
+        isNull,
+      );
+    });
+
+    test('ein Stand ohne Dauer und Strecke gilt nicht als geändert', () {
+      final merged = _mergeWorkouts(
+        _workout([
+          _block('x', [_set('x1')]),
+        ]),
+        _workout([
+          _block('x', [
+            {..._set('x1'), 'durationSeconds': null, 'distanceMeters': null},
+          ]),
+        ], server: false),
+        _workout([
+          _block('x', [_set('x1', weightKg: 85)]),
+        ]),
+      );
+
+      final block = (merged!['exercises']! as List).single as Map;
+      expect(((block['sets'] as List).single as Map)['weightKg'], 85);
+    });
+
     test('Sätze derselben Übung auf beiden Seiten geändert: Konflikt', () {
       final base = _workout([
         _block('x', [_set('x1'), _set('x2')]),

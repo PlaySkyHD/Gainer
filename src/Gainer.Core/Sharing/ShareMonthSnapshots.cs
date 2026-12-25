@@ -113,7 +113,8 @@ public static class ShareMonthSnapshots
 
     /// <summary>
     /// The <see cref="LiftCount" /> exercises with the most working sets; the estimated 1RM is the best set of a
-    /// session (Epley with effective weight), compared from the first to the last session of the month.
+    /// session (Epley with effective weight), compared from the first to the last session of the month. Sets measured in
+    /// time or distance have no 1RM and do not count here.
     /// </summary>
     public static IReadOnlyList<SharedLift> Lifts(SharePeriodData data)
     {
@@ -126,10 +127,10 @@ public static class ShareMonthSnapshots
             TrainingWorkoutInput statisticsInput = SharePeriods.Input(workout, data.Training, data.Include.BodyWeight);
             foreach (IGrouping<Guid, BlockStatistics> exercise in TrainingStatistics
                          .WorkoutBlocks(statisticsInput, data.Training.CheckIns, data.Training.Factors, data.TimeZone)
-                         .Where(block => block.SetCount > 0)
+                         .Where(block => block.Sets.Count > 0)
                          .GroupBy(block => block.SourceExerciseId))
             {
-                sessions.Add((exercise.Key, date, workout.StartedAtUtc, exercise.Sum(block => block.SetCount),
+                sessions.Add((exercise.Key, date, workout.StartedAtUtc, exercise.Sum(block => block.Sets.Count),
                     exercise.SelectMany(block => block.Sets).Max(set => set.EstimatedOneRepMaxKg)));
             }
 

@@ -7,6 +7,23 @@ public enum ExerciseType
     BodyweightLoaded,
     BodyweightOnly,
     Assisted,
+
+    /// <summary>Held for a time without added weight, such as a plank.</summary>
+    Duration,
+
+    /// <summary>Held for a time with optional added weight.</summary>
+    DurationLoaded,
+
+    /// <summary>Weight carried over a distance or for a time, such as a farmer's walk.</summary>
+    Carry,
+}
+
+/// <summary>What the sets of an exercise measure; previous values, records and comparisons never mix measures.</summary>
+public enum SetMeasure
+{
+    Repetitions,
+    Duration,
+    Carry,
 }
 
 /// <summary>Maps exercise types to their persisted, case-insensitive storage values.</summary>
@@ -18,7 +35,29 @@ public static class ExerciseTypes
         ExerciseType.BodyweightLoaded => "bodyweightLoaded",
         ExerciseType.BodyweightOnly => "bodyweightOnly",
         ExerciseType.Assisted => "assisted",
+        ExerciseType.Duration => "duration",
+        ExerciseType.DurationLoaded => "durationLoaded",
+        ExerciseType.Carry => "carry",
         _ => throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown exercise type."),
+    };
+
+    public static SetMeasure MeasureOf(ExerciseType value) => value switch
+    {
+        ExerciseType.Duration or ExerciseType.DurationLoaded => SetMeasure.Duration,
+        ExerciseType.Carry => SetMeasure.Carry,
+        _ => SetMeasure.Repetitions,
+    };
+
+    /// <summary>
+    /// The closest type an app before <c>SyncProtocol.TimedSetsVersion</c> knows; such an app fails on the whole catalog
+    /// at the first unknown type.
+    /// </summary>
+    public static ExerciseType BeforeTimedSets(ExerciseType value) => value switch
+    {
+        ExerciseType.Duration => ExerciseType.BodyweightOnly,
+        ExerciseType.DurationLoaded => ExerciseType.BodyweightLoaded,
+        ExerciseType.Carry => ExerciseType.Strength,
+        _ => value,
     };
 
     /// <summary>Parses a storage value; unknown or empty values are rejected instead of falling back to a default.</summary>

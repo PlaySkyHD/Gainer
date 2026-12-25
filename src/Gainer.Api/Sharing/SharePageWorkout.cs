@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Gainer.Core.Sharing;
+using Gainer.Core.Training;
 
 namespace Gainer.Api.Sharing;
 
@@ -144,7 +145,8 @@ internal static class SharePageWorkout
     private static void Exercise(StringBuilder html, SharedExercise exercise, string h, int? heartRateInterval)
     {
         html.Append(CultureInfo.InvariantCulture, $"<section class=\"card wide\"><{h}>{SharePage.E(exercise.Name)}</{h}>");
-        html.Append("<div class=\"scroll\"><table><thead><tr><th scope=\"col\">Satz</th><th scope=\"col\">kg × Wdh.</th>" +
+        html.Append("<div class=\"scroll\"><table><thead><tr><th scope=\"col\">Satz</th><th scope=\"col\">" +
+            (IsTimed(exercise) ? "Leistung" : "kg × Wdh.") + "</th>" +
             "<th scope=\"col\">RIR</th><th scope=\"col\">1RM ca.</th><th scope=\"col\">Vorher</th><th scope=\"col\">Änderung</th>" +
             (heartRateInterval is null ? string.Empty : "<th scope=\"col\">Puls</th>") +
             "</tr></thead><tbody>");
@@ -164,6 +166,9 @@ internal static class SharePageWorkout
         html.Append("</section>");
     }
 
+    private static bool IsTimed(SharedExercise exercise) =>
+        exercise.Sets.Any(set => set.DurationSeconds is not null || set.DistanceMeters is not null);
+
     /// <summary>Working sets are numbered, warm-ups marked; drop sets keep their number with "Drop".</summary>
     internal static string[] SetLabels(IReadOnlyList<SharedSet> sets)
     {
@@ -182,8 +187,8 @@ internal static class SharePageWorkout
         string rowClass = set.Type == "warmup" ? " class=\"w\"" : string.Empty;
         string rir = set.Rir is { } value ? ShareFormat.Number(value) : "–";
         string oneRepMax = set.OneRepMaxKg is { } kg ? ShareFormat.Kg(kg) : "–";
-        string before = set.Previous is { } previous ? Load(previous.WeightKg, previous.Reps) : "–";
-        html.Append($"<tr{rowClass}><td>{SharePage.E(label)}{record}</td><td>{SharePage.E(Load(set.WeightKg, set.Reps))}</td>" +
+        string before = set.Previous is { } previous ? Load(previous) : "–";
+        html.Append($"<tr{rowClass}><td>{SharePage.E(label)}{record}</td><td>{SharePage.E(Load(Entered(set)))}</td>" +
             $"<td>{SharePage.E(rir)}</td><td>{SharePage.E(oneRepMax)}</td><td>{SharePage.E(before)}</td>" +
             $"<td>{SharePage.E(Change(set))}</td>" +
             (heartRateInterval is { } interval ? $"<td class=\"hrc\">{SharePageHeartRate.SetCell(set, interval)}</td>" : string.Empty) +
@@ -197,7 +202,7 @@ internal static class SharePageWorkout
 
     /// <summary>
     /// The change against the previous value: other weight (missing counts as 0) the weight difference, else the
-    /// repetition difference, else "gleich"; "neu" without a previous value and "–" for warm-ups.
+    /// difference in distance, time or repetitions, else "gleich"; "–" when only one of both has a distance; "neu" without a previous value and "–" for warm-ups.
     /// </summary>
     internal static string Change(SharedSet set)
     {
@@ -205,9 +210,26 @@ internal static class SharePageWorkout
         if (set.Previous is not { } before) return "neu";
         decimal weight = (set.WeightKg ?? 0m) - (before.WeightKg ?? 0m);
         if (weight != 0m) return ShareFormat.Signed(weight, 2) + " kg";
+        if (set.DurationSeconds is not null || set.DistanceMeters is not null) return TimedChange(set, before);
         int reps = (set.Reps ?? 0) - (before.Reps ?? 0);
         return reps != 0 ? ShareFormat.Signed(reps, 0) + " Wdh." : "gleich";
     }
+
+    private static string TimedChange(SharedSet set, SharedPreviousSet before)
+    {
+        if (set.DistanceMeters is null != before.DistanceMeters is null) return "–";
+        int distance = (set.DistanceMeters - before.DistanceMeters) ?? 0;
+        if (distance != 0) return ShareFormat.Signed(distance, 0) + " m";
+        int duration = (set.DurationSeconds - before.DurationSeconds) ?? 0;
+        return duration != 0 ? ShareFormat.Signed(duration, 0) + " s" : "gleich";
+    }
+
+    private static SharedPreviousSet Entered(SharedSet set) =>
+        new(set.WeightKg, set.Reps, set.DurationSeconds, set.DistanceMeters);
+
+    private static string Load(SharedPreviousSet values) => TimedSetText.Values(
+        values.WeightKg is { } kg ? ShareFormat.Number(kg, 2) + " kg" : null, values.DistanceMeters, values.DurationSeconds)
+        ?? Load(values.WeightKg, values.Reps);
 
     private static string Load(decimal? weightKg, int? reps) => (weightKg, reps) switch
     {
@@ -267,10 +289,17 @@ internal static class SharePageWorkout
         "oneRepMax" => "1RM",
         "maxWeight" => "Höchstes Gewicht",
         "volume" => "Volumen",
+        "maxLoad" => "Höchstes Gewicht",
+        "maxDuration" => "Längste Zeit",
+        "maxDistance" => "Weiteste Strecke",
         _ => "Meiste Wiederholungen",
     };
 
-    internal static string RecordValue(SharedRecord record) => record.Kind == "maxRepetitions"
-        ? ShareFormat.Number(record.Value, 0) + " Wdh."
-        : ShareFormat.Kg(record.Value);
+    internal static string RecordValue(SharedRecord record) => record.Kind switch
+    {
+        "maxRepetitions" => ShareFormat.Number(record.Value, 0) + " Wdh.",
+        "maxDuration" => TimedSetText.Duration((int)record.Value),
+        "maxDistance" => TimedSetText.Distance((int)record.Value),
+        _ => ShareFormat.Kg(record.Value),
+    };
 }

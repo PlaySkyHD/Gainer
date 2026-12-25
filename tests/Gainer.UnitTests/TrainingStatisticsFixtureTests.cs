@@ -70,6 +70,9 @@ public sealed class TrainingStatisticsFixtureTests
                 AssertEvents($"{label} estimatedOneRepMax", ids, expectedRecords.GetProperty("estimatedOneRepMax"), records.EstimatedOneRepMax);
                 AssertEvents($"{label} volume", ids, expectedRecords.GetProperty("volume"), records.Volume);
                 AssertEvents($"{label} maxRepetitions", ids, expectedRecords.GetProperty("maxRepetitions"), records.MaxRepetitions);
+                AssertEvents($"{label} maxLoad", ids, OptionalEvents(expectedRecords, "maxLoad"), records.MaxLoad);
+                AssertEvents($"{label} maxDuration", ids, OptionalEvents(expectedRecords, "maxDuration"), records.MaxDuration);
+                AssertEvents($"{label} maxDistance", ids, OptionalEvents(expectedRecords, "maxDistance"), records.MaxDistance);
                 JsonElement expectedRepRecords = expectedExercise.GetProperty("repRecords");
                 foreach (RepetitionRecord record in records.RepetitionRecords)
                 {
@@ -125,6 +128,58 @@ public sealed class TrainingStatisticsFixtureTests
             .ToArray();
         Assert.AreSequenceEqual(expected, summary.Comparisons.ToArray());
     }
+
+    public static IEnumerable<object[]> TimedComparisonCaseNames()
+    {
+        foreach (JsonElement item in LoadFixture().GetProperty("timedComparisonCases").EnumerateArray())
+        {
+            yield return [item.GetProperty("name").GetString()!];
+        }
+    }
+
+    /// <summary>Vergleich mit dem letzten Mal auf Zeit und Strecke (#1189).</summary>
+    [TestMethod]
+    [DynamicData(nameof(TimedComparisonCaseNames))]
+    public void TimedComparisonCaseMatchesCalculation(string caseName)
+    {
+        JsonElement fixtureCase = LoadFixture().GetProperty("timedComparisonCases").EnumerateArray()
+            .Single(item => item.GetProperty("name").GetString() == caseName);
+        var ids = new FixtureIds();
+        (TimeZoneInfo timeZone, CheckInWeight[] checkIns, Dictionary<Guid, ExerciseFactorInput> factors,
+            List<TrainingWorkoutInput> workouts) = Inputs(fixtureCase, ids);
+        Guid workoutId = ids.Of(fixtureCase.GetProperty("workoutId").GetString()!);
+        TrainingSummary summary = TrainingStatistics.Summarize(
+            workouts.Single(item => item.WorkoutId == workoutId), workouts, checkIns, factors, timeZone);
+
+        TimedComparison[] expected = fixtureCase.GetProperty("expected").EnumerateArray()
+            .Select(item => ToTimedComparison(item, ids))
+            .ToArray();
+        Assert.AreSequenceEqual(expected, summary.TimedComparisons.ToArray());
+    }
+
+    private static TimedComparison ToTimedComparison(JsonElement item, FixtureIds ids)
+    {
+        SetMeasure measure = Enum.Parse<SetMeasure>(item.GetProperty("measure").GetString()!, ignoreCase: true);
+        return new TimedComparison(
+            ids.Of(item.GetProperty("exerciseId").GetString()!),
+            ToTimed(item, measure),
+            item.GetProperty("previous") is { ValueKind: JsonValueKind.Object } previous
+                ? new PreviousTimedBest(
+                    ids.Of(previous.GetProperty("workoutId").GetString()!),
+                    OptionalUtc(previous, "startedAtUtc")!.Value,
+                    ToTimed(previous, measure))
+                : null,
+            OptionalDecimal(item, "loadChangeKg"),
+            OptionalInt(item, "durationChangeSeconds"),
+            OptionalInt(item, "distanceChangeMeters"),
+            item.GetProperty("trend").GetString() is { } trend ? Enum.Parse<ComparisonTrend>(trend, ignoreCase: true) : null);
+    }
+
+    private static TimedSet ToTimed(JsonElement item, SetMeasure measure) => new(
+        measure, OptionalDecimal(item, "loadKg"), OptionalInt(item, "durationSeconds"), OptionalInt(item, "distanceMeters"));
+
+    private static JsonElement OptionalEvents(JsonElement records, string name) =>
+        records.TryGetProperty(name, out JsonElement events) ? events : JsonElement.Parse("[]");
 
     private static ComparedSet ToCompared(JsonElement item) => new(
         item.GetProperty("weightKg").GetDecimal(),
@@ -233,6 +288,9 @@ public sealed class TrainingStatisticsFixtureTests
         "estimatedOneRepMax" => RecordKind.EstimatedOneRepMax,
         "volume" => RecordKind.Volume,
         "maxRepetitions" => RecordKind.MaxRepetitions,
+        "maxLoad" => RecordKind.MaxLoad,
+        "maxDuration" => RecordKind.MaxDuration,
+        "maxDistance" => RecordKind.MaxDistance,
         _ => throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown record kind."),
     };
 
@@ -252,7 +310,9 @@ public sealed class TrainingStatisticsFixtureTests
     private static TrainingSetInput ToSet(JsonElement set) => new(
         WorkoutSetTypes.ParseOrNormal(set.GetProperty("setType").GetString()),
         OptionalDecimal(set, "weightKg"),
-        OptionalInt(set, "repetitions"));
+        OptionalInt(set, "repetitions"),
+        DurationSeconds: OptionalInt(set, "durationSeconds"),
+        DistanceMeters: OptionalInt(set, "distanceMeters"));
 
     private static DateTime? OptionalUtc(JsonElement item, string name) =>
         item.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String

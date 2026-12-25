@@ -810,7 +810,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                     "(\"OwnerUserId\" IS NOT NULL AND \"CatalogVersion\" IS NULL)");
                 table.HasCheckConstraint(
                     "CK_exercises_type",
-                    "\"ExerciseType\" IN ('strength', 'bodyweightLoaded', 'bodyweightOnly', 'assisted')");
+                    "\"ExerciseType\" IN ('strength', 'bodyweightLoaded', 'bodyweightOnly', 'assisted', " +
+                    "'duration', 'durationLoaded', 'carry')");
                 table.HasCheckConstraint(
                     "CK_exercises_bodyweight_factor",
                     "\"BodyweightFactor\" IS NULL OR (\"BodyweightFactor\" >= 0 AND \"BodyweightFactor\" <= 1)");
@@ -1176,6 +1177,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                 table.HasCheckConstraint(
                     "CK_workout_sets_repetitions",
                     "\"Repetitions\" IS NULL OR (\"Repetitions\" >= 0 AND \"Repetitions\" <= 10000)");
+                table.HasCheckConstraint(
+                    "CK_workout_sets_duration",
+                    "\"DurationSeconds\" IS NULL OR (\"DurationSeconds\" >= 1 AND \"DurationSeconds\" <= 7200)");
+                table.HasCheckConstraint(
+                    "CK_workout_sets_distance",
+                    "\"DistanceMeters\" IS NULL OR (\"DistanceMeters\" >= 1 AND \"DistanceMeters\" <= 10000)");
                 table.HasCheckConstraint("CK_workout_sets_rir", "\"Rir\" IS NULL OR (\"Rir\" >= 0 AND \"Rir\" <= 10)");
             });
             set.HasKey(item => item.Id);

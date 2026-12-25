@@ -388,6 +388,8 @@ final class NativeWatchConnectivity {
     if let weightKg = message.weightKg, !weightKg.isFinite { return nil }
     result.weightKg = message.weightKg
     result.repetitions = message.repetitions.map { Int64($0) }
+    result.durationSeconds = message.setDurationSeconds.map { Int64($0) }
+    result.distanceMeters = message.setDistanceMeters.map { Int64($0) }
     result.editedAtUtcEpochMilliseconds = message.editedAtMs.flatMap { $0 > 0 ? $0 : nil }
     return result
   }
@@ -481,6 +483,12 @@ final class NativeWatchConnectivity {
       repetitions: input.repetitions.flatMap {
         (0...Int64(GainerWatchSetDraft.maxRepetitions)).contains($0) ? Int($0) : nil
       },
+      durationSeconds: GainerWatchSetDraft.plausible(
+        input.durationSeconds.flatMap { Int(exactly: $0) },
+        max: GainerWatchSetDraft.maxDurationSeconds),
+      distanceMeters: GainerWatchSetDraft.plausible(
+        input.distanceMeters.flatMap { Int(exactly: $0) },
+        max: GainerWatchSetDraft.maxDistanceMeters),
       previousText: input.previousText.flatMap {
         !$0.isEmpty && $0.count <= maxPreviousTextLength ? $0 : nil
       },

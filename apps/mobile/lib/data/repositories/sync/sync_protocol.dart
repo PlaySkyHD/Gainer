@@ -29,9 +29,12 @@
 /// (`CardioTemplate`). Version 20 kennt die Sportart Laufband (`Treadmill`)
 /// und die Ø-Steigung (`inclinePercent`, #937); Cardio-Einheiten,
 /// Trainingspläne und Trainings verlangen sie. Version 21 kennt die
-/// Erholungswerte aus Apple Health (`DailyRecoveryDay`, #1187). Ältere
+/// Erholungswerte aus Apple Health (`DailyRecoveryDay`, #1187). Version 22
+/// kennt Übungen auf Zeit und Strecke (`duration`, `durationLoaded`, `carry`,
+/// Dauer und Strecke eines Satzes, #1189); Trainings und eigene Übungen
+/// verlangen sie, und der Katalog liefert neue Typen erst mit ihr. Ältere
 /// Versionen beantwortet
 /// der Server mit `upgrade_required`, soweit sie eine Ressource nicht kennen.
 /// Alle Wege (Sync und Geräteübergabe) nutzen diese eine Konstante, damit
 /// keine Registrierung die gespeicherte Version des Geräts zurücksetzt.
-const nativeSyncProtocolVersion = 21;
+const nativeSyncProtocolVersion = 22;

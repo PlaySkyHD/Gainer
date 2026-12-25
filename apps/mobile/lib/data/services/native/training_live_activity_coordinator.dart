@@ -6,7 +6,6 @@ import 'package:flutter/widgets.dart';
 import '../../../data/repositories/training/training_preferences.dart';
 import '../../../domain/models/timer/rest_timer_state.dart';
 import '../../../domain/models/training/previous_values.dart';
-import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_rules.dart';
 import '../../../ui/features/training/active_workout_controller.dart';
@@ -277,15 +276,12 @@ class TrainingLiveActivityCoordinator {
     if (previous == null || index < 0 || index >= previous.length) return null;
     final set = previous[index];
     if (set == null) return null;
-    final unit = preferences.weightUnit.value;
-    final weight = set.weightKg == null
-        ? null
-        : '${formatWeight(set.weightKg!, unit)} ${unit.label}';
-    final reps = set.repetitions;
-    if (weight != null && reps != null) return 'Ziel $weight × $reps';
-    if (weight != null) return 'Ziel $weight';
-    if (reps != null) return 'Ziel $reps Wdh.';
-    return null;
+    final target = targetSetText(
+      set,
+      block.exerciseTypeSnapshot,
+      preferences.weightUnit.value,
+    );
+    return target == null ? null : 'Ziel $target';
   }
 
   Future<void> _push(LiveActivityState state) async {

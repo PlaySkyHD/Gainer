@@ -414,6 +414,7 @@ void main() {
 
         final repeated = workoutFromRepeat(
           source,
+          catalog,
           sequentialIds('new'),
           fixtureNow,
           PreviousValueSource.workout,

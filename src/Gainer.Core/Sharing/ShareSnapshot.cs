@@ -187,6 +187,12 @@ public sealed record SharedSet
     public decimal? WeightKg { get; init; }
     public int? Reps { get; init; }
     public decimal? Rir { get; init; }
+
+    /// <summary>Held or carried time; null in snapshots before #1189 and for sets in repetitions.</summary>
+    public int? DurationSeconds { get; init; }
+
+    /// <summary>Carried distance; null in snapshots before #1189 and for other sets.</summary>
+    public int? DistanceMeters { get; init; }
     public decimal? OneRepMaxKg { get; init; }
     public SharedPreviousSet? Previous { get; init; }
     public bool Record { get; init; }
@@ -196,8 +202,12 @@ public sealed record SharedSet
     public SharedSetHeartRate? HeartRate { get; init; }
 }
 
-/// <summary>The entered weight and repetitions of the previous value.</summary>
-public sealed record SharedPreviousSet(decimal? WeightKg, int? Reps);
+/// <summary>The entered values of the previous value.</summary>
+public sealed record SharedPreviousSet(
+    decimal? WeightKg,
+    int? Reps,
+    int? DurationSeconds = null,
+    int? DistanceMeters = null);
 
 /// <summary>Working-set volume per exercise in the last earlier completed workout of the same plan and today.</summary>
 public sealed record SharedComparison

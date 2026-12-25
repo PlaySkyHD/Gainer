@@ -184,7 +184,12 @@ public sealed class InsightQueries(AppDbContext context, IUserContext userContex
                 item.MaxWeightKg,
                 item.MaxRepetitions,
                 item.EstimatedOneRepMaxKg,
-                item.BodyweightMissing))
+                item.BodyweightMissing)
+            {
+                MaxLoadKg = item.MaxLoadKg,
+                MaxDurationSeconds = item.MaxDurationSeconds,
+                MaxDistanceMeters = item.MaxDistanceMeters,
+            })
             .OrderBy(item => item.CompletedAtUtc)
             .ThenBy(item => item.WorkoutId)
             .ToList();

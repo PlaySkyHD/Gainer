@@ -7,9 +7,21 @@ import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import 'timed_values_format.dart';
 
 /// Zahlenfelder einer Satzzeile.
-enum SetField { weight, repetitions, rir }
+enum SetField { weight, repetitions, distance, duration, rir }
+
+/// Wertfelder einer Übungsart in Anzeigereihenfolge. RIR gibt es nur zu
+/// Wiederholungen.
+List<SetField> setFieldsOf(ExerciseKind kind, {required bool showRir}) => [
+  if (kind.hasWeight) SetField.weight,
+  ...switch (kind.measure) {
+    SetMeasure.repetitions => [SetField.repetitions, if (showRir) SetField.rir],
+    SetMeasure.duration => const [SetField.duration],
+    SetMeasure.carry => const [SetField.distance, SetField.duration],
+  },
+];
 
 /// Fokusknoten eines Zahlenfelds. [selectOnNextFocus] markiert beim nächsten
 /// Fokusgewinn einmal den ganzen Inhalt, etwa nach „Weiter“ in der Leiste.
@@ -87,7 +99,7 @@ abstract final class SetGrid {
 }
 
 /// Spaltenüberschrift einmal je Übung als Kennungen: „SATZ“, Gewicht,
-/// „WDH.“, optional „RIR“. Die Statusspalte rechts bleibt ohne Text.
+/// „WDH.“, optional „RIR“, bei Zeit und Strecke „SEK.“ und „METER“. Die Statusspalte rechts bleibt ohne Text.
 class SetGridHeader extends StatelessWidget {
   const SetGridHeader({
     required this.kind,
@@ -118,19 +130,13 @@ class SetGridHeader extends StatelessWidget {
             children: [
               SizedBox(width: SetGrid.sideWidth, child: cell('Satz')),
               const SizedBox(width: SetGrid.gap),
-              if (kind != ExerciseKind.bodyweightOnly) ...[
+              for (final field in setFieldsOf(kind, showRir: showRir)) ...[
                 Expanded(
-                  flex: SetGrid.valueFlex,
-                  child: cell(setWeightLabel(kind, unit)),
+                  flex: _flexOf(field),
+                  child: cell(_columnTitle(field, kind, unit)),
                 ),
                 const SizedBox(width: SetGrid.gap),
               ],
-              Expanded(flex: SetGrid.valueFlex, child: cell('Wdh.')),
-              if (showRir) ...[
-                const SizedBox(width: SetGrid.gap),
-                Expanded(flex: SetGrid.rirFlex, child: cell('RIR')),
-              ],
-              const SizedBox(width: SetGrid.gap),
               const SizedBox(width: SetGrid.sideWidth),
             ],
           ),
@@ -139,6 +145,18 @@ class SetGridHeader extends StatelessWidget {
     );
   }
 }
+
+int _flexOf(SetField field) =>
+    field == SetField.rir ? SetGrid.rirFlex : SetGrid.valueFlex;
+
+String _columnTitle(SetField field, ExerciseKind kind, WeightUnit unit) =>
+    switch (field) {
+      SetField.weight => setWeightLabel(kind, unit),
+      SetField.repetitions => 'Wdh.',
+      SetField.distance => 'Meter',
+      SetField.duration => 'Sek.',
+      SetField.rir => 'RIR',
+    };
 
 /// Aktionen des Statusfelds einer Satzzeile, in dieser Rangfolge: Ein Tipp
 /// löst die erste vorhandene aus.
@@ -163,7 +181,8 @@ class SetStatusActions {
 /// Editors einer Satznotiz.
 const setNoteTitle = 'Notiz zum Satz';
 
-/// Eine Satzzeile im Raster `[Satz] [Gewicht] [Wdh.] [(RIR)] [Status]`
+/// Eine Satzzeile im Raster `[Satz] [Gewicht] [Wdh.] [(RIR)] [Status]`, bei
+/// Übungen auf Zeit oder Strecke mit Metern und Sekunden ([setFieldsOf])
 /// (Spec 9.3). Gültige Eingaben werden sofort an die Callbacks gemeldet;
 /// ungültige markiert das Feld und ändern nichts. Die Satznummer öffnet das
 /// Satzmenü, der Status rechts übernimmt den Vorwert. Eine Satznotiz steht
@@ -175,7 +194,8 @@ const setNoteTitle = 'Notiz zum Satz';
 /// - [current] (erster offener Satz des Trainings): Zeilenkontur in
 ///   Textfarbe, Satznummer als Feld mit Rahmen in Textfarbe, Haken als
 ///   Rahmen in Textfarbe. Darunter stehen „zuletzt 95 × 8“ und, solange der
-///   Satz keine Notiz hat, die leise Zeilenaktion „Notiz zum Satz“.
+///   Satz keine Notiz hat, die leise Zeilenaktion „Notiz zum Satz“, bei
+///   Übungen mit Sekundenfeld davor „Stoppuhr“ ([onStopwatch]).
 /// - Sonst offen: Haken als Rahmen in Steuerfarbe.
 ///
 /// In jedem offenen Satz stehen Vorwerte dezent als Platzhalter in leeren
@@ -188,12 +208,8 @@ class SetRow extends StatelessWidget {
     required this.kind,
     required this.unit,
     required this.showRir,
-    required this.weightFocus,
-    required this.repetitionsFocus,
-    required this.rirFocus,
-    required this.onWeightChanged,
-    required this.onRepetitionsChanged,
-    required this.onRirChanged,
+    required this.focusOf,
+    required this.onChanged,
     required this.onNotesTap,
     required this.menuSections,
     this.status = SetStatusActions.none,
@@ -204,6 +220,7 @@ class SetRow extends StatelessWidget {
     this.checkGroup,
     this.onEditingChanged,
     this.onInputSettled,
+    this.onStopwatch,
     super.key,
   });
 
@@ -223,12 +240,12 @@ class SetRow extends StatelessWidget {
   /// Trainingsanalyse oder ohne ihn [previous]. Die Fußzeile „zuletzt …“
   /// zeigt weiter [previous].
   final LoggedSet? placeholder;
-  final FocusNode weightFocus;
-  final FocusNode repetitionsFocus;
-  final FocusNode rirFocus;
-  final ValueChanged<double?> onWeightChanged;
-  final ValueChanged<int?> onRepetitionsChanged;
-  final ValueChanged<double?> onRirChanged;
+
+  /// Fokusknoten je Feld.
+  final FocusNode Function(SetField field) focusOf;
+
+  /// Gültige Eingabe eines Feldes; `null` leert es. Gewicht in kg.
+  final void Function(SetField field, num? value) onChanged;
 
   /// Aktionen des Statusfelds rechts; ohne Aktion ist es nur Anzeige.
   final SetStatusActions status;
@@ -257,22 +274,23 @@ class SetRow extends StatelessWidget {
   /// Wert übernommen hat: Die Eingabe ist abgeschlossen (#816).
   final VoidCallback? onInputSettled;
 
+  /// Öffnet die Stoppuhr des aktuellen Satzes; ohne sie fehlt die Aktion.
+  final VoidCallback? onStopwatch;
+
   @override
   Widget build(BuildContext context) {
     final set = loggedSet;
     final colors = GainerDesign.colorsOf(context);
-    final shown = placeholder ?? previous;
-    final weightPlaceholder = shown?.weightKg == null
-        ? null
-        : formatWeight(shown!.weightKg!, unit);
-    final repetitionsPlaceholder = shown?.repetitions?.toString();
     final notes = set.notes?.trim() ?? '';
     final draft = current && !recorded;
     // Offene Zeilen mit Vorwert halten den Platz der Beschriftung
     // „Vorschlag“ unter allen Wertfeldern frei: Beim Tippen springt nichts.
     final reserveSuggestion =
         !recorded &&
-        (weightPlaceholder != null || repetitionsPlaceholder != null);
+        setFieldsOf(
+          kind,
+          showRir: false,
+        ).any((field) => _placeholderOf(field) != null);
 
     final row = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -285,65 +303,13 @@ class SetRow extends StatelessWidget {
           menuSections: menuSections,
         ),
         const SizedBox(width: SetGrid.gap),
-        if (kind != ExerciseKind.bodyweightOnly) ...[
+        for (final field in setFieldsOf(kind, showRir: showRir)) ...[
           Expanded(
-            flex: SetGrid.valueFlex,
-            child: _NumberInput<double>(
-              label: setWeightLabel(kind, unit),
-              text: _weightText(set.weightKg),
-              placeholder: weightPlaceholder,
-              reserveSuggestion: reserveSuggestion,
-              recorded: recorded,
-              maxChars: 5,
-              keyboard: const TextInputType.numberWithOptions(decimal: true),
-              focusNode: weightFocus,
-              parse: (text, {required committing}) =>
-                  _parseWeight(text, unit, committing: committing),
-              format: _weightText,
-              onCommit: onWeightChanged,
-              onFocusChanged: _focusChanged,
-              onSettled: onInputSettled,
-            ),
+            flex: _flexOf(field),
+            child: _input(field, reserveSuggestion),
           ),
           const SizedBox(width: SetGrid.gap),
         ],
-        Expanded(
-          flex: SetGrid.valueFlex,
-          child: _NumberInput<int>(
-            label: 'Wdh.',
-            text: set.repetitions?.toString() ?? '',
-            placeholder: repetitionsPlaceholder,
-            reserveSuggestion: reserveSuggestion,
-            recorded: recorded,
-            keyboard: TextInputType.number,
-            focusNode: repetitionsFocus,
-            parse: (text, {required committing}) => _parseRepetitions(text),
-            format: (value) => value?.toString() ?? '',
-            onCommit: onRepetitionsChanged,
-            onFocusChanged: _focusChanged,
-            onSettled: onInputSettled,
-          ),
-        ),
-        if (showRir) ...[
-          const SizedBox(width: SetGrid.gap),
-          Expanded(
-            flex: SetGrid.rirFlex,
-            child: _NumberInput<double>(
-              label: 'RIR',
-              text: _rirText(set.rir),
-              reserveSuggestion: reserveSuggestion,
-              recorded: recorded,
-              keyboard: const TextInputType.numberWithOptions(decimal: true),
-              focusNode: rirFocus,
-              parse: (text, {required committing}) => _parseRir(text),
-              format: _rirText,
-              onCommit: onRirChanged,
-              onFocusChanged: _focusChanged,
-              onSettled: onInputSettled,
-            ),
-          ),
-        ],
-        const SizedBox(width: SetGrid.gap),
         _SetStatus(
           label: label,
           recorded: recorded,
@@ -392,11 +358,104 @@ class SetRow extends StatelessWidget {
               lastTime: previousSetText(previous, kind, unit),
               hasNote: notes.isNotEmpty,
               onNoteTap: onNotesTap,
+              onStopwatch: onStopwatch,
             ),
           if (notes.isNotEmpty) _SetNote(notes: notes, onTap: onNotesTap),
         ],
       ),
     );
+  }
+
+  Widget _input(SetField field, bool reserveSuggestion) => switch (field) {
+    SetField.weight => _NumberInput<double>(
+      label: _spokenWeightLabel(kind, unit),
+      text: _weightText(loggedSet.weightKg),
+      placeholder: _placeholderOf(field),
+      reserveSuggestion: reserveSuggestion,
+      recorded: recorded,
+      maxChars: 5,
+      keyboard: const TextInputType.numberWithOptions(decimal: true),
+      focusNode: focusOf(field),
+      parse: (text, {required committing}) =>
+          _parseWeight(text, unit, committing: committing),
+      format: _weightText,
+      onCommit: (value) => onChanged(field, value),
+      onFocusChanged: _focusChanged,
+      onSettled: onInputSettled,
+    ),
+    SetField.repetitions => _wholeInput(
+      field,
+      label: 'Wdh.',
+      value: loggedSet.repetitions,
+      reserveSuggestion: reserveSuggestion,
+      parse: _parseRepetitions,
+    ),
+    SetField.distance => _wholeInput(
+      field,
+      label: 'Meter',
+      value: loggedSet.distanceMeters,
+      reserveSuggestion: reserveSuggestion,
+      parse: (text) => _parseWhole(text, maxSetDistanceMeters),
+    ),
+    SetField.duration => _wholeInput(
+      field,
+      label: 'Sekunden',
+      value: loggedSet.durationSeconds,
+      reserveSuggestion: reserveSuggestion,
+      parse: (text) => _parseWhole(text, maxSetDurationSeconds),
+    ),
+    SetField.rir => _NumberInput<double>(
+      label: 'RIR',
+      text: _rirText(loggedSet.rir),
+      reserveSuggestion: reserveSuggestion,
+      recorded: recorded,
+      keyboard: const TextInputType.numberWithOptions(decimal: true),
+      focusNode: focusOf(field),
+      parse: (text, {required committing}) => _parseRir(text),
+      format: _rirText,
+      onCommit: (value) => onChanged(field, value),
+      onFocusChanged: _focusChanged,
+      onSettled: onInputSettled,
+    ),
+  };
+
+  /// Feld für ganze Zahlen: Wiederholungen, Meter oder Sekunden.
+  Widget _wholeInput(
+    SetField field, {
+    required String label,
+    required int? value,
+    required bool reserveSuggestion,
+    required _Parsed<int> Function(String text) parse,
+  }) => _NumberInput<int>(
+    label: label,
+    text: value?.toString() ?? '',
+    placeholder: _placeholderOf(field),
+    reserveSuggestion: reserveSuggestion,
+    recorded: recorded,
+    keyboard: TextInputType.number,
+    focusNode: focusOf(field),
+    parse: (text, {required committing}) => parse(text),
+    format: (value) => value?.toString() ?? '',
+    onCommit: (value) => onChanged(field, value),
+    onFocusChanged: _focusChanged,
+    onSettled: onInputSettled,
+  );
+
+  /// Angezeigter Vorschlag eines Feldes; ohne einen `null`. Meter und Sekunden
+  /// schlägt nur ein Satz ohne beide vor (`withPreviousValues`).
+  String? _placeholderOf(SetField field) {
+    final shown = placeholder ?? previous;
+    if (shown == null) return null;
+    final measured =
+        loggedSet.durationSeconds != null || loggedSet.distanceMeters != null;
+    return switch (field) {
+      SetField.weight =>
+        shown.weightKg == null ? null : formatWeight(shown.weightKg!, unit),
+      SetField.repetitions => shown.repetitions?.toString(),
+      SetField.distance => measured ? null : shown.distanceMeters?.toString(),
+      SetField.duration => measured ? null : shown.durationSeconds?.toString(),
+      SetField.rir => null,
+    };
   }
 
   void _focusChanged(bool focused) => onEditingChanged?.call(focused);
@@ -413,9 +472,20 @@ String setWeightLabel(ExerciseKind kind, WeightUnit unit) {
   final base = unit == WeightUnit.kg ? 'Kg' : 'Lbs';
   return switch (kind) {
     ExerciseKind.assisted => 'Unterst. $base',
-    ExerciseKind.bodyweightLoaded => '+$base',
+    ExerciseKind.bodyweightLoaded || ExerciseKind.durationLoaded => '+$base',
     _ => base,
   };
+}
+
+/// VoiceOver-Name des Gewichtsfelds: „Gewicht in Kilogramm“ statt „Kg“.
+String _spokenWeightLabel(ExerciseKind kind, WeightUnit unit) {
+  final base = switch (kind) {
+    ExerciseKind.assisted => 'Unterstützung',
+    ExerciseKind.bodyweightLoaded ||
+    ExerciseKind.durationLoaded => 'Zusatzgewicht',
+    _ => 'Gewicht',
+  };
+  return '$base in ${spokenWeightUnit(unit)}';
 }
 
 /// Rundung der getönten erledigten Zeile (R5 D.6).
@@ -455,6 +525,15 @@ _Parsed<int> _parseRepetitions(String text) {
     return (value: parseRepetitionsInput(text), error: null, pending: false);
   } on FormatException {
     return (value: null, error: 'Nur ganze Zahlen', pending: false);
+  }
+}
+
+/// Ganze Sekunden oder Meter von 1 bis [max].
+_Parsed<int> _parseWhole(String text, int max) {
+  try {
+    return (value: parseWholeInput(text, max), error: null, pending: false);
+  } on FormatException {
+    return (value: null, error: '1 bis $max', pending: false);
   }
 }
 
@@ -818,6 +897,7 @@ class _CurrentSetFooter extends StatelessWidget {
     required this.lastTime,
     required this.hasNote,
     required this.onNoteTap,
+    this.onStopwatch,
   });
 
   final String setId;
@@ -832,11 +912,16 @@ class _CurrentSetFooter extends StatelessWidget {
   /// Öffnet die Satznotiz.
   final VoidCallback onNoteTap;
 
+  /// Öffnet die Stoppuhr; `null` ohne Sekundenfeld.
+  final VoidCallback? onStopwatch;
+
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final text = lastTime;
-    if (text == null && hasNote) return const SizedBox.shrink();
+    if (text == null && hasNote && onStopwatch == null) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsets.only(left: SetGrid.sideWidth + SetGrid.gap),
       child: OverflowBar(
@@ -850,6 +935,15 @@ class _CurrentSetFooter extends StatelessWidget {
                   color: colors.secondaryText,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
+              ),
+            ),
+          if (onStopwatch case final open?)
+            IntrinsicWidth(
+              child: GainerTextAction(
+                key: ValueKey('set-stopwatch-$setId'),
+                label: 'Stoppuhr',
+                glyph: CupertinoIcons.stopwatch,
+                onPressed: open,
               ),
             ),
           if (!hasNote)

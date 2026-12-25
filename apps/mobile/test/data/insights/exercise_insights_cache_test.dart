@@ -319,6 +319,7 @@ class _CatalogApi extends ApiClient {
     String? equipment,
     int offset = 0,
     int limit = 100,
+    int? protocolVersion,
   }) async {
     if (fail) {
       throw const ApiException(
@@ -384,6 +385,7 @@ class _PagedCatalogApi extends ApiClient {
     String? equipment,
     int offset = 0,
     int limit = 100,
+    int? protocolVersion,
   }) async {
     calls++;
     var total = _items.length;

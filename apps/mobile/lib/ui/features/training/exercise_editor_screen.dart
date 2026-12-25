@@ -195,7 +195,11 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
       final confirmed = await showGainerStackedDialog<bool>(
         context: context,
         title: 'Übungstyp ändern?',
-        message: 'Bestehende Sätze werden nach dem neuen Typ ausgewertet.',
+        message: _viewModel.changesMeasure(_kind)
+            ? 'Bestehende Sätze behalten ihre Werte und Einheiten. Neue Sätze '
+                  'erfasst du im neuen Typ; beides steht getrennt in der '
+                  'Statistik.'
+            : 'Bestehende Sätze werden nach dem neuen Typ ausgewertet.',
         actions: const [
           GainerDialogAction(label: 'Ändern', value: true),
           GainerDialogAction(label: 'Abbrechen', value: false),

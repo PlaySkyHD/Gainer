@@ -89,7 +89,10 @@ public sealed record ExerciseProgressPointResponse(
     decimal? MaxWeightKg,
     int MaxRepetitions,
     decimal? EstimatedOneRepMaxKg,
-    bool BodyweightMissing);
+    bool BodyweightMissing,
+    decimal? MaxLoadKg = null,
+    int? MaxDurationSeconds = null,
+    int? MaxDistanceMeters = null);
 
 public sealed record RecordEventResponse(Guid WorkoutId, decimal Value);
 
@@ -101,7 +104,10 @@ public sealed record ExerciseRecordsResponse(
     RecordEventResponse? EstimatedOneRepMaxKg,
     RecordEventResponse? VolumeKgRepetitions,
     RecordEventResponse? MaxRepetitions,
-    IReadOnlyList<RepetitionRecordResponse> RepetitionRecords);
+    IReadOnlyList<RepetitionRecordResponse> RepetitionRecords,
+    RecordEventResponse? MaxLoadKg = null,
+    RecordEventResponse? MaxDurationSeconds = null,
+    RecordEventResponse? MaxDistanceMeters = null);
 
 public sealed record ExerciseProgressResponse(
     long AsOfRevision,

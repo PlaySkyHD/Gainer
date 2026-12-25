@@ -8,12 +8,27 @@ import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_statistics.dart';
 import '../../../domain/models/training/training_trends.dart';
 import '../../../domain/models/training/workout_input.dart';
+import '../../../domain/models/training/workout_model.dart';
 import 'training_statistics_view_model.dart';
 
 /// Zeitraum des Kontexts, wie der Standard von `get_exercise_context`.
 const contextPeriod = TrendPeriod.threeMonths;
 
-enum ChartMetric { estimatedOneRepMax, maxWeight, volume }
+enum ChartMetric {
+  estimatedOneRepMax,
+  maxWeight,
+  volume,
+
+  /// Kennzahlen für Sätze auf Zeit oder Strecke (#1189).
+  maxLoad,
+  maxDistance,
+  maxDuration;
+
+  bool get isTimed => switch (this) {
+    estimatedOneRepMax || maxWeight || volume => false,
+    maxLoad || maxDistance || maxDuration => true,
+  };
+}
 
 enum ChartPeriod { threeMonths, oneYear, all }
 
@@ -55,6 +70,10 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
 
   /// Alternativen nach Muskelüberschneidung (wie `get_exercise_alternatives`).
   List<ExerciseAlternative> alternatives = const [];
+
+  /// Die Übung hat im Zeitraum Einheiten, zuletzt aber auf Zeit oder Strecke:
+  /// Dafür gibt es keine Empfehlung (#1189).
+  bool contextIsTimed = false;
   bool isContextLoading = false;
   bool hasLoadedContext = false;
   String? contextErrorMessage;
@@ -67,10 +86,29 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
   String? errorMessage;
   ChartMetric metric = ChartMetric.estimatedOneRepMax;
   ChartPeriod period = ChartPeriod.all;
+  bool _metricChosen = false;
   bool _disposed = false;
 
   bool get bodyweightMissing =>
       sessions.any((session) => session.bodyweightMissing);
+
+  /// Erfasste Sätze in Wiederholungen bzw. auf Zeit oder Strecke. Nach einem
+  /// Typwechsel hat eine Übung beides.
+  bool get hasRepetitionSets =>
+      sessions.any((session) => session.sets.isNotEmpty);
+  bool get hasTimedSets =>
+      sessions.any((session) => session.timedSets.isNotEmpty);
+
+  /// Kennzahlen der gewählten Messart, zu denen es Werte gibt.
+  List<ChartMetric> get metricOptions => _metricsOf(timed: metric.isTimed);
+
+  List<ChartMetric> _metricsOf({required bool timed}) => [
+    for (final option in ChartMetric.values)
+      if (option.isTimed == timed &&
+          (!timed ||
+              sessions.any((session) => _valueFor(session, option) != null)))
+        option,
+  ];
 
   /// Name des Trainings für die Anzeige im Verlauf.
   String titleOf(String workoutId) => _titles[workoutId] ?? '';
@@ -127,7 +165,29 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
 
   void selectMetric(ChartMetric value) {
     metric = value;
+    _metricChosen = true;
     _notify();
+  }
+
+  /// Wechselt zwischen Wiederholungen und Zeit oder Strecke.
+  void selectTimedMetrics(bool timed) => selectMetric(_firstMetric(timed));
+
+  ChartMetric _firstMetric(bool timed) =>
+      _metricsOf(timed: timed).firstOrNull ?? metric;
+
+  /// Vorauswahl nach der jüngsten Einheit: beim Halten die Zeit, beim Tragen
+  /// das Gewicht. Eine eigene Wahl bleibt, solange es Werte dazu gibt.
+  void _preselectMetric() {
+    if (sessions.isEmpty) return;
+    if (_metricChosen && metricOptions.contains(metric)) return;
+    final latest = sessions.last;
+    if (latest.sets.isNotEmpty) {
+      metric = ChartMetric.estimatedOneRepMax;
+    } else if (latest.timedSets.last.values.measure == SetMeasure.duration) {
+      metric = ChartMetric.maxDuration;
+    } else {
+      metric = _firstMetric(true);
+    }
   }
 
   void selectPeriod(ChartPeriod value) {
@@ -157,6 +217,7 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
       catalog: inputs.catalog,
       includeWarmups: includeWarmups,
     )[exerciseId];
+    _preselectMetric();
   }
 
   /// Lädt den Kontext beim ersten Öffnen des Tabs. Der Schalter für
@@ -213,6 +274,9 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
       catalog: index,
       plans: plans,
     );
+    contextIsTimed =
+        exerciseContext?.analysis == null &&
+        analysis.loads.any((load) => load.exerciseId == exerciseId);
     alternatives = rankExerciseAlternatives(
       exercise,
       index,
@@ -252,5 +316,8 @@ double? _valueFor(ExerciseWorkoutTotals session, ChartMetric metric) =>
     switch (metric) {
       ChartMetric.estimatedOneRepMax => session.estimatedOneRepMaxKg,
       ChartMetric.maxWeight => session.maxWeightKg,
-      ChartMetric.volume => session.volumeKg,
+      ChartMetric.volume => session.sets.isEmpty ? null : session.volumeKg,
+      ChartMetric.maxLoad => session.maxLoadKg,
+      ChartMetric.maxDistance => session.maxDistanceMeters,
+      ChartMetric.maxDuration => session.maxDurationSeconds,
     };

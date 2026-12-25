@@ -2083,16 +2083,19 @@ struct PlatformWatchState: Hashable, CustomStringConvertible {
 ///
 /// Generated class from Pigeon that represents data sent in messages.
 struct PlatformWatchSetInput: Hashable, CustomStringConvertible {
-  /// `strength`, `bodyweightLoaded`, `bodyweightOnly` oder `assisted`.
+  /// Wire-Wert der Übungsart, etwa `strength`, `duration` oder `carry`.
   var exerciseKind: String
   /// `kg` oder `lbs`.
   var weightUnit: String
   /// Startwerte: Wert am iPhone, Vorwert oder letzter erfasster Satz.
   var weightKg: Double? = nil
   var repetitions: Int64? = nil
+  /// Sekunden und Meter bei Übungen auf Zeit oder Strecke (#1189).
+  var durationSeconds: Int64? = nil
+  var distanceMeters: Int64? = nil
   /// Werte vom letzten Mal, etwa „80 × 8“; null ohne Vorwert.
   var previousText: String? = nil
-  /// Letzte Änderung von Gewicht oder Wiederholungen am iPhone; null ohne.
+  /// Letzte Änderung eines Werts am iPhone; null ohne.
   var valuesChangedAtUtcEpochMilliseconds: Int64? = nil
 
 
@@ -2102,14 +2105,18 @@ struct PlatformWatchSetInput: Hashable, CustomStringConvertible {
     let weightUnit = pigeonVar_list[1] as! String
     let weightKg: Double? = nilOrValue(pigeonVar_list[2])
     let repetitions: Int64? = nilOrValue(pigeonVar_list[3])
-    let previousText: String? = nilOrValue(pigeonVar_list[4])
-    let valuesChangedAtUtcEpochMilliseconds: Int64? = nilOrValue(pigeonVar_list[5])
+    let durationSeconds: Int64? = nilOrValue(pigeonVar_list[4])
+    let distanceMeters: Int64? = nilOrValue(pigeonVar_list[5])
+    let previousText: String? = nilOrValue(pigeonVar_list[6])
+    let valuesChangedAtUtcEpochMilliseconds: Int64? = nilOrValue(pigeonVar_list[7])
 
     return PlatformWatchSetInput(
       exerciseKind: exerciseKind,
       weightUnit: weightUnit,
       weightKg: weightKg,
       repetitions: repetitions,
+      durationSeconds: durationSeconds,
+      distanceMeters: distanceMeters,
       previousText: previousText,
       valuesChangedAtUtcEpochMilliseconds: valuesChangedAtUtcEpochMilliseconds
     )
@@ -2120,6 +2127,8 @@ struct PlatformWatchSetInput: Hashable, CustomStringConvertible {
       weightUnit,
       weightKg,
       repetitions,
+      durationSeconds,
+      distanceMeters,
       previousText,
       valuesChangedAtUtcEpochMilliseconds,
     ]
@@ -2128,7 +2137,7 @@ struct PlatformWatchSetInput: Hashable, CustomStringConvertible {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MobilePlatformApiPigeonInternal.deepEquals(lhs.exerciseKind, rhs.exerciseKind) && MobilePlatformApiPigeonInternal.deepEquals(lhs.weightUnit, rhs.weightUnit) && MobilePlatformApiPigeonInternal.deepEquals(lhs.weightKg, rhs.weightKg) && MobilePlatformApiPigeonInternal.deepEquals(lhs.repetitions, rhs.repetitions) && MobilePlatformApiPigeonInternal.deepEquals(lhs.previousText, rhs.previousText) && MobilePlatformApiPigeonInternal.deepEquals(lhs.valuesChangedAtUtcEpochMilliseconds, rhs.valuesChangedAtUtcEpochMilliseconds)
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.exerciseKind, rhs.exerciseKind) && MobilePlatformApiPigeonInternal.deepEquals(lhs.weightUnit, rhs.weightUnit) && MobilePlatformApiPigeonInternal.deepEquals(lhs.weightKg, rhs.weightKg) && MobilePlatformApiPigeonInternal.deepEquals(lhs.repetitions, rhs.repetitions) && MobilePlatformApiPigeonInternal.deepEquals(lhs.durationSeconds, rhs.durationSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.distanceMeters, rhs.distanceMeters) && MobilePlatformApiPigeonInternal.deepEquals(lhs.previousText, rhs.previousText) && MobilePlatformApiPigeonInternal.deepEquals(lhs.valuesChangedAtUtcEpochMilliseconds, rhs.valuesChangedAtUtcEpochMilliseconds)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -2137,12 +2146,14 @@ struct PlatformWatchSetInput: Hashable, CustomStringConvertible {
     MobilePlatformApiPigeonInternal.deepHash(value: weightUnit, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: weightKg, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: repetitions, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: durationSeconds, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: distanceMeters, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: previousText, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: valuesChangedAtUtcEpochMilliseconds, hasher: &hasher)
   }
 
   public var description: String {
-    return "PlatformWatchSetInput(exerciseKind: \(String(describing: exerciseKind)), weightUnit: \(String(describing: weightUnit)), weightKg: \(String(describing: weightKg)), repetitions: \(String(describing: repetitions)), previousText: \(String(describing: previousText)), valuesChangedAtUtcEpochMilliseconds: \(String(describing: valuesChangedAtUtcEpochMilliseconds)))"
+    return "PlatformWatchSetInput(exerciseKind: \(String(describing: exerciseKind)), weightUnit: \(String(describing: weightUnit)), weightKg: \(String(describing: weightKg)), repetitions: \(String(describing: repetitions)), durationSeconds: \(String(describing: durationSeconds)), distanceMeters: \(String(describing: distanceMeters)), previousText: \(String(describing: previousText)), valuesChangedAtUtcEpochMilliseconds: \(String(describing: valuesChangedAtUtcEpochMilliseconds)))"
   }
 }
 
@@ -2160,6 +2171,8 @@ struct PlatformWatchCommand: Hashable, CustomStringConvertible {
   /// ohne Krone.
   var weightKg: Double? = nil
   var repetitions: Int64? = nil
+  var durationSeconds: Int64? = nil
+  var distanceMeters: Int64? = nil
   /// Zeitpunkt der letzten Drehung; null ohne Drehung.
   var editedAtUtcEpochMilliseconds: Int64? = nil
 
@@ -2172,7 +2185,9 @@ struct PlatformWatchCommand: Hashable, CustomStringConvertible {
     let deltaSeconds: Int64? = nilOrValue(pigeonVar_list[3])
     let weightKg: Double? = nilOrValue(pigeonVar_list[4])
     let repetitions: Int64? = nilOrValue(pigeonVar_list[5])
-    let editedAtUtcEpochMilliseconds: Int64? = nilOrValue(pigeonVar_list[6])
+    let durationSeconds: Int64? = nilOrValue(pigeonVar_list[6])
+    let distanceMeters: Int64? = nilOrValue(pigeonVar_list[7])
+    let editedAtUtcEpochMilliseconds: Int64? = nilOrValue(pigeonVar_list[8])
 
     return PlatformWatchCommand(
       type: type,
@@ -2181,6 +2196,8 @@ struct PlatformWatchCommand: Hashable, CustomStringConvertible {
       deltaSeconds: deltaSeconds,
       weightKg: weightKg,
       repetitions: repetitions,
+      durationSeconds: durationSeconds,
+      distanceMeters: distanceMeters,
       editedAtUtcEpochMilliseconds: editedAtUtcEpochMilliseconds
     )
   }
@@ -2192,6 +2209,8 @@ struct PlatformWatchCommand: Hashable, CustomStringConvertible {
       deltaSeconds,
       weightKg,
       repetitions,
+      durationSeconds,
+      distanceMeters,
       editedAtUtcEpochMilliseconds,
     ]
   }
@@ -2199,7 +2218,7 @@ struct PlatformWatchCommand: Hashable, CustomStringConvertible {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MobilePlatformApiPigeonInternal.deepEquals(lhs.type, rhs.type) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setId, rhs.setId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.deltaSeconds, rhs.deltaSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.weightKg, rhs.weightKg) && MobilePlatformApiPigeonInternal.deepEquals(lhs.repetitions, rhs.repetitions) && MobilePlatformApiPigeonInternal.deepEquals(lhs.editedAtUtcEpochMilliseconds, rhs.editedAtUtcEpochMilliseconds)
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.type, rhs.type) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setId, rhs.setId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.deltaSeconds, rhs.deltaSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.weightKg, rhs.weightKg) && MobilePlatformApiPigeonInternal.deepEquals(lhs.repetitions, rhs.repetitions) && MobilePlatformApiPigeonInternal.deepEquals(lhs.durationSeconds, rhs.durationSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.distanceMeters, rhs.distanceMeters) && MobilePlatformApiPigeonInternal.deepEquals(lhs.editedAtUtcEpochMilliseconds, rhs.editedAtUtcEpochMilliseconds)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -2210,11 +2229,13 @@ struct PlatformWatchCommand: Hashable, CustomStringConvertible {
     MobilePlatformApiPigeonInternal.deepHash(value: deltaSeconds, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: weightKg, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: repetitions, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: durationSeconds, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: distanceMeters, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: editedAtUtcEpochMilliseconds, hasher: &hasher)
   }
 
   public var description: String {
-    return "PlatformWatchCommand(type: \(String(describing: type)), sessionId: \(String(describing: sessionId)), setId: \(String(describing: setId)), deltaSeconds: \(String(describing: deltaSeconds)), weightKg: \(String(describing: weightKg)), repetitions: \(String(describing: repetitions)), editedAtUtcEpochMilliseconds: \(String(describing: editedAtUtcEpochMilliseconds)))"
+    return "PlatformWatchCommand(type: \(String(describing: type)), sessionId: \(String(describing: sessionId)), setId: \(String(describing: setId)), deltaSeconds: \(String(describing: deltaSeconds)), weightKg: \(String(describing: weightKg)), repetitions: \(String(describing: repetitions)), durationSeconds: \(String(describing: durationSeconds)), distanceMeters: \(String(describing: distanceMeters)), editedAtUtcEpochMilliseconds: \(String(describing: editedAtUtcEpochMilliseconds)))"
   }
 }
 
