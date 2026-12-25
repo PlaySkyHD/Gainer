@@ -115,6 +115,17 @@ public interface IConnectorWriteSession
         int amountMl,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Sets the circumferences of a day; needs <see cref="IConnectorWriter.WriteAsync{T}(int, Func{IConnectorWriteSession, CancellationToken, Task{T}}, CancellationToken)"/>
+    /// with <see cref="SyncResourceProtocol.ProtocolTwentyFour"/>, because older apps do not know the measurements.
+    /// </summary>
+    Task<BodyMeasurementDaySnapshot> SetBodyMeasurementsAsync(
+        Guid bodyMeasurementDayId,
+        DateOnly localDate,
+        long baseVersion,
+        BodyMeasurementValues values,
+        CancellationToken cancellationToken);
+
     Task<DailyCheckInSnapshot> CreateCheckInAsync(
         Guid checkInId,
         DateOnly localDate,

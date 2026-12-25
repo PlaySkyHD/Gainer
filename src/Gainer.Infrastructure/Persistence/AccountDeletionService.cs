@@ -88,6 +88,7 @@ public sealed partial class AccountDeletionService(
         // Body, profile, memory, consent and integrations.
         Owned<DailyActivityDay>(),
         Owned<DailyRecoveryDay>(),
+        Owned<BodyMeasurementDay>(),
         Owned<DailyCheckIn>(),
         Owned<BodyGoal>(),
         Owned<UserProfile>(),

@@ -106,7 +106,7 @@ public sealed class SyncMutationProcessor(
             NutritionDayConflictException or NutritionDayTemplateConflictException or ReusableMealConflictException or NutritionTargetScheduleConflictException or
             CardioSessionConflictException or WaterIntakeConflictException or UserProfileConflictException or DailyActivityConflictException or
             TrainingRestSettingsConflictException or SavedFoodConflictException or CardioTemplateConflictException or
-            DailyRecoveryConflictException)
+            DailyRecoveryConflictException or BodyMeasurementConflictException)
         {
             throw await StaleBaseVersionAsync(command, cancellationToken);
         }
@@ -115,18 +115,19 @@ public sealed class SyncMutationProcessor(
             NutritionDayTemplateNotFoundException or ReusableMealNotFoundException or NutritionTargetScheduleNotFoundException or CardioSessionNotFoundException or
             WaterIntakeNotFoundException or UserProfileNotFoundException or DailyActivityNotFoundException or
             TrainingRestSettingsNotFoundException or SavedFoodNotFoundException or CardioTemplateNotFoundException or
-            DailyRecoveryNotFoundException)
+            DailyRecoveryNotFoundException or BodyMeasurementNotFoundException)
         {
             throw new SyncMutationConflictException("resource_not_found", "The resource is no longer available.");
         }
         catch (Exception exception) when (exception is NutritionValidationException or UserProfileValidationException
-            or DailyActivityValidationException or DailyRecoveryValidationException or TrainingRestSettingsValidationException)
+            or DailyActivityValidationException or DailyRecoveryValidationException or TrainingRestSettingsValidationException
+            or BodyMeasurementValidationException)
         {
             throw new SyncMutationValidationException(
-                InvalidPayload, "The nutrition, profile, daily activity, daily recovery or rest settings payload is invalid.");
+                InvalidPayload, "The nutrition, profile, daily activity, daily recovery, body measurement or rest settings payload is invalid.");
         }
         catch (Exception exception) when (exception is DailyActivityDayExistsException or DailyRecoveryDayExistsException
-            or WaterIntakeDayExistsException)
+            or WaterIntakeDayExistsException or BodyMeasurementDayExistsException)
         {
             throw DayAlreadyStored(exception);
         }
@@ -156,6 +157,8 @@ public sealed class SyncMutationProcessor(
             "daily_activity_day_exists", "Another daily activity id already holds this local date."),
         DailyRecoveryDayExistsException => new(
             "daily_recovery_day_exists", "Another daily recovery id already holds this local date."),
+        BodyMeasurementDayExistsException => new(
+            "body_measurement_day_exists", "Another body measurement id already holds this local date."),
         _ => new("water_day_exists", "Another water intake id already holds this local date."),
     };
 

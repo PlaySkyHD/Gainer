@@ -112,7 +112,7 @@ The 500 kcal/day figure is an average tendency from a cross-study meta-regressio
 
 - Keep training progressive with the same volume and effort; do not cut volume because of the diet. About ≥10 weekly sets per muscle is a reasonable floor.
 - Strength should rise or at least hold. If it falls over several weeks, the deficit is likely too big, sleep too short or fatigue too high: reduce the deficit or take a lighter week.
-- Weight may barely move. Judge progress by the weight trend over weeks (`list_check_ins`), strength on key lifts (`get_exercise_progress`), and, if the user tracks them, waist measurement and photos. Home body-fat scales (BIA) are imprecise; trends matter more than single readings.
+- Weight may barely move. Judge progress by the weight trend over weeks (`list_check_ins`), strength on key lifts (`get_exercise_progress`), and, if the user tracks them, the waist and other circumferences (`list_body_measurements`) and photos. Home body-fat scales (BIA) are imprecise; trends matter more than single readings.
 - A plausible expectation for typical lifters is on the order of 1 kg lean mass plus a few kilograms of fat loss over a few months. This is an extrapolation; no study measures it directly.
 - Calorie and protein targets belong to the nutrition side and to Gainer's own targets (`get_nutrition_targets`). Do not set them here. The research range of 1.6–2.2 g/kg protein (up to about 2.4 g/kg when lean or in a larger deficit) is context, not a target to save.
 

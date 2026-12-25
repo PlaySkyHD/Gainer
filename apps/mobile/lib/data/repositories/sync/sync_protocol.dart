@@ -34,8 +34,9 @@
 /// Dauer und Strecke eines Satzes, #1189); Trainings und eigene Übungen
 /// verlangen sie, und der Katalog liefert neue Typen erst mit ihr. Version 23
 /// kennt Pausen und frühere Wochenziele des Rhythmus (`breaks`, `goalHistory`,
-/// #1192); der Rhythmus verlangt sie. Ältere Versionen beantwortet
+/// #1192); der Rhythmus verlangt sie. Version 24 kennt Körpermaße
+/// (`BodyMeasurementDay`, #1191). Ältere Versionen beantwortet
 /// der Server mit `upgrade_required`, soweit sie eine Ressource nicht kennen.
 /// Alle Wege (Sync und Geräteübergabe) nutzen diese eine Konstante, damit
 /// keine Registrierung die gespeicherte Version des Geräts zurücksetzt.
-const nativeSyncProtocolVersion = 23;
+const nativeSyncProtocolVersion = 24;

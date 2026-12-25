@@ -140,6 +140,79 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gainer.Core.BodyTracking.BodyMeasurementDay", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("ChestCm")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("HipCm")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)");
+
+                    b.Property<DateOnly>("LocalDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("ThighLeftCm")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)");
+
+                    b.Property<decimal?>("ThighRightCm")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("UpperArmLeftCm")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)");
+
+                    b.Property<decimal?>("UpperArmRightCm")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal?>("WaistCm")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "LocalDate")
+                        .IsUnique();
+
+                    b.ToTable("body_measurement_days", "tracking", t =>
+                        {
+                            t.HasCheckConstraint("CK_body_measurement_days_Chest", "\"ChestCm\" IS NULL OR (\"ChestCm\" >= 40 AND \"ChestCm\" <= 250)");
+
+                            t.HasCheckConstraint("CK_body_measurement_days_Hip", "\"HipCm\" IS NULL OR (\"HipCm\" >= 40 AND \"HipCm\" <= 250)");
+
+                            t.HasCheckConstraint("CK_body_measurement_days_ThighLeft", "\"ThighLeftCm\" IS NULL OR (\"ThighLeftCm\" >= 20 AND \"ThighLeftCm\" <= 150)");
+
+                            t.HasCheckConstraint("CK_body_measurement_days_ThighRight", "\"ThighRightCm\" IS NULL OR (\"ThighRightCm\" >= 20 AND \"ThighRightCm\" <= 150)");
+
+                            t.HasCheckConstraint("CK_body_measurement_days_UpperArmLeft", "\"UpperArmLeftCm\" IS NULL OR (\"UpperArmLeftCm\" >= 10 AND \"UpperArmLeftCm\" <= 100)");
+
+                            t.HasCheckConstraint("CK_body_measurement_days_UpperArmRight", "\"UpperArmRightCm\" IS NULL OR (\"UpperArmRightCm\" >= 10 AND \"UpperArmRightCm\" <= 100)");
+
+                            t.HasCheckConstraint("CK_body_measurement_days_Waist", "\"WaistCm\" IS NULL OR (\"WaistCm\" >= 40 AND \"WaistCm\" <= 250)");
+                        });
+                });
+
             modelBuilder.Entity("Gainer.Core.BodyTracking.DailyActivityDay", b =>
                 {
                     b.Property<Guid>("Id")
@@ -26024,6 +26097,15 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Gainer.Core.BodyTracking.BodyGoal", b =>
+                {
+                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Gainer.Core.BodyTracking.BodyMeasurementDay", b =>
                 {
                     b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
                         .WithMany()

@@ -50,6 +50,7 @@ Use the app's figures where it has them. Every figure needs its period.
 | Daily weights | `get_overview` (daily weight series, 7, 30 or 90 days) or `list_check_ins` (up to 366 days) |
 | Current trend value and weekly trend | `get_overview`: average of the period's last 7 days and weekly trend. Use these for "you are here" and the stated pace. |
 | Trend line over time | the rolling mean or EMA over logged days. Gainer returns only the current 7-day value, so the line is your own calculation; say so. |
+| Waist, hip, chest, upper arms, thighs | `list_body_measurements` (measured days in cm, changes per measure) |
 | Goal, start weight, start date | `get_body_goals` |
 | Sessions per week | `list_workouts`; planned sessions from `get_training_schedule` |
 | Protein and calorie days | `get_nutrition_days` with targets from `get_nutrition_targets`; averages from `get_nutrition_averages` |

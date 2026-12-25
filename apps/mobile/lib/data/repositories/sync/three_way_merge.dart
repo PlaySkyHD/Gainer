@@ -1,3 +1,4 @@
+import '../../../domain/models/body/body_measurement.dart';
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/body/user_profile.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
@@ -261,6 +262,10 @@ final Map<String, _MergeSpec> _specs = {
   ),
   'daily-recovery-day': _MergeSpec(
     normalize: (json) => DailyRecoveryDay.fromJson(json).toJson(),
+  ),
+  // Umfänge je Maß; null heißt nicht gemessen oder bewusst geleert.
+  'body-measurement-day': _MergeSpec(
+    normalize: (json) => BodyMeasurementDay.fromJson(json).toJson(),
   ),
   'training-plan': const _MergeSpec(
     normalize: _normalizedPlan,

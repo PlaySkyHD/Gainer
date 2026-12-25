@@ -677,11 +677,15 @@ const dailyActivityAggregateType = 'daily-activity-day';
 /// `DailyRecoveryDay`).
 const dailyRecoveryAggregateType = 'daily-recovery-day';
 
-/// Tageswerte aus Apple Health. Ihre ID ist je Konto und Tag fest
-/// (`HealthDayRepository`), auch auf anderen Geräten.
-const healthDayAggregateTypes = {
+/// Lokaler Typ der Körpermaße (Server: `BodyMeasurementDay`, #1191).
+const bodyMeasurementAggregateType = 'body-measurement-day';
+
+/// Tageswerte, deren ID je Konto und Tag fest ist (`FixedDayRepository`), auch
+/// auf anderen Geräten.
+const fixedDayAggregateTypes = {
   dailyActivityAggregateType,
   dailyRecoveryAggregateType,
+  bodyMeasurementAggregateType,
 };
 
 /// Lokaler Typ des Nutzerprofils (Server: `UserProfile`). Es ist nicht
@@ -727,6 +731,7 @@ const forceableAggregateTypes = {
   waterIntakeAggregateType,
   dailyActivityAggregateType,
   dailyRecoveryAggregateType,
+  bodyMeasurementAggregateType,
   savedFoodAggregateType,
   cardioTemplateAggregateType,
 };
@@ -833,6 +838,7 @@ bool _hasServerType(String aggregateType) => switch (aggregateType) {
   waterIntakeAggregateType ||
   dailyActivityAggregateType ||
   dailyRecoveryAggregateType ||
+  bodyMeasurementAggregateType ||
   userProfileAggregateType ||
   trainingRestSettingsAggregateType => true,
   _ => false,
@@ -859,7 +865,8 @@ String? _resourceTitle(String aggregateType, Object? workingCopy) {
         _nutritionDayType ||
         waterIntakeAggregateType ||
         dailyActivityAggregateType ||
-        dailyRecoveryAggregateType:
+        dailyRecoveryAggregateType ||
+        bodyMeasurementAggregateType:
       return text('localDate');
     case _cardioSessionType:
       final started = DateTime.tryParse(text('startedAtUtc') ?? '')?.toLocal();
@@ -901,6 +908,7 @@ String _serverType(String aggregateType) => switch (aggregateType) {
   waterIntakeAggregateType => 'WaterIntakeDay',
   dailyActivityAggregateType => 'DailyActivityDay',
   dailyRecoveryAggregateType => 'DailyRecoveryDay',
+  bodyMeasurementAggregateType => 'BodyMeasurementDay',
   userProfileAggregateType => 'UserProfile',
   trainingRestSettingsAggregateType => 'TrainingRestSettings',
   _ => throw ArgumentError.value(aggregateType, 'aggregateType'),

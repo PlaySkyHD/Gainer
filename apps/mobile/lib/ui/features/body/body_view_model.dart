@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../data/repositories/body/body_measurement_repository.dart';
 import '../../../data/repositories/body/body_repository.dart';
 import '../../../data/repositories/health/check_in_health_coordinator.dart';
 import '../../../data/repositories/health/health_body_composition_sync.dart';
@@ -11,6 +12,7 @@ import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/nutrition/recalculation_hint.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../nutrition/energy_calculator_view_model.dart';
+import 'measurements/body_measurements_view_model.dart';
 
 class BodyViewModel extends ChangeNotifier {
   BodyViewModel(
@@ -33,6 +35,15 @@ class BodyViewModel extends ChangeNotifier {
   final HealthWeightSync? weightSync;
 
   final BodyRepository repository;
+
+  /// Körpermaße; laden mit dem Tab und nach jedem Sync mit.
+  late final measurements = BodyMeasurementsViewModel(
+    BodyMeasurementRepository(
+      store: repository.store,
+      ids: repository.ids,
+      clock: repository.clock,
+    ),
+  );
 
   /// Bedarfsrechner am Körperziel; ohne ihn entfallen seine Einstiege.
   final EnergyCalculatorFeature? energyCalculator;
@@ -120,6 +131,7 @@ class BodyViewModel extends ChangeNotifier {
     } on Object {
       // Anzeige in kg ist besser als keine Anzeige.
     }
+    unawaited(measurements.load());
     await repository.flushPendingResting();
     final loaded = await repository.read();
     if (_disposed) return;
@@ -330,6 +342,7 @@ class BodyViewModel extends ChangeNotifier {
     _disposed = true;
     weightSync?.changes.removeListener(_onWeightImported);
     recoveryChanges?.removeListener(_onRecoveryImported);
+    measurements.dispose();
     super.dispose();
   }
 }

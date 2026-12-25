@@ -31,7 +31,7 @@ public sealed partial class ConnectorFlowTests
         "create_share_link", "revoke_share_link",
         "log_food", "update_nutrition_entry", "delete_nutrition_entry", "set_day_kind", "apply_day_template",
         "save_day_template", "delete_day_template", "save_saved_meal", "archive_saved_meal", "set_nutrition_targets",
-        "log_water", "save_check_in", "set_body_goal", "set_profile", "update_strava_settings",
+        "log_water", "save_check_in", "save_body_measurements", "set_body_goal", "set_profile", "update_strava_settings",
         "send_cardio_session_to_strava", "save_training_plan", "archive_training_plan", "reorder_training_plans",
         "save_training_schedule", "reschedule_workout", "shift_training_schedule", "delete_training_schedule", "save_training_break",
         "delete_training_break", "log_workout", "update_workout",

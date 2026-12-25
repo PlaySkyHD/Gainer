@@ -77,6 +77,7 @@
             <li>Training einschließlich Herzfrequenz während des Krafttrainings, abschaltbar, Cardio, je Einheit die aktive Energie (gemessen, eingetragen oder aus Leistung, Puls, Tempo und Steigung bzw. Dauer und Körpergewicht geschätzt), Ernährung mit Wasser sowie deine Vorlagen, eigenen und gespeicherten Lebensmittel und Ziele. Für die Schätzung nutzt Gainer dein Geschlecht, Alter, deine Größe und dein Körpergewicht aus deinen persönlichen Daten und Check-ins; diese Angaben liegen schon in deinem Konto und gehen an niemand Neues.</li>
             <li>Strecken von Outdoor-Einheiten: Standortpunkte mit Zeit und, wenn vorhanden, Höhe, nur während einer Einheit mit eingeschaltetem „Strecke aufzeichnen“.</li>
             <li>Check-ins: Gewicht, Körperfett, fettfreie Masse, Schlaf, Schritte, Ruhepuls, HRV, Kalorien und Makros.</li>
+            <li>Körpermaße, wenn du sie einträgst: Umfang von Taille, Hüfte, Brust, Oberarmen und Oberschenkeln.</li>
             <li>Aktivität aus Apple Health: Schritte und aktive Energie.</li>
             <li>Erholung aus Apple Health: Schlaf, Ruhepuls und HRV je Tag. Gainer vergleicht sie mit deinem eigenen Schnitt und kann deswegen vorschlagen, das Trainingsgewicht zu halten.</li>
             <li>Persönliche Daten: Geburtsdatum, Größe, Geschlecht, Maximal- und Ruhepuls.</li>
@@ -97,7 +98,7 @@
             <li>Strava und KI-Assistenten über MCP: Diese Verbindungen laufen nur, wenn du sie selbst einrichtest.</li>
             <li>Betriebsprotokolle: Art. 6 Abs. 1 lit. f DSGVO. Das berechtigte Interesse ist ein sicherer und stabiler Betrieb und die Suche nach Fehlern. Dieser Verarbeitung kannst du widersprechen.</li>
             <li>Feedback: Art. 6 Abs. 1 lit. f DSGVO. Das berechtigte Interesse ist, Fehler zu beheben und Gainer weiterzuentwickeln. Du entscheidest selbst, ob du Feedback sendest.</li>
-            <li>Gesundheitsdaten wie Gewicht, Körperfett, Schlaf, Ruhepuls, HRV, Herzfrequenz und Ernährung: deine ausdrückliche Einwilligung nach Art. 9 Abs. 2 lit. a DSGVO, die du in der App erteilst. Ohne sie kannst du Gainer nicht nutzen.</li>
+            <li>Gesundheitsdaten wie Gewicht, Körpermaße, Körperfett, Schlaf, Ruhepuls, HRV, Herzfrequenz und Ernährung: deine ausdrückliche Einwilligung nach Art. 9 Abs. 2 lit. a DSGVO, die du in der App erteilst. Ohne sie kannst du Gainer nicht nutzen.</li>
             <li>Geteilte Seiten: deine ausdrückliche Einwilligung nach Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO, die du beim Erstellen jedes Links gibst. Beendest du einen Link, widerrufst du sie für diesen Link.</li>
             </ul>
 

@@ -257,6 +257,16 @@ public sealed partial class ConnectorWriter(
                 SaveTrainingRestSettingsMutation.Create(Metadata(), change),
                 cancellationToken);
 
+        public Task<BodyMeasurementDaySnapshot> SetBodyMeasurementsAsync(
+            Guid bodyMeasurementDayId,
+            DateOnly localDate,
+            long baseVersion,
+            BodyMeasurementValues values,
+            CancellationToken cancellationToken) =>
+            new BodyMeasurementMutationHandler(context, userContext, timeProvider, collector).SetAsync(
+                SetBodyMeasurementsMutation.Create(Metadata(), bodyMeasurementDayId, localDate, baseVersion, values),
+                cancellationToken);
+
         public Task<DailyCheckInSnapshot> CreateCheckInAsync(
             Guid checkInId,
             DateOnly localDate,

@@ -35,6 +35,7 @@ import 'check_in_format.dart';
 import 'check_in_tiles.dart';
 import 'check_in_today_panel.dart';
 import 'check_in_weight_panel.dart';
+import 'measurements/body_progress_section.dart';
 import 'recovery_section.dart';
 import 'resting_history_card.dart';
 
@@ -399,6 +400,8 @@ class _BodyScreenState extends State<BodyScreen> {
         const SizedBox(height: GainerSpacing.l),
       ],
       GainerGroupedSection(header: 'Körperziel', children: _goalRows(model)),
+      const SizedBox(height: GainerSpacing.l),
+      BodyProgressSection(measurements: model.measurements, clock: _now),
       if (_restingCard(model) case final card?) ...[
         const SizedBox(height: GainerSpacing.l),
         card,

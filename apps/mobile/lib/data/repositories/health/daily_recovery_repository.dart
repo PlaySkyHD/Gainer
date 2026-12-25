@@ -1,4 +1,5 @@
 import '../../../domain/models/health/daily_recovery.dart';
+import '../sync/fixed_day_repository.dart' show fixedDayId;
 import '../sync/local_conflict_recovery.dart' show dailyRecoveryAggregateType;
 import 'health_day_repository.dart';
 
@@ -47,4 +48,4 @@ class DailyRecoveryRepository extends HealthDayRepository<DailyRecoveryDay> {
 
 /// Feste ID der Erholungswerte von [localDate] für [accountId].
 String dailyRecoveryDayId(String accountId, String localDate) =>
-    healthDayId(_dailyRecoveryNamespace, accountId, localDate);
+    fixedDayId(_dailyRecoveryNamespace, accountId, localDate);

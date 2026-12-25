@@ -1,0 +1,237 @@
+import 'dart:async';
+
+import 'package:flutter/cupertino.dart';
+
+import '../../../../domain/models/body/body_measurement.dart';
+import '../../../../domain/models/german_number_format.dart';
+import '../../../../domain/models/training/training_schedule.dart'
+    show LocalDay;
+import '../../../core/components/components.dart';
+import '../../../core/theme.dart';
+import '../check_in_date_chips.dart';
+import 'body_measurements_view_model.dart';
+
+/// Formular „Maße“ für [localDate], ohne Angabe für heute.
+Future<void> showBodyMeasurementsSheet(
+  BuildContext context, {
+  required BodyMeasurementsViewModel measurements,
+  required DateTime today,
+  String? localDate,
+}) async {
+  final saved = await showGainerSheet<bool>(
+    context: context,
+    builder: (_) => BodyMeasurementsSheet(
+      measurements: measurements,
+      today: today,
+      localDate: localDate ?? LocalDay.of(today).toIso(),
+    ),
+  );
+  if (saved == true && context.mounted) {
+    unawaited(showGainerConfirmation(context, 'Maße gesichert'));
+  }
+}
+
+const _torso = [BodyMeasure.waist, BodyMeasure.hip, BodyMeasure.chest];
+const _limbs = [
+  BodyMeasure.upperArmLeft,
+  BodyMeasure.upperArmRight,
+  BodyMeasure.thighLeft,
+  BodyMeasure.thighRight,
+];
+
+/// Ein Feld je Maß, leer heißt nicht gemessen. Gespeichert werden nur Felder,
+/// die vom Stand des Tages abweichen; der Vorwert steht nur als Platzhalter da.
+class BodyMeasurementsSheet extends StatefulWidget {
+  const BodyMeasurementsSheet({
+    required this.measurements,
+    required this.today,
+    required this.localDate,
+    super.key,
+  });
+
+  final BodyMeasurementsViewModel measurements;
+  final DateTime today;
+  final String localDate;
+
+  @override
+  State<BodyMeasurementsSheet> createState() => _BodyMeasurementsSheetState();
+}
+
+class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
+  late String _localDate = widget.localDate;
+  late Map<BodyMeasure, String> _stored = _storedTexts();
+  late final Map<BodyMeasure, TextEditingController> _fields = {
+    for (final measure in BodyMeasure.values)
+      measure: TextEditingController(text: _stored[measure]),
+  };
+  late final Listenable _input = Listenable.merge(_fields.values);
+  Set<BodyMeasure> _invalid = const {};
+  bool _saving = false;
+  bool _failed = false;
+
+  /// Zählt gescheiterte Versuche; ein erneuter Fehler wird wieder angesagt.
+  int _failures = 0;
+
+  @override
+  void dispose() {
+    for (final field in _fields.values) {
+      field.dispose();
+    }
+    super.dispose();
+  }
+
+  Map<BodyMeasure, String> _storedTexts() {
+    final day = widget.measurements.dayOf(_localDate);
+    return {
+      for (final measure in BodyMeasure.values)
+        measure: switch (day?[measure]) {
+          final value? => formatGermanNumber(value),
+          null => '',
+        },
+    };
+  }
+
+  bool _isEdited(BodyMeasure measure) =>
+      _fields[measure]!.text.trim() != _stored[measure];
+
+  bool get _isDirty => BodyMeasure.values.any(_isEdited);
+
+  bool get _hasValue =>
+      _fields.values.any((field) => field.text.trim().isNotEmpty);
+
+  /// Bearbeitete Felder bleiben, die übrigen zeigen den neuen Tag.
+  void _changeDay(DateTime day) {
+    final untouched = BodyMeasure.values.where((item) => !_isEdited(item));
+    final keep = untouched.toList();
+    setState(() {
+      _localDate = LocalDay.of(day).toIso();
+      _stored = _storedTexts();
+      for (final measure in keep) {
+        _fields[measure]!.text = _stored[measure]!;
+      }
+    });
+  }
+
+  Future<void> _save() async {
+    final changes = <BodyMeasure, double?>{};
+    final invalid = <BodyMeasure>{};
+    for (final measure in BodyMeasure.values.where(_isEdited)) {
+      final text = _fields[measure]!.text;
+      final value = measure.parse(text);
+      if (value == null && text.trim().isNotEmpty) invalid.add(measure);
+      changes[measure] = value;
+    }
+    setState(() {
+      _invalid = invalid;
+      _failed = false;
+      _saving = invalid.isEmpty;
+    });
+    if (invalid.isNotEmpty) {
+      unawaited(GainerHaptics.warning());
+      return;
+    }
+    final saved = await widget.measurements.save(_localDate, changes);
+    if (!mounted) return;
+    if (saved) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() {
+      _saving = false;
+      _failed = true;
+      _failures++;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => GainerSheetDiscardGuard(
+    isDirty: () => _isDirty,
+    listenable: _input,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GainerSheetHeader(
+          title: 'Maße',
+          trailing: ListenableBuilder(
+            listenable: _input,
+            builder: (context, _) => GainerPillButton(
+              key: const ValueKey('measurements-save'),
+              label: 'Sichern',
+              isLoading: _saving,
+              onPressed: _saving || !_hasValue ? null : _save,
+            ),
+          ),
+        ),
+        Flexible(
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(
+              GainerSpacing.m,
+              GainerSpacing.s,
+              GainerSpacing.m,
+              GainerSpacing.l,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_failed)
+                  GainerErrorText(
+                    'Die Maße konnten nicht gesichert werden. Versuche es '
+                    'noch einmal.',
+                    occurrence: _failures,
+                    padding: const EdgeInsets.only(bottom: GainerSpacing.s),
+                  ),
+                CheckInDateChips(
+                  value: DateTime.parse(_localDate),
+                  today: widget.today,
+                  onChanged: _saving ? null : _changeDay,
+                ),
+                const SizedBox(height: GainerSpacing.m),
+                _section('Rumpf', _torso),
+                const SizedBox(height: GainerSpacing.l),
+                _section(
+                  'Arme und Beine',
+                  _limbs,
+                  footer:
+                      'Leer heißt nicht gemessen. Miss immer an derselben '
+                      'Stelle; das Band liegt an, ohne einzuschnüren.',
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _section(
+    String header,
+    List<BodyMeasure> measures, {
+    String? footer,
+  }) => GainerGroupedSection(
+    header: header,
+    footer: footer,
+    children: [for (final measure in measures) _field(measure)],
+  );
+
+  Widget _field(BodyMeasure measure) => GainerTextFieldRow(
+    label: measure.label,
+    controller: _fields[measure],
+    placeholder: switch (widget.measurements.valueBefore(measure, _localDate)) {
+      final value? => formatGermanNumber(value),
+      null => null,
+    },
+    unit: 'cm',
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    fieldKey: ValueKey('measurements-${measure.name}'),
+    errorText: _invalid.contains(measure)
+        ? 'Zwischen ${measure.minimum} und ${measure.maximum} cm, höchstens '
+              'eine Nachkommastelle.'
+        : null,
+    onChanged: (_) {
+      if (_invalid.contains(measure)) {
+        setState(() => _invalid = {..._invalid}..remove(measure));
+      }
+    },
+  );
+}

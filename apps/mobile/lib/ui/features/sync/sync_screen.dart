@@ -9,6 +9,7 @@ import '../../../data/models/api/sync_api_models.dart'
 import '../../../data/models/local/local_mutation.dart';
 import '../../../data/repositories/sync/local_conflict_recovery.dart'
     show
+        bodyMeasurementAggregateType,
         dailyActivityAggregateType,
         dailyRecoveryAggregateType,
         waterIntakeAggregateType;
@@ -991,6 +992,7 @@ class _SyncScreenState extends State<SyncScreen> {
     waterIntakeAggregateType => 'Wasser',
     dailyActivityAggregateType => 'Aktivität',
     dailyRecoveryAggregateType => 'Erholung',
+    bodyMeasurementAggregateType => 'Körpermaße',
     'body-goal' => 'Körperziel',
     _ => 'Eintrag',
   };

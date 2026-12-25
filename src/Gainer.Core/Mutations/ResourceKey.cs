@@ -61,4 +61,7 @@ public enum ResourceKind
 
     /// <summary>Sleep, resting heart rate and HRV (SDNN) from Apple Health, one per local day (sync protocol 21).</summary>
     DailyRecoveryDay = 20,
+
+    /// <summary>Circumferences such as waist and upper arm, one per local day (sync protocol 24).</summary>
+    BodyMeasurementDay = 21,
 }

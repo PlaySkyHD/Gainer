@@ -12,8 +12,8 @@ const healthConsentIntro =
     'ausdrückliche Einwilligung.';
 const healthConsentCategoriesHeader = 'Welche Daten';
 const healthConsentCategories =
-    'Gewicht, Körperfett, Schlaf, Ruhepuls, HRV, Herzfrequenz, Ernährung '
-    'und Training.';
+    'Gewicht, Körpermaße, Körperfett, Schlaf, Ruhepuls, HRV, Herzfrequenz, '
+    'Ernährung und Training.';
 const healthConsentPurposeHeader = 'Wozu';
 const healthConsentPurpose =
     'Nur für deine eigene Trainings- und Ernährungsauswertung.';

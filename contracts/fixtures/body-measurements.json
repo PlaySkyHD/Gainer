@@ -1,0 +1,258 @@
+{
+  "description": "Körpermaße (#1191). Je Maß im Zeitraum erster, vorheriger und letzter Wert in cm. Veränderung = exakte Differenz in Zehntel-cm ohne Rundung; null bei nur einem Wert. Maße in fester Reihenfolge, ein leeres Maß zählt nicht. limits: gültige und ungültige Werte je Maß, Grenzen einschließlich, höchstens eine Nachkommastelle.",
+  "cases": [
+    {
+      "name": "Ohne Messung",
+      "days": [],
+      "expected": []
+    },
+    {
+      "name": "Leerer Tag zählt nicht",
+      "days": [
+        {
+          "localDate": "2026-12-01",
+          "waistCm": null
+        }
+      ],
+      "expected": []
+    },
+    {
+      "name": "Eine Messung ohne Veränderung",
+      "days": [
+        {
+          "localDate": "2026-12-12",
+          "chestCm": 101
+        }
+      ],
+      "expected": [
+        {
+          "measure": "chest",
+          "count": 1,
+          "firstDate": "2026-12-12",
+          "firstCm": 101,
+          "latestDate": "2026-12-12",
+          "latestCm": 101,
+          "previousDate": null,
+          "previousCm": null,
+          "changeSincePreviousCm": null,
+          "changeSinceFirstCm": null
+        }
+      ]
+    },
+    {
+      "name": "Vorherige Messung desselben Maßes, Tage unsortiert",
+      "days": [
+        {
+          "localDate": "2026-12-12",
+          "waistCm": 82.5,
+          "hipCm": 98
+        },
+        {
+          "localDate": "2026-01-15",
+          "waistCm": 86
+        },
+        {
+          "localDate": "2026-11-10",
+          "hipCm": 98
+        },
+        {
+          "localDate": "2026-10-12",
+          "waistCm": 84
+        }
+      ],
+      "expected": [
+        {
+          "measure": "waist",
+          "count": 3,
+          "firstDate": "2026-01-15",
+          "firstCm": 86,
+          "latestDate": "2026-12-12",
+          "latestCm": 82.5,
+          "previousDate": "2026-10-12",
+          "previousCm": 84,
+          "changeSincePreviousCm": -1.5,
+          "changeSinceFirstCm": -3.5
+        },
+        {
+          "measure": "hip",
+          "count": 2,
+          "firstDate": "2026-11-10",
+          "firstCm": 98,
+          "latestDate": "2026-12-12",
+          "latestCm": 98,
+          "previousDate": "2026-11-10",
+          "previousCm": 98,
+          "changeSincePreviousCm": 0,
+          "changeSinceFirstCm": 0
+        }
+      ]
+    },
+    {
+      "name": "Zehntel ohne Gleitkommarest, links und rechts getrennt",
+      "days": [
+        {
+          "localDate": "2026-10-01",
+          "upperArmLeftCm": 36.1,
+          "upperArmRightCm": 36.4,
+          "thighLeftCm": 58.3
+        },
+        {
+          "localDate": "2026-12-01",
+          "upperArmLeftCm": 36.4,
+          "upperArmRightCm": 36.1,
+          "thighRightCm": 58.6
+        }
+      ],
+      "expected": [
+        {
+          "measure": "upperArmLeft",
+          "count": 2,
+          "firstDate": "2026-10-01",
+          "firstCm": 36.1,
+          "latestDate": "2026-12-01",
+          "latestCm": 36.4,
+          "previousDate": "2026-10-01",
+          "previousCm": 36.1,
+          "changeSincePreviousCm": 0.3,
+          "changeSinceFirstCm": 0.3
+        },
+        {
+          "measure": "upperArmRight",
+          "count": 2,
+          "firstDate": "2026-10-01",
+          "firstCm": 36.4,
+          "latestDate": "2026-12-01",
+          "latestCm": 36.1,
+          "previousDate": "2026-10-01",
+          "previousCm": 36.4,
+          "changeSincePreviousCm": -0.3,
+          "changeSinceFirstCm": -0.3
+        },
+        {
+          "measure": "thighLeft",
+          "count": 1,
+          "firstDate": "2026-10-01",
+          "firstCm": 58.3,
+          "latestDate": "2026-10-01",
+          "latestCm": 58.3,
+          "previousDate": null,
+          "previousCm": null,
+          "changeSincePreviousCm": null,
+          "changeSinceFirstCm": null
+        },
+        {
+          "measure": "thighRight",
+          "count": 1,
+          "firstDate": "2026-12-01",
+          "firstCm": 58.6,
+          "latestDate": "2026-12-01",
+          "latestCm": 58.6,
+          "previousDate": null,
+          "previousCm": null,
+          "changeSincePreviousCm": null,
+          "changeSinceFirstCm": null
+        }
+      ]
+    }
+  ],
+  "limits": [
+    {
+      "measure": "waist",
+      "valid": [
+        40,
+        250,
+        40.1
+      ],
+      "invalid": [
+        39.9,
+        250.1,
+        40.55,
+        0
+      ]
+    },
+    {
+      "measure": "hip",
+      "valid": [
+        40,
+        250,
+        40.1
+      ],
+      "invalid": [
+        39.9,
+        250.1,
+        40.55,
+        0
+      ]
+    },
+    {
+      "measure": "chest",
+      "valid": [
+        40,
+        250,
+        40.1
+      ],
+      "invalid": [
+        39.9,
+        250.1,
+        40.55,
+        0
+      ]
+    },
+    {
+      "measure": "upperArmLeft",
+      "valid": [
+        10,
+        100,
+        10.1
+      ],
+      "invalid": [
+        9.9,
+        100.1,
+        10.55,
+        0
+      ]
+    },
+    {
+      "measure": "upperArmRight",
+      "valid": [
+        10,
+        100,
+        10.1
+      ],
+      "invalid": [
+        9.9,
+        100.1,
+        10.55,
+        0
+      ]
+    },
+    {
+      "measure": "thighLeft",
+      "valid": [
+        20,
+        150,
+        20.1
+      ],
+      "invalid": [
+        19.9,
+        150.1,
+        20.55,
+        0
+      ]
+    },
+    {
+      "measure": "thighRight",
+      "valid": [
+        20,
+        150,
+        20.1
+      ],
+      "invalid": [
+        19.9,
+        150.1,
+        20.55,
+        0
+      ]
+    }
+  ]
+}

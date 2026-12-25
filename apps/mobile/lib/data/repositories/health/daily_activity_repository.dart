@@ -1,4 +1,5 @@
 import '../../../domain/models/health/daily_activity.dart';
+import '../sync/fixed_day_repository.dart' show fixedDayId;
 import '../sync/local_conflict_recovery.dart' show dailyActivityAggregateType;
 import 'health_day_repository.dart';
 
@@ -45,4 +46,4 @@ class DailyActivityRepository extends HealthDayRepository<DailyActivityDay> {
 
 /// Feste ID der Tagesaktivität von [localDate] für [accountId].
 String dailyActivityDayId(String accountId, String localDate) =>
-    healthDayId(_dailyActivityNamespace, accountId, localDate);
+    fixedDayId(_dailyActivityNamespace, accountId, localDate);
