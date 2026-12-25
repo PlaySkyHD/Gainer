@@ -1,9 +1,9 @@
 import Foundation
 import HealthKit
 
-/// Liest Tagesaktivität (Schritte, aktive Energie) und Workouts aus Apple Health für den
-/// automatischen Import. Nur Lesen: Diese Klasse schreibt nichts nach Apple Health und fragt
-/// nichts an; das Leserecht kommt aus der gemeinsamen Anfrage (`GainerHealthTypes.phoneRead`).
+/// Liest Tagesaktivität (Schritte, aktive Energie), Erholungswerte (Schlaf, Ruhepuls, HRV) und
+/// Workouts aus Apple Health für den automatischen Import. Nur Lesen: Diese Klasse schreibt
+/// nichts nach Apple Health und fragt nichts an; das Leserecht kommt aus der gemeinsamen Anfrage (`GainerHealthTypes.phoneRead`).
 final class NativeHealthActivity: HealthActivityApi {
   /// Höchstens so viele Pulswerte je Workout (eine Probe je Sekunde über 24 h).
   static let maxHeartRateSamples = 86_400
@@ -59,6 +59,49 @@ final class NativeHealthActivity: HealthActivityApi {
     return days
   }
 
+  func readRecovery(
+    fromUtcEpochMilliseconds: Int64,
+    toUtcEpochMilliseconds: Int64
+  ) async throws -> HealthActivityRecoveryData {
+    guard HKHealthStore.isHealthDataAvailable() else { throw NativeHealthActivity.unavailable() }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone.current
+    // HealthKit lehnt Zeiträume ab, die in der Zukunft enden.
+    let end = min(Date(timeIntervalSince1970: Double(toUtcEpochMilliseconds) / 1000), now())
+    let start = calendar.startOfDay(
+      for: Date(timeIntervalSince1970: Double(fromUtcEpochMilliseconds) / 1000))
+    guard end > start, end.timeIntervalSince(start) <= Self.maxDailyRangeSeconds,
+      let firstNight = Self.nightWindow(of: start, calendar: calendar)
+    else {
+      throw NativeHealthActivity.failure("health_invalid_range", "The requested HealthKit date range is invalid.")
+    }
+
+    let ownBundle = Bundle.main.bundleIdentifier
+    let sleep = try await samples(type: HKCategoryType(.sleepAnalysis), start: firstNight.start, end: end)
+    let segments = sleep.compactMap { sample -> NativeSleepSegment? in
+      guard let category = sample as? HKCategorySample else { return nil }
+      let source = category.sourceRevision.source
+      return NativeSleepSegment(
+        start: category.startDate,
+        end: category.endDate,
+        rawValue: category.value,
+        sourceName: source.name,
+        fromGainer: source.bundleIdentifier == ownBundle
+      )
+    }
+    let restingHeartRates = try await samples(
+      type: GainerHealthTypes.restingHeartRate, start: start, end: end)
+    let heartRateVariabilities = try await samples(
+      type: GainerHealthTypes.heartRateVariability, start: firstNight.start, end: end)
+    return HealthActivityRecoveryData(
+      nights: Self.nights(segments, from: start, to: end, calendar: calendar),
+      restingHeartRates: Self.recoverySamples(
+        restingHeartRates, unit: HKUnit.count().unitDivided(by: .minute())),
+      heartRateVariabilities: Self.recoverySamples(
+        heartRateVariabilities, unit: .secondUnit(with: .milli))
+    )
+  }
+
   func readWorkouts(
     anchor: FlutterStandardTypedData?,
     sinceUtcEpochMilliseconds: Int64
@@ -84,6 +127,31 @@ final class NativeHealthActivity: HealthActivityApi {
   }
 
   // MARK: - Abfragen
+
+  /// Alle Proben, die im Zeitraum beginnen, nach Beginn sortiert.
+  private func samples(type: HKSampleType, start: Date, end: Date) async throws -> [HKSample] {
+    let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+    let sort = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)
+    let store = store
+    return try await withCheckedThrowingContinuation {
+      (continuation: CheckedContinuation<[HKSample], Error>) in
+      let query = HKSampleQuery(
+        sampleType: type,
+        predicate: predicate,
+        limit: HKObjectQueryNoLimit,
+        sortDescriptors: [sort]
+      ) { _, results, error in
+        if error != nil {
+          continuation.resume(
+            throwing: NativeHealthActivity.failure(
+              "health_query_failed", "Apple Health could not complete the requested query."))
+        } else {
+          continuation.resume(returning: results ?? [])
+        }
+      }
+      store.execute(query)
+    }
+  }
 
   /// Tagessummen; Schlüssel ist der lokale Tag. Tage ohne Probe fehlen (nie 0). Die
   /// Statistikabfrage dedupliziert Uhr und iPhone selbst.
@@ -230,6 +298,54 @@ final class NativeHealthActivity: HealthActivityApi {
   }
 
   // MARK: - Reine Hilfsfunktionen
+
+  /// Nacht zum Tag wie im Check-in: 18:00 des Vortags bis 14:00 des Tags (lokal).
+  static func nightWindow(of day: Date, calendar: Calendar) -> DateInterval? {
+    guard let previous = calendar.date(byAdding: .day, value: -1, to: day),
+      let start = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: previous),
+      let end = calendar.date(bySettingHour: 14, minute: 0, second: 0, of: day),
+      end > start
+    else { return nil }
+    return DateInterval(start: start, end: end)
+  }
+
+  /// Eine Nacht je Tag mit Schlafphasen, ausgewertet mit `NativeSleepAnalysis` wie im Check-in.
+  static func nights(
+    _ segments: [NativeSleepSegment], from start: Date, to end: Date, calendar: Calendar
+  ) -> [HealthActivityNight] {
+    var nights: [HealthActivityNight] = []
+    var day = start
+    while day < end {
+      if let window = nightWindow(of: day, calendar: calendar),
+        let night = NativeSleepAnalysis.summarize(
+          segments.filter { $0.start >= window.start && $0.start < window.end })
+      {
+        nights.append(
+          HealthActivityNight(
+            localDate: localDate(day, calendar: calendar),
+            bedtimeUtcEpochMilliseconds: night.bedtimeUtcEpochMilliseconds,
+            wakeUtcEpochMilliseconds: night.wakeUtcEpochMilliseconds,
+            fromGainer: night.fromGainer
+          ))
+      }
+      guard let next = calendar.date(byAdding: .day, value: 1, to: day), next > day else { break }
+      day = next
+    }
+    return nights
+  }
+
+  private static func recoverySamples(_ samples: [HKSample], unit: HKUnit) -> [HealthActivityRecoverySample] {
+    samples.compactMap { sample in
+      guard let quantity = (sample as? HKQuantitySample)?.quantity else { return nil }
+      let value = quantity.doubleValue(for: unit)
+      guard value.isFinite, value > 0 else { return nil }
+      return HealthActivityRecoverySample(
+        startUtcEpochMilliseconds: milliseconds(sample.startDate),
+        endUtcEpochMilliseconds: milliseconds(sample.endDate),
+        value: value
+      )
+    }
+  }
 
   /// Fester Name der Sportart für Dart; alles, was Gainer nicht importiert, ist `other`.
   static func activityKind(_ type: HKWorkoutActivityType) -> String {

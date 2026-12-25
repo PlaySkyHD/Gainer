@@ -2,6 +2,7 @@ import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/body/user_profile.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/health/daily_activity.dart';
+import '../../../domain/models/health/daily_recovery.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
 import '../../../domain/models/nutrition/saved_food.dart';
 import '../../../domain/models/nutrition/water_intake.dart';
@@ -257,6 +258,9 @@ final Map<String, _MergeSpec> _specs = {
   // Werte aus Apple Health: je Feld wie oben; null bleibt null (keine Daten).
   'daily-activity-day': _MergeSpec(
     normalize: (json) => DailyActivityDay.fromJson(json).toJson(),
+  ),
+  'daily-recovery-day': _MergeSpec(
+    normalize: (json) => DailyRecoveryDay.fromJson(json).toJson(),
   ),
   'training-plan': const _MergeSpec(
     normalize: _normalizedPlan,

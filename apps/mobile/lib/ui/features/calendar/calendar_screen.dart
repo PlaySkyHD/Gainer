@@ -838,7 +838,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Future<void> _openDayHint(DayHint hint, WeightUnit unit) => switch (hint) {
     DeloadHint(:final exercise) ||
     StagnationHint(:final exercise) => _openExerciseAnalysis(exercise, unit),
-    ShortNightHint() => openTrainingAnalysis(
+    ShortNightHint() || RecoveryHint() => openTrainingAnalysis(
       context,
       repository: widget.training,
     ),

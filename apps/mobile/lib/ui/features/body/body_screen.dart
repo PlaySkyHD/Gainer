@@ -9,7 +9,9 @@ import '../../../domain/models/body/body_goal_progress.dart';
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/body/body_weight_format.dart';
 import '../../../domain/models/german_number_format.dart';
+import '../../../domain/models/health/recovery_baseline.dart';
 import '../../../domain/models/nutrition/recalculation_hint.dart';
+import '../../../domain/models/training/training_schedule.dart' show LocalDay;
 import '../../../domain/models/training/workout_input.dart' show WeightUnit;
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
@@ -33,6 +35,7 @@ import 'check_in_format.dart';
 import 'check_in_tiles.dart';
 import 'check_in_today_panel.dart';
 import 'check_in_weight_panel.dart';
+import 'recovery_section.dart';
 import 'resting_history_card.dart';
 
 const _checkInTitle = 'Check-in';
@@ -71,6 +74,8 @@ const _referenceMaxDays = 30;
 /// Übernommen wird ein Ausreißer nur über die ausdrückliche Bestätigung am
 /// Hinweis, nie über ein weiteres „Sichern“.
 const _outlierShare = 0.10;
+
+const _fromCheckIn = 'aus dem Check-in';
 
 class BodyScreen extends StatefulWidget {
   const BodyScreen({
@@ -389,6 +394,10 @@ class _BodyScreenState extends State<BodyScreen> {
         GainerGroupedSection(header: 'Heute', children: rows),
         const SizedBox(height: GainerSpacing.l),
       ],
+      if (_recovery(model) case final recovery?) ...[
+        RecoverySection(assessment: recovery),
+        const SizedBox(height: GainerSpacing.l),
+      ],
       GainerGroupedSection(header: 'Körperziel', children: _goalRows(model)),
       if (_restingCard(model) case final card?) ...[
         const SizedBox(height: GainerSpacing.l),
@@ -642,6 +651,18 @@ class _BodyScreenState extends State<BodyScreen> {
     );
   }
 
+  /// Vergleich von heute mit dem eigenen Schnitt; null ohne Werte.
+  RecoveryAssessment? _recovery(BodyViewModel model) {
+    final snapshot = model.snapshot;
+    if (snapshot == null) return null;
+    final assessment = RecoveryAssessment.of(
+      LocalDay.of(_now()),
+      checkIns: [for (final item in snapshot.checkIns) item.value],
+      recoveryDays: snapshot.recoveryDays,
+    );
+    return RecoverySection.hasData(assessment) ? assessment : null;
+  }
+
   /// Weitere Werte von heute unter dem Titel „Heute“; das Gewicht und
   /// „Bearbeiten“ stehen im Panel oben ([_todayPanel]).
   List<Widget> _todayRows(BodyViewModel model) {
@@ -657,6 +678,7 @@ class _BodyScreenState extends State<BodyScreen> {
     }
     final entry = _todayEntry(model);
     if (entry == null) return const [];
+    final recovery = _recovery(model);
     return [
       // Die Dashboard-Karte zeigt Körperfett und fettfreie Masse selbst.
       if (!_showsOverview)
@@ -676,12 +698,23 @@ class _BodyScreenState extends State<BodyScreen> {
         ),
       if (entry.steps case final steps?)
         GainerListRow(title: 'Schritte', value: formatStepCount(steps)),
-      if (entry.sleepMinutes case final minutes?)
-        GainerListRow(title: 'Schlaf', value: formatSleepDuration(minutes)),
+      // Der Schlaf steht mit Vergleich unter „Erholung“. Ruhepuls und HRV des
+      // Check-ins sind eigene Messungen und nennen neben den Werten aus Apple
+      // Health ihre Herkunft.
       if (entry.restingHeartRateBpm case final rate?)
-        GainerListRow(title: 'Ruhepuls', value: formatBpm(rate)),
+        GainerListRow(
+          title: 'Ruhepuls',
+          subtitle: (recovery?.restingHeartRate.hasData ?? false)
+              ? _fromCheckIn
+              : null,
+          value: formatBpm(rate),
+        ),
       if (entry.restingHrvMs case final hrv?)
-        GainerListRow(title: 'HRV (RMSSD)', value: '$hrv ms'),
+        GainerListRow(
+          title: 'HRV (RMSSD)',
+          subtitle: (recovery?.hrvSdnn.hasData ?? false) ? _fromCheckIn : null,
+          value: '$hrv ms',
+        ),
     ];
   }
 

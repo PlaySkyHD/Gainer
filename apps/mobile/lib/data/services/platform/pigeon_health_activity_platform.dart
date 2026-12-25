@@ -34,6 +34,44 @@ class PigeonHealthActivityPlatform implements HealthActivityPlatform {
   }
 
   @override
+  Future<HealthRecoveryReading> readRecovery({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+  }) async {
+    final data = await _api.readRecovery(
+      fromUtc.toUtc().millisecondsSinceEpoch,
+      toUtc.toUtc().millisecondsSinceEpoch,
+    );
+    return HealthRecoveryReading(
+      nights: [
+        for (final night in data.nights)
+          HealthNight(
+            localDate: night.localDate,
+            bedtimeUtc: _utc(night.bedtimeUtcEpochMilliseconds),
+            wakeUtc: _utc(night.wakeUtcEpochMilliseconds),
+            fromGainer: night.fromGainer,
+          ),
+      ],
+      restingHeartRates: _samples(data.restingHeartRates),
+      heartRateVariabilities: _samples(data.heartRateVariabilities),
+    );
+  }
+
+  static List<HealthRecoverySample> _samples(
+    List<HealthActivityRecoverySample> samples,
+  ) => [
+    for (final sample in samples)
+      HealthRecoverySample(
+        startUtc: _utc(sample.startUtcEpochMilliseconds),
+        endUtc: _utc(sample.endUtcEpochMilliseconds),
+        value: sample.value,
+      ),
+  ];
+
+  static DateTime _utc(int milliseconds) =>
+      DateTime.fromMillisecondsSinceEpoch(milliseconds, isUtc: true);
+
+  @override
   Future<HealthWorkoutBatch> readWorkouts({
     Uint8List? anchor,
     required DateTime sinceUtc,

@@ -5,6 +5,7 @@ import '../../../data/repositories/nutrition/nutrition_repository.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
+import '../../../domain/models/health/daily_recovery.dart';
 import '../../../domain/models/nutrition/day_target.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
 import '../../../domain/models/training/cardio_plan_completion.dart';
@@ -165,6 +166,9 @@ class CalendarNutrition {
   double? get targetFiberGrams => target?.fiberGrams;
 }
 
+/// Ein Erholungswert und ob er aus Apple Health statt aus dem Check-in kommt.
+typedef CalendarRecoveryValue = ({int value, bool fromHealth});
+
 /// Alles, was an einem Tag passiert ist oder geplant war.
 class CalendarDay {
   const CalendarDay({
@@ -174,7 +178,7 @@ class CalendarDay {
     this.cardio = const [],
     this.nutrition,
     this.nutritionTarget,
-    this.checkIn,
+    this.body = (checkIn: null, recovery: null),
   });
 
   final LocalDay date;
@@ -187,14 +191,40 @@ class CalendarDay {
 
   /// Ernährungsziel des Tages, auch ohne erfasste Mahlzeiten.
   final CalendarNutritionTarget? nutritionTarget;
-  final DailyCheckIn? checkIn;
 
-  /// Gibt es erfasste Einträge (Training, Cardio, Ernährung, Check-in)?
+  /// Der Check-in des Tages sowie Schlaf, Ruhepuls und HRV aus Apple Health.
+  final ({DailyCheckIn? checkIn, DailyRecoveryDay? recovery}) body;
+
+  DailyCheckIn? get checkIn => body.checkIn;
+  DailyRecoveryDay? get recovery => body.recovery;
+
+  /// Schlaf aus dem Check-in, sonst aus Apple Health; ebenso [restingHeartRate]
+  /// und [hrv].
+  CalendarRecoveryValue? get sleep =>
+      _recoveryValue(checkIn?.sleepMinutes, recovery?.sleepMinutes);
+
+  CalendarRecoveryValue? get restingHeartRate => _recoveryValue(
+    checkIn?.restingHeartRateBpm,
+    recovery?.restingHeartRateBpm,
+  );
+
+  CalendarRecoveryValue? get hrv =>
+      _recoveryValue(checkIn?.restingHrvMs, recovery?.hrvSdnnMs);
+
+  static CalendarRecoveryValue? _recoveryValue(int? entered, int? imported) =>
+      switch (entered ?? imported) {
+        final value? => (value: value, fromHealth: entered == null),
+        null => null,
+      };
+
+  /// Gibt es erfasste Einträge (Training, Cardio, Ernährung, Check-in) oder
+  /// Werte aus Apple Health?
   bool get hasEntries =>
       workouts.isNotEmpty ||
       cardio.isNotEmpty ||
       nutrition != null ||
-      checkIn != null;
+      checkIn != null ||
+      recovery != null;
 
   /// Markierungen in fester Reihenfolge; Ernährung erzeugt keine.
   List<CalendarMarker> markersFor(LocalDay today) => [
@@ -230,7 +260,7 @@ class _History {
     required this.workouts,
     required this.plans,
     required this.schedule,
-    required this.checkIns,
+    required this.body,
     required this.exercises,
     required this.sessions,
     required this.failed,
@@ -239,7 +269,8 @@ class _History {
   final List<Workout> workouts;
   final List<TrainingPlanModel> plans;
   final TrainingSchedule? schedule;
-  final List<DailyCheckIn> checkIns;
+  final ({List<DailyCheckIn> checkIns, List<DailyRecoveryDay> recoveryDays})
+  body;
   final List<CatalogExercise> exercises;
   final List<CardioSession> sessions;
   final Set<CalendarSource> failed;
@@ -484,12 +515,21 @@ class CalendarViewModel extends ChangeNotifier {
         () async => await cardio?.readSessions() ?? const <CardioSession>[],
         const <CardioSession>[],
       ),
+      _guard(
+        CalendarSource.checkIns,
+        failed,
+        training.readRecoveryDays,
+        const <DailyRecoveryDay>[],
+      ),
     ]);
     return _History(
       workouts: results[0]! as List<Workout>,
       plans: results[1]! as List<TrainingPlanModel>,
       schedule: results[2] as TrainingSchedule?,
-      checkIns: results[3]! as List<DailyCheckIn>,
+      body: (
+        checkIns: results[3]! as List<DailyCheckIn>,
+        recoveryDays: results[6]! as List<DailyRecoveryDay>,
+      ),
       exercises: results[4]! as List<CatalogExercise>,
       sessions: results[5]! as List<CardioSession>,
       failed: failed,
@@ -524,9 +564,14 @@ class CalendarViewModel extends ChangeNotifier {
     final cardioByDay = _cardioByDay(history, inRange);
 
     final checkInByDay = <LocalDay, DailyCheckIn>{
-      for (final checkIn in history.checkIns)
+      for (final checkIn in history.body.checkIns)
         if (_tryParseDay(checkIn.localDate) case final day? when inRange(day))
           day: checkIn,
+    };
+
+    final recoveryByDay = {
+      for (final recovery in history.body.recoveryDays)
+        if (!recovery.isEmpty) recovery.localDate: recovery,
     };
 
     final targets = food?.targets;
@@ -561,7 +606,10 @@ class CalendarViewModel extends ChangeNotifier {
           cardio: cardioByDay[day.date] ?? const [],
           nutrition: nutritionByDay[day.date],
           nutritionTarget: targetOn(day.date),
-          checkIn: checkInByDay[day.date],
+          body: (
+            checkIn: checkInByDay[day.date],
+            recovery: recoveryByDay[day.date.toIso()],
+          ),
         ),
     };
   }
@@ -577,7 +625,7 @@ class CalendarViewModel extends ChangeNotifier {
       if (!inRange(day)) continue;
       final stats = workoutExerciseStats(
         workout,
-        checkIns: history.checkIns,
+        checkIns: history.body.checkIns,
         catalog: history.exercises,
       );
       workoutsByDay

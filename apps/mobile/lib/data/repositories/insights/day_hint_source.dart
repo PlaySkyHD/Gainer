@@ -1,4 +1,5 @@
 import '../../../domain/models/body/body_tracking.dart';
+import '../../../domain/models/health/daily_recovery.dart';
 import '../../../domain/models/timer/training_rest_settings.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/training_schedule.dart';
@@ -17,6 +18,7 @@ typedef DayHintInputs = ({
   List<DailyCheckIn> checkIns,
   List<CatalogExercise> catalog,
   List<BodyGoal> bodyGoals,
+  List<DailyRecoveryDay> recoveryDays,
 
   /// „Vorschläge als Vorwerte“ des Kontos.
   bool suggestionsEnabled,
@@ -49,6 +51,7 @@ class LocalDayHintSource implements DayHintSource {
       checkIns: await training.readCheckIns(),
       catalog: await training.readExercisesOffline(),
       bodyGoals: await training.readBodyGoals(),
+      recoveryDays: await training.readRecoveryDays(),
       suggestionsEnabled: (stored?.settings ?? TrainingRestSettings.defaults)
           .suggestionsAsPreviousValues,
     );

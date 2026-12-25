@@ -1,6 +1,5 @@
 import 'package:flutter/cupertino.dart';
 
-import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/body/body_weight_format.dart';
 import '../../../domain/models/cardio/cardio_analysis.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
@@ -331,9 +330,9 @@ class CalendarDayView extends StatelessWidget {
     // Waagenwerten; die übrigen Werte stehen als Kacheln darunter. Ohne
     // Check-in zeigen sie die Schritte aus Apple Health trotzdem.
     if (_isToday && (checkIn == null || dashboard?.dashboard != null)) {
-      return _todayTiles(checkIn, steps, fromHealth: live != null);
+      return _todayTiles(steps, fromHealth: live != null);
     }
-    if (checkIn == null) return null;
+    if (checkIn == null) return _recoverySection();
     final rows = <Widget>[
       _ValueRow(
         label: 'Gewicht',
@@ -348,20 +347,7 @@ class CalendarDayView extends StatelessWidget {
           value: formatStepCount(steps),
           onTap: onOpenCheckIn,
         ),
-      if (checkIn.sleepMinutes case final minutes?)
-        _ValueRow(
-          label: 'Schlaf',
-          value: formatSleepDuration(minutes),
-          onTap: onOpenCheckIn,
-        ),
-      if (checkIn.restingHeartRateBpm case final rate?)
-        _ValueRow(
-          label: 'Ruhepuls',
-          value: formatBpm(rate),
-          onTap: onOpenCheckIn,
-        ),
-      if (checkIn.restingHrvMs case final hrv?)
-        _ValueRow(label: 'HRV', value: '$hrv ms', onTap: onOpenCheckIn),
+      ..._recoveryRows(),
     ];
     return GainerGroupedSection(
       key: const ValueKey('calendar-checkin-card'),
@@ -370,13 +356,41 @@ class CalendarDayView extends StatelessWidget {
     );
   }
 
+  /// Vergangener Tag ohne Check-in: nur die Werte aus Apple Health.
+  Widget? _recoverySection() {
+    final rows = _recoveryRows();
+    if (rows.isEmpty) return null;
+    return GainerGroupedSection(
+      key: const ValueKey('calendar-recovery-card'),
+      header: 'Erholung',
+      children: rows,
+    );
+  }
+
+  List<Widget> _recoveryRows() => [
+    if (day.sleep case final sleep?)
+      _ValueRow(
+        label: 'Schlaf',
+        value: formatSleepDuration(sleep.value),
+        onTap: onOpenCheckIn,
+      ),
+    if (day.restingHeartRate case final rate?)
+      _ValueRow(
+        label: 'Ruhepuls',
+        value: formatBpm(rate.value),
+        onTap: onOpenCheckIn,
+      ),
+    if (day.hrv case final hrv?)
+      _ValueRow(
+        label: hrv.fromHealth ? 'HRV (SDNN)' : 'HRV',
+        value: '${hrv.value} ms',
+        onTap: onOpenCheckIn,
+      ),
+  ];
+
   /// Schritte, Schlaf, Ruhepuls und HRV von heute als Kacheln im 2er-Raster;
   /// null ohne Wert.
-  Widget? _todayTiles(
-    DailyCheckIn? checkIn,
-    int? steps, {
-    required bool fromHealth,
-  }) {
+  Widget? _todayTiles(int? steps, {required bool fromHealth}) {
     final tiles = [
       if (steps != null)
         CalendarCheckInTile.steps(
@@ -384,12 +398,24 @@ class CalendarDayView extends StatelessWidget {
           fromHealth: fromHealth,
           onTap: onOpenCheckIn,
         ),
-      if (checkIn?.sleepMinutes case final minutes?)
-        CalendarCheckInTile.sleep(minutes, onTap: onOpenCheckIn),
-      if (checkIn?.restingHeartRateBpm case final rate?)
-        CalendarCheckInTile.restingHeartRate(rate, onTap: onOpenCheckIn),
-      if (checkIn?.restingHrvMs case final hrv?)
-        CalendarCheckInTile.hrv(hrv, onTap: onOpenCheckIn),
+      if (day.sleep case final sleep?)
+        CalendarCheckInTile.sleep(
+          sleep.value,
+          fromHealth: sleep.fromHealth,
+          onTap: onOpenCheckIn,
+        ),
+      if (day.restingHeartRate case final rate?)
+        CalendarCheckInTile.restingHeartRate(
+          rate.value,
+          fromHealth: rate.fromHealth,
+          onTap: onOpenCheckIn,
+        ),
+      if (day.hrv case final hrv?)
+        CalendarCheckInTile.hrv(
+          hrv.value,
+          fromHealth: hrv.fromHealth,
+          onTap: onOpenCheckIn,
+        ),
     ];
     if (tiles.isEmpty) return null;
     return CalendarCheckInTiles(

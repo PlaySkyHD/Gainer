@@ -11,7 +11,7 @@ import '../../support/fake_health_platform.dart';
 
 const _connectFooter =
     'Ein Dialog für alles, was Gainer liest und schreibt: Gewicht, '
-    'Körperwerte, Schlaf, Schritte, aktive Energie, Trainings, Puls und HRV. '
+    'Körperwerte, Schlaf, Schritte, aktive Energie, Trainings, Puls, Ruhepuls und HRV. '
     'Einzelnes kannst du dort abwählen.';
 const _connectedFooter =
     'Ob Gainer lesen darf, verrät iOS keiner App. Ändern kannst du alles in '

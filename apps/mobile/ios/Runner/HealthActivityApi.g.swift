@@ -233,6 +233,154 @@ struct HealthActivityDayData: Hashable, CustomStringConvertible {
   }
 }
 
+/// Eine Nacht: frühester Beginn und spätestes Ende der Schlafphasen zwischen
+/// 18:00 des Vortags und 14:00 von [localDate], ausgewertet wie im Check-in.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct HealthActivityNight: Hashable, CustomStringConvertible {
+  var localDate: String
+  var bedtimeUtcEpochMilliseconds: Int64
+  var wakeUtcEpochMilliseconds: Int64
+  /// Es liegen nur Schlafproben vor, die diese App geschrieben hat.
+  var fromGainer: Bool
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> HealthActivityNight? {
+    let localDate = pigeonVar_list[0] as! String
+    let bedtimeUtcEpochMilliseconds = pigeonVar_list[1] as! Int64
+    let wakeUtcEpochMilliseconds = pigeonVar_list[2] as! Int64
+    let fromGainer = pigeonVar_list[3] as! Bool
+
+    return HealthActivityNight(
+      localDate: localDate,
+      bedtimeUtcEpochMilliseconds: bedtimeUtcEpochMilliseconds,
+      wakeUtcEpochMilliseconds: wakeUtcEpochMilliseconds,
+      fromGainer: fromGainer
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      localDate,
+      bedtimeUtcEpochMilliseconds,
+      wakeUtcEpochMilliseconds,
+      fromGainer,
+    ]
+  }
+  static func == (lhs: HealthActivityNight, rhs: HealthActivityNight) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return HealthActivityApiPigeonInternal.deepEquals(lhs.localDate, rhs.localDate) && HealthActivityApiPigeonInternal.deepEquals(lhs.bedtimeUtcEpochMilliseconds, rhs.bedtimeUtcEpochMilliseconds) && HealthActivityApiPigeonInternal.deepEquals(lhs.wakeUtcEpochMilliseconds, rhs.wakeUtcEpochMilliseconds) && HealthActivityApiPigeonInternal.deepEquals(lhs.fromGainer, rhs.fromGainer)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("HealthActivityNight")
+    HealthActivityApiPigeonInternal.deepHash(value: localDate, hasher: &hasher)
+    HealthActivityApiPigeonInternal.deepHash(value: bedtimeUtcEpochMilliseconds, hasher: &hasher)
+    HealthActivityApiPigeonInternal.deepHash(value: wakeUtcEpochMilliseconds, hasher: &hasher)
+    HealthActivityApiPigeonInternal.deepHash(value: fromGainer, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "HealthActivityNight(localDate: \(String(describing: localDate)), bedtimeUtcEpochMilliseconds: \(String(describing: bedtimeUtcEpochMilliseconds)), wakeUtcEpochMilliseconds: \(String(describing: wakeUtcEpochMilliseconds)), fromGainer: \(String(describing: fromGainer)))"
+  }
+}
+
+/// Eine Messprobe: Ruhepuls in bpm oder HRV (SDNN) in ms.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct HealthActivityRecoverySample: Hashable, CustomStringConvertible {
+  var startUtcEpochMilliseconds: Int64
+  var endUtcEpochMilliseconds: Int64
+  var value: Double
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> HealthActivityRecoverySample? {
+    let startUtcEpochMilliseconds = pigeonVar_list[0] as! Int64
+    let endUtcEpochMilliseconds = pigeonVar_list[1] as! Int64
+    let value = pigeonVar_list[2] as! Double
+
+    return HealthActivityRecoverySample(
+      startUtcEpochMilliseconds: startUtcEpochMilliseconds,
+      endUtcEpochMilliseconds: endUtcEpochMilliseconds,
+      value: value
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      startUtcEpochMilliseconds,
+      endUtcEpochMilliseconds,
+      value,
+    ]
+  }
+  static func == (lhs: HealthActivityRecoverySample, rhs: HealthActivityRecoverySample) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return HealthActivityApiPigeonInternal.deepEquals(lhs.startUtcEpochMilliseconds, rhs.startUtcEpochMilliseconds) && HealthActivityApiPigeonInternal.deepEquals(lhs.endUtcEpochMilliseconds, rhs.endUtcEpochMilliseconds) && HealthActivityApiPigeonInternal.deepEquals(lhs.value, rhs.value)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("HealthActivityRecoverySample")
+    HealthActivityApiPigeonInternal.deepHash(value: startUtcEpochMilliseconds, hasher: &hasher)
+    HealthActivityApiPigeonInternal.deepHash(value: endUtcEpochMilliseconds, hasher: &hasher)
+    HealthActivityApiPigeonInternal.deepHash(value: value, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "HealthActivityRecoverySample(startUtcEpochMilliseconds: \(String(describing: startUtcEpochMilliseconds)), endUtcEpochMilliseconds: \(String(describing: endUtcEpochMilliseconds)), value: \(String(describing: value)))"
+  }
+}
+
+/// Rohe Erholungswerte eines Zeitraums; leere Listen heißen „keine Probe“.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct HealthActivityRecoveryData: Hashable, CustomStringConvertible {
+  var nights: [HealthActivityNight]
+  var restingHeartRates: [HealthActivityRecoverySample]
+  var heartRateVariabilities: [HealthActivityRecoverySample]
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> HealthActivityRecoveryData? {
+    let nights = pigeonVar_list[0] as! [HealthActivityNight]
+    let restingHeartRates = pigeonVar_list[1] as! [HealthActivityRecoverySample]
+    let heartRateVariabilities = pigeonVar_list[2] as! [HealthActivityRecoverySample]
+
+    return HealthActivityRecoveryData(
+      nights: nights,
+      restingHeartRates: restingHeartRates,
+      heartRateVariabilities: heartRateVariabilities
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      nights,
+      restingHeartRates,
+      heartRateVariabilities,
+    ]
+  }
+  static func == (lhs: HealthActivityRecoveryData, rhs: HealthActivityRecoveryData) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return HealthActivityApiPigeonInternal.deepEquals(lhs.nights, rhs.nights) && HealthActivityApiPigeonInternal.deepEquals(lhs.restingHeartRates, rhs.restingHeartRates) && HealthActivityApiPigeonInternal.deepEquals(lhs.heartRateVariabilities, rhs.heartRateVariabilities)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("HealthActivityRecoveryData")
+    HealthActivityApiPigeonInternal.deepHash(value: nights, hasher: &hasher)
+    HealthActivityApiPigeonInternal.deepHash(value: restingHeartRates, hasher: &hasher)
+    HealthActivityApiPigeonInternal.deepHash(value: heartRateVariabilities, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "HealthActivityRecoveryData(nights: \(String(describing: nights)), restingHeartRates: \(String(describing: restingHeartRates)), heartRateVariabilities: \(String(describing: heartRateVariabilities)))"
+  }
+}
+
 /// Ein Pulswert, [offsetMilliseconds] nach Beginn des Workouts.
 ///
 /// Generated class from Pigeon that represents data sent in messages.
@@ -436,10 +584,16 @@ private class HealthActivityApiPigeonCodecReader: FlutterStandardReader {
     case 129:
       return HealthActivityDayData.fromList(self.readValue() as! [Any?])
     case 130:
-      return HealthActivityHeartRatePoint.fromList(self.readValue() as! [Any?])
+      return HealthActivityNight.fromList(self.readValue() as! [Any?])
     case 131:
-      return HealthActivityWorkout.fromList(self.readValue() as! [Any?])
+      return HealthActivityRecoverySample.fromList(self.readValue() as! [Any?])
     case 132:
+      return HealthActivityRecoveryData.fromList(self.readValue() as! [Any?])
+    case 133:
+      return HealthActivityHeartRatePoint.fromList(self.readValue() as! [Any?])
+    case 134:
+      return HealthActivityWorkout.fromList(self.readValue() as! [Any?])
+    case 135:
       return HealthActivityWorkoutBatch.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -452,14 +606,23 @@ private class HealthActivityApiPigeonCodecWriter: FlutterStandardWriter {
     if let value = value as? HealthActivityDayData {
       super.writeByte(129)
       super.writeValue(value.toList())
-    } else if let value = value as? HealthActivityHeartRatePoint {
+    } else if let value = value as? HealthActivityNight {
       super.writeByte(130)
       super.writeValue(value.toList())
-    } else if let value = value as? HealthActivityWorkout {
+    } else if let value = value as? HealthActivityRecoverySample {
       super.writeByte(131)
       super.writeValue(value.toList())
-    } else if let value = value as? HealthActivityWorkoutBatch {
+    } else if let value = value as? HealthActivityRecoveryData {
       super.writeByte(132)
+      super.writeValue(value.toList())
+    } else if let value = value as? HealthActivityHeartRatePoint {
+      super.writeByte(133)
+      super.writeValue(value.toList())
+    } else if let value = value as? HealthActivityWorkout {
+      super.writeByte(134)
+      super.writeValue(value.toList())
+    } else if let value = value as? HealthActivityWorkoutBatch {
+      super.writeByte(135)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -488,6 +651,9 @@ protocol HealthActivityApi {
   /// [fromUtcEpochMilliseconds] bis höchstens jetzt. [timeZoneId] ist eine
   /// IANA-Kennung; null oder unbekannt nutzt die Gerätezeitzone.
   func readDailyActivity(fromUtcEpochMilliseconds: Int64, toUtcEpochMilliseconds: Int64, timeZoneId: String?) async throws -> [HealthActivityDayData]
+  /// Nächte sowie Ruhepuls- und HRV-Proben je lokalem Tag von
+  /// [fromUtcEpochMilliseconds] bis höchstens jetzt, in der Gerätezeitzone.
+  func readRecovery(fromUtcEpochMilliseconds: Int64, toUtcEpochMilliseconds: Int64) async throws -> HealthActivityRecoveryData
   /// Workouts, die seit [anchor] hinzukamen und ab [sinceUtcEpochMilliseconds]
   /// begannen. Gelöschte Workouts werden ignoriert.
   func readWorkouts(anchor: FlutterStandardTypedData?, sinceUtcEpochMilliseconds: Int64) async throws -> HealthActivityWorkoutBatch
@@ -520,6 +686,26 @@ class HealthActivityApiSetup {
       }
     } else {
       readDailyActivityChannel.setMessageHandler(nil)
+    }
+    /// Nächte sowie Ruhepuls- und HRV-Proben je lokalem Tag von
+    /// [fromUtcEpochMilliseconds] bis höchstens jetzt, in der Gerätezeitzone.
+    let readRecoveryChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.HealthActivityApi.readRecovery\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      readRecoveryChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let fromUtcEpochMillisecondsArg = args[0] as! Int64
+        let toUtcEpochMillisecondsArg = args[1] as! Int64
+        Task { @MainActor in
+          do {
+            let result = try await api.readRecovery(fromUtcEpochMilliseconds: fromUtcEpochMillisecondsArg, toUtcEpochMilliseconds: toUtcEpochMillisecondsArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      readRecoveryChannel.setMessageHandler(nil)
     }
     /// Workouts, die seit [anchor] hinzukamen und ab [sinceUtcEpochMilliseconds]
     /// begannen. Gelöschte Workouts werden ignoriert.

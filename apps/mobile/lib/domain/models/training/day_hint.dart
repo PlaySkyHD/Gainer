@@ -26,6 +26,17 @@ final class ShortNightHint extends DayHint {
   final List<String> exerciseNames;
 }
 
+/// Ruhepuls und HRV sind heute beide auffällig schlechter; die Bremse hält das
+/// Gewicht der Übungen [exerciseNames].
+final class RecoveryHint extends DayHint {
+  const RecoveryHint({required this.brake, required this.exerciseNames});
+
+  final RecoveryBrake brake;
+
+  /// Betroffene Übungen in Planreihenfolge, mindestens eine.
+  final List<String> exerciseNames;
+}
+
 /// [training] ist ausgefallen und lässt sich heute nachholen.
 final class MissedTrainingHint extends DayHint {
   const MissedTrainingHint(this.training);
@@ -41,8 +52,8 @@ final class StagnationHint extends DayHint {
 }
 
 /// Wichtigster Hinweis für den heutigen Tag von [projection] oder `null`
-/// (Spec „Karte Heute wichtig“): Deload, kurze Nacht, nachholbares
-/// verpasstes Training, Stagnation.
+/// (Spec „Karte Heute wichtig“): Deload, kurze Nacht, Ruhepuls und HRV
+/// auffällig, nachholbares verpasstes Training, Stagnation.
 ///
 /// Übungshinweise betreffen nur Übungen des heute offenen Plans und brauchen
 /// [analysis] sowie „Vorschläge als Vorwerte“ ([suggestionsEnabled]). Bei
@@ -58,7 +69,7 @@ DayHint? dayHint({
       ? _exercisesOfToday(projection, analysis)
       : const <ExerciseAnalysis>[];
   return _deload(exercises) ??
-      _shortNight(exercises) ??
+      _braked(exercises) ??
       _missed(projection) ??
       _stagnation(exercises);
 }
@@ -99,16 +110,24 @@ DayHint? _deload(List<ExerciseAnalysis> exercises) {
   return null;
 }
 
-DayHint? _shortNight(List<ExerciseAnalysis> exercises) {
+/// Je Tag greift höchstens eine Bremse, für alle Übungen dieselbe.
+DayHint? _braked(List<ExerciseAnalysis> exercises) {
   final braked = [
     for (final item in exercises)
-      if (item.recommendation.sleepMinutes != null) item,
+      if (item.recommendation.brake != null) item,
   ];
   if (braked.isEmpty) return null;
-  return ShortNightHint(
-    sleepMinutes: braked.first.recommendation.sleepMinutes!,
-    exerciseNames: [for (final item in braked) item.name],
-  );
+  final names = [for (final item in braked) item.name];
+  return switch (braked.first.recommendation.brake!) {
+    SleepBrake(:final sleepMinutes) => ShortNightHint(
+      sleepMinutes: sleepMinutes,
+      exerciseNames: names,
+    ),
+    final RecoveryBrake brake => RecoveryHint(
+      brake: brake,
+      exerciseNames: names,
+    ),
+  };
 }
 
 /// Jüngstes verpasstes Training, das `actionsFor` heute nachholen lässt.

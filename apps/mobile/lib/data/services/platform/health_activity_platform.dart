@@ -11,6 +11,13 @@ abstract interface class HealthActivityPlatform {
     required DateTime toUtc,
   });
 
+  /// Nächte sowie Ruhepuls- und HRV-Proben je lokalem Tag von [fromUtc] bis
+  /// höchstens jetzt.
+  Future<HealthRecoveryReading> readRecovery({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+  });
+
   /// Workouts seit [anchor] mit Beginn ab [sinceUtc]; der neue Anker kommt mit.
   Future<HealthWorkoutBatch> readWorkouts({
     Uint8List? anchor,
@@ -29,6 +36,53 @@ class HealthActivityDaySample {
   final String localDate;
   final double? steps;
   final double? activeEnergyKcal;
+}
+
+/// Rohe Erholungswerte eines Zeitraums aus Apple Health.
+class HealthRecoveryReading {
+  const HealthRecoveryReading({
+    this.nights = const [],
+    this.restingHeartRates = const [],
+    this.heartRateVariabilities = const [],
+  });
+
+  final List<HealthNight> nights;
+
+  /// Ruhepuls in bpm.
+  final List<HealthRecoverySample> restingHeartRates;
+
+  /// HRV als SDNN in ms.
+  final List<HealthRecoverySample> heartRateVariabilities;
+}
+
+/// Eine Nacht zum lokalen Tag [localDate], ausgewertet wie im Check-in.
+class HealthNight {
+  const HealthNight({
+    required this.localDate,
+    required this.bedtimeUtc,
+    required this.wakeUtc,
+    this.fromGainer = false,
+  });
+
+  final String localDate;
+  final DateTime bedtimeUtc;
+  final DateTime wakeUtc;
+
+  /// Wahr, wenn nur Gainer-eigene Schlafproben vorliegen.
+  final bool fromGainer;
+}
+
+/// Eine Messprobe mit Beginn und Ende.
+class HealthRecoverySample {
+  const HealthRecoverySample({
+    required this.startUtc,
+    required this.endUtc,
+    required this.value,
+  });
+
+  final DateTime startUtc;
+  final DateTime endUtc;
+  final double value;
 }
 
 /// Pulswert [offset] nach Beginn des Workouts.

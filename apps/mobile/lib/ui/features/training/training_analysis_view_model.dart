@@ -64,7 +64,10 @@ class TrainingAnalysisViewModel extends ChangeNotifier {
       catalog: inputs.catalog,
       period: period,
       today: repository.schedule.today(),
-      options: TrainingAnalysisOptions(bodyGoals: inputs.bodyGoals),
+      options: TrainingAnalysisOptions(
+        bodyGoals: inputs.bodyGoals,
+        recoveryDays: inputs.recoveryDays,
+      ),
     );
   }
 

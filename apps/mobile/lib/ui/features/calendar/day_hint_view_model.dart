@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/insights/day_hint_source.dart';
 import '../../../domain/models/body/body_tracking.dart';
+import '../../../domain/models/health/daily_recovery.dart';
 import '../../../domain/models/training/day_hint.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/training_analysis.dart';
@@ -128,7 +129,10 @@ class DayHintViewModel extends ChangeNotifier {
         catalog: inputs.catalog,
         period: TrendPeriod.threeMonths,
         today: today,
-        options: TrainingAnalysisOptions(bodyGoals: inputs.bodyGoals),
+        options: TrainingAnalysisOptions(
+          bodyGoals: inputs.bodyGoals,
+          recoveryDays: inputs.recoveryDays,
+        ),
       );
     } catch (_) {
       _analysis = null;
@@ -158,6 +162,7 @@ class DayHintViewModel extends ChangeNotifier {
 class _AnalysisKey {
   _AnalysisKey(DayHintInputs inputs, this.today)
     : workouts = inputs.workouts,
+      recoveryDays = inputs.recoveryDays,
       catalog = inputs.catalog,
       days = [
         for (final workout in inputs.workouts)
@@ -174,6 +179,7 @@ class _AnalysisKey {
 
   final LocalDay today;
   final List<Workout> workouts;
+  final List<DailyRecoveryDay> recoveryDays;
   final List<CatalogExercise> catalog;
   final List<LocalDay> days;
   final List<({String date, double kg, int? sleep})> checkIns;
@@ -186,6 +192,7 @@ class _AnalysisKey {
       listEquals(other.days, days) &&
       listEquals(other.checkIns, checkIns) &&
       listEquals(other.goals, goals) &&
+      listEquals(other.recoveryDays, recoveryDays) &&
       listEquals(other.workouts, workouts) &&
       listEquals(other.catalog, catalog);
 

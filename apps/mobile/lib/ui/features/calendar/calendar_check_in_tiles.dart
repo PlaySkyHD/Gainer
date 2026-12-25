@@ -4,9 +4,9 @@ import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import '../body/check_in_format.dart';
 
-/// Werte des heutigen Check-ins als Kacheln im 2er-Raster (Spec 9.1):
-/// Schritte, Schlaf, Ruhepuls und HRV. Ab Textgröße 1,5 steht jede Kachel
-/// in voller Breite, damit Kennung und Anzeige nicht umbrechen.
+/// Werte von heute aus Check-in und Apple Health als Kacheln im 2er-Raster
+/// (Spec 9.1): Schritte, Schlaf, Ruhepuls und HRV. Ab Textgröße 1,5 steht
+/// jede Kachel in voller Breite, damit Kennung und Anzeige nicht umbrechen.
 class CalendarCheckInTiles extends StatelessWidget {
   const CalendarCheckInTiles({required this.tiles, super.key});
 
@@ -86,13 +86,17 @@ class CalendarCheckInTile extends StatelessWidget {
       kennung: 'Schritte',
       parts: [(value: value, unit: null)],
       spoken: value,
-      source: fromHealth ? 'aus Apple Health' : null,
+      source: _sourceOf(fromHealth: fromHealth),
       onTap: onTap,
     );
   }
 
   /// Schlaf in Stunden und Minuten: „7 h 18 min“.
-  factory CalendarCheckInTile.sleep(int minutes, {VoidCallback? onTap}) {
+  factory CalendarCheckInTile.sleep(
+    int minutes, {
+    required bool fromHealth,
+    VoidCallback? onTap,
+  }) {
     final hours = minutes ~/ 60;
     final rest = minutes % 60;
     return CalendarCheckInTile(
@@ -106,6 +110,7 @@ class CalendarCheckInTile extends StatelessWidget {
         if (hours > 0) hours == 1 ? '1 Stunde' : '$hours Stunden',
         if (rest > 0 || hours == 0) rest == 1 ? '1 Minute' : '$rest Minuten',
       ].join(' '),
+      source: _sourceOf(fromHealth: fromHealth),
       onTap: onTap,
     );
   }
@@ -113,25 +118,34 @@ class CalendarCheckInTile extends StatelessWidget {
   /// Ruhepuls in Schlägen pro Minute.
   factory CalendarCheckInTile.restingHeartRate(
     int bpm, {
+    required bool fromHealth,
     VoidCallback? onTap,
   }) => CalendarCheckInTile(
     key: const ValueKey('calendar-tile-resting-heart-rate'),
     kennung: 'Ruhepuls',
     parts: [(value: '$bpm', unit: 'bpm')],
     spoken: '$bpm Schläge pro Minute',
+    source: _sourceOf(fromHealth: fromHealth),
     onTap: onTap,
   );
 
-  /// Herzfrequenzvariabilität in Millisekunden.
-  factory CalendarCheckInTile.hrv(int ms, {VoidCallback? onTap}) =>
-      CalendarCheckInTile(
-        key: const ValueKey('calendar-tile-hrv'),
-        kennung: 'HRV',
-        parts: [(value: '$ms', unit: 'ms')],
-        spoken: '$ms Millisekunden',
-        semanticsName: 'Herzfrequenzvariabilität',
-        onTap: onTap,
-      );
+  /// Herzfrequenzvariabilität in Millisekunden; aus Apple Health ist sie SDNN.
+  factory CalendarCheckInTile.hrv(
+    int ms, {
+    required bool fromHealth,
+    VoidCallback? onTap,
+  }) => CalendarCheckInTile(
+    key: const ValueKey('calendar-tile-hrv'),
+    kennung: fromHealth ? 'HRV (SDNN)' : 'HRV',
+    parts: [(value: '$ms', unit: 'ms')],
+    spoken: '$ms Millisekunden',
+    source: _sourceOf(fromHealth: fromHealth),
+    semanticsName: 'Herzfrequenzvariabilität',
+    onTap: onTap,
+  );
+
+  static String? _sourceOf({required bool fromHealth}) =>
+      fromHealth ? 'aus Apple Health' : null;
 
   final String kennung;
   final List<CalendarReadoutPart> parts;

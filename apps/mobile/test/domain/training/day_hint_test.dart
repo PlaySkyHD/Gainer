@@ -14,7 +14,17 @@ const _deload = TrainingRecommendation(kind: RecommendationKind.deload);
 const _keep = TrainingRecommendation(kind: RecommendationKind.keepWeight);
 const _shortNight = TrainingRecommendation(
   kind: RecommendationKind.keepWeight,
-  sleepMinutes: 340,
+  brake: SleepBrake(340),
+);
+const _recoveryBrake = RecoveryBrake(
+  restingHeartRateBpm: 62,
+  averageRestingHeartRateBpm: 56,
+  hrvSdnnMs: 38,
+  averageHrvSdnnMs: 52,
+);
+const _recovery = TrainingRecommendation(
+  kind: RecommendationKind.keepWeight,
+  brake: _recoveryBrake,
 );
 const _stagnation = TrainingRecommendation(
   kind: RecommendationKind.changeStimulus,
@@ -186,6 +196,22 @@ void main() {
       expect(night.exerciseNames, ['Kreuzheben', 'Curls']);
       expect(night.sleepMinutes, 340);
     });
+  });
+
+  test('Ruhepuls und HRV auffällig nennt Werte und Übungen, nach dem Deload '
+      'und vor dem verpassten Training', () {
+    final braked = [
+      _exercise('Curls', _recovery),
+      _exercise('Kreuzheben', _recovery),
+    ];
+    final hint = _hint(_pullTodayPushMissed(), braked)! as RecoveryHint;
+    expect(hint.exerciseNames, ['Kreuzheben', 'Curls']);
+    expect(hint.brake, _recoveryBrake);
+
+    expect(
+      _hint(_pullTodayPushMissed(), [...braked, _exercise('Rudern', _deload)]),
+      isA<DeloadHint>(),
+    );
   });
 
   test('zu wenige Daten und die nächste Variante zählen nicht', () {

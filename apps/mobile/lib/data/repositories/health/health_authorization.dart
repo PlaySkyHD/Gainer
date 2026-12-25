@@ -64,6 +64,10 @@ class HealthAuthorization extends ChangeNotifier {
 
   Future<bool>? _running;
 
+  /// Ob die letzte Anfrage einen Dialog gezeigt hat.
+  bool get lastRequestAsked => _lastRequestAsked;
+  bool _lastRequestAsked = false;
+
   /// Ob die Anfrage noch etwas fragen würde; ohne Apple Health `false`. Zeigt
   /// nie einen Dialog.
   Future<bool> pending() async =>
@@ -86,9 +90,11 @@ class HealthAuthorization extends ChangeNotifier {
   }
 
   Future<bool> _request() async {
+    _lastRequestAsked = false;
     if (!await platform.isAvailable()) return false;
     if (await platform.healthAuthorizationPending()) {
       await platform.requestHealthAuthorization();
+      _lastRequestAsked = true;
     }
     await _markRequested();
     return true;
