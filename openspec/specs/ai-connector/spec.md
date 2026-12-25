@@ -1030,7 +1030,7 @@ Der MCP-Server SHALL das Lese-Tool `get_caffeine_timeline` mit `from`/`through` 
 
 ### Requirement: Cardio-Blöcke über MCP
 
-`get_training_plan` und `list_training_plans` SHALL je Plan die Cardio-Blöcke in ihrer Reihenfolge mit ID, Lage, Art, Sportart samt deutschem Namen, Zieldauer und Intensitätshinweis liefern. `save_training_plan` SHALL `cardioBlocks` annehmen: Eine Liste MUST alle Blöcke ersetzen, eine bekannte `cardioBlockId` behält den Block und ausgelassene Felder seine Werte; ohne Argument MUST die Blöcke unverändert bleiben. Die Bestätigungsfrage nennt geänderte Blöcke.
+`get_training_plan` und `list_training_plans` SHALL je Plan die Cardio-Blöcke in ihrer Reihenfolge mit ID, Lage, Art, Sportart samt deutschem Namen, Zieldauer, Ziel und Intensitätshinweis liefern. `save_training_plan` SHALL `cardioBlocks` annehmen: Eine Liste MUST alle Blöcke ersetzen, eine bekannte `cardioBlockId` behält den Block und ausgelassene Felder seine Werte; ohne Argument MUST die Blöcke unverändert bleiben. Die Bestätigungsfrage nennt geänderte Blöcke.
 
 #### Scenario: Cardio setzen und lesen
 - **GIVEN** Nutzer A hat den Plan „Push“ ohne Cardio-Blöcke, Nutzer B einen eigenen Plan
@@ -1045,7 +1045,7 @@ Der MCP-Server SHALL das Lese-Tool `get_caffeine_timeline` mit `from`/`through` 
 
 ### Requirement: Cardio-Blöcke in get_workout
 
-`get_workout` SHALL die Cardio-Blöcke eines Trainings mit „erledigt“ und Grund (`manual` oder `cardioSession`) liefern, nach derselben Regel wie die App. Abhaken und Zurücknehmen gehen über `update_workout` und beim Eintragen über `log_workout` (Anforderung „Cardio-Blöcke über MCP abhaken“).
+`get_workout` SHALL die Cardio-Blöcke eines Trainings mit Ziel, „erledigt“, Grund (`manual` oder `cardioSession`) und ID der erledigenden Einheit liefern, nach derselben Regel wie die App. Abhaken und Zurücknehmen gehen über `update_workout` und beim Eintragen über `log_workout` (Anforderung „Cardio-Blöcke über MCP abhaken“).
 
 #### Scenario: Erledigt im Training
 - **GIVEN** ein Training von Nutzer A mit einem Crosstrainer-Block und am selben Tag eine Crosstrainer-Einheit von Nutzer A, Nutzer B hat am selben Tag eine Rad-Einheit
@@ -1741,3 +1741,22 @@ Die Zusammenfassung von `create_share_link` vor der Bestätigung MUST „Makrozi
 - **GIVEN** Nutzer A drückte morgens 100 kg × 5 und abends 105 kg × 5, Nutzer B hat eigene Trainings mit derselben Übung
 - **WHEN** die verbundene App von A `get_workout_summary` für beide Trainings und für ein Training von B aufruft
 - **THEN** nennt das Abendtraining als Vorwert das Morgentraining mit 100 kg × 5, +5 kg, 0 Wdh. und Richtung `Up`, das Morgentraining hat keinen Vorwert, und das Training von B bleibt „nicht gefunden“
+
+### Requirement: Ziel von Cardio-Blöcken über MCP
+
+`save_training_plan` SHALL je Cardio-Block ein Ziel annehmen (keins, Zone, Bereich oder Vorlage); ausgelassen MUST es beim bekannten Block bleiben. Eine unbekannte oder fremde Vorlage und ein ungültiges Ziel MUST ein Tool-Fehler sein. Die Bestätigungsfrage MUST ein geändertes Ziel nennen.
+
+#### Scenario: Ziel setzen
+- **GIVEN** Nutzer A hat den Plan „Push“ mit einem Crosstrainer-Block, Nutzer B eine eigene Vorlage
+- **WHEN** die verbundene App von Nutzer A für den Block Zone 2 setzt und der Nutzer bestätigt
+- **THEN** liefert `get_training_plan` das Ziel „Zone 2“
+- **AND** mit der Vorlage von Nutzer B meldet das Tool einen Fehler und ändert nichts
+
+### Requirement: Blockbezug und Cardio-Pläne über MCP
+
+`get_cardio_session` und `list_cardio_sessions` SHALL den Cardio-Block, aus dem eine Einheit gestartet wurde, und den dadurch erledigten Plan liefern. `get_training_schedule` und `get_training_today` SHALL bei einem erledigten Cardio-Plan die erledigenden Cardio-Einheiten nennen, getrennt von Trainings.
+
+#### Scenario: Erledigter Cardio-Plan
+- **GIVEN** Nutzer A hat heute den geplanten Cardio-Plan aus dem Plan erledigt, Nutzer B hat eigene Einheiten
+- **WHEN** die verbundene App von Nutzer A `get_training_today` aufruft
+- **THEN** ist der Plan erledigt mit der Einheit von Nutzer A, ohne Trainings-ID und ohne Daten von Nutzer B
