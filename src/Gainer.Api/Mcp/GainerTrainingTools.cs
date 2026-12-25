@@ -40,7 +40,8 @@ public sealed class GainerTrainingTools(
     [McpServerTool(Name = "get_workout_summary", Title = "Trainingszusammenfassung", ReadOnly = true,
         Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
     [Description("Summary of one completed workout as on the app's summary screen: duration, counted sets " +
-        "(warm-ups and sets without repetitions, or without weight for weighted exercises, do not count), total " +
+        "(warm-ups and sets without repetitions, or without weight for weighted exercises, do not count; exercises " +
+        "measured in time count with a duration, carries with weight and distance or duration), total " +
         "repetitions, volume in kg × repetitions, best set per exercise (highest estimated one-rep max, Epley) " +
         "with previousBest from the last earlier workout that has a counted set of the exercise (missing the first " +
         "time), weightChangeKg, repetitionsChange (now minus before) and trend Up, Down or Same by one-rep max, then " +
@@ -48,7 +49,11 @@ public sealed class GainerTrainingTools(
         "personal records first set in this workout, and the counters the app shows: all completed workouts and those " +
         "in this workout's Monday-to-Sunday week (local days, Europe/Berlin). Weights are effective weights in kg " +
         "including the body weight share. " +
-        "Record values: MaxWeight and EstimatedOneRepMax in kg, Volume in kg × repetitions, MaxRepetitions as count. " +
+        "Record values: MaxWeight and EstimatedOneRepMax in kg, Volume in kg × repetitions, MaxRepetitions as count, " +
+        "MaxLoad in kg, MaxDuration in seconds, MaxDistance in metres. bestTimedSets holds the best set of exercises measured in " +
+        "time or carries (heaviest, then farthest, then longest), which have no repetitions, volume or one-rep max: " +
+        "loadKg without body weight, durationSeconds, distanceMeters, previousBest of the last workout measured the " +
+        "same way, the changes and trend (missing when only one of the two has a distance). " +
         "Heart rate (only with a series recorded by the phone, else null and an empty list): averageHeartRateBpm, " +
         "maxHeartRateBpm, heartRateRecovery60AverageBpm and per exercise the means of the set values start, peak, rise " +
         "and recovery 60 s after the set, each over the sets that have it; get_workout explains the windows and lists " +
@@ -95,7 +100,10 @@ public sealed class GainerTrainingTools(
             heartRate?.AverageRecovery60Bpm,
             ExerciseHeartRates(workout, heartRate),
             workout?.EnergyKcal,
-            workout?.EnergyMethod);
+            workout?.EnergyMethod,
+            summary.TimedComparisons
+                .Select(item => TimedBest(item, data.ExerciseNames.GetValueOrDefault(item.ExerciseId)))
+                .ToList());
     }
 
     private static WorkoutBestSetResult BestSet(BestSet best, string? exerciseName, ExerciseComparison? comparison) => new(
@@ -115,6 +123,25 @@ public sealed class GainerTrainingTools(
         comparison?.WeightChangeKg,
         comparison?.RepetitionsChange,
         comparison?.Trend);
+
+    private static WorkoutBestTimedSetResult TimedBest(TimedComparison comparison, string? exerciseName) => new(
+        comparison.ExerciseId,
+        exerciseName,
+        comparison.Best.LoadKg,
+        comparison.Best.DurationSeconds,
+        comparison.Best.DistanceMeters,
+        comparison.Previous is { } previous
+            ? new WorkoutPreviousTimedBestResult(
+                previous.WorkoutId,
+                previous.StartedAtUtc,
+                previous.Best.LoadKg,
+                previous.Best.DurationSeconds,
+                previous.Best.DistanceMeters)
+            : null,
+        comparison.LoadChangeKg,
+        comparison.DurationChangeSeconds,
+        comparison.DistanceChangeMeters,
+        comparison.Trend);
 
     /// <summary>Means per exercise that has at least one set value; empty without a series.</summary>
     private static List<WorkoutExerciseHeartRateResult> ExerciseHeartRates(
@@ -214,7 +241,8 @@ public sealed record WorkoutSummaryToolResult(
     int? HeartRateRecovery60AverageBpm = null,
     IReadOnlyList<WorkoutExerciseHeartRateResult>? ExerciseHeartRates = null,
     decimal? EnergyKcal = null,
-    string? EnergyMethod = null);
+    string? EnergyMethod = null,
+    IReadOnlyList<WorkoutBestTimedSetResult>? BestTimedSets = null);
 
 /// <summary>Heart rate means of one exercise in a workout, each over the sets that have the value.</summary>
 public sealed record WorkoutExerciseHeartRateResult(
@@ -244,5 +272,25 @@ public sealed record WorkoutPreviousBestResult(
     decimal WeightKg,
     int Repetitions,
     decimal EstimatedOneRepMaxKg);
+
+/// <summary>Best set of an exercise measured in time or carries, with the last time it was measured the same way.</summary>
+public sealed record WorkoutBestTimedSetResult(
+    Guid ExerciseId,
+    string? ExerciseName,
+    decimal? LoadKg,
+    int? DurationSeconds,
+    int? DistanceMeters,
+    WorkoutPreviousTimedBestResult? PreviousBest,
+    decimal? LoadChangeKg,
+    int? DurationChangeSeconds,
+    int? DistanceChangeMeters,
+    ComparisonTrend? Trend);
+
+public sealed record WorkoutPreviousTimedBestResult(
+    Guid WorkoutId,
+    DateTime StartedAtUtc,
+    decimal? LoadKg,
+    int? DurationSeconds,
+    int? DistanceMeters);
 
 public sealed record WorkoutRecordResult(Guid ExerciseId, string? ExerciseName, RecordKind Kind, decimal Value);

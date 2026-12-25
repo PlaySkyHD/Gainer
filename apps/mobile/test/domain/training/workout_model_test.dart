@@ -31,6 +31,8 @@ const Map<String, Object?> contractWorkoutJson = {
           'rir': null,
           'notes': null,
           'completedAtUtc': null,
+          'durationSeconds': null,
+          'distanceMeters': null,
         },
         {
           'setId': 's-2',
@@ -40,6 +42,8 @@ const Map<String, Object?> contractWorkoutJson = {
           'rir': 2,
           'notes': 'sauber',
           'completedAtUtc': '2026-10-17T18:10:00.000Z',
+          'durationSeconds': null,
+          'distanceMeters': null,
         },
         {
           'setId': 's-3',
@@ -49,6 +53,8 @@ const Map<String, Object?> contractWorkoutJson = {
           'rir': null,
           'notes': null,
           'completedAtUtc': null,
+          'durationSeconds': null,
+          'distanceMeters': null,
         },
       ],
     },
@@ -97,6 +103,21 @@ void main() {
       ]);
     });
 
+    test('Dauer und Strecke bleiben beim Lesen und Schreiben erhalten', () {
+      final json = {
+        ...const LoggedSet(setId: 's', weightKg: 32).toJson(),
+        'durationSeconds': 45,
+        'distanceMeters': 40,
+      };
+      final set = LoggedSet.fromJson(json);
+
+      expect(set.toJson(), json);
+      expect((set.durationSeconds, set.distanceMeters), (45, 40));
+      // Änderungen an anderen Feldern verlieren beide nicht.
+      expect(set.copyWith(notes: () => 'eng').measured, set.measured);
+      expect(set, isNot(const LoggedSet(setId: 's', weightKg: 32)));
+    });
+
     test('reads unknown set types as normal sets', () {
       final set = LoggedSet.fromJson({
         'setId': 's',
@@ -112,7 +133,7 @@ void main() {
           'workoutExerciseId': 'we',
           'sourceExerciseId': 'x',
           'exerciseNameSnapshot': 'Cardio',
-          'exerciseTypeSnapshot': 'duration',
+          'exerciseTypeSnapshot': 'future-type',
           'sets': <Object?>[],
         }),
         throwsFormatException,

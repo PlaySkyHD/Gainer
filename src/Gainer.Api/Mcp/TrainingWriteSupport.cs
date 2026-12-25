@@ -39,10 +39,10 @@ internal static class TrainingWrites
     public const int ScheduleProtocol = SyncResourceProtocol.ProtocolEleven;
 
     /// <summary>
-    /// An active writer below this protocol drops the heart rate series, set completion times and the energy (#820)
-    /// when it saves a workout; every write of a finished workout needs it.
+    /// An active writer below this protocol cannot read exercises measured in time or carries and drops the duration and
+    /// distance of a set (#1189); every write of a finished workout or an own exercise needs it.
     /// </summary>
-    public const int WorkoutProtocol = SyncResourceProtocol.ProtocolFifteen;
+    public const int TimedSetsProtocol = SyncResourceProtocol.ProtocolTwentyTwo;
 
     /// <summary>Runs a training write on protocol 7 and turns rejections into tool errors without echoing stored values.</summary>
     public static Task<T> RunAsync<T>(
@@ -51,12 +51,12 @@ internal static class TrainingWrites
         CancellationToken cancellationToken) =>
         McpWrites.RunAsync(() => TranslateAsync(() => writer.WriteAsync(Protocol, write, cancellationToken)));
 
-    /// <summary>Runs a write of a finished workout on <see cref="WorkoutProtocol"/>, otherwise like <see cref="RunAsync{T}"/>.</summary>
-    public static Task<T> RunWorkoutAsync<T>(
+    /// <summary>Runs a write of a finished workout or an own exercise on <see cref="TimedSetsProtocol"/>, otherwise like <see cref="RunAsync{T}"/>.</summary>
+    public static Task<T> RunTimedSetsAsync<T>(
         IConnectorWriter writer,
         Func<IConnectorWriteSession, CancellationToken, Task<T>> write,
         CancellationToken cancellationToken) =>
-        McpWrites.RunAsync(() => TranslateAsync(() => writer.WriteAsync(WorkoutProtocol, write, cancellationToken)));
+        McpWrites.RunAsync(() => TranslateAsync(() => writer.WriteAsync(TimedSetsProtocol, write, cancellationToken)));
 
     /// <summary>Runs a write of the training schedule on <see cref="ScheduleProtocol"/>, otherwise like <see cref="RunAsync{T}"/>.</summary>
     public static Task<T> RunScheduleAsync<T>(
@@ -268,9 +268,11 @@ public sealed record WorkoutExerciseInput(
 public sealed record WorkoutSetInput(
     [property: Description("Normal (default), Warmup or Dropset.")] string? Type = null,
     [property: Description("Weight in kg (additional weight for body-weight exercises, assistance for assisted ones).")] decimal? WeightKg = null,
-    [property: Description("Repetitions.")] int? Repetitions = null,
-    [property: Description("Reps in reserve, 0 to 10.")] decimal? Rir = null,
-    [property: Description("Notes for this set.")] string? Notes = null);
+    [property: Description("Repetitions; not for exercises of type Duration, DurationLoaded or Carry.")] int? Repetitions = null,
+    [property: Description("Reps in reserve, 0 to 10; only with repetitions.")] decimal? Rir = null,
+    [property: Description("Notes for this set.")] string? Notes = null,
+    [property: Description("Held or carried time in seconds, 1 to 7200; for types Duration, DurationLoaded and Carry.")] int? DurationSeconds = null,
+    [property: Description("Carried distance in metres, 1 to 10000; only for type Carry.")] int? DistanceMeters = null);
 
 /// <summary>An entry of the block "Dehnen &amp; Mobilität" for log_workout and update_workout.</summary>
 public sealed record MobilityEntryInput(

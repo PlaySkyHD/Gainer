@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
+import 'package:gainer_mobile/domain/models/training/timed_sets.dart';
 import 'package:gainer_mobile/domain/models/training/training_statistics.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 
@@ -36,31 +37,52 @@ void main() {
     final testCase = item! as Map<String, Object?>;
     test('Vergleich ${testCase['name']}', () => _verifyComparison(testCase));
   }
+
+  for (final item in fixture['timedComparisonCases'] as List<Object?>) {
+    final testCase = item! as Map<String, Object?>;
+    test('Vergleich ${testCase['name']}', () {
+      expect(_timedComparisons(_summaryOf(testCase)), testCase['expected']);
+    });
+  }
 }
+
+/// Vergleich auf Zeit und Strecke (#1189). Die App rundet das Gewicht erst in
+/// der Anzeige, der Server schon im Ergebnis.
+List<Map<String, Object?>> _timedComparisons(TrainingSummary summary) {
+  Map<String, Object?> best(TimedSet set) => {
+    'loadKg': set.loadKg == null ? null : roundToTwoDecimals(set.loadKg!),
+    'durationSeconds': set.durationSeconds,
+    'distanceMeters': set.distanceMeters,
+  };
+  return [
+    for (final item in summary.timedComparisons)
+      {
+        'exerciseId': item.sourceExerciseId,
+        'measure': item.best.values.measure.name,
+        ...best(item.best.values),
+        'previous': switch (item.previous) {
+          final previous? => {
+            'workoutId': previous.workoutId,
+            'startedAtUtc': _isoSeconds(previous.startedAtUtc),
+            ...best(previous.best.values),
+          },
+          null => null,
+        },
+        'loadChangeKg': item.loadChangeKg,
+        'durationChangeSeconds': item.durationChangeSeconds,
+        'distanceChangeMeters': item.distanceChangeMeters,
+        'trend': item.trend?.name,
+      },
+  ];
+}
+
+String _isoSeconds(DateTime utc) =>
+    '${utc.toIso8601String().split('.').first}Z';
 
 /// Vergleich mit dem letzten Mal (#1149); die Werte sind schon gerundet und
 /// müssen ohne weitere Rundung übereinstimmen.
 void _verifyComparison(Map<String, Object?> testCase) {
-  final workouts = [
-    for (final item in _list(testCase['workouts']))
-      Workout.fromJson({
-        ...item! as Map<String, Object?>,
-        'previousValueSource': 'exercise',
-      }),
-  ];
-  final summary = summarizeTraining(
-    workouts.singleWhere((item) => item.workoutId == testCase['workoutId']),
-    history: workouts,
-    checkIns: [
-      for (final item in _list(testCase['checkIns']))
-        _checkIn(item! as Map<String, Object?>),
-    ],
-    catalog: [
-      for (final item in _list(testCase['exercises']))
-        _catalogExercise(item! as Map<String, Object?>),
-    ],
-    localDayOf: _localDayOf(testCase['timeZone']! as String),
-  );
+  final summary = _summaryOf(testCase);
   Map<String, Object?> best(ComparedSet set) => {
     'weightKg': set.weightKg,
     'repetitions': set.repetitions,
@@ -74,8 +96,7 @@ void _verifyComparison(Map<String, Object?> testCase) {
         'previous': switch (item.previous) {
           final previous? => {
             'workoutId': previous.workoutId,
-            'startedAtUtc':
-                '${previous.startedAtUtc.toIso8601String().split('.').first}Z',
+            'startedAtUtc': _isoSeconds(previous.startedAtUtc),
             ...best(previous.best),
           },
           null => null,
@@ -85,6 +106,29 @@ void _verifyComparison(Map<String, Object?> testCase) {
         'trend': item.trend?.name,
       },
   ], testCase['expected']);
+}
+
+TrainingSummary _summaryOf(Map<String, Object?> testCase) {
+  final workouts = [
+    for (final item in _list(testCase['workouts']))
+      Workout.fromJson({
+        ...item! as Map<String, Object?>,
+        'previousValueSource': 'exercise',
+      }),
+  ];
+  return summarizeTraining(
+    workouts.singleWhere((item) => item.workoutId == testCase['workoutId']),
+    history: workouts,
+    checkIns: [
+      for (final item in _list(testCase['checkIns']))
+        _checkIn(item! as Map<String, Object?>),
+    ],
+    catalog: [
+      for (final item in _list(testCase['exercises']))
+        _catalogExercise(item! as Map<String, Object?>),
+    ],
+    localDayOf: _localDayOf(testCase['timeZone']! as String),
+  );
 }
 
 void _verifyCase(Map<String, Object?> testCase) {
@@ -216,7 +260,6 @@ void _expectRecords(ExerciseRecords actual, Map<String, Object?> expected) {
   if (records != null) {
     for (final kind in RecordKind.values) {
       final key = kind.name;
-      if (!records.containsKey(key)) continue;
       _expectEvents(actual.eventsOf(kind), _list(records[key]), '$id $key');
     }
   }

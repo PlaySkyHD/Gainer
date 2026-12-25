@@ -480,6 +480,8 @@ class SyncPayloadCodec {
                 'rir': set['rir'],
                 'notes': set['notes'],
                 'completedAtUtc': set['completedAtUtc'],
+                'durationSeconds': set['durationSeconds'],
+                'distanceMeters': set['distanceMeters'],
               }),
             ),
           }),

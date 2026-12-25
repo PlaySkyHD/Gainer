@@ -231,6 +231,9 @@ class WorkoutViewModel extends ChangeNotifier {
   /// Bei zu wenigen Daten (`insufficientData`) gibt es keinen Vorschlag.
   TrainingRecommendation? recommendationFor(WorkoutBlock block) {
     if (!isActive || !suggestionsAsPreviousValues) return null;
+    // Empfehlungen gelten für Wiederholungen, auch wenn die Übung inzwischen
+    // auf Zeit läuft (#1189).
+    if (!block.exerciseTypeSnapshot.hasRepetitions) return null;
     for (final item
         in _currentAnalysis()?.exercises ?? const <ExerciseAnalysis>[]) {
       if (item.exerciseId != block.sourceExerciseId) continue;
@@ -313,7 +316,7 @@ class WorkoutViewModel extends ChangeNotifier {
   /// aktiven Training, nicht bei abgeschaltetem Hinweis, bereits vorhandenen
   /// Aufwärmsätzen, fehlendem Vorwert-Gewicht oder assistierten Übungen (dort
   /// ist das Gewicht die Unterstützung, Aufwärmen wäre schwerer als der
-  /// Arbeitssatz). Er wird nie gespeichert.
+  /// Arbeitssatz) oder Übungen auf Zeit und Strecke. Er wird nie gespeichert.
   /// [previous] sind die Vorwerte des Blocks (siehe [previousValues]).
   List<WarmupTarget>? warmupHintFor(
     WorkoutBlock block,
@@ -321,6 +324,7 @@ class WorkoutViewModel extends ChangeNotifier {
   ) {
     if (!isActive ||
         block.exerciseTypeSnapshot == ExerciseKind.assisted ||
+        !block.exerciseTypeSnapshot.hasRepetitions ||
         block.sets.any((s) => s.setType == SetType.warmup)) {
       return null;
     }
@@ -841,7 +845,8 @@ class WorkoutViewModel extends ChangeNotifier {
     return edit((w) => w.copyWith(exercises: [...w.exercises, ...blocks]));
   }
 
-  /// Ersetzt die Übung eines Blocks. Satzwerte und Blocknotiz bleiben; Vorwerte
+  /// Ersetzt die Übung eines Blocks. Blocknotiz und Satzwerte bleiben, soweit
+  /// die neue Übung sie misst (`setForMeasure`); Vorwerte
   /// beziehen sich danach auf die neue Übung. Liefert true, wenn der Tausch
   /// gespeichert ist.
   Future<bool> replaceExercise(String blockId, CatalogExercise exercise) =>
@@ -851,6 +856,10 @@ class WorkoutViewModel extends ChangeNotifier {
           sourceExerciseId: exercise.id,
           exerciseNameSnapshot: exercise.name,
           exerciseTypeSnapshot: exercise.exerciseType,
+          sets: [
+            for (final set in block.sets)
+              setForMeasure(set, exercise.exerciseType.measure),
+          ],
         ),
       );
 
@@ -924,6 +933,38 @@ class WorkoutViewModel extends ChangeNotifier {
     typing: typing,
   );
 
+  /// Setzt die Dauer in Sekunden; [typing] wie bei [setWeight].
+  Future<void> setDuration(
+    String blockId,
+    String setId,
+    int? seconds, {
+    bool typing = false,
+  }) => _editSet(
+    blockId,
+    setId,
+    (set) => set.copyWithMeasured((
+      durationSeconds: seconds,
+      distanceMeters: set.distanceMeters,
+    )),
+    typing: typing,
+  );
+
+  /// Setzt die Strecke in Metern; [typing] wie bei [setWeight].
+  Future<void> setDistance(
+    String blockId,
+    String setId,
+    int? meters, {
+    bool typing = false,
+  }) => _editSet(
+    blockId,
+    setId,
+    (set) => set.copyWithMeasured((
+      durationSeconds: set.durationSeconds,
+      distanceMeters: meters,
+    )),
+    typing: typing,
+  );
+
   /// Setzt den RIR-Wert; [typing] wie bei [setWeight].
   Future<void> setRir(
     String blockId,
@@ -966,25 +1007,18 @@ class WorkoutViewModel extends ChangeNotifier {
     final source = lastTime ? previousValues : placeholderValues;
     final previous = _at(source[blockId], index);
     if (previous == null) return Future.value(false);
-    return _editSet(
-      blockId,
-      setId,
-      (set) => set.copyWith(
-        weightKg: () => set.weightKg ?? previous.weightKg,
-        repetitions: () => set.repetitions ?? previous.repetitions,
-      ),
-    );
+    return _editSet(blockId, setId, (set) => withPreviousValues(set, previous));
   }
 
-  /// Übernimmt Gewicht und Wiederholungen von der Uhr (#832). Mit [onlyEmpty]
-  /// füllen sie nur leere Felder, sonst ersetzen sie beide; bei Übungen ohne
-  /// Gewicht zählen nur die Wiederholungen. Eine laufende Eingabe des Satzes
+  /// Übernimmt die Werte der Uhr (#832). Mit [onlyEmpty] füllen sie nur leere
+  /// Felder, sonst ersetzen sie Gewicht und Maß; bei Übungen ohne Gewicht zählt
+  /// nur das Maß. Werte einer anderen Messart zählen nicht. Eine laufende Eingabe des Satzes
   /// endet zuerst. Ist der Satz danach nicht vollständig, ändert sich nichts.
   /// RIR und Notiz bleiben. Liefert true, wenn eine Änderung gespeichert ist.
   Future<bool> applySetValues(
     String blockId,
     String setId,
-    ({double? weightKg, int? repetitions}) values, {
+    SetValues values, {
     bool onlyEmpty = false,
   }) {
     final index = _setIndex(blockId, setId);
@@ -992,18 +1026,17 @@ class WorkoutViewModel extends ChangeNotifier {
     settleSet(setId);
     final block = _blockById(blockId)!;
     final kind = block.exerciseTypeSnapshot;
+    final fromWatch = setForMeasure(
+      LoggedSet.withValues(setId: setId, values: values),
+      kind.measure,
+    );
     LoggedSet merge(LoggedSet set) {
-      var weightKg = onlyEmpty
-          ? set.weightKg ?? values.weightKg
-          : values.weightKg;
-      if (kind == ExerciseKind.bodyweightOnly) weightKg = set.weightKg;
-      final repetitions = onlyEmpty
-          ? set.repetitions ?? values.repetitions
-          : values.repetitions;
-      return set.copyWith(
-        weightKg: () => weightKg,
-        repetitions: () => repetitions,
-      );
+      final merged = onlyEmpty
+          ? withPreviousValues(set, fromWatch)
+          : set.copyWithValues(fromWatch.values);
+      return kind.hasWeight
+          ? merged
+          : merged.copyWith(weightKg: () => set.weightKg);
     }
 
     if (!isSetRecorded(merge(block.sets[index]), kind)) {
@@ -1012,14 +1045,11 @@ class WorkoutViewModel extends ChangeNotifier {
     return _editSet(blockId, setId, merge);
   }
 
-  /// Leert Gewicht und Wiederholungen des Satzes, etwa um einen versehentlich
+  /// Leert alle Werte des Satzes außer RIR, etwa um einen versehentlich
   /// erfassten Satz wieder zu öffnen. Alles andere bleibt. Liefert true, wenn
   /// das Leeren gespeichert ist.
-  Future<bool> clearSetValues(String blockId, String setId) => _editSet(
-    blockId,
-    setId,
-    (set) => set.copyWith(weightKg: () => null, repetitions: () => null),
-  );
+  Future<bool> clearSetValues(String blockId, String setId) =>
+      _editSet(blockId, setId, (set) => set.copyWithValues(noSetValues));
 
   /// Ob der Satz vor weniger als [reopenSetGuard] vollständig wurde.
   bool wasJustRecorded(String setId) {

@@ -75,13 +75,21 @@ public static class SharePeriods
     public const int ProteinSourceCount = 8;
     private const string RunningType = "Running";
 
-    /// <summary>Whether the exercise moves a share of the body weight; such exercises leave volume and 1RM without body weight.</summary>
+    /// <summary>Whether a record of this kind can contain body weight.</summary>
+    public static bool ShowsBodyweight(RecordKind kind) =>
+        kind is RecordKind.MaxWeight or RecordKind.EstimatedOneRepMax or RecordKind.Volume;
+
+    /// <summary>
+    /// Whether the exercise moves a share of the body weight; such exercises leave volume and 1RM without body weight.
+    /// Exercises measured in time or carries never count body weight.
+    /// </summary>
     public static bool HasBodyweightShare(
         Guid exerciseId,
         ExerciseType type,
         IReadOnlyDictionary<Guid, ExerciseFactorInput> factors)
     {
         ArgumentNullException.ThrowIfNull(factors);
+        if (ExerciseTypes.MeasureOf(type) != SetMeasure.Repetitions) return false;
         factors.TryGetValue(exerciseId, out ExerciseFactorInput? factor);
         return (factor?.BodyweightFactor ?? ExerciseFactors.DefaultBodyweightFactor(type)) > 0;
     }
@@ -102,7 +110,7 @@ public static class SharePeriods
                     block.WorkoutExerciseId,
                     block.SourceExerciseId,
                     block.Type,
-                    block.Sets.Select(set => new TrainingSetInput(set.Type, set.WeightKg, set.Reps, set.Rir)).ToArray(),
+                    block.Sets.Select(set => set.ToStatistics()).ToArray(),
                     block.Name))
                 .ToArray());
     }

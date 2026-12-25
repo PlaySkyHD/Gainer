@@ -5,7 +5,7 @@
   },
   "rules": [
     "Eingabe: nur beendete (endedAtUtc gesetzt), nicht gelöschte (deletedAtUtc null) Trainings; laufende und gelöschte Trainings erscheinen weder in expected.workouts noch in Rekorden.",
-    "Erfasster Satz (isSetRecorded): strength und assisted brauchen weightKg und repetitions >= 1; bodyweightLoaded und bodyweightOnly brauchen nur repetitions >= 1. Nur erfasste Sätze fließen in alle Kennzahlen ein.",
+    "Erfasster Satz (isSetRecorded): strength und assisted brauchen weightKg und repetitions >= 1; bodyweightLoaded und bodyweightOnly brauchen nur repetitions >= 1. duration und durationLoaded brauchen durationSeconds >= 1, carry braucht weightKg und durationSeconds >= 1 oder distanceMeters >= 1. Nur erfasste Sätze fließen in alle Kennzahlen ein.",
     "Satztypen: warmup wird standardmäßig ausgeschlossen (includeWarmups false); normal und dropset werden eingeschlossen. Unbekannte Typen gelten als normal.",
     "Körpergewicht (bodyweightKg) = Gewicht des Check-ins mit dem größten localDate, das am oder vor dem lokalen Starttag des Trainings liegt. Lokaler Starttag = Datum von startedAtUtc in der Zeitzone timeZone. Ohne solchen Check-in ist bodyweightKg null.",
     "Effektives Gewicht eines Satzes: strength, bodyweightLoaded, bodyweightOnly = (weightKg oder 0) × weightFactor + bodyweightKg × bodyweightFactor. Fehlende Faktoren: weightFactor 1; bodyweightFactor 0 bei strength, sonst 1. Fehlt bodyweightKg, zählt der Körpergewichtsanteil als 0.",
@@ -23,6 +23,9 @@
     "Trainingszusammenfassung: Dauer = endedAtUtc − startedAtUtc in Sekunden; setCount, totalRepetitions und volumeKg über alle Blöcke; bestSets je Übung = Satz mit höchstem geschätztem 1RM (weightKg = effektives Gewicht); newRecords = Rekordereignisse dieses Trainings gegenüber der Historie.",
     "Vergleich mit dem letzten Mal (comparisonCases): je sourceExerciseId einmal, in Trainingsreihenfolge, nur mit erfasstem Satz außer Aufwärmsätzen. Bester Satz je Training: je Block der Satz mit dem höchsten 1RM (bei Gleichstand der erste), über Blöcke höchstes 1RM, dann Gewicht, dann Wiederholungen; 1RM gelten auf 8 Nachkommastellen als gleich. previous = letztes gezähltes Training vor diesem (startedAtUtc, dann workoutId) mit erfasstem Satz der Übung, sonst null.",
     "Vergleich: Gewicht und 1RM werden zuerst kaufmännisch auf 2 Nachkommastellen in kg gerundet, danach entstehen weightChangeKg und repetitionsChange (jetzt − zuvor) und trend: 1RM, bei Gleichstand Gewicht, dann Wiederholungen (up, down, same). Ohne previous oder wenn bodyweightMissing in genau einem der beiden Trainings gilt, sind alle drei null.",
+    "Sätze auf Zeit (duration, durationLoaded) und Tragen (carry) zählen in setCount, aber nicht in Wiederholungen, Volumen, Gewicht, 1RM, bestSets und deren Rekorde. Je Satz: loadKg = weightKg × weightFactor ohne Körpergewicht (null ohne oder mit 0 kg), durationSeconds und distanceMeters ab 1, distanceMeters nur bei carry. bodyweightMissing gilt nur für Blöcke mit erfassten Wiederholungssätzen.",
+    "Rekordtypen für Zeit und Strecke: maxLoad (höchstes loadKg), maxDuration (längste durationSeconds), maxDistance (weiteste distanceMeters) je Training, Reihenfolge nach maxRepetitions. Fehlen sie in records, sind sie leer.",
+    "Vergleich auf Zeit und Strecke (timedComparisonCases): je Übung und Messart (duration für duration und durationLoaded, carry) einmal. Bester Satz: höchstes loadKg, dann weiteste distanceMeters, dann längste durationSeconds, bei Gleichstand der erste. previous = letztes gezähltes Training davor mit erfasstem Satz derselben Messart. loadKg wird erst kaufmännisch auf 2 Stellen gerundet, dann abgezogen; fehlendes loadKg zählt dabei als 0. trend: Gewicht, dann Strecke, dann Dauer. Hat genau einer der beiden Sätze eine Strecke, sind alle Änderungen und trend null; durationChangeSeconds und distanceChangeMeters sind null, wenn der Wert auf einer Seite fehlt.",
     "Rundung: Die Berechnung erfolgt ungerundet; die Ausgabe wird kaufmännisch (Hälfte aufrunden) auf 2 Nachkommastellen gerundet. Die Fixture enthält bereits gerundete Werte; Tests vergleichen gerundete Ist-Werte."
   ],
   "cases": [
@@ -2329,6 +2332,457 @@
           }
         ]
       }
+    },
+    {
+      "name": "zeit-und-strecke",
+      "description": "Unterarmstütz vor dem Typwechsel in Wiederholungen, danach auf Zeit, und Tragen mit zwei Hanteln: Sätze zählen, Wiederholungen und Volumen nur vom Bankdrücken; Rekorde je Messart getrennt.",
+      "timeZone": "Europe/Berlin",
+      "includeWarmups": false,
+      "exercises": [
+        {
+          "id": "bench",
+          "exerciseType": "strength"
+        },
+        {
+          "id": "plank",
+          "exerciseType": "duration"
+        },
+        {
+          "id": "carry",
+          "exerciseType": "carry",
+          "weightFactor": 2
+        }
+      ],
+      "checkIns": [],
+      "workouts": [
+        {
+          "workoutId": "w0",
+          "title": "w0",
+          "startedAtUtc": "2026-10-01T08:00:00Z",
+          "endedAtUtc": "2026-10-01T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w0-b0",
+              "sourceExerciseId": "plank",
+              "exerciseNameSnapshot": "plank",
+              "exerciseTypeSnapshot": "bodyweightOnly",
+              "sets": [
+                {
+                  "setId": "w0-b0-s0",
+                  "setType": "normal",
+                  "repetitions": 60
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-10-05T08:00:00Z",
+          "endedAtUtc": "2026-10-05T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-b0",
+              "sourceExerciseId": "plank",
+              "exerciseNameSnapshot": "plank",
+              "exerciseTypeSnapshot": "duration",
+              "sets": [
+                {
+                  "setId": "w1-b0-s0",
+                  "setType": "normal",
+                  "durationSeconds": 45
+                },
+                {
+                  "setId": "w1-b0-s1",
+                  "setType": "normal",
+                  "durationSeconds": 60
+                },
+                {
+                  "setId": "w1-b0-s2",
+                  "setType": "normal"
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-b1",
+              "sourceExerciseId": "carry",
+              "exerciseNameSnapshot": "carry",
+              "exerciseTypeSnapshot": "carry",
+              "sets": [
+                {
+                  "setId": "w1-b1-s0",
+                  "setType": "normal",
+                  "weightKg": 32,
+                  "distanceMeters": 40
+                },
+                {
+                  "setId": "w1-b1-s1",
+                  "setType": "normal",
+                  "weightKg": 24,
+                  "durationSeconds": 45
+                },
+                {
+                  "setId": "w1-b1-s2",
+                  "setType": "normal",
+                  "distanceMeters": 100
+                },
+                {
+                  "setId": "w1-b1-s3",
+                  "setType": "normal",
+                  "weightKg": 40
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-10-10T08:00:00Z",
+          "endedAtUtc": "2026-10-10T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-b0",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "bench",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "w2-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 50,
+                  "repetitions": 10
+                },
+                {
+                  "setId": "w2-b0-s1",
+                  "setType": "normal",
+                  "weightKg": 50,
+                  "repetitions": 10
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b1",
+              "sourceExerciseId": "plank",
+              "exerciseNameSnapshot": "plank",
+              "exerciseTypeSnapshot": "duration",
+              "sets": [
+                {
+                  "setId": "w2-b1-s0",
+                  "setType": "warmup",
+                  "durationSeconds": 90
+                },
+                {
+                  "setId": "w2-b1-s1",
+                  "setType": "normal",
+                  "durationSeconds": 60
+                },
+                {
+                  "setId": "w2-b1-s2",
+                  "setType": "normal",
+                  "durationSeconds": 50,
+                  "distanceMeters": 500
+                },
+                {
+                  "setId": "w2-b1-s3",
+                  "setType": "normal",
+                  "durationSeconds": 45
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b2",
+              "sourceExerciseId": "carry",
+              "exerciseNameSnapshot": "carry",
+              "exerciseTypeSnapshot": "carry",
+              "sets": [
+                {
+                  "setId": "w2-b2-s0",
+                  "setType": "normal",
+                  "weightKg": 32.5,
+                  "durationSeconds": 50,
+                  "distanceMeters": 40
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w3",
+          "title": "w3",
+          "startedAtUtc": "2026-10-12T08:00:00Z",
+          "endedAtUtc": "2026-10-12T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w3-b0",
+              "sourceExerciseId": "plank",
+              "exerciseNameSnapshot": "plank",
+              "exerciseTypeSnapshot": "duration",
+              "sets": [
+                {
+                  "setId": "w3-b0-s0",
+                  "setType": "normal",
+                  "durationSeconds": 61
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "workouts": [
+          {
+            "workoutId": "w0",
+            "exercises": [
+              {
+                "workoutExerciseId": "w0-b0",
+                "setCount": 1,
+                "totalRepetitions": 60,
+                "maxRepetitions": 60,
+                "volumeKg": 0,
+                "maxWeightKg": 0,
+                "averageWeightKg": 0,
+                "estimatedOneRepMaxKg": 0,
+                "bodyweightKg": null,
+                "bodyweightMissing": true
+              }
+            ]
+          },
+          {
+            "workoutId": "w1",
+            "exercises": [
+              {
+                "workoutExerciseId": "w1-b0",
+                "setCount": 2,
+                "totalRepetitions": 0,
+                "maxRepetitions": 0,
+                "volumeKg": 0,
+                "maxWeightKg": null,
+                "averageWeightKg": null,
+                "estimatedOneRepMaxKg": null,
+                "bodyweightKg": null,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutExerciseId": "w1-b1",
+                "setCount": 2,
+                "totalRepetitions": 0,
+                "maxRepetitions": 0,
+                "volumeKg": 0,
+                "maxWeightKg": null,
+                "averageWeightKg": null,
+                "estimatedOneRepMaxKg": null,
+                "bodyweightKg": null,
+                "bodyweightMissing": false
+              }
+            ]
+          },
+          {
+            "workoutId": "w2",
+            "exercises": [
+              {
+                "workoutExerciseId": "w2-b0",
+                "setCount": 2,
+                "totalRepetitions": 20,
+                "maxRepetitions": 10,
+                "volumeKg": 1000,
+                "maxWeightKg": 50,
+                "averageWeightKg": 50,
+                "estimatedOneRepMaxKg": 66.67,
+                "bodyweightKg": null,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutExerciseId": "w2-b1",
+                "setCount": 3,
+                "totalRepetitions": 0,
+                "maxRepetitions": 0,
+                "volumeKg": 0,
+                "maxWeightKg": null,
+                "averageWeightKg": null,
+                "estimatedOneRepMaxKg": null,
+                "bodyweightKg": null,
+                "bodyweightMissing": false
+              },
+              {
+                "workoutExerciseId": "w2-b2",
+                "setCount": 1,
+                "totalRepetitions": 0,
+                "maxRepetitions": 0,
+                "volumeKg": 0,
+                "maxWeightKg": null,
+                "averageWeightKg": null,
+                "estimatedOneRepMaxKg": null,
+                "bodyweightKg": null,
+                "bodyweightMissing": false
+              }
+            ]
+          },
+          {
+            "workoutId": "w3",
+            "exercises": [
+              {
+                "workoutExerciseId": "w3-b0",
+                "setCount": 1,
+                "totalRepetitions": 0,
+                "maxRepetitions": 0,
+                "volumeKg": 0,
+                "maxWeightKg": null,
+                "averageWeightKg": null,
+                "estimatedOneRepMaxKg": null,
+                "bodyweightKg": null,
+                "bodyweightMissing": false
+              }
+            ]
+          }
+        ],
+        "exercises": [
+          {
+            "exerciseId": "plank",
+            "records": {
+              "maxWeight": [
+                {
+                  "workoutId": "w0",
+                  "value": 0
+                }
+              ],
+              "estimatedOneRepMax": [
+                {
+                  "workoutId": "w0",
+                  "value": 0
+                }
+              ],
+              "volume": [
+                {
+                  "workoutId": "w0",
+                  "value": 0
+                }
+              ],
+              "maxRepetitions": [
+                {
+                  "workoutId": "w0",
+                  "value": 60
+                }
+              ],
+              "maxLoad": [],
+              "maxDuration": [
+                {
+                  "workoutId": "w1",
+                  "value": 60
+                },
+                {
+                  "workoutId": "w3",
+                  "value": 61
+                }
+              ],
+              "maxDistance": []
+            },
+            "repRecords": {
+              "1": 0,
+              "3": 0,
+              "5": 0,
+              "8": 0,
+              "10": 0,
+              "12": 0
+            }
+          },
+          {
+            "exerciseId": "carry",
+            "records": {
+              "maxWeight": [],
+              "estimatedOneRepMax": [],
+              "volume": [],
+              "maxRepetitions": [],
+              "maxLoad": [
+                {
+                  "workoutId": "w1",
+                  "value": 64
+                },
+                {
+                  "workoutId": "w2",
+                  "value": 65
+                }
+              ],
+              "maxDuration": [
+                {
+                  "workoutId": "w1",
+                  "value": 45
+                },
+                {
+                  "workoutId": "w2",
+                  "value": 50
+                }
+              ],
+              "maxDistance": [
+                {
+                  "workoutId": "w1",
+                  "value": 40
+                }
+              ]
+            },
+            "repRecords": {
+              "1": null,
+              "3": null,
+              "5": null,
+              "8": null,
+              "10": null,
+              "12": null
+            }
+          }
+        ],
+        "summary": {
+          "workoutId": "w2",
+          "durationSeconds": 3600,
+          "setCount": 6,
+          "totalRepetitions": 20,
+          "volumeKg": 1000,
+          "bestSets": [
+            {
+              "exerciseId": "bench",
+              "weightKg": 50,
+              "repetitions": 10,
+              "estimatedOneRepMaxKg": 66.67
+            }
+          ],
+          "newRecords": [
+            {
+              "exerciseId": "bench",
+              "kind": "maxWeight",
+              "value": 50
+            },
+            {
+              "exerciseId": "bench",
+              "kind": "estimatedOneRepMax",
+              "value": 66.67
+            },
+            {
+              "exerciseId": "bench",
+              "kind": "volume",
+              "value": 1000
+            },
+            {
+              "exerciseId": "bench",
+              "kind": "maxRepetitions",
+              "value": 10
+            },
+            {
+              "exerciseId": "carry",
+              "kind": "maxLoad",
+              "value": 65
+            },
+            {
+              "exerciseId": "carry",
+              "kind": "maxDuration",
+              "value": 50
+            }
+          ]
+        }
+      }
     }
   ],
   "comparisonCases": [
@@ -3835,6 +4289,770 @@
           "weightChangeKg": null,
           "repetitionsChange": null,
           "trend": null
+        }
+      ]
+    }
+  ],
+  "timedComparisonCases": [
+    {
+      "name": "beispiele-zeit-und-strecke",
+      "description": "Bester Satz, Änderung und Richtung je Übung; Aufwärmsätze zählen nicht.",
+      "timeZone": "Europe/Berlin",
+      "exercises": [
+        {
+          "id": "laenger",
+          "exerciseType": "duration"
+        },
+        {
+          "id": "gleich",
+          "exerciseType": "duration"
+        },
+        {
+          "id": "schwerer-kuerzer",
+          "exerciseType": "durationLoaded"
+        },
+        {
+          "id": "ohne-gewicht-laenger",
+          "exerciseType": "durationLoaded"
+        },
+        {
+          "id": "weiter",
+          "exerciseType": "carry"
+        },
+        {
+          "id": "gleiche-strecke-langsamer",
+          "exerciseType": "carry"
+        },
+        {
+          "id": "strecke-gegen-dauer",
+          "exerciseType": "carry"
+        },
+        {
+          "id": "erstes-mal",
+          "exerciseType": "duration"
+        }
+      ],
+      "checkIns": [],
+      "workouts": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-10-10T08:00:00Z",
+          "endedAtUtc": "2026-10-10T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-b0",
+              "sourceExerciseId": "laenger",
+              "exerciseNameSnapshot": "laenger",
+              "exerciseTypeSnapshot": "duration",
+              "sets": [
+                {
+                  "setId": "w1-b0-s0",
+                  "setType": "normal",
+                  "durationSeconds": 50
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-b1",
+              "sourceExerciseId": "gleich",
+              "exerciseNameSnapshot": "gleich",
+              "exerciseTypeSnapshot": "duration",
+              "sets": [
+                {
+                  "setId": "w1-b1-s0",
+                  "setType": "normal",
+                  "durationSeconds": 60
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-b2",
+              "sourceExerciseId": "schwerer-kuerzer",
+              "exerciseNameSnapshot": "schwerer-kuerzer",
+              "exerciseTypeSnapshot": "durationLoaded",
+              "sets": [
+                {
+                  "setId": "w1-b2-s0",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "durationSeconds": 45
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-b3",
+              "sourceExerciseId": "ohne-gewicht-laenger",
+              "exerciseNameSnapshot": "ohne-gewicht-laenger",
+              "exerciseTypeSnapshot": "durationLoaded",
+              "sets": [
+                {
+                  "setId": "w1-b3-s0",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "durationSeconds": 45
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-b4",
+              "sourceExerciseId": "weiter",
+              "exerciseNameSnapshot": "weiter",
+              "exerciseTypeSnapshot": "carry",
+              "sets": [
+                {
+                  "setId": "w1-b4-s0",
+                  "setType": "normal",
+                  "weightKg": 32,
+                  "distanceMeters": 30
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-b5",
+              "sourceExerciseId": "gleiche-strecke-langsamer",
+              "exerciseNameSnapshot": "gleiche-strecke-langsamer",
+              "exerciseTypeSnapshot": "carry",
+              "sets": [
+                {
+                  "setId": "w1-b5-s0",
+                  "setType": "normal",
+                  "weightKg": 32,
+                  "durationSeconds": 30,
+                  "distanceMeters": 40
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-b6",
+              "sourceExerciseId": "strecke-gegen-dauer",
+              "exerciseNameSnapshot": "strecke-gegen-dauer",
+              "exerciseTypeSnapshot": "carry",
+              "sets": [
+                {
+                  "setId": "w1-b6-s0",
+                  "setType": "normal",
+                  "weightKg": 32,
+                  "distanceMeters": 30
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-10-17T08:00:00Z",
+          "endedAtUtc": "2026-10-17T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-b0",
+              "sourceExerciseId": "laenger",
+              "exerciseNameSnapshot": "laenger",
+              "exerciseTypeSnapshot": "duration",
+              "sets": [
+                {
+                  "setId": "w2-b0-s0",
+                  "setType": "warmup",
+                  "weightKg": 100,
+                  "durationSeconds": 999,
+                  "distanceMeters": 999
+                },
+                {
+                  "setId": "w2-b0-s1",
+                  "setType": "normal",
+                  "durationSeconds": 45
+                },
+                {
+                  "setId": "w2-b0-s2",
+                  "setType": "normal",
+                  "durationSeconds": 60
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b1",
+              "sourceExerciseId": "gleich",
+              "exerciseNameSnapshot": "gleich",
+              "exerciseTypeSnapshot": "duration",
+              "sets": [
+                {
+                  "setId": "w2-b1-s0",
+                  "setType": "warmup",
+                  "weightKg": 100,
+                  "durationSeconds": 999,
+                  "distanceMeters": 999
+                },
+                {
+                  "setId": "w2-b1-s1",
+                  "setType": "normal",
+                  "durationSeconds": 60
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b2",
+              "sourceExerciseId": "schwerer-kuerzer",
+              "exerciseNameSnapshot": "schwerer-kuerzer",
+              "exerciseTypeSnapshot": "durationLoaded",
+              "sets": [
+                {
+                  "setId": "w2-b2-s0",
+                  "setType": "warmup",
+                  "weightKg": 100,
+                  "durationSeconds": 999,
+                  "distanceMeters": 999
+                },
+                {
+                  "setId": "w2-b2-s1",
+                  "setType": "normal",
+                  "weightKg": 12.5,
+                  "durationSeconds": 30
+                },
+                {
+                  "setId": "w2-b2-s2",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "durationSeconds": 60
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b3",
+              "sourceExerciseId": "ohne-gewicht-laenger",
+              "exerciseNameSnapshot": "ohne-gewicht-laenger",
+              "exerciseTypeSnapshot": "durationLoaded",
+              "sets": [
+                {
+                  "setId": "w2-b3-s0",
+                  "setType": "warmup",
+                  "weightKg": 100,
+                  "durationSeconds": 999,
+                  "distanceMeters": 999
+                },
+                {
+                  "setId": "w2-b3-s1",
+                  "setType": "normal",
+                  "weightKg": 0,
+                  "durationSeconds": 90
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b4",
+              "sourceExerciseId": "weiter",
+              "exerciseNameSnapshot": "weiter",
+              "exerciseTypeSnapshot": "carry",
+              "sets": [
+                {
+                  "setId": "w2-b4-s0",
+                  "setType": "warmup",
+                  "weightKg": 100,
+                  "durationSeconds": 999,
+                  "distanceMeters": 999
+                },
+                {
+                  "setId": "w2-b4-s1",
+                  "setType": "normal",
+                  "weightKg": 32,
+                  "durationSeconds": 90,
+                  "distanceMeters": 20
+                },
+                {
+                  "setId": "w2-b4-s2",
+                  "setType": "normal",
+                  "weightKg": 32,
+                  "distanceMeters": 40
+                },
+                {
+                  "setId": "w2-b4-s3",
+                  "setType": "normal",
+                  "weightKg": 24,
+                  "distanceMeters": 80
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b5",
+              "sourceExerciseId": "gleiche-strecke-langsamer",
+              "exerciseNameSnapshot": "gleiche-strecke-langsamer",
+              "exerciseTypeSnapshot": "carry",
+              "sets": [
+                {
+                  "setId": "w2-b5-s0",
+                  "setType": "warmup",
+                  "weightKg": 100,
+                  "durationSeconds": 999,
+                  "distanceMeters": 999
+                },
+                {
+                  "setId": "w2-b5-s1",
+                  "setType": "normal",
+                  "weightKg": 32,
+                  "durationSeconds": 35,
+                  "distanceMeters": 40
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b6",
+              "sourceExerciseId": "strecke-gegen-dauer",
+              "exerciseNameSnapshot": "strecke-gegen-dauer",
+              "exerciseTypeSnapshot": "carry",
+              "sets": [
+                {
+                  "setId": "w2-b6-s0",
+                  "setType": "warmup",
+                  "weightKg": 100,
+                  "durationSeconds": 999,
+                  "distanceMeters": 999
+                },
+                {
+                  "setId": "w2-b6-s1",
+                  "setType": "normal",
+                  "weightKg": 32,
+                  "durationSeconds": 45
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b7",
+              "sourceExerciseId": "erstes-mal",
+              "exerciseNameSnapshot": "erstes-mal",
+              "exerciseTypeSnapshot": "duration",
+              "sets": [
+                {
+                  "setId": "w2-b7-s0",
+                  "setType": "warmup",
+                  "weightKg": 100,
+                  "durationSeconds": 999,
+                  "distanceMeters": 999
+                },
+                {
+                  "setId": "w2-b7-s1",
+                  "setType": "normal",
+                  "durationSeconds": 30
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "workoutId": "w2",
+      "expected": [
+        {
+          "exerciseId": "laenger",
+          "measure": "duration",
+          "loadKg": null,
+          "durationSeconds": 60,
+          "distanceMeters": null,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "loadKg": null,
+            "durationSeconds": 50,
+            "distanceMeters": null
+          },
+          "loadChangeKg": 0,
+          "durationChangeSeconds": 10,
+          "distanceChangeMeters": null,
+          "trend": "up"
+        },
+        {
+          "exerciseId": "gleich",
+          "measure": "duration",
+          "loadKg": null,
+          "durationSeconds": 60,
+          "distanceMeters": null,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "loadKg": null,
+            "durationSeconds": 60,
+            "distanceMeters": null
+          },
+          "loadChangeKg": 0,
+          "durationChangeSeconds": 0,
+          "distanceChangeMeters": null,
+          "trend": "same"
+        },
+        {
+          "exerciseId": "schwerer-kuerzer",
+          "measure": "duration",
+          "loadKg": 12.5,
+          "durationSeconds": 30,
+          "distanceMeters": null,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "loadKg": 10,
+            "durationSeconds": 45,
+            "distanceMeters": null
+          },
+          "loadChangeKg": 2.5,
+          "durationChangeSeconds": -15,
+          "distanceChangeMeters": null,
+          "trend": "up"
+        },
+        {
+          "exerciseId": "ohne-gewicht-laenger",
+          "measure": "duration",
+          "loadKg": null,
+          "durationSeconds": 90,
+          "distanceMeters": null,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "loadKg": 10,
+            "durationSeconds": 45,
+            "distanceMeters": null
+          },
+          "loadChangeKg": -10,
+          "durationChangeSeconds": 45,
+          "distanceChangeMeters": null,
+          "trend": "down"
+        },
+        {
+          "exerciseId": "weiter",
+          "measure": "carry",
+          "loadKg": 32,
+          "durationSeconds": null,
+          "distanceMeters": 40,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "loadKg": 32,
+            "durationSeconds": null,
+            "distanceMeters": 30
+          },
+          "loadChangeKg": 0,
+          "durationChangeSeconds": null,
+          "distanceChangeMeters": 10,
+          "trend": "up"
+        },
+        {
+          "exerciseId": "gleiche-strecke-langsamer",
+          "measure": "carry",
+          "loadKg": 32,
+          "durationSeconds": 35,
+          "distanceMeters": 40,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "loadKg": 32,
+            "durationSeconds": 30,
+            "distanceMeters": 40
+          },
+          "loadChangeKg": 0,
+          "durationChangeSeconds": 5,
+          "distanceChangeMeters": 0,
+          "trend": "up"
+        },
+        {
+          "exerciseId": "strecke-gegen-dauer",
+          "measure": "carry",
+          "loadKg": 32,
+          "durationSeconds": 45,
+          "distanceMeters": null,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "loadKg": 32,
+            "durationSeconds": null,
+            "distanceMeters": 30
+          },
+          "loadChangeKg": null,
+          "durationChangeSeconds": null,
+          "distanceChangeMeters": null,
+          "trend": null
+        },
+        {
+          "exerciseId": "erstes-mal",
+          "measure": "duration",
+          "loadKg": null,
+          "durationSeconds": 30,
+          "distanceMeters": null,
+          "previous": null,
+          "loadChangeKg": null,
+          "durationChangeSeconds": null,
+          "distanceChangeMeters": null,
+          "trend": null
+        }
+      ]
+    },
+    {
+      "name": "nur-gleiche-messart",
+      "description": "Der Vergleich überspringt Trainings in einer anderen Messart; duration und durationLoaded sind dieselbe, Tragen im selben Training zählt für sich.",
+      "timeZone": "Europe/Berlin",
+      "exercises": [
+        {
+          "id": "plank",
+          "exerciseType": "duration"
+        }
+      ],
+      "checkIns": [],
+      "workouts": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-10-01T08:00:00Z",
+          "endedAtUtc": "2026-10-01T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-b0",
+              "sourceExerciseId": "plank",
+              "exerciseNameSnapshot": "plank",
+              "exerciseTypeSnapshot": "durationLoaded",
+              "sets": [
+                {
+                  "setId": "w1-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 5,
+                  "durationSeconds": 50
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-10-10T08:00:00Z",
+          "endedAtUtc": "2026-10-10T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-b0",
+              "sourceExerciseId": "plank",
+              "exerciseNameSnapshot": "plank",
+              "exerciseTypeSnapshot": "bodyweightOnly",
+              "sets": [
+                {
+                  "setId": "w2-b0-s0",
+                  "setType": "normal",
+                  "repetitions": 60
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w3",
+          "title": "w3",
+          "startedAtUtc": "2026-10-17T08:00:00Z",
+          "endedAtUtc": "2026-10-17T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w3-b0",
+              "sourceExerciseId": "plank",
+              "exerciseNameSnapshot": "plank",
+              "exerciseTypeSnapshot": "duration",
+              "sets": [
+                {
+                  "setId": "w3-b0-s0",
+                  "setType": "normal",
+                  "durationSeconds": 55
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w3-b1",
+              "sourceExerciseId": "plank",
+              "exerciseNameSnapshot": "plank",
+              "exerciseTypeSnapshot": "carry",
+              "sets": [
+                {
+                  "setId": "w3-b1-s0",
+                  "setType": "normal",
+                  "weightKg": 20,
+                  "distanceMeters": 30
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w3-b2",
+              "sourceExerciseId": "plank",
+              "exerciseNameSnapshot": "plank",
+              "exerciseTypeSnapshot": "duration",
+              "sets": [
+                {
+                  "setId": "w3-b2-s0",
+                  "setType": "normal",
+                  "durationSeconds": 70
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "workoutId": "w3",
+      "expected": [
+        {
+          "exerciseId": "plank",
+          "measure": "duration",
+          "loadKg": null,
+          "durationSeconds": 70,
+          "distanceMeters": null,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-01T08:00:00Z",
+            "loadKg": 5,
+            "durationSeconds": 50,
+            "distanceMeters": null
+          },
+          "loadChangeKg": -5,
+          "durationChangeSeconds": 20,
+          "distanceChangeMeters": null,
+          "trend": "down"
+        },
+        {
+          "exerciseId": "plank",
+          "measure": "carry",
+          "loadKg": 20,
+          "durationSeconds": null,
+          "distanceMeters": 30,
+          "previous": null,
+          "loadChangeKg": null,
+          "durationChangeSeconds": null,
+          "distanceChangeMeters": null,
+          "trend": null
+        }
+      ]
+    },
+    {
+      "name": "gewicht-genau-auf-der-rundungsgrenze",
+      "description": "10,05 kg × 0,5 = 5,025 kg wird 5,03 kg; davor 10,04 kg × 0,5 = 5,02 kg. Knapp darunter: 10,03 × 0,5 = 5,015 wird 5,02 und ist gleich 5,02.",
+      "timeZone": "Europe/Berlin",
+      "exercises": [
+        {
+          "id": "a",
+          "exerciseType": "carry",
+          "weightFactor": 0.5
+        },
+        {
+          "id": "b",
+          "exerciseType": "carry",
+          "weightFactor": 0.5
+        }
+      ],
+      "checkIns": [],
+      "workouts": [
+        {
+          "workoutId": "w1",
+          "title": "w1",
+          "startedAtUtc": "2026-10-10T08:00:00Z",
+          "endedAtUtc": "2026-10-10T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w1-b0",
+              "sourceExerciseId": "a",
+              "exerciseNameSnapshot": "a",
+              "exerciseTypeSnapshot": "carry",
+              "sets": [
+                {
+                  "setId": "w1-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 10.04,
+                  "distanceMeters": 30
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w1-b1",
+              "sourceExerciseId": "b",
+              "exerciseNameSnapshot": "b",
+              "exerciseTypeSnapshot": "carry",
+              "sets": [
+                {
+                  "setId": "w1-b1-s0",
+                  "setType": "normal",
+                  "weightKg": 10.04,
+                  "distanceMeters": 30
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "w2",
+          "title": "w2",
+          "startedAtUtc": "2026-10-17T08:00:00Z",
+          "endedAtUtc": "2026-10-17T09:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "w2-b0",
+              "sourceExerciseId": "a",
+              "exerciseNameSnapshot": "a",
+              "exerciseTypeSnapshot": "carry",
+              "sets": [
+                {
+                  "setId": "w2-b0-s0",
+                  "setType": "normal",
+                  "weightKg": 10.05,
+                  "distanceMeters": 20
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "w2-b1",
+              "sourceExerciseId": "b",
+              "exerciseNameSnapshot": "b",
+              "exerciseTypeSnapshot": "carry",
+              "sets": [
+                {
+                  "setId": "w2-b1-s0",
+                  "setType": "normal",
+                  "weightKg": 10.03,
+                  "distanceMeters": 30
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "workoutId": "w2",
+      "expected": [
+        {
+          "exerciseId": "a",
+          "measure": "carry",
+          "loadKg": 5.03,
+          "durationSeconds": null,
+          "distanceMeters": 20,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "loadKg": 5.02,
+            "durationSeconds": null,
+            "distanceMeters": 30
+          },
+          "loadChangeKg": 0.01,
+          "durationChangeSeconds": null,
+          "distanceChangeMeters": -10,
+          "trend": "up"
+        },
+        {
+          "exerciseId": "b",
+          "measure": "carry",
+          "loadKg": 5.02,
+          "durationSeconds": null,
+          "distanceMeters": 30,
+          "previous": {
+            "workoutId": "w1",
+            "startedAtUtc": "2026-10-10T08:00:00Z",
+            "loadKg": 5.02,
+            "durationSeconds": null,
+            "distanceMeters": 30
+          },
+          "loadChangeKg": 0,
+          "durationChangeSeconds": null,
+          "distanceChangeMeters": 0,
+          "trend": "same"
         }
       ]
     }

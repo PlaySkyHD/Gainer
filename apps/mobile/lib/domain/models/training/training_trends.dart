@@ -37,6 +37,7 @@ class WorkoutTrendEntry {
     required this.day,
     required this.duration,
     required this.setCount,
+    required this.repetitionSets,
     required this.repetitions,
     required this.volumeKg,
   });
@@ -45,6 +46,9 @@ class WorkoutTrendEntry {
   final LocalDay day;
   final Duration duration;
   final int setCount;
+
+  /// Sätze aus [setCount], die nicht auf Zeit oder Strecke messen.
+  final int repetitionSets;
   final int repetitions;
   final double volumeKg;
 }
@@ -74,6 +78,10 @@ List<WorkoutTrendEntry> workoutTrendEntries(
             day: dayOf(workout.startedAtUtc),
             duration: duration.isNegative ? Duration.zero : duration,
             setCount: stats.fold(0, (sum, block) => sum + block.setCount),
+            repetitionSets: stats.fold(
+              0,
+              (sum, block) => sum + block.sets.length,
+            ),
             repetitions: stats.fold(
               0,
               (sum, block) => sum + block.totalRepetitions,
@@ -168,7 +176,7 @@ class TrainingTrends {
       volumeKg: _sum(sums.volume),
       setCount: _sum(sums.sets).toInt(),
       repetitions: _sum(sums.reps).toInt(),
-      repetitionsPerSet: _ratio(_sum(sums.reps), _sum(sums.sets)),
+      repetitionsPerSet: _ratio(_sum(sums.reps), _sum(sums.repetitionSets)),
       latestBodyweightKg: body.latestKg,
       series: {
         TrendMetric.workoutsPerWeek: sums.workouts,
@@ -177,7 +185,7 @@ class TrainingTrends {
         TrendMetric.volume: sums.volume,
         TrendMetric.sets: sums.sets,
         TrendMetric.repetitions: sums.reps,
-        TrendMetric.repetitionsPerSet: _ratios(sums.reps, sums.sets),
+        TrendMetric.repetitionsPerSet: _ratios(sums.reps, sums.repetitionSets),
         TrendMetric.bodyweight: _ratios(body.sums, body.counts),
       },
     );
@@ -288,6 +296,7 @@ class _WorkoutSums {
       minutes = List.filled(buckets.length, 0),
       volume = List.filled(buckets.length, 0),
       sets = List.filled(buckets.length, 0),
+      repetitionSets = List.filled(buckets.length, 0),
       reps = List.filled(buckets.length, 0) {
     for (final entry in entries) {
       if (buckets.contains(entry.day)) _add(buckets.indexOf(entry.day), entry);
@@ -298,6 +307,7 @@ class _WorkoutSums {
   final List<double> minutes;
   final List<double> volume;
   final List<double> sets;
+  final List<double> repetitionSets;
   final List<double> reps;
   var totalDuration = Duration.zero;
   var workoutCount = 0;
@@ -307,6 +317,7 @@ class _WorkoutSums {
     minutes[index] += entry.duration.inSeconds / 60;
     volume[index] += entry.volumeKg;
     sets[index] += entry.setCount;
+    repetitionSets[index] += entry.repetitionSets;
     reps[index] += entry.repetitions;
     totalDuration += entry.duration;
     workoutCount++;

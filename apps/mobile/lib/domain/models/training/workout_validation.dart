@@ -158,8 +158,19 @@ void _checkSet(LoggedSet set, String setPrefix, Map<String, String> fields) {
   if (rir != null && (rir < 0 || rir > maxRir)) {
     fields['$setPrefix.rir'] = 'RIR muss zwischen 0 und $maxRir liegen.';
   }
+  if (!_isWithin(set.durationSeconds, maxSetDurationSeconds)) {
+    fields['$setPrefix.durationSeconds'] =
+        'Die Dauer muss zwischen 1 und $maxSetDurationSeconds Sekunden liegen.';
+  }
+  if (!_isWithin(set.distanceMeters, maxSetDistanceMeters)) {
+    fields['$setPrefix.distanceMeters'] =
+        'Die Strecke muss zwischen 1 und $maxSetDistanceMeters Metern liegen.';
+  }
   _checkNotes(set.notes, '$setPrefix.notes', fields);
 }
+
+bool _isWithin(int? value, int max) =>
+    value == null || (value >= 1 && value <= max);
 
 /// Prüft einen Plan gegen die Vertragsgrenzen.
 void validateTrainingPlan(TrainingPlanModel plan) {

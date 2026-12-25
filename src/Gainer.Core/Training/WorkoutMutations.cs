@@ -4,7 +4,8 @@ namespace Gainer.Core.Training;
 
 /// <summary>
 /// One set; <paramref name="CompletedAtUtc"/> is when it became complete in the active workout (null for older sets,
-/// sets completed after the workout ended and sets logged by the assistant).
+/// sets completed after the workout ended and sets logged by the assistant). <paramref name="DurationSeconds"/> and
+/// <paramref name="DistanceMeters"/> belong to exercises measured in time or carries.
 /// </summary>
 public sealed record WorkoutSetValues(
     Guid SetId,
@@ -13,7 +14,9 @@ public sealed record WorkoutSetValues(
     int? Repetitions,
     decimal? Rir,
     string? Notes,
-    DateTime? CompletedAtUtc = null);
+    DateTime? CompletedAtUtc = null,
+    int? DurationSeconds = null,
+    int? DistanceMeters = null);
 
 /// <summary>
 /// Heart rate recorded over a strength workout: one value per <paramref name="SampleIntervalSeconds"/> from the start,

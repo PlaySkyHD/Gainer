@@ -532,6 +532,23 @@ class TrainingAnalysisOverall {
   final bool fatigued;
 }
 
+/// Arbeitssätze einer Übung in einem Training. Anders als die Einheiten der
+/// Analysen auch für Übungen auf Zeit oder Strecke: Sie haben keine Analyse,
+/// trainieren aber ihre Muskeln.
+class AnalysisLoad {
+  const AnalysisLoad({
+    required this.exerciseId,
+    required this.day,
+    required this.workingSets,
+    this.volumeKg = 0,
+  });
+
+  final String exerciseId;
+  final LocalDay day;
+  final int workingSets;
+  final double volumeKg;
+}
+
 /// Version der Regeln der Trainingsanalyse; der Server meldet dieselbe.
 /// v4: Erholungsbremse und Schlaf aus Apple Health;
 /// v3: Status und Empfehlung nach dem aktiven Körperziel (gehalten, halten);
@@ -563,6 +580,7 @@ class TrainingAnalysis {
     required this.today,
     required this.exercises,
     required this.overall,
+    this.loads = const [],
     this.bodyGoal,
   });
 
@@ -571,6 +589,10 @@ class TrainingAnalysis {
   final LocalDay today;
   final List<ExerciseAnalysis> exercises;
   final TrainingAnalysisOverall overall;
+
+  /// Arbeitssätze aller Übungen im Zeitraum, für Wochensätze und Anteile je
+  /// Muskel.
+  final List<AnalysisLoad> loads;
 
   /// Berücksichtigtes Körperziel ([activeBodyGoalKind]); `null` ohne Ziel.
   final BodyGoalKind? bodyGoal;
@@ -623,9 +645,13 @@ class TrainingAnalysis {
     final days = start.daysUntil(today) + 1;
     final analyses = [
       for (final collector in collectors.values)
-        if (collector.hasSessions) collector.analyze(days, goal),
+        if (collector.hasAnalysis) collector.analyze(days, goal),
     ]..sort(_byLastSession);
-    final overall = _overall(analyses, start, today);
+    final loads = [
+      for (final collector in collectors.values) ...collector.loads,
+    ];
+    final overall = _overall(analyses, loads, start, today);
+    final index = options.index ?? ExerciseCatalogIndex.of(catalog);
     return TrainingAnalysis(
       period: period,
       start: start,
@@ -633,8 +659,8 @@ class TrainingAnalysis {
       exercises: _link(
         analyses,
         overall,
-        options.index ?? ExerciseCatalogIndex.of(catalog),
-        (start: start, today: today),
+        index,
+        AnalysisHalves.of(loads, index.muscles, start, today),
         options.dayBrakes
             ? DayBrake._of(
                 RecoveryAssessment.of(
@@ -646,6 +672,7 @@ class TrainingAnalysis {
             : null,
       ),
       overall: overall,
+      loads: loads,
       bodyGoal: goal,
     );
   }
@@ -656,15 +683,9 @@ class TrainingAnalysis {
     List<ExerciseAnalysis> analyses,
     TrainingAnalysisOverall overall,
     ExerciseCatalogIndex catalog,
-    ({LocalDay start, LocalDay today}) period,
+    AnalysisHalves halves,
     DayBrake? brake,
   ) {
-    final halves = AnalysisHalves.of(
-      analyses,
-      catalog.muscles,
-      period.start,
-      period.today,
-    );
     return [
       for (final item in analyses)
         item._linked(
@@ -742,6 +763,7 @@ class TrainingAnalysis {
 
   static TrainingAnalysisOverall _overall(
     List<ExerciseAnalysis> analyses,
+    List<AnalysisLoad> loads,
     LocalDay start,
     LocalDay today,
   ) {
@@ -749,12 +771,10 @@ class TrainingAnalysis {
     final count = (days + 6) ~/ 7;
     final volume = List<double>.filled(count, 0);
     final sets = List<int>.filled(count, 0);
-    for (final analysis in analyses) {
-      for (final session in analysis.sessions) {
-        final index = start.daysUntil(session.day) ~/ 7;
-        volume[index] += session.volumeKg;
-        sets[index] += session.workingSets;
-      }
+    for (final load in loads) {
+      final index = start.daysUntil(load.day) ~/ 7;
+      volume[index] += load.volumeKg;
+      sets[index] += load.workingSets;
     }
     final weeks = [
       for (var i = 0; i < count; i++)
@@ -874,15 +894,27 @@ class _ExerciseCollector {
   final List<AnalysisSession> _sessions = [];
   final Set<int> _loggedCents = {};
   final List<_WorkingSet> _current = [];
+  final List<AnalysisLoad> loads = [];
   var _currentBodyweightMissing = false;
+  var _currentTimedSets = 0;
+  var _timed = false;
   String _name = '';
   ExerciseKind _type = ExerciseKind.strength;
 
-  bool get hasSessions => _sessions.isNotEmpty;
+  /// Falsch ohne Einheit in Wiederholungen und wenn der jüngste erfasste Block
+  /// Zeit oder Strecke misst: Last und Wiederholungen sagen dann nichts mehr
+  /// über die Übung.
+  bool get hasAnalysis => _sessions.isNotEmpty && !_timed;
 
   void addBlock(WorkoutBlock block, ExerciseStats stats) {
     _name = block.exerciseNameSnapshot;
+    if (!block.exerciseTypeSnapshot.hasRepetitions) {
+      _currentTimedSets += stats.timedSets.length;
+      if (stats.timedSets.isNotEmpty) _timed = true;
+      return;
+    }
     _type = block.exerciseTypeSnapshot;
+    if (stats.sets.isNotEmpty) _timed = false;
     if (stats.bodyweightMissing) _currentBodyweightMissing = true;
     for (final result in stats.sets) {
       _current.add(_WorkingSet(result));
@@ -893,6 +925,16 @@ class _ExerciseCollector {
   }
 
   void endWorkout(String workoutId, LocalDay day) {
+    if (_currentTimedSets > 0) {
+      loads.add(
+        AnalysisLoad(
+          exerciseId: exerciseId,
+          day: day,
+          workingSets: _currentTimedSets,
+        ),
+      );
+      _currentTimedSets = 0;
+    }
     if (_current.isEmpty) return;
     final topCents = _current
         .map((set) => _cents(set.effectiveWeightKg))
@@ -921,6 +963,14 @@ class _ExerciseCollector {
         ratedSets: _current.where((set) => set.rir != null).length,
         zeroRirSets: _current.where((set) => (set.rir ?? 1) <= 0).length,
         bodyweightMissing: _currentBodyweightMissing,
+      ),
+    );
+    loads.add(
+      AnalysisLoad(
+        exerciseId: exerciseId,
+        day: day,
+        workingSets: _current.length,
+        volumeKg: _sessions.last.volumeKg,
       ),
     );
     _current.clear();
@@ -1238,37 +1288,32 @@ double? _deloadWeight(double? logged, int stepCents) {
   return target > 0 ? target / 100 : null;
 }
 
-/// Gewichtete Arbeitssätze je Muskel und Übung aus den Einheiten mit Tag von
+/// Gewichtete Arbeitssätze je Muskel und Übung aus [loads] mit Tag von
 /// [from] bis [through].
 Map<Muscle, Map<String, double>> analysisMuscleSets(
-  Iterable<ExerciseAnalysis> analyses,
+  Iterable<AnalysisLoad> loads,
   Map<String, ExerciseMuscles> muscles,
   LocalDay from,
   LocalDay through,
 ) {
   final result = <Muscle, Map<String, double>>{};
-  for (final analysis in analyses) {
-    final exercise = muscles[analysis.exerciseId];
-    if (exercise == null) continue;
-    final sets = _setsBetween(analysis.sessions, from, through);
-    if (sets == 0) continue;
+  for (final load in loads) {
+    final exercise = muscles[load.exerciseId];
+    if (exercise == null ||
+        load.day.isBefore(from) ||
+        load.day.isAfter(through)) {
+      continue;
+    }
+    final sets = load.workingSets;
     for (final (muscle, role) in exercise.all) {
       final byExercise = result.putIfAbsent(muscle, () => {});
-      byExercise[analysis.exerciseId] =
-          (byExercise[analysis.exerciseId] ?? 0) +
+      byExercise[load.exerciseId] =
+          (byExercise[load.exerciseId] ?? 0) +
           (role == MuscleRole.primary ? sets : sets * 0.5);
     }
   }
   return result;
 }
-
-int _setsBetween(
-  List<AnalysisSession> sessions,
-  LocalDay from,
-  LocalDay through,
-) => sessions
-    .where((item) => !item.day.isBefore(from) && !item.day.isAfter(through))
-    .fold<int>(0, (sum, item) => sum + item.workingSets);
 
 /// Summe der gewichteten Sätze eines Muskels aus [analysisMuscleSets].
 double analysisMuscleTotal(
@@ -1291,7 +1336,7 @@ class AnalysisHalves {
   );
 
   factory AnalysisHalves.of(
-    List<ExerciseAnalysis> analyses,
+    List<AnalysisLoad> loads,
     Map<String, ExerciseMuscles> muscles,
     LocalDay start,
     LocalDay today,
@@ -1300,8 +1345,8 @@ class AnalysisHalves {
     final firstDays = days ~/ 2;
     final middle = start.addDays(firstDays);
     return AnalysisHalves(
-      analysisMuscleSets(analyses, muscles, start, middle.addDays(-1)),
-      analysisMuscleSets(analyses, muscles, middle, today),
+      analysisMuscleSets(loads, muscles, start, middle.addDays(-1)),
+      analysisMuscleSets(loads, muscles, middle, today),
       firstDays,
       days - firstDays,
     );

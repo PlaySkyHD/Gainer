@@ -106,7 +106,7 @@ public static class ShareWeekSnapshots
             .GroupBy(block => block.SourceExerciseId)
             .ToDictionary(group => group.Key, group => group.First().ExerciseType);
         return (review.Training?.Records ?? [])
-            .Where(record => withBodyweight || record.Kind == RecordKind.MaxRepetitions ||
+            .Where(record => withBodyweight || !SharePeriods.ShowsBodyweight(record.Kind) ||
                 !SharePeriods.HasBodyweightShare(
                     record.ExerciseId,
                     types.GetValueOrDefault(record.ExerciseId),
@@ -231,7 +231,7 @@ public static class ShareWeekSnapshots
                 block.SourceExerciseId,
                 block.Name,
                 block.Type,
-                block.Sets.Select(set => new TrainingSetInput(set.Type, set.WeightKg, set.Reps, set.Rir)).ToArray()))
+                block.Sets.Select(set => set.ToStatistics()).ToArray()))
             .ToArray());
 
     private static int Minute(string time) =>

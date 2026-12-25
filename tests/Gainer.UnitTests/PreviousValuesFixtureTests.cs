@@ -46,6 +46,8 @@ public sealed class PreviousValuesFixtureTests
                 Assert.AreEqual(WorkoutSetTypes.ParseOrNormal(sets[i].GetProperty("setType").GetString()), actual[i]!.SetType, label);
                 Assert.AreEqual(OptionalDecimal(sets[i], "weightKg"), actual[i]!.WeightKg, label);
                 Assert.AreEqual(OptionalInt(sets[i], "repetitions"), actual[i]!.Repetitions, label);
+                Assert.AreEqual(OptionalInt(sets[i], "durationSeconds"), actual[i]!.DurationSeconds, label);
+                Assert.AreEqual(OptionalInt(sets[i], "distanceMeters"), actual[i]!.DistanceMeters, label);
             }
         }
     }

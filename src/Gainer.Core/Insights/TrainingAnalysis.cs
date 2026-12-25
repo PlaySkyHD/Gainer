@@ -167,6 +167,12 @@ public sealed record TrainingAnalysisOverall(
     int EligibleExercises,
     bool Fatigued);
 
+/// <summary>
+/// Working sets of one exercise in one workout. Unlike the sessions of the analyses the list also holds exercises measured
+/// in time or carries, which have no analysis but train their muscles.
+/// </summary>
+public sealed record AnalysisLoad(Guid ExerciseId, DateOnly Day, int WorkingSets, decimal VolumeKg);
+
 public sealed record TrainingAnalysisSnapshot(
     TrendPeriod Period,
     DateOnly Start,
@@ -176,6 +182,9 @@ public sealed record TrainingAnalysisSnapshot(
 {
     /// <summary>Version of the rules; the app reports the same.</summary>
     public string AlgorithmVersion { get; init; } = InsightAlgorithmVersions.TrainingAnalysis;
+
+    /// <summary>Working sets of all exercises in the period, for weekly sets and shares per muscle.</summary>
+    public IReadOnlyList<AnalysisLoad> Loads { get; init; } = [];
 
     /// <summary>The body goal the rules followed; null without an active goal.</summary>
     public BodyGoalKind? BodyGoal { get; init; }
@@ -238,15 +247,16 @@ public static class TrainingAnalysis
 
         int days = today.DayNumber - start.DayNumber + 1;
         ExerciseAnalysis[] analyses = collectors.Values
-            .Where(collector => collector.HasSessions)
+            .Where(collector => collector.HasAnalysis)
             .Select(collector => collector.Analyze(days, goal))
             .OrderByDescending(item => item.Sessions[^1].Day)
             .ThenBy(item => item.Name, StringComparer.Ordinal)
             .ThenBy(item => item.ExerciseId)
             .ToArray();
-        TrainingAnalysisOverall overall = Overall.Of(analyses, start, today);
-        if (catalog is not null) analyses = Link(analyses, overall, catalog, start, today);
-        return new TrainingAnalysisSnapshot(period, start, today, analyses, overall) { BodyGoal = goal };
+        AnalysisLoad[] loads = collectors.Values.SelectMany(collector => collector.Loads).ToArray();
+        TrainingAnalysisOverall overall = Overall.Of(analyses, loads, start, today);
+        if (catalog is not null) analyses = Link(analyses, overall, catalog, AnalysisHalves.Of(loads, catalog.Muscles, start, today));
+        return new TrainingAnalysisSnapshot(period, start, today, analyses, overall) { BodyGoal = goal, Loads = loads };
     }
 
     /// <summary>
@@ -305,11 +315,8 @@ public static class TrainingAnalysis
         ExerciseAnalysis[] analyses,
         TrainingAnalysisOverall overall,
         ExerciseCatalogIndex catalog,
-        DateOnly start,
-        DateOnly today)
-    {
-        AnalysisHalves halves = AnalysisHalves.Of(analyses, catalog.Muscles, start, today);
-        return analyses
+        AnalysisHalves halves) =>
+        analyses
             .Select(item => item with
             {
                 Causes = AnalysisCauses.Of(item, analyses, overall, catalog.Muscles, halves),
@@ -322,7 +329,6 @@ public static class TrainingAnalysis
                     : item.Recommendation,
             })
             .ToArray();
-    }
 
     /// <summary>Adds the blocks of one workout to the collectors of their exercises.</summary>
     private static void Collect(
@@ -437,17 +443,34 @@ public static class TrainingAnalysis
         private readonly List<AnalysisSession> sessions = [];
         private readonly SortedSet<long> loggedCents = [];
         private readonly List<WorkingSet> current = [];
+        private readonly List<AnalysisLoad> loads = [];
         private bool currentBodyweightMissing;
+        private int currentTimedSets;
+        private bool timed;
 
         public string Name { get; private set; } = string.Empty;
 
         public ExerciseType Type { get; private set; }
 
-        public bool HasSessions => sessions.Count > 0;
+        /// <summary>
+        /// False without a session in repetitions and when the latest recorded block measures time or carries: its load and
+        /// repetitions say nothing about the exercise any more.
+        /// </summary>
+        public bool HasAnalysis => sessions.Count > 0 && !timed;
+
+        public IReadOnlyList<AnalysisLoad> Loads => loads;
 
         public void AddBlock(TrainingBlockInput block, ExerciseFactorInput? factor, decimal? bodyweightKg)
         {
             Name = block.Name ?? Name;
+            if (ExerciseTypes.MeasureOf(block.ExerciseType) != SetMeasure.Repetitions)
+            {
+                int count = block.Sets.Count(set =>
+                    set.SetType != WorkoutSetType.Warmup && TrainingStatistics.IsRecorded(set, block.ExerciseType));
+                currentTimedSets += count;
+                timed |= count > 0;
+                return;
+            }
             Type = block.ExerciseType;
             decimal bodyweightFactor = factor?.BodyweightFactor ?? ExerciseFactors.DefaultBodyweightFactor(block.ExerciseType);
             decimal weightFactor = factor?.WeightFactor ?? 1m;
@@ -460,12 +483,15 @@ public static class TrainingAnalysis
                 current.Add(new WorkingSet(effective, set.Repetitions!.Value, set.WeightKg, set.Rir));
                 if (set.WeightKg is { } logged) loggedCents.Add(Cents(logged));
             }
+            if (current.Count > before) timed = false;
             // As TrainingStatistics.Block: a body-weight share without check-in leaves the effective weight incomplete.
             if (bodyweightKg is null && bodyweightFactor > 0m && current.Count > before) currentBodyweightMissing = true;
         }
 
         public void EndWorkout(Guid workoutId, DateOnly day)
         {
+            if (currentTimedSets > 0) loads.Add(new AnalysisLoad(exerciseId, day, currentTimedSets, 0m));
+            currentTimedSets = 0;
             if (current.Count == 0) return;
             long topCents = current.Max(set => Cents(set.EffectiveWeightKg));
             WorkingSet[] top = current.Where(set => Cents(set.EffectiveWeightKg) == topCents).ToArray();
@@ -482,6 +508,7 @@ public static class TrainingAnalysis
                 current.Count(set => set.Rir is not null),
                 current.Count(set => set.Rir is <= 0m),
                 currentBodyweightMissing));
+            loads.Add(new AnalysisLoad(exerciseId, day, current.Count, sessions[^1].VolumeKg));
             current.Clear();
             currentBodyweightMissing = false;
         }
@@ -736,17 +763,18 @@ public static class TrainingAnalysis
 
     private static class Overall
     {
-        public static TrainingAnalysisOverall Of(ExerciseAnalysis[] analyses, DateOnly start, DateOnly today)
+        public static TrainingAnalysisOverall Of(
+            ExerciseAnalysis[] analyses, AnalysisLoad[] loads, DateOnly start, DateOnly today)
         {
             int days = today.DayNumber - start.DayNumber + 1;
             int count = (days + 6) / 7;
             var volume = new decimal[count];
             var sets = new int[count];
-            foreach (AnalysisSession session in analyses.SelectMany(item => item.Sessions))
+            foreach (AnalysisLoad load in loads)
             {
-                int index = (session.Day.DayNumber - start.DayNumber) / 7;
-                volume[index] += session.VolumeKg;
-                sets[index] += session.WorkingSets;
+                int index = (load.Day.DayNumber - start.DayNumber) / 7;
+                volume[index] += load.VolumeKg;
+                sets[index] += load.WorkingSets;
             }
             AnalysisWeek[] weeks = Enumerable.Range(0, count)
                 .Select(index => new AnalysisWeek(

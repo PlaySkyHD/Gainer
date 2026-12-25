@@ -36,12 +36,13 @@ internal static class TrainingInputQueries
         var sets = await context.WorkoutSets.AsNoTracking()
             .Where(item => blockIds.Contains(item.WorkoutExerciseId))
             .OrderBy(item => item.Position)
-            .Select(item => new { item.WorkoutExerciseId, item.SetType, item.WeightKg, item.Repetitions, item.Rir })
+            .Select(item => new { item.WorkoutExerciseId, item.SetType, item.WeightKg, item.Repetitions, item.Rir, item.DurationSeconds, item.DistanceMeters })
             .ToListAsync(cancellationToken);
 
         ILookup<Guid, TrainingSetInput> setsByBlock = sets.ToLookup(
             item => item.WorkoutExerciseId,
-            item => new TrainingSetInput(item.SetType, item.WeightKg, item.Repetitions, item.Rir));
+            item => new TrainingSetInput(
+                item.SetType, item.WeightKg, item.Repetitions, item.Rir, item.DurationSeconds, item.DistanceMeters));
         ILookup<Guid, TrainingBlockInput> blocksByWorkout = blocks.ToLookup(
             item => item.WorkoutId,
             item => new TrainingBlockInput(item.Id, item.SourceExerciseId, item.ExerciseTypeSnapshot,

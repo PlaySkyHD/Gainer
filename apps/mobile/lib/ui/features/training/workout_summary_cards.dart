@@ -3,9 +3,11 @@ import 'package:flutter/cupertino.dart';
 import '../../../domain/models/training/training_analysis.dart';
 import '../../../domain/models/training/training_statistics.dart';
 import '../../../domain/models/training/workout_input.dart';
+import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
+import 'timed_values_format.dart';
 import 'training_analysis_screen.dart' show recommendationLabel;
 import 'training_format.dart';
 
@@ -18,9 +20,6 @@ typedef ExerciseOutlook = ({
   TrainingRecommendation recommendation,
 });
 
-String _spokenUnit(WeightUnit unit) =>
-    unit == WeightUnit.kg ? 'Kilogramm' : 'Pfund';
-
 String _spokenRepetitions(int count) =>
     '${formatCount(count)} ${count == 1 ? 'Wiederholung' : 'Wiederholungen'}';
 
@@ -28,13 +27,10 @@ String _spokenRepetitions(int count) =>
 /// Änderung rechnet mit diesen Zahlen, damit sie zur Anzeige passt.
 double _shownWeight(ComparedSet set, WeightUnit unit) => unit == WeightUnit.kg
     ? set.weightKg
-    : roundToTwoDecimals(unit.fromKg(set.set.effectiveWeightKg));
-
-/// Zahl ohne Umrechnung, höchstens zwei Nachkommastellen.
-String _formatShown(double value) => formatWeight(value, WeightUnit.kg);
+    : shownLoad(set.set.effectiveWeightKg, unit);
 
 /// „130 kg × 6“; ohne effektives Gewicht „6 Wdh.“.
-({String text, String spoken}) _setValues(ComparedSet set, WeightUnit unit) {
+SpokenText _setValues(ComparedSet set, WeightUnit unit) {
   final weight = _shownWeight(set, unit);
   if (weight <= 0) {
     return (
@@ -42,21 +38,17 @@ String _formatShown(double value) => formatWeight(value, WeightUnit.kg);
       spoken: _spokenRepetitions(set.repetitions),
     );
   }
-  return _weightTimes(_formatShown(weight), unit, set.repetitions);
+  return _weightTimes(formatShownNumber(weight), unit, set.repetitions);
 }
 
-({String text, String spoken}) _weightTimes(
-  String weight,
-  WeightUnit unit,
-  int repetitions,
-) => (
+SpokenText _weightTimes(String weight, WeightUnit unit, int repetitions) => (
   text: '$weight ${unit.label} × $repetitions',
-  spoken: '$weight ${_spokenUnit(unit)} mal $repetitions',
+  spoken: '$weight ${spokenWeightUnit(unit)} mal $repetitions',
 );
 
 /// „↑ +5 kg“, „↓ +5 kg · −4 Wdh.“ oder „= gleich“; `null`, wenn die beiden
 /// Trainings nicht vergleichbar sind.
-({String text, String spoken})? _changeValues(
+SpokenText? _changeValues(
   ExerciseComparison comparison,
   PreviousBest previous,
   WeightUnit unit,
@@ -68,30 +60,60 @@ String _formatShown(double value) => formatWeight(value, WeightUnit.kg);
     _shownWeight(comparison.best, unit) - _shownWeight(previous.best, unit),
   );
   if (weight == 0 && repetitions == 0) {
-    return (text: '= gleich', spoken: 'gleich');
+    return _unchanged;
   }
-  String sign(num value) => value < 0 ? '−' : '+';
-  String more(num value) => value < 0 ? 'weniger' : 'mehr';
-  final weightText = _formatShown(weight.abs());
+  return _withArrow(trend, [
+    if (weight != 0) _signed(weight, _shownText(weight.abs(), unit)),
+    if (repetitions != 0)
+      _signed(repetitions, (
+        text: '${formatCount(repetitions.abs())} Wdh.',
+        spoken: _spokenRepetitions(repetitions.abs()),
+      )),
+  ]);
+}
+
+/// Wie [_changeValues] für Sätze auf Zeit oder Strecke: „↑ +10 s“.
+SpokenText? _timedChangeValues(
+  TimedComparison comparison,
+  PreviousTimedBest previous,
+  WeightUnit unit,
+) {
+  final trend = comparison.trend;
+  if (trend == null) return null;
+  final load = roundToTwoDecimals(
+    shownLoad(comparison.best.values.loadKg ?? 0, unit) -
+        shownLoad(previous.best.values.loadKg ?? 0, unit),
+  );
+  final distance = comparison.distanceChangeMeters ?? 0;
+  final duration = comparison.durationChangeSeconds ?? 0;
+  final parts = [
+    if (load != 0) _signed(load, _shownText(load.abs(), unit)),
+    if (distance != 0) _signed(distance, distanceText(distance.abs())),
+    if (duration != 0) _signed(duration, durationText(duration.abs())),
+  ];
+  return parts.isEmpty ? _unchanged : _withArrow(trend, parts);
+}
+
+const SpokenText _unchanged = (text: '= gleich', spoken: 'gleich');
+
+SpokenText _shownText(double value, WeightUnit unit) => (
+  text: '${formatShownNumber(value)} ${unit.label}',
+  spoken: '${formatShownNumber(value)} ${spokenWeightUnit(unit)}',
+);
+
+SpokenText _signed(num change, SpokenText amount) => (
+  text: '${change < 0 ? '−' : '+'}${amount.text}',
+  spoken: '${amount.spoken} ${change < 0 ? 'weniger' : 'mehr'}',
+);
+
+SpokenText _withArrow(ComparisonTrend trend, List<SpokenText> parts) {
+  final joined = joinSpoken(parts);
   final arrow = switch (trend) {
     ComparisonTrend.up => '↑ ',
     ComparisonTrend.down => '↓ ',
     ComparisonTrend.same => '',
   };
-  return (
-    text:
-        arrow +
-        [
-          if (weight != 0) '${sign(weight)}$weightText ${unit.label}',
-          if (repetitions != 0)
-            '${sign(repetitions)}${formatCount(repetitions.abs())} Wdh.',
-        ].join(' · '),
-    spoken: [
-      if (weight != 0) '$weightText ${_spokenUnit(unit)} ${more(weight)}',
-      if (repetitions != 0)
-        '${_spokenRepetitions(repetitions.abs())} ${more(repetitions)}',
-    ].join(', '),
-  );
+  return (text: '$arrow${joined.text}', spoken: joined.spoken);
 }
 
 /// „10. Oktober“, in einem anderen Jahr als [reference] mit Jahr.
@@ -105,14 +127,19 @@ String _spokenDate(DateTime value, DateTime reference) {
 /// der des letzten Trainings mit dieser Übung und die Änderung (#1149).
 class SummaryComparisonCard extends StatelessWidget {
   const SummaryComparisonCard({
-    required this.comparisons,
+    required this.summary,
+    required this.exerciseIds,
     required this.nameOf,
     required this.unit,
     required this.startedAtUtc,
     super.key,
   });
 
-  final List<ExerciseComparison> comparisons;
+  /// Vergleiche in Wiederholungen und auf Zeit oder Strecke (#1189).
+  final TrainingSummary summary;
+
+  /// Übungen in der Reihenfolge des Trainings.
+  final Iterable<String> exerciseIds;
   final ExerciseNameOf nameOf;
   final WeightUnit unit;
 
@@ -126,42 +153,78 @@ class SummaryComparisonCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const GainerSectionTitle('Im Vergleich zum letzten Mal'),
-        for (final comparison in comparisons) ...[
+        for (final row in _rows()) ...[
           const SizedBox(height: GainerSpacing.s),
-          _row(comparison),
+          row,
         ],
       ],
     ),
   );
 
+  /// Je Übung zuerst der Vergleich in Wiederholungen, dann auf Zeit oder
+  /// Strecke.
+  List<Widget> _rows() => [
+    for (final id in {...exerciseIds}) ...[
+      for (final comparison in summary.comparisons)
+        if (comparison.sourceExerciseId == id) _row(comparison),
+      for (final comparison in summary.timedComparisons)
+        if (comparison.sourceExerciseId == id) _timedRow(comparison),
+    ],
+  ];
+
   Widget _row(ExerciseComparison comparison) {
     final id = comparison.sourceExerciseId;
-    final now = _setValues(comparison.best, unit);
     final previous = comparison.previous;
-    if (previous == null) {
-      return _SummaryRow(
-        key: ValueKey('summary-comparison-$id'),
-        name: nameOf(id),
-        value: now,
-        detailValue: (text: 'erstes Mal', spoken: 'erstes Mal'),
-      );
-    }
-    final before = _setValues(previous.best, unit);
-    final date = formatGermanDate(previous.startedAtUtc, today: startedAtUtc);
-    final spokenDate = _spokenDate(previous.startedAtUtc, startedAtUtc);
     return _SummaryRow(
       key: ValueKey('summary-comparison-$id'),
       name: nameOf(id),
-      value: now,
-      detail: (
-        text: 'zuletzt ${before.text} · $date',
-        spoken: 'zuletzt ${before.spoken} am $spokenDate',
-      ),
-      detailValue: _changeValues(comparison, previous, unit),
+      value: _setValues(comparison.best, unit),
+      detail: previous == null
+          ? null
+          : _last(_setValues(previous.best, unit), previous.startedAtUtc),
+      detailValue: previous == null
+          ? _firstTime
+          : _changeValues(comparison, previous, unit),
       // Ein Rückgang bleibt neutral; Pfeil und Vorzeichen nennen ihn.
       emphasizeDetailValue: comparison.trend == ComparisonTrend.up,
     );
   }
+
+  Widget _timedRow(TimedComparison comparison) {
+    final id = comparison.sourceExerciseId;
+    final values = comparison.best.values;
+    final previous = comparison.previous;
+    return _SummaryRow(
+      key: ValueKey(
+        'summary-comparison-$id-'
+        '${values.measure == SetMeasure.carry ? 'carry' : 'duration'}',
+      ),
+      name: nameOf(id),
+      value: timedValuesText(values, unit),
+      detail: previous == null
+          ? null
+          : _last(
+              timedValuesText(previous.best.values, unit),
+              previous.startedAtUtc,
+            ),
+      detailValue: previous == null
+          ? _firstTime
+          : _timedChangeValues(comparison, previous, unit),
+      emphasizeDetailValue: comparison.trend == ComparisonTrend.up,
+    );
+  }
+
+  static const SpokenText _firstTime = (
+    text: 'erstes Mal',
+    spoken: 'erstes Mal',
+  );
+
+  /// „zuletzt 125 kg × 6 · 10. Okt.“
+  SpokenText _last(SpokenText before, DateTime at) => (
+    text:
+        'zuletzt ${before.text} · ${formatGermanDate(at, today: startedAtUtc)}',
+    spoken: 'zuletzt ${before.spoken} am ${_spokenDate(at, startedAtUtc)}',
+  );
 }
 
 /// Karte „NÄCHSTES MAL“ mit der Empfehlung der Trainingsanalyse je Übung.
@@ -224,9 +287,9 @@ class _SummaryRow extends StatelessWidget {
   static const stackFrom = 1.5;
 
   final String name;
-  final ({String text, String spoken})? value;
-  final ({String text, String spoken})? detail;
-  final ({String text, String spoken})? detailValue;
+  final SpokenText? value;
+  final SpokenText? detail;
+  final SpokenText? detailValue;
   final bool emphasizeDetailValue;
 
   @override
@@ -327,7 +390,7 @@ class _Line extends StatelessWidget {
 }
 
 /// Neue Rekorde einer Übung in einer Karte: „Kniebeugen · neuer Rekord“,
-/// darunter die Arten in der Reihenfolge Gewicht, 1RM, Volumen, Wdh.
+/// darunter die Arten in der Reihenfolge von [RecordKind].
 class SummaryRecordCard extends StatelessWidget {
   const SummaryRecordCard({
     required this.name,
@@ -352,7 +415,7 @@ class SummaryRecordCard extends StatelessWidget {
         label: [
           name,
           'neuer Rekord',
-          for (final record in records) _spoken(record),
+          for (final record in records) _recordText(record).spoken,
         ].join(', '),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -372,7 +435,9 @@ class SummaryRecordCard extends StatelessWidget {
                   ),
                   const SizedBox(height: GainerSpacing.xxs),
                   Text(
-                    records.map(_text).join(' · '),
+                    records
+                        .map((record) => _recordText(record).text)
+                        .join(' · '),
                     style: GainerTypography.footnote.copyWith(
                       color: colors.secondaryText,
                       fontFeatures: const [FontFeature.tabularFigures()],
@@ -387,21 +452,37 @@ class SummaryRecordCard extends StatelessWidget {
     );
   }
 
-  String _text(NewRecord record) {
-    // Gerundet wie im Vergleich darüber: 13,325 kg liegen als double darunter.
-    final shown = roundToTwoDecimals(unit.fromKg(record.value));
-    final weight = '${_formatShown(shown)} ${unit.label}';
+  SpokenText _recordText(NewRecord record) {
+    final value = record.value;
     return switch (record.kind) {
-      RecordKind.maxWeight => 'Gewicht $weight',
-      RecordKind.estimatedOneRepMax => '1RM $weight',
-      RecordKind.volume =>
-        'Volumen ${formatStatisticsVolume(record.value, unit)}',
-      RecordKind.maxRepetitions => 'Wdh. ${formatCount(record.value.round())}',
+      // Gerundet wie im Vergleich darüber: 13,325 kg liegen als double darunter.
+      RecordKind.maxWeight ||
+      RecordKind.maxLoad => _labeled('Gewicht', loadText(value, unit)),
+      RecordKind.estimatedOneRepMax => _labeled('1RM', loadText(value, unit)),
+      RecordKind.volume => _labeled('Volumen', _volume(value)),
+      RecordKind.maxRepetitions => (
+        text: 'Wdh. ${formatCount(value.round())}',
+        spoken: _spokenRepetitions(value.round()),
+      ),
+      RecordKind.maxDuration => _labeled('Zeit', durationText(value.round())),
+      RecordKind.maxDistance => _labeled(
+        'Strecke',
+        distanceText(value.round()),
+      ),
     };
   }
 
-  String _spoken(NewRecord record) => record.kind == RecordKind.maxRepetitions
-      ? _spokenRepetitions(record.value.round())
-      : _text(record)
-            .replaceFirst(RegExp('${unit.label}\$'), _spokenUnit(unit));
+  SpokenText _volume(double kg) {
+    final text = formatStatisticsVolume(kg, unit);
+    return (
+      text: text,
+      spoken: text.replaceFirst(
+        RegExp('${unit.label}\$'),
+        spokenWeightUnit(unit),
+      ),
+    );
+  }
+
+  static SpokenText _labeled(String label, SpokenText value) =>
+      (text: '$label ${value.text}', spoken: '$label ${value.spoken}');
 }

@@ -4,6 +4,7 @@ using Gainer.Core.Nutrition;
 using Gainer.Core.Security;
 using Gainer.Core.Sync;
 using Gainer.Core.Training;
+using Gainer.Infrastructure.Catalog;
 using Gainer.Infrastructure.HealthChecks;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -931,6 +932,57 @@ public sealed class PostgreSqlMigrationTests
                 .SingleAsync(item => item.Id == versionId, TestContext.CancellationToken);
             Assert.IsFalse(stored.ActivityAdjustment);
             Assert.AreEqual(2600m, stored.Kilocalories);
+        }
+    }
+
+    [TestMethod]
+    public async Task AddTimedSetsKeepsStoredRepetitionsAndTheirTypeAndLimitsTheNewValues()
+    {
+        const string previousMigration = "20261225162119_AddDailyRecovery";
+        Guid userId = Guid.NewGuid();
+        Guid workoutId = Guid.NewGuid();
+        Guid blockId = Guid.NewGuid();
+        Guid setId = Guid.NewGuid();
+        Guid plank = ExerciseCatalogSnapshot.Document.Entries.Single(item => item.Name == "Unterarmstütz (Plank)").Id;
+        await using (AppDbContext previous = PostgreSqlTestFixture.CreateContext(ConnectionString))
+        {
+            await ((IInfrastructure<IServiceProvider>)previous).Instance.GetRequiredService<IMigrator>().MigrateAsync(previousMigration, TestContext.CancellationToken);
+        }
+        await using (NpgsqlConnection connection = new(ConnectionString))
+        {
+            await connection.OpenAsync(TestContext.CancellationToken);
+            await ExecuteAsync(connection, """
+                INSERT INTO "identity".users ("Id", "UserName", "NormalizedUserName", "Email", "NormalizedEmail", "EmailConfirmed", "PhoneNumberConfirmed", "TwoFactorEnabled", "LockoutEnabled", "AccessFailedCount", "IsActive", "SecurityStamp", "ConcurrencyStamp")
+                VALUES (@user, 'plank@example.test', 'PLANK@EXAMPLE.TEST', 'plank@example.test', 'PLANK@EXAMPLE.TEST', FALSE, FALSE, FALSE, FALSE, 0, TRUE, 'stamp', 'stamp');
+                INSERT INTO training.workouts ("Id", "UserId", "Title", "StartedAtUtc", "EndedAtUtc", "PreviousValueSource", "CreatedAtUtc", "UpdatedAtUtc", "Version")
+                VALUES (@workout, @user, 'Rumpf', '2026-12-01T08:00:00Z', '2026-12-01T09:00:00Z', 'exercise', '2026-12-01T09:00:00Z', '2026-12-01T09:00:00Z', 3);
+                INSERT INTO training.workout_exercises ("Id", "UserId", "WorkoutId", "SourceExerciseId", "ExerciseNameSnapshot", "ExerciseTypeSnapshot", "Position")
+                VALUES (@block, @user, @workout, @plank, 'Unterarmstütz', 'bodyweightOnly', 0);
+                INSERT INTO training.workout_sets ("Id", "UserId", "WorkoutId", "WorkoutExerciseId", "Position", "SetType", "Repetitions")
+                VALUES (@set, @user, @workout, @block, 0, 'normal', 60);
+                """, ("user", userId), ("workout", workoutId), ("block", blockId), ("plank", plank), ("set", setId));
+        }
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString))
+        {
+            await context.Database.MigrateAsync(TestContext.CancellationToken);
+        }
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString, userId))
+        {
+            Assert.AreEqual(ExerciseType.Duration, (await context.Exercises.SingleAsync(item => item.Id == plank, TestContext.CancellationToken)).ExerciseType);
+            Assert.AreEqual(ExerciseType.BodyweightOnly, (await context.WorkoutExercises.SingleAsync(TestContext.CancellationToken)).ExerciseTypeSnapshot);
+            WorkoutSet stored = await context.WorkoutSets.SingleAsync(TestContext.CancellationToken);
+            Assert.AreEqual((60, (int?)null, (int?)null), (stored.Repetitions, stored.DurationSeconds, stored.DistanceMeters));
+            Assert.AreEqual(3, (await context.Workouts.SingleAsync(TestContext.CancellationToken)).Version);
+        }
+        foreach ((int? seconds, int? meters) in new (int?, int?)[] { (0, null), (7201, null), (null, 0), (null, 10001) })
+        {
+            await using AppDbContext context = PostgreSqlTestFixture.CreateContext(ConnectionString, userId);
+            WorkoutSet stored = await context.WorkoutSets.SingleAsync(TestContext.CancellationToken);
+            stored.DurationSeconds = seconds;
+            stored.DistanceMeters = meters;
+            await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(TestContext.CancellationToken), $"{seconds} {meters}");
         }
     }
 

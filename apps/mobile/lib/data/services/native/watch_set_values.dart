@@ -4,11 +4,8 @@ import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_rules.dart';
 import '../platform/watch_platform.dart';
 
-/// Gewicht und Wiederholungen eines Satzes.
-typedef SetValues = ({double? weightKg, int? repetitions});
-
-/// Merkt sich je Satz des aktiven Trainings, wann das iPhone Gewicht oder
-/// Wiederholungen zuletzt geändert hat (#832). Nur im Speicher: Ein neues
+/// Merkt sich je Satz des aktiven Trainings, wann das iPhone einen Wert
+/// zuletzt geändert hat (#832). Nur im Speicher: Ein neues
 /// Training oder ein Neustart beginnt ohne Zeiten, beim ersten Blick auf ein
 /// Training zählen vorhandene Werte nicht als Änderung.
 class WatchSetChangeTracker {
@@ -41,16 +38,11 @@ class WatchSetChangeTracker {
   }
 
   void _observeSet(LoggedSet set, DateTime now, {required bool first}) {
-    final SetValues values = (
-      weightKg: set.weightKg,
-      repetitions: set.repetitions,
-    );
+    final values = set.values;
     final before = _values[set.setId];
     _values[set.setId] = values;
     if (first) return;
-    final changed = before == null
-        ? values.weightKg != null || values.repetitions != null
-        : before != values;
+    final changed = before == null ? values != noSetValues : before != values;
     if (changed) _changedAt[set.setId] = now;
   }
 
@@ -67,25 +59,41 @@ bool watchValuesWin({DateTime? editedAt, DateTime? changedAt}) {
 }
 
 /// Werte der Uhr nach den Regeln einer Eingabe am iPhone: Wiederholungen 1
-/// bis [maxRepetitions], Gewicht leer oder endlich von 0 bis [maxWeightKg].
-/// Null verwirft den ganzen Befehl.
+/// bis [maxRepetitions], Dauer und Strecke in ihren Grenzen, mindestens eins
+/// davon; Gewicht leer oder endlich von 0 bis [maxWeightKg]. Null verwirft den
+/// ganzen Befehl. Ob die Werte zur Übung passen, prüft die Übernahme.
 SetValues? validWatchValues(WatchSetValues values) {
   final repetitions = values.repetitions;
   final weightKg = values.weightKg;
-  if (repetitions == null || repetitions < 1 || repetitions > maxRepetitions) {
+  final duration = values.durationSeconds;
+  final distance = values.distanceMeters;
+  if ((repetitions == null && duration == null && distance == null) ||
+      !_isWithin(repetitions, maxRepetitions) ||
+      !_isWithin(duration, maxSetDurationSeconds) ||
+      !_isWithin(distance, maxSetDistanceMeters)) {
     return null;
   }
   if (weightKg != null &&
       (!weightKg.isFinite || weightKg < 0 || weightKg > maxWeightKg)) {
     return null;
   }
-  return (weightKg: weightKg, repetitions: repetitions);
+  return (
+    weightKg: weightKg,
+    repetitions: repetitions,
+    durationSeconds: duration,
+    distanceMeters: distance,
+  );
 }
+
+bool _isWithin(int? value, int max) =>
+    value == null || (value >= 1 && value <= max);
 
 /// Werte-Eingabe der Uhr für den offenen Satz an Stelle [index] von [block].
 /// Startwerte je Feld: Wert im Satz, Vorwert [previous] derselben Position,
 /// sonst der letzte erfasste Satz desselben Satztyps davor in der Übung.
-/// Übungen ohne Gewicht bekommen kein Startgewicht.
+/// Übungen ohne Gewicht bekommen kein Startgewicht. Dauer und Strecke kommen
+/// gemeinsam aus der ersten Quelle, die eine davon hat, damit die Uhr das Maß
+/// zeigt, das dort gilt.
 WatchSetInput watchSetInput({
   required WorkoutBlock block,
   required int index,
@@ -96,18 +104,26 @@ WatchSetInput watchSetInput({
   final kind = block.exerciseTypeSnapshot;
   final set = block.sets[index];
   final earlier = _lastRecordedBefore(block, index);
+  final measured = kind.hasRepetitions
+      ? null
+      : [set, previous, earlier].nonNulls.where(_isMeasured).firstOrNull;
   return WatchSetInput(
     exerciseKind: kind,
     weightUnit: unit,
-    weightKg: kind == ExerciseKind.bodyweightOnly
-        ? null
-        : set.weightKg ?? previous?.weightKg ?? earlier?.weightKg,
-    repetitions:
-        set.repetitions ?? previous?.repetitions ?? earlier?.repetitions,
+    weightKg: kind.hasWeight
+        ? set.weightKg ?? previous?.weightKg ?? earlier?.weightKg
+        : null,
+    repetitions: kind.hasRepetitions
+        ? set.repetitions ?? previous?.repetitions ?? earlier?.repetitions
+        : null,
+    measured: measured?.measured ?? notMeasured,
     previousText: previousSetText(previous, kind, unit),
     valuesChangedAtUtc: changedAt,
   );
 }
+
+bool _isMeasured(LoggedSet set) =>
+    set.durationSeconds != null || set.distanceMeters != null;
 
 /// Letzter erfasster Satz vor [index] mit demselben Satztyp, damit ein
 /// Aufwärmsatz keinen Arbeitssatz vorbelegt.

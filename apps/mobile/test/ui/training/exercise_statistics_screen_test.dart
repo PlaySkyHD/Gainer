@@ -153,6 +153,110 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  group('auf Zeit und Strecke (#1189)', () {
+    LoggedSet timed(String id, {double? kg, int? seconds, int? meters}) =>
+        LoggedSet.withValues(
+          setId: id,
+          values: (
+            weightKg: kg,
+            repetitions: null,
+            durationSeconds: seconds,
+            distanceMeters: meters,
+          ),
+        );
+
+    Future<void> seed(DateTime day, ExerciseKind kind, List<LoggedSet> sets) =>
+        harness.seedWorkout(
+          title: 'Rumpf',
+          start: day.toUtc(),
+          end: day.add(const Duration(hours: 1)).toUtc(),
+          blocks: [
+            statBlock(
+              exerciseId: 'plank',
+              name: 'Übung',
+              sets: sets,
+              kind: kind,
+            ),
+          ],
+        );
+
+    testWidgets('nach dem Typwechsel stehen beide Messarten getrennt', (
+      tester,
+    ) async {
+      _phoneSize(tester);
+      await tester.runAsync(() async {
+        await seed(DateTime(2026, 10, 1, 18), ExerciseKind.bodyweightOnly, [
+          statSet('r', reps: 60),
+        ]);
+        await seed(DateTime(2026, 10, 8, 18), ExerciseKind.duration, [
+          timed('a', seconds: 45),
+          timed('b', seconds: 90),
+        ]);
+      });
+
+      await pumpScreen(tester, exerciseId: 'plank');
+      // Vorauswahl nach der jüngsten Einheit.
+      expect(find.text('Zeit und Strecke'), findsOneWidget);
+      expect(find.text('Längste Zeit'), findsOneWidget);
+      expect(find.text('1:30 min'), findsWidgets);
+      expect(find.text('Gewicht'), findsNothing);
+      await tester.tap(find.text('Wiederholungen'));
+      await settle(tester);
+      expect(find.text('1RM'), findsOneWidget);
+
+      await tester.tap(find.text('Rekorde'));
+      await settle(tester);
+      expect(find.text('Max. Wdh.'), findsWidgets);
+      expect(find.text('Längste Zeit'), findsWidgets);
+      expect(find.text('Weiteste Strecke'), findsNothing);
+
+      await tester.tap(find.text('Verlauf'));
+      await settle(tester);
+      expect(find.text('45 s'), findsOneWidget);
+      expect(find.text('Längste Zeit 1:30 min'), findsOneWidget);
+    });
+
+    testWidgets('Tragen: Gewicht zuerst, keine Wiederholungsteile', (
+      tester,
+    ) async {
+      _phoneSize(tester);
+      await tester.runAsync(
+        () => seed(DateTime(2026, 10, 8, 18), ExerciseKind.carry, [
+          timed('a', kg: 32, meters: 40),
+          timed('b', kg: 32, seconds: 45),
+        ]),
+      );
+
+      await pumpScreen(tester, exerciseId: 'plank');
+      for (final label in ['Gewicht', 'Strecke', 'Zeit']) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      expect(find.text('Wiederholungen'), findsNothing);
+      expect(find.text('32 kg'), findsWidgets);
+
+      await tester.tap(find.text('Strecke'));
+      await settle(tester);
+      expect(find.text('40 m'), findsWidgets);
+
+      await tester.tap(find.text('Rekorde'));
+      await settle(tester);
+      expect(find.text('Höchstes Gewicht'), findsWidgets);
+      expect(find.text('Wiederholungsrekorde'), findsNothing);
+
+      await tester.tap(find.text('Verlauf'));
+      await settle(tester);
+      expect(find.text('32 kg · 40 m'), findsOneWidget);
+      expect(
+        find.text(
+          'Höchstes Gewicht 32 kg · Weiteste Strecke 40 m · '
+          'Längste Zeit 45 s',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Volumen'), findsNothing);
+    });
+  });
+
   testWidgets('openExerciseStatistics öffnet den gewünschten Tab', (
     tester,
   ) async {

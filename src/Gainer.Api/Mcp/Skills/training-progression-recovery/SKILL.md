@@ -39,6 +39,7 @@ Details, numbers and sources are in the references below.
 
 How to read Gainer's analysis:
 
+- Holds and carries (types `Duration`, `DurationLoaded`, `Carry`) have no e1RM, so `get_training_analysis` leaves them out and Gainer suggests only the last values. Read their course from `get_exercise_progress` (longest time, farthest distance, heaviest weight) and say that any progression step is your suggestion, not a Gainer recommendation.
 - Gainer's thresholds (±2.5 % e1RM for Progressing or Regressing, 3 sessions minimum, ChangeStimulus after 4 sessions without a new best, rep ranges 3–5, 6–12 and 13–20, load steps of at most 2.5 kg) are the app's rules, not research findings. Do not present them as evidence. They fit the evidence, because the evidence sets no exact stall rule.
 - With an active body goal of maintain or cut (`BodyGoal` in `get_training_analysis`) Gainer reports `Holding` instead of `Stagnating`, drops ChangeStimulus for it and deloads without a fatigue signal only from -10 % e1RM (a conservative Gainer heuristic); a smaller decline gives `Hold` with last session's weight and reps. In a cut, `Hold` also replaces `IncreaseReps` inside the range. Holding strength while losing fat is the realistic aim (`references/progression-and-periodization.md`).
 - Gainer's `IncreaseWeight`, `IncreaseReps` and `KeepWeight` are double progression. Back them with `references/progression-and-periodization.md` when the user asks why.

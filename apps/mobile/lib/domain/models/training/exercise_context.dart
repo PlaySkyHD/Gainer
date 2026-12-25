@@ -151,7 +151,7 @@ List<MuscleShare> _shares(
 ) {
   final own = catalog.musclesOf(exercise);
   final sets = analysisMuscleSets(
-    analysis.exercises,
+    analysis.loads,
     catalog.muscles,
     analysis.start,
     analysis.today,

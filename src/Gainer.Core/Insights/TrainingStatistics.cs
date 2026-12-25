@@ -18,9 +18,14 @@ public static class TrainingStatistics
     public static bool IsRecorded(TrainingSetInput set, ExerciseType type)
     {
         bool hasRepetitions = set.Repetitions is >= 1;
-        return type is ExerciseType.Strength or ExerciseType.Assisted
-            ? set.WeightKg is not null && hasRepetitions
-            : hasRepetitions;
+        bool hasDuration = set.DurationSeconds is >= 1;
+        return type switch
+        {
+            ExerciseType.Strength or ExerciseType.Assisted => set.WeightKg is not null && hasRepetitions,
+            ExerciseType.Duration or ExerciseType.DurationLoaded => hasDuration,
+            ExerciseType.Carry => set.WeightKg is not null && (hasDuration || set.DistanceMeters is >= 1),
+            _ => hasRepetitions,
+        };
     }
 
     /// <summary>Gewicht des jüngsten Check-ins am oder vor dem lokalen Starttag des Trainings.</summary>
@@ -89,10 +94,12 @@ public static class TrainingStatistics
         List<TrainingWorkoutInput> workouts = history.Where(item => item.WorkoutId != workout.WorkoutId).Append(workout).ToList();
         var newRecords = new List<NewRecord>();
         var comparisons = new List<ExerciseComparison>();
+        var timedComparisons = new List<TimedComparison>();
         foreach (Guid exerciseId in blocks.Select(block => block.SourceExerciseId).Distinct())
         {
             ExerciseHistory performed = History(exerciseId, workouts, checkIns, exercises, timeZone, includeWarmups);
             if (Compare(exerciseId, workout.WorkoutId, performed.Workouts) is { } comparison) comparisons.Add(comparison);
+            timedComparisons.AddRange(TimedSets.Compare(exerciseId, workout.WorkoutId, performed.Workouts));
             ExerciseRecords records = performed.Records();
             foreach (RecordKind kind in Enum.GetValues<RecordKind>())
             {
@@ -110,24 +117,27 @@ public static class TrainingStatistics
             blocks.Sum(block => block.VolumeKg),
             blocks.Select(block => block.Best).OfType<BestSet>().ToArray(),
             newRecords,
-            comparisons);
+            comparisons)
+        {
+            TimedComparisons = timedComparisons,
+        };
     }
 
     /// <summary>
-    /// Vergleicht die Übung in diesem Training mit dem Eintrag davor in ihrem chronologischen Verlauf; null ohne erfassten
-    /// Satz. Beide Seiten werden erst gerundet, dann verglichen und abgezogen.
+    /// Vergleicht die Übung in diesem Training mit dem letzten Eintrag davor in ihrem chronologischen Verlauf, der einen
+    /// Satz in Wiederholungen hat; null ohne solchen Satz in diesem Training. Beide Seiten werden erst gerundet, dann verglichen und abgezogen.
     /// </summary>
     private static ExerciseComparison? Compare(
         Guid exerciseId, Guid workoutId, IReadOnlyList<ExerciseWorkoutTotals> performed)
     {
         int index = performed.TakeWhile(item => item.WorkoutId != workoutId).Count();
         if (index == performed.Count || ComparedSet.Of(performed[index].Best) is not { } best) return null;
-        if (index == 0 || ComparedSet.Of(performed[index - 1].Best) is not { } previousBest)
+        ExerciseWorkoutTotals? before = performed.Take(index).LastOrDefault(item => item.Best is not null);
+        if (before is null || ComparedSet.Of(before.Best) is not { } previousBest)
         {
             return new ExerciseComparison(exerciseId, best);
         }
 
-        ExerciseWorkoutTotals before = performed[index - 1];
         var previous = new PreviousBest(before.WorkoutId, before.StartedAtUtc, previousBest);
         return before.BodyweightMissing != performed[index].BodyweightMissing
             ? new ExerciseComparison(exerciseId, best, previous)
@@ -200,11 +210,18 @@ public static class TrainingStatistics
         decimal bodyweightFactor = factor?.BodyweightFactor ?? ExerciseFactors.DefaultBodyweightFactor(block.ExerciseType);
         decimal weightFactor = factor?.WeightFactor ?? 1m;
 
+        SetMeasure measure = ExerciseTypes.MeasureOf(block.ExerciseType);
         var sets = new List<RecordedSet>();
+        var timed = new List<TimedSet>();
         foreach (TrainingSetInput set in block.Sets)
         {
             if (!includeWarmups && set.SetType == WorkoutSetType.Warmup) continue;
             if (!IsRecorded(set, block.ExerciseType)) continue;
+            if (measure != SetMeasure.Repetitions)
+            {
+                timed.Add(TimedSets.Of(measure, set, weightFactor));
+                continue;
+            }
             sets.Add(new RecordedSet(
                 EffectiveWeightKg(block.ExerciseType, set.WeightKg, bodyweightFactor, weightFactor, bodyweightKg),
                 set.Repetitions!.Value));
@@ -217,7 +234,10 @@ public static class TrainingStatistics
             block.SourceExerciseId,
             sets,
             bodyweightKg,
-            bodyweightKg is null && bodyweightFactor > 0 && sets.Count > 0);
+            bodyweightKg is null && bodyweightFactor > 0 && sets.Count > 0)
+        {
+            TimedSets = timed,
+        };
     }
 
     internal static decimal EffectiveWeightKg(
@@ -246,7 +266,13 @@ public static class TrainingStatistics
         MaxOrNull(blocks.Select(block => block.MaxWeightKg)),
         MaxOrNull(blocks.Select(block => block.EstimatedOneRepMaxKg)),
         blocks.Any(block => block.BodyweightMissing),
-        BestOf(blocks.Select(block => block.Best)));
+        BestOf(blocks.Select(block => block.Best)))
+    {
+        TimedBests = TimedSets.BestPerMeasure(blocks.SelectMany(block => block.TimedSets)),
+        MaxLoadKg = MaxOrNull(blocks.Select(block => block.MaxLoadKg)),
+        MaxDurationSeconds = blocks.Max(block => block.MaxDurationSeconds),
+        MaxDistanceMeters = blocks.Max(block => block.MaxDistanceMeters),
+    };
 
     private static TrainingWorkoutInput[] Chronological(IEnumerable<TrainingWorkoutInput> workouts) =>
         workouts.Where(IsCounted).OrderBy(item => item.StartedAtUtc).ThenBy(item => item.WorkoutId).ToArray();
@@ -292,8 +318,17 @@ public sealed record CheckInWeight(DateOnly LocalDate, decimal WeightKg);
 /// <summary>Katalogfaktoren einer Übung; fehlende Werte nehmen die Typvorgabe bzw. 1 an.</summary>
 public sealed record ExerciseFactorInput(Guid ExerciseId, decimal? BodyweightFactor, decimal? WeightFactor);
 
-/// <summary>A logged set; <paramref name="Rir"/> (repetitions in reserve) is only read by <see cref="TrainingAnalysis"/>.</summary>
-public sealed record TrainingSetInput(WorkoutSetType SetType, decimal? WeightKg, int? Repetitions, decimal? Rir = null);
+/// <summary>
+/// A logged set; <paramref name="Rir"/> (repetitions in reserve) is only read by <see cref="TrainingAnalysis"/>, duration
+/// and distance only for exercises measured in time or carries.
+/// </summary>
+public sealed record TrainingSetInput(
+    WorkoutSetType SetType,
+    decimal? WeightKg,
+    int? Repetitions,
+    decimal? Rir = null,
+    int? DurationSeconds = null,
+    int? DistanceMeters = null);
 
 public sealed record TrainingBlockInput(
     Guid WorkoutExerciseId,
@@ -309,7 +344,7 @@ public sealed record TrainingWorkoutInput(
     DateTime? DeletedAtUtc,
     IReadOnlyList<TrainingBlockInput> Exercises);
 
-/// <summary>Ein erfasster Satz mit effektivem Gewicht.</summary>
+/// <summary>Ein erfasster Satz in Wiederholungen mit effektivem Gewicht.</summary>
 public sealed record RecordedSet(decimal EffectiveWeightKg, int Repetitions)
 {
     public decimal VolumeKg => EffectiveWeightKg * Repetitions;
@@ -334,7 +369,10 @@ public sealed record BestSet(
     int Repetitions,
     decimal EstimatedOneRepMaxKg);
 
-/// <summary>Kennzahlen eines Blocks (Übung) in einem Training.</summary>
+/// <summary>
+/// Kennzahlen eines Blocks (Übung) in einem Training. <paramref name="Sets"/> und alle Kennzahlen daraus gelten nur für
+/// Sätze in Wiederholungen; Sätze auf Zeit oder Strecke stehen in <see cref="TimedSets"/>.
+/// </summary>
 public sealed record BlockStatistics(
     Guid WorkoutId,
     DateTime CompletedAtUtc,
@@ -344,7 +382,15 @@ public sealed record BlockStatistics(
     decimal? BodyweightKg,
     bool BodyweightMissing)
 {
-    public int SetCount => Sets.Count;
+    public IReadOnlyList<TimedSet> TimedSets { get; init; } = [];
+
+    public int SetCount => Sets.Count + TimedSets.Count;
+
+    public decimal? MaxLoadKg => TrainingStatistics.MaxOrNull(TimedSets.Select(set => set.LoadKg));
+
+    public int? MaxDurationSeconds => TimedSets.Max(set => set.DurationSeconds);
+
+    public int? MaxDistanceMeters => TimedSets.Max(set => set.DistanceMeters);
 
     public int TotalRepetitions => Sets.Sum(set => set.Repetitions);
 
@@ -380,7 +426,10 @@ public sealed record BlockStatistics(
     }
 }
 
-/// <summary>Zusammenfassung einer Übung in einem Training (über alle Blöcke derselben Übung).</summary>
+/// <summary>
+/// Zusammenfassung einer Übung in einem Training (über alle Blöcke derselben Übung). <paramref name="Best"/> ist null,
+/// wenn das Training die Übung nur auf Zeit oder Strecke enthält; dann gelten auch Volumen und Wiederholungen nicht.
+/// </summary>
 public sealed record ExerciseWorkoutTotals(
     Guid WorkoutId,
     DateTime StartedAtUtc,
@@ -391,7 +440,17 @@ public sealed record ExerciseWorkoutTotals(
     decimal? MaxWeightKg,
     decimal? EstimatedOneRepMaxKg,
     bool BodyweightMissing,
-    BestSet? Best);
+    BestSet? Best)
+{
+    /// <summary>Bester Satz je Messart (Zeit, Tragen); leer ohne Sätze auf Zeit oder Strecke.</summary>
+    public IReadOnlyList<TimedSet> TimedBests { get; init; } = [];
+
+    public decimal? MaxLoadKg { get; init; }
+
+    public int? MaxDurationSeconds { get; init; }
+
+    public int? MaxDistanceMeters { get; init; }
+}
 
 public sealed record RecordEvent(Guid WorkoutId, decimal Value);
 
@@ -403,6 +462,15 @@ public enum RecordKind
     EstimatedOneRepMax,
     Volume,
     MaxRepetitions,
+
+    /// <summary>Höchstes Gewicht eines Satzes auf Zeit oder Strecke, ohne Körpergewicht.</summary>
+    MaxLoad,
+
+    /// <summary>Längste Zeit eines Satzes in Sekunden.</summary>
+    MaxDuration,
+
+    /// <summary>Weiteste Strecke eines Satzes in Metern.</summary>
+    MaxDistance,
 }
 
 public sealed record ExerciseRecords(
@@ -412,11 +480,20 @@ public sealed record ExerciseRecords(
     IReadOnlyList<RecordEvent> MaxRepetitions,
     IReadOnlyList<RepetitionRecord> RepetitionRecords)
 {
+    public IReadOnlyList<RecordEvent> MaxLoad { get; init; } = [];
+
+    public IReadOnlyList<RecordEvent> MaxDuration { get; init; } = [];
+
+    public IReadOnlyList<RecordEvent> MaxDistance { get; init; } = [];
+
     public IReadOnlyList<RecordEvent> Events(RecordKind kind) => kind switch
     {
         RecordKind.MaxWeight => MaxWeight,
         RecordKind.EstimatedOneRepMax => EstimatedOneRepMax,
         RecordKind.Volume => Volume,
+        RecordKind.MaxLoad => MaxLoad,
+        RecordKind.MaxDuration => MaxDuration,
+        RecordKind.MaxDistance => MaxDistance,
         _ => MaxRepetitions,
     };
 
@@ -437,10 +514,22 @@ public sealed record ExerciseHistory(IReadOnlyList<ExerciseWorkoutTotals> Workou
             .Where(item => item.EstimatedOneRepMaxKg is not null)
             .Select(item => new RecordEvent(item.WorkoutId, item.EstimatedOneRepMaxKg!.Value))),
         TrainingStatistics.StrictRecords(Workouts
+            .Where(item => item.Best is not null)
             .Select(item => new RecordEvent(item.WorkoutId, item.VolumeKg))),
         TrainingStatistics.StrictRecords(Workouts
+            .Where(item => item.Best is not null)
             .Select(item => new RecordEvent(item.WorkoutId, item.MaxRepetitions))),
-        TrainingStatistics.RepetitionRecords(Sets));
+        TrainingStatistics.RepetitionRecords(Sets))
+    {
+        MaxLoad = Timed(item => item.MaxLoadKg),
+        MaxDuration = Timed(item => item.MaxDurationSeconds),
+        MaxDistance = Timed(item => item.MaxDistanceMeters),
+    };
+
+    private IReadOnlyList<RecordEvent> Timed(Func<ExerciseWorkoutTotals, decimal?> value) =>
+        TrainingStatistics.StrictRecords(Workouts
+            .Where(item => value(item) is not null)
+            .Select(item => new RecordEvent(item.WorkoutId, value(item)!.Value)));
 }
 
 public sealed record NewRecord(Guid ExerciseId, RecordKind Kind, decimal Value);
@@ -490,4 +579,8 @@ public sealed record TrainingSummary(
     decimal VolumeKg,
     IReadOnlyList<BestSet> BestSets,
     IReadOnlyList<NewRecord> NewRecords,
-    IReadOnlyList<ExerciseComparison> Comparisons);
+    IReadOnlyList<ExerciseComparison> Comparisons)
+{
+    /// <summary>Vergleich mit dem letzten Mal für Sätze auf Zeit oder Strecke.</summary>
+    public IReadOnlyList<TimedComparison> TimedComparisons { get; init; } = [];
+}

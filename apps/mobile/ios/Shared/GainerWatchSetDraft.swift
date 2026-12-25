@@ -4,6 +4,8 @@ import Foundation
 struct GainerWatchSetValues: Equatable {
   var weightKg: Double?
   var repetitions: Int?
+  var durationSeconds: Int?
+  var distanceMeters: Int?
   /// Zeitpunkt der letzten Drehung; nil ohne Drehung.
   var editedAtMs: Int64?
 }
@@ -18,6 +20,10 @@ struct GainerWatchSetDraft: Equatable {
     case bodyweightLoaded
     case bodyweightOnly
     case assisted
+    /// Auf Zeit, auf Zeit mit Gewicht und Tragen (#1189).
+    case duration
+    case durationLoaded
+    case carry
   }
 
   enum Unit: String {
@@ -28,6 +34,8 @@ struct GainerWatchSetDraft: Equatable {
   enum Field: Hashable {
     case weight
     case repetitions
+    case duration
+    case distance
   }
 
   /// Skala eines Feldes in Anzeigeeinheit: eine Raste der Krone ist ein `step`.
@@ -79,6 +87,8 @@ struct GainerWatchSetDraft: Equatable {
   /// 10 000 kg in ganzen Pfund, abgerundet, damit das iPhone den Wert annimmt.
   static let maxWeightPounds = 22_046.0
   static let maxRepetitions = 10_000
+  static let maxDurationSeconds = 7_200
+  static let maxDistanceMeters = 10_000
   static let hintSeconds: TimeInterval = 2
   static let withCrownLine = "Mit Krone einstellen"
 
@@ -87,6 +97,8 @@ struct GainerWatchSetDraft: Equatable {
   let unit: Unit
   private(set) var weightKg: Double?
   private(set) var repetitions: Int?
+  private(set) var durationSeconds: Int?
+  private(set) var distanceMeters: Int?
   /// Zeit der letzten Drehung; nil, solange die Werte die des iPhones sind.
   private(set) var editedAt: Date?
   /// Werte vom letzten Mal, etwa „80 × 8“; nil ohne Vorwert.
@@ -123,9 +135,11 @@ struct GainerWatchSetDraft: Equatable {
     {
       next.weightKg = current.weightKg
       next.repetitions = current.repetitions
+      next.durationSeconds = current.durationSeconds
+      next.distanceMeters = current.distanceMeters
       next.editedAt = editedAt
     }
-    if next.weightKg != current.weightKg || next.repetitions != current.repetitions
+    if next.fields.map(next.value) != current.fields.map(current.value)
       || next.unit != current.unit
     {
       next.revision += 1
@@ -135,18 +149,31 @@ struct GainerWatchSetDraft: Equatable {
 
   // MARK: - Felder
 
-  /// Felder in Anzeigereihenfolge; ohne Gewicht nur „Wdh.“.
-  var fields: [Field] { kind == .bodyweightOnly ? [.repetitions] : [.weight, .repetitions] }
+  /// Felder in Anzeigereihenfolge: Gewicht, wenn die Übungsart es hat, dann ein Maß.
+  var fields: [Field] { hasWeight ? [.weight, measure] : [measure] }
 
-  var isWeightRequired: Bool { kind == .strength || kind == .assisted }
+  var hasWeight: Bool { kind != .bodyweightOnly && kind != .duration }
 
-  /// Pflichtwerte der Übungsart stehen: mindestens 1 Wdh., Gewicht bei Kraft und Unterstützung.
-  var isComplete: Bool {
-    (repetitions ?? 0) >= 1 && (!isWeightRequired || weightKg != nil)
+  /// Wiederholungen, Sekunden oder Meter. Beim Tragen passen auf die Uhr nur zwei Felder: Meter,
+  /// außer der Satz hat bisher nur eine Zeit. Hat er beides, bleibt die Zeit unverändert erhalten.
+  var measure: Field {
+    switch kind {
+    case .strength, .bodyweightLoaded, .bodyweightOnly, .assisted: return .repetitions
+    case .duration, .durationLoaded: return .duration
+    case .carry: return durationSeconds != nil && distanceMeters == nil ? .duration : .distance
+    }
   }
 
-  /// „Wdh.“; fehlt ein Pflichtwert, der erste fehlende (Gewicht vor Wdh.).
-  var initialFocus: Field { isWeightRequired && weightKg == nil ? .weight : .repetitions }
+  var isWeightRequired: Bool { kind == .strength || kind == .assisted || kind == .carry }
+
+  /// Pflichtwerte der Übungsart stehen: das Maß mit mindestens 1, Gewicht bei Kraft,
+  /// Unterstützung und Tragen.
+  var isComplete: Bool {
+    (value(measure) ?? 0) >= 1 && (!isWeightRequired || weightKg != nil)
+  }
+
+  /// Das Maß; fehlt ein Pflichtwert, der erste fehlende (Gewicht vor Maß).
+  var initialFocus: Field { isWeightRequired && weightKg == nil ? .weight : measure }
 
   func scale(_ field: Field) -> Scale {
     switch field {
@@ -156,6 +183,10 @@ struct GainerWatchSetDraft: Equatable {
         : Scale(step: 1, minimum: 0, maximum: Self.maxWeightPounds)
     case .repetitions:
       return Scale(step: 1, minimum: 1, maximum: Double(Self.maxRepetitions))
+    case .duration:
+      return Scale(step: 5, minimum: 5, maximum: Double(Self.maxDurationSeconds))
+    case .distance:
+      return Scale(step: 5, minimum: 5, maximum: Double(Self.maxDistanceMeters))
     }
   }
 
@@ -164,6 +195,8 @@ struct GainerWatchSetDraft: Equatable {
     switch field {
     case .weight: return weightKg.map { unit == .kg ? $0 : $0 * Self.poundsPerKilogram }
     case .repetitions: return repetitions.map(Double.init)
+    case .duration: return durationSeconds.map(Double.init)
+    case .distance: return distanceMeters.map(Double.init)
     }
   }
 
@@ -173,7 +206,8 @@ struct GainerWatchSetDraft: Equatable {
   /// Was „Satz erledigt“ sendet; Übungen ohne Gewicht senden keines.
   var values: GainerWatchSetValues {
     GainerWatchSetValues(
-      weightKg: kind == .bodyweightOnly ? nil : weightKg, repetitions: repetitions,
+      weightKg: hasWeight ? weightKg : nil, repetitions: repetitions,
+      durationSeconds: durationSeconds, distanceMeters: distanceMeters,
       editedAtMs: editedAt.map { Int64(($0.timeIntervalSince1970 * 1000).rounded()) })
   }
 
@@ -242,6 +276,8 @@ struct GainerWatchSetDraft: Equatable {
     switch field {
     case .weight: weightKg = unit == .kg ? value : value / Self.poundsPerKilogram
     case .repetitions: repetitions = Int(value.rounded())
+    case .duration: durationSeconds = Int(value.rounded())
+    case .distance: distanceMeters = Int(value.rounded())
     }
     editedAt = now
     hint = nil
@@ -249,21 +285,42 @@ struct GainerWatchSetDraft: Equatable {
 
   private mutating func takeValues(of input: GainerWatchSetInput) {
     weightKg =
-      kind == .bodyweightOnly
-      ? nil : input.weightKg.flatMap { $0.isFinite && $0 >= 0 && $0 <= Self.maxWeightKg ? $0 : nil }
-    repetitions = input.repetitions.flatMap { (0...Self.maxRepetitions).contains($0) ? $0 : nil }
+      hasWeight
+      ? input.weightKg.flatMap { $0.isFinite && $0 >= 0 && $0 <= Self.maxWeightKg ? $0 : nil } : nil
+    switch kind {
+    case .strength, .bodyweightLoaded, .bodyweightOnly, .assisted:
+      repetitions = input.repetitions.flatMap { (0...Self.maxRepetitions).contains($0) ? $0 : nil }
+    case .duration, .durationLoaded:
+      durationSeconds = Self.plausible(input.durationSeconds, max: Self.maxDurationSeconds)
+    case .carry:
+      durationSeconds = Self.plausible(input.durationSeconds, max: Self.maxDurationSeconds)
+      distanceMeters = Self.plausible(input.distanceMeters, max: Self.maxDistanceMeters)
+    }
+  }
+
+  /// Sekunden oder Meter von 1 bis `max`, sonst nil.
+  static func plausible(_ value: Int?, max: Int) -> Int? {
+    value.flatMap { (1...max).contains($0) ? $0 : nil }
   }
 
   // MARK: - Texte
 
-  /// „Kg“, „Lbs“, „+Kg“, „Unterst. Kg“ oder „Wdh.“ wie in der iPhone-Satzzeile.
+  /// „Kg“, „Lbs“, „+Kg“, „Unterst. Kg“, „Wdh.“, „Sek.“ oder „Meter“ wie in der iPhone-Satzzeile.
   func label(_ field: Field) -> String {
-    guard field == .weight else { return "Wdh." }
+    switch field {
+    case .weight: return weightLabel
+    case .repetitions: return "Wdh."
+    case .duration: return "Sek."
+    case .distance: return "Meter"
+    }
+  }
+
+  private var weightLabel: String {
     let base = unit == .kg ? "Kg" : "Lbs"
     switch kind {
     case .assisted: return "Unterst. \(base)"
-    case .bodyweightLoaded: return "+\(base)"
-    case .strength, .bodyweightOnly: return base
+    case .bodyweightLoaded, .durationLoaded: return "+\(base)"
+    case .strength, .bodyweightOnly, .duration, .carry: return base
     }
   }
 
@@ -272,15 +329,21 @@ struct GainerWatchSetDraft: Equatable {
 
   /// Gesprochene Beschriftung je Übungsart.
   func accessibilityLabel(_ field: Field) -> String {
-    guard field == .weight else { return "Wiederholungen" }
+    switch field {
+    case .weight: break
+    case .repetitions: return "Wiederholungen"
+    case .duration: return "Sekunden"
+    case .distance: return "Meter"
+    }
     switch kind {
     case .assisted: return "Unterstützung"
-    case .bodyweightLoaded: return "Zusatzgewicht"
-    case .strength, .bodyweightOnly: return "Gewicht"
+    case .bodyweightLoaded, .durationLoaded: return "Zusatzgewicht"
+    case .strength, .bodyweightOnly, .duration, .carry: return "Gewicht"
     }
   }
 
-  /// „82,5 Kilogramm“, „176 Pfund“, „7“ oder „kein Wert“.
+  /// „82,5 Kilogramm“, „176 Pfund“, „7“ oder „kein Wert“; Sekunden und Meter nennt schon die
+  /// Beschriftung.
   func accessibilityValue(_ field: Field) -> String {
     guard let value = value(field) else { return "kein Wert" }
     guard field == .weight else { return Self.format(value) }
@@ -294,8 +357,12 @@ struct GainerWatchSetDraft: Equatable {
     let scale = scale(field)
     let bound = Self.format(atMaximum ? scale.maximum : scale.minimum)
     let prefix = atMaximum ? "Höchstens" : "Mindestens"
-    guard field == .weight else { return "\(prefix) \(bound) Wdh." }
-    return "\(prefix) \(bound) \(unit == .kg ? "kg" : "lbs")"
+    switch field {
+    case .weight: return "\(prefix) \(bound) \(unit == .kg ? "kg" : "lbs")"
+    case .repetitions: return "\(prefix) \(bound) Wdh."
+    case .duration: return "\(prefix) \(bound) s"
+    case .distance: return "\(prefix) \(bound) m"
+    }
   }
 
   /// Wie `formatWeight` am iPhone: höchstens zwei Nachkommastellen, Komma, ohne

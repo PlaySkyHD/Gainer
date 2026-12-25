@@ -3,6 +3,12 @@ const double maxWeightKg = 10000;
 const int maxRepetitions = 10000;
 const int maxRir = 10;
 
+/// Längste Dauer eines Satzes in Sekunden (2 Stunden), wie der Server.
+const int maxSetDurationSeconds = 7200;
+
+/// Weiteste Strecke eines Satzes in Metern, wie der Server.
+const int maxSetDistanceMeters = 10000;
+
 enum WeightUnit {
   kg,
   lbs;
@@ -64,6 +70,18 @@ int? parseRepetitionsInput(String input) {
   final value = int.parse(text);
   if (value > maxRepetitions) {
     throw FormatException('Wiederholungen zu groß: $input');
+  }
+  return value;
+}
+
+/// Liefert ganze Sekunden oder Meter von 1 bis [max] oder `null` für ein leeres
+/// Feld.
+int? parseWholeInput(String input, int max) {
+  final text = input.trim();
+  if (text.isEmpty) return null;
+  final value = _integerPattern.hasMatch(text) ? int.tryParse(text) : null;
+  if (value == null || value < 1 || value > max) {
+    throw FormatException('Nur ganze Zahlen von 1 bis $max: $input');
   }
   return value;
 }

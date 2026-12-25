@@ -200,6 +200,28 @@ public sealed class StravaActivityContentTests
     }
 
     [TestMethod]
+    public void SetSummaryNamesTimeAndDistance()
+    {
+        Assert.AreEqual(
+            "2 × 45 s, 1 × 1:30 min",
+            StravaActivityContent.SetSummary(
+            [
+                new StravaStrengthSet(WorkoutSetType.Warmup, null, null, 20),
+                new StravaStrengthSet(WorkoutSetType.Normal, null, null, 45),
+                new StravaStrengthSet(WorkoutSetType.Dropset, null, null, 45),
+                new StravaStrengthSet(WorkoutSetType.Normal, null, null, 90),
+            ]));
+        Assert.AreEqual(
+            "2 × 32 kg · 40 m, 1 × 32 kg · 45 s",
+            StravaActivityContent.SetSummary(
+            [
+                new StravaStrengthSet(WorkoutSetType.Normal, 32m, null, null, 40),
+                new StravaStrengthSet(WorkoutSetType.Normal, 32m, null, null, 40),
+                new StravaStrengthSet(WorkoutSetType.Normal, 32m, null, 45),
+            ]));
+    }
+
+    [TestMethod]
     public void SetSummaryCountsSetsWithoutRepetitions()
     {
         Assert.AreEqual(

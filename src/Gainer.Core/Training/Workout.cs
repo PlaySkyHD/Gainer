@@ -63,6 +63,12 @@ public sealed class WorkoutSet : UserOwnedEntity
     public decimal? WeightKg { get; set; }
     public int? Repetitions { get; set; }
     public decimal? Rir { get; set; }
+
+    /// <summary>Held or carried time in seconds, for exercises measured in time or carries.</summary>
+    public int? DurationSeconds { get; set; }
+
+    /// <summary>Carried distance in metres.</summary>
+    public int? DistanceMeters { get; set; }
     public string? Notes { get; set; }
 
     /// <summary>

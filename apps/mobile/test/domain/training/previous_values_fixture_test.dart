@@ -40,6 +40,8 @@ void _verify(Map<String, Object?> testCase) {
       expect(set!.setType.wireValue, item['setType'], reason: label);
       expectFixtureNumber(set.weightKg, item['weightKg'], '$label weightKg');
       expect(set.repetitions, item['repetitions'], reason: label);
+      expect(set.durationSeconds, item['durationSeconds'], reason: label);
+      expect(set.distanceMeters, item['distanceMeters'], reason: label);
     }
   }
 }

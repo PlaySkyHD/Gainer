@@ -519,6 +519,18 @@ final class WatchStateProgressTests: XCTestCase {
     XCTAssertNil(NativeWatchConnectivity.watchState(from: cardio)?.setInput)
   }
 
+  func testTimedSetInputReachesTheWatch() throws {
+    let state = try XCTUnwrap(
+      NativeWatchConnectivity.watchState(
+        from: Self.strengthState(
+          PlatformWatchSetInput(
+            exerciseKind: "carry", weightUnit: "kg", weightKg: 32, durationSeconds: 7_201,
+            distanceMeters: 40))))
+    let input = try XCTUnwrap(state.setInput)
+    XCTAssertNil(input.durationSeconds, "über der Grenze")
+    XCTAssertEqual(input.distanceMeters, 40)
+  }
+
   func testImplausibleSetInputValuesAreEmpty() throws {
     for (weight, reps) in [(Double.nan, Int64(-1)), (-0.5, 10_001), (.infinity, 0), (10_000.5, 8)] {
       let state = try XCTUnwrap(
@@ -553,10 +565,16 @@ final class WatchStateProgressTests: XCTestCase {
         .completeSet, sessionId: "w1", setId: "s3",
         values: GainerWatchSetValues(weightKg: nil, repetitions: 10, editedAtMs: 0)))
     connectivity.receive(GainerWatchMessage.command(.completeSet, sessionId: "w1", setId: "s3"))
+    connectivity.receive(
+      GainerWatchMessage.command(
+        .completeSet, sessionId: "w1", setId: "s4",
+        values: GainerWatchSetValues(weightKg: 32, durationSeconds: 45, distanceMeters: 40)))
     let commands = connectivity.takeCommands()
-    XCTAssertEqual(commands.map(\.weightKg), [82.5, nil, nil])
-    XCTAssertEqual(commands.map(\.repetitions), [7, 10, nil])
-    XCTAssertEqual(commands.map(\.editedAtUtcEpochMilliseconds), [1_800_000_000_000, nil, nil])
+    XCTAssertEqual(commands.map(\.weightKg), [82.5, nil, nil, 32])
+    XCTAssertEqual(commands.map(\.repetitions), [7, 10, nil, nil])
+    XCTAssertEqual(commands.map(\.durationSeconds), [nil, nil, nil, 45])
+    XCTAssertEqual(commands.map(\.distanceMeters), [nil, nil, nil, 40])
+    XCTAssertEqual(commands.map(\.editedAtUtcEpochMilliseconds), [1_800_000_000_000, nil, nil, nil])
   }
 
   @MainActor

@@ -53,7 +53,7 @@ struct GainerWatchScreen: Equatable {
   /// Wertfeld der Kronen-Eingabe (#832).
   struct ValueField: Equatable {
     let field: GainerWatchSetDraft.Field
-    /// „Kg“, „Lbs“, „+Kg“, „Unterst. Kg“ oder „Wdh.“.
+    /// „Kg“, „Lbs“, „+Kg“, „Unterst. Kg“, „Wdh.“, „Sek.“ oder „Meter“.
     let label: String
     /// Wert wie im Feld am iPhone („82,5“) oder „–“.
     let value: String

@@ -50,7 +50,9 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
         "with the last top set's logged weight and smallest repetitions (HoldReason SlightDecline). With Cut, " +
         "IncreaseReps inside the range becomes Hold (HoldReason InRange); the top of the range keeps IncreaseWeight " +
         "with both brakes and below the range KeepWeight. Hold carries BodyGoal and HoldReason; the brakes " +
-        "do not change it. AlgorithmVersion names the rules (training-analysis-v4). Weights in recommendations are the logged weights (added or assistance weight); " +
+        "do not change it. AlgorithmVersion names the rules (training-analysis-v4). " +
+        "Exercises whose latest sets are measured in time or carries are missing here, because the rules need " +
+        "repetitions; their sets still count in the weekly sets. Weights in recommendations are the logged weights (added or assistance weight); " +
         "Text is the German reason the app shows. ChangeStimulus recommendations list up to 3 Alternatives ranked " +
         "as in get_exercise_alternatives. Causes (only for Stagnating and Regressing, never for Holding): the period is split at day " +
         "count / 2 (rounded down); MuscleVolumeDecreased / MuscleVolumeIncreased when the weekly working sets of a " +

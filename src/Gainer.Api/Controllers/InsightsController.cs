@@ -101,7 +101,10 @@ public sealed class InsightsController(IInsightQueries queries, TimeProvider tim
                 TrainingStatistics.RoundForOutput(item.MaxWeightKg),
                 item.MaxRepetitions,
                 TrainingStatistics.RoundForOutput(item.EstimatedOneRepMaxKg),
-                item.BodyweightMissing)).ToList(),
+                item.BodyweightMissing,
+                TrainingStatistics.RoundForOutput(item.MaxLoadKg),
+                item.MaxDurationSeconds,
+                item.MaxDistanceMeters)).ToList(),
             Best(result.BestSet),
             Records(result.Records)));
     }
@@ -181,7 +184,10 @@ public sealed class InsightsController(IInsightQueries queries, TimeProvider tim
         Event(value.Current(RecordKind.Volume), RecordKind.Volume),
         Event(value.Current(RecordKind.MaxRepetitions), RecordKind.MaxRepetitions),
         value.RepetitionRecords.Select(item => new RepetitionRecordResponse(
-            item.Repetitions, TrainingStatistics.RoundForOutput(item.MaxWeightKg))).ToList());
+            item.Repetitions, TrainingStatistics.RoundForOutput(item.MaxWeightKg))).ToList(),
+        Event(value.Current(RecordKind.MaxLoad), RecordKind.MaxLoad),
+        Event(value.Current(RecordKind.MaxDuration), RecordKind.MaxDuration),
+        Event(value.Current(RecordKind.MaxDistance), RecordKind.MaxDistance));
 
     private static RecordEventResponse? Event(RecordEvent? value, RecordKind kind)
     {

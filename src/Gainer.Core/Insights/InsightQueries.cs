@@ -23,7 +23,15 @@ public sealed record ExerciseProgressPoint(
     decimal? MaxWeightKg,
     int MaxRepetitions,
     decimal? EstimatedOneRepMaxKg,
-    bool BodyweightMissing);
+    bool BodyweightMissing)
+{
+    /// <summary>Heaviest weight of a set measured in time or carries, without body weight; null without one.</summary>
+    public decimal? MaxLoadKg { get; init; }
+
+    public int? MaxDurationSeconds { get; init; }
+
+    public int? MaxDistanceMeters { get; init; }
+}
 
 public sealed record ExerciseProgressSnapshot(
     long AsOfRevision,

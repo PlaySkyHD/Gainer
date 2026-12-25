@@ -33,7 +33,7 @@ class WorkoutScreenLink {
   final Future<bool> Function(
     String blockId,
     String setId,
-    ({double? weightKg, int? repetitions}) values, {
+    SetValues values, {
     bool onlyEmpty,
   })
   applySetValues;

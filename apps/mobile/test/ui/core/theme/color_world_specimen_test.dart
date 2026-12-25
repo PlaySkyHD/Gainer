@@ -507,12 +507,14 @@ class _SpecimenState extends State<_Specimen> {
       unit: WeightUnit.kg,
       showRir: false,
       previous: const LoggedSet(setId: 'v', weightKg: 95, repetitions: 8),
-      weightFocus: focus[index * 3],
-      repetitionsFocus: focus[index * 3 + 1],
-      rirFocus: focus[index * 3 + 2],
-      onWeightChanged: (_) {},
-      onRepetitionsChanged: (_) {},
-      onRirChanged: (_) {},
+      focusOf: (field) =>
+          focus[index * 3 +
+              switch (field) {
+                SetField.weight => 0,
+                SetField.rir => 2,
+                _ => 1,
+              }],
+      onChanged: (_, _) {},
       onNotesTap: () {},
       menuSections: const [],
       recorded: recorded,

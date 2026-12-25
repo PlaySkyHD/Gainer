@@ -2263,7 +2263,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_exercises_name", "length(trim(\"Name\")) > 0");
 
-                            t.HasCheckConstraint("CK_exercises_type", "\"ExerciseType\" IN ('strength', 'bodyweightLoaded', 'bodyweightOnly', 'assisted')");
+                            t.HasCheckConstraint("CK_exercises_type", "\"ExerciseType\" IN ('strength', 'bodyweightLoaded', 'bodyweightOnly', 'assisted', 'duration', 'durationLoaded', 'carry')");
 
                             t.HasCheckConstraint("CK_exercises_weight_factor", "\"WeightFactor\" IS NULL OR (\"WeightFactor\" > 0 AND \"WeightFactor\" <= 10)");
                         });
@@ -3437,7 +3437,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Description = "Schwere Hanteln seitlich halten und aufrecht eine Strecke gehen.",
                             EnglishName = "Dumbbell Farmer's Walk (Farmers Carry)",
                             Equipment = "Kurzhantel",
-                            ExerciseType = "strength",
+                            ExerciseType = "carry",
                             IsArchived = false,
                             MuscleGroup = "Ganzkörper",
                             Name = "Farmer's Walk (Kurzhantel)",
@@ -3984,7 +3984,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Description = "Auf Unterarmen und Zehen, Körper in einer Linie halten.",
                             EnglishName = "Plank",
                             Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
+                            ExerciseType = "duration",
                             IsArchived = false,
                             MuscleGroup = "Bauch",
                             Name = "Unterarmstütz (Plank)",
@@ -4003,7 +4003,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Description = "Seitlich auf einem Unterarm, Hüfte anheben und halten.",
                             EnglishName = "Side Plank",
                             Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
+                            ExerciseType = "duration",
                             IsArchived = false,
                             MuscleGroup = "Bauch",
                             Name = "Seitstütz",
@@ -15864,7 +15864,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Description = "Stehe mit Armen vor dem Körper und presse die Handflächen kräftig gegeneinander. Halte die Spannung einige Sekunden.",
                             EnglishName = "Isometric Chest Squeeze",
                             Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
+                            ExerciseType = "duration",
                             IsArchived = false,
                             MuscleGroup = "Brust",
                             Name = "Isometrisches Brustpressen",
@@ -20357,7 +20357,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Description = "Halte den Unterarmstütz mit Gewicht auf dem Rücken. Der Körper bleibt gerade.",
                             EnglishName = "Weighted Front Plank",
                             Equipment = "Zusatzgewicht",
-                            ExerciseType = "bodyweightLoaded",
+                            ExerciseType = "durationLoaded",
                             IsArchived = false,
                             MuscleGroup = "Bauch",
                             Name = "Unterarmstütz mit Zusatzgewicht",
@@ -22665,7 +22665,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Description = "Hänge an der Stange und hebe den gestreckten Körper waagerecht an. Halte die Position mit angespanntem Körper.",
                             EnglishName = "Front Lever",
                             Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
+                            ExerciseType = "duration",
                             IsArchived = false,
                             MuscleGroup = "Rücken",
                             Name = "Front Lever",
@@ -22684,7 +22684,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Description = "An Ringen oder Stange hängend den Körper rückwärts waagerecht strecken und die Position halten.",
                             EnglishName = "Back Lever",
                             Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
+                            ExerciseType = "duration",
                             IsArchived = false,
                             MuscleGroup = "Rücken",
                             Name = "Back Lever",
@@ -22703,7 +22703,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Description = "Halte den Körper waagerecht im Stütz auf den Händen, die Beine gegrätscht. Spanne den ganzen Körper an.",
                             EnglishName = "Straddle Planche",
                             Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
+                            ExerciseType = "duration",
                             IsArchived = false,
                             MuscleGroup = "Schultern",
                             Name = "Straddle Planche",
@@ -22722,7 +22722,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Description = "Stütze dich auf den gestreckten Armen und halte den Körper waagerecht in der Luft.",
                             EnglishName = "Full Planche",
                             Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
+                            ExerciseType = "duration",
                             IsArchived = false,
                             MuscleGroup = "Schultern",
                             Name = "Full Planche",
@@ -22741,7 +22741,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Description = "Gehe in den Liegestütz und verlagere den Körper nach vorn, bis die Schultern vor den Händen sind. Halte die Position.",
                             EnglishName = "Lean Planche",
                             Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
+                            ExerciseType = "duration",
                             IsArchived = false,
                             MuscleGroup = "Bauch",
                             Name = "Lean Planche",
@@ -22760,7 +22760,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Description = "Stütze dich auf den Händen ab, Knie auf den Ellbogen, und halte den Körper waagerecht in der Luft.",
                             EnglishName = "Frog Planche",
                             Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
+                            ExerciseType = "duration",
                             IsArchived = false,
                             MuscleGroup = "Schultern",
                             Name = "Frog Planche",
@@ -22779,7 +22779,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Description = "Stütze dich im Handstand mit gestreckten Armen ab und halte den Körper gerade. Spanne den Rumpf an.",
                             EnglishName = "Handstand",
                             Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
+                            ExerciseType = "duration",
                             IsArchived = false,
                             MuscleGroup = "Schultern",
                             Name = "Handstand",
@@ -22798,7 +22798,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Description = "Greife eine senkrechte Stange und hebe den Körper waagerecht seitlich ab. Halte die Position mit gestrecktem Körper.",
                             EnglishName = "Flag",
                             Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
+                            ExerciseType = "duration",
                             IsArchived = false,
                             MuscleGroup = "Bauch",
                             Name = "Human Flag",
@@ -22892,7 +22892,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Description = "Halte dich im Maltesen-Stütz mit gegrätschten Beinen horizontal und gestreckten Armen. Spanne den ganzen Körper stark an.",
                             EnglishName = "Straddle Maltese",
                             Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
+                            ExerciseType = "duration",
                             IsArchived = false,
                             MuscleGroup = "Bauch",
                             Name = "Straddle Maltese",
@@ -22911,7 +22911,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Description = "Stütze dich auf den Händen mit seitlich gestreckten Armen und halte den Körper waagerecht darüber.",
                             EnglishName = "Full Maltese",
                             Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
+                            ExerciseType = "duration",
                             IsArchived = false,
                             MuscleGroup = "Schultern",
                             Name = "Full Maltese",
@@ -22968,7 +22968,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Description = "Stütze dich auf den Händen ab und hebe die gestreckten Beine waagerecht vom Boden. Halte die Position.",
                             EnglishName = "L-sit on Floor",
                             Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
+                            ExerciseType = "duration",
                             IsArchived = false,
                             MuscleGroup = "Bauch",
                             Name = "L-Sit am Boden",
@@ -22987,7 +22987,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Description = "Sitze auf dem Boden und hebe Beine und Oberkörper zur V-Form. Halte die Position.",
                             EnglishName = "V-sit on Floor",
                             Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
+                            ExerciseType = "duration",
                             IsArchived = false,
                             MuscleGroup = "Bauch",
                             Name = "V-Sit am Boden",
@@ -23137,7 +23137,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Description = "Stütze dich seitlich mit dem Unterarm auf einer Erhöhung ab und halte den Körper in einer Linie.",
                             EnglishName = "Bodyweight Incline Side Plank",
                             Equipment = "Körpergewicht",
-                            ExerciseType = "bodyweightOnly",
+                            ExerciseType = "duration",
                             IsArchived = false,
                             MuscleGroup = "Bauch",
                             Name = "Seitstütz schräg",
@@ -23209,7 +23209,7 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             Description = "Halte eine Hantel mit gestrecktem Arm über dem Kopf und gehe aufrecht mit festem Rumpf. Wechsle die Seite.",
                             EnglishName = "Dumbbell Single Arm Overhead Carry",
                             Equipment = "Kurzhantel",
-                            ExerciseType = "strength",
+                            ExerciseType = "carry",
                             IsArchived = false,
                             MuscleGroup = "Schultern",
                             Name = "Einarmiges Überkopftragen (Kurzhantel)",
@@ -25496,6 +25496,12 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("CompletedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("DistanceMeters")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("DurationSeconds")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
@@ -25539,6 +25545,10 @@ namespace Gainer.Infrastructure.Persistence.Migrations
 
                     b.ToTable("workout_sets", "training", t =>
                         {
+                            t.HasCheckConstraint("CK_workout_sets_distance", "\"DistanceMeters\" IS NULL OR (\"DistanceMeters\" >= 1 AND \"DistanceMeters\" <= 10000)");
+
+                            t.HasCheckConstraint("CK_workout_sets_duration", "\"DurationSeconds\" IS NULL OR (\"DurationSeconds\" >= 1 AND \"DurationSeconds\" <= 7200)");
+
                             t.HasCheckConstraint("CK_workout_sets_position", "\"Position\" >= 0");
 
                             t.HasCheckConstraint("CK_workout_sets_repetitions", "\"Repetitions\" IS NULL OR (\"Repetitions\" >= 0 AND \"Repetitions\" <= 10000)");

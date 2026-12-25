@@ -141,16 +141,20 @@ struct GainerWatchState: Codable, Equatable {
 /// Einheit stehen als Text, damit eine künftige Art nicht die Dekodierung des ganzen Zustands
 /// bricht; eine unbekannte zeigt „Satz bereit“ ohne Krone.
 struct GainerWatchSetInput: Codable, Equatable {
-  /// `strength`, `bodyweightLoaded`, `bodyweightOnly` oder `assisted` wie am iPhone.
+  /// `strength`, `bodyweightLoaded`, `bodyweightOnly`, `assisted`, `duration`, `durationLoaded`
+  /// oder `carry` wie am iPhone.
   var exerciseKind: String
   /// `kg` oder `lbs`.
   var weightUnit: String
   /// Startwerte: Wert am iPhone, sonst Vorwert, sonst letzter erfasster Satz der Übung.
   var weightKg: Double?
   var repetitions: Int?
+  /// Sekunden und Meter bei Übungen auf Zeit oder Strecke (#1189).
+  var durationSeconds: Int?
+  var distanceMeters: Int?
   /// Werte vom letzten Mal wie in der iPhone-Satzzeile, etwa „80 × 8“; nil ohne Vorwert.
   var previousText: String?
-  /// Letzte Änderung von Gewicht oder Wiederholungen dieses Satzes am iPhone; nil ohne.
+  /// Letzte Änderung eines Werts dieses Satzes am iPhone; nil ohne.
   var valuesChangedAtMs: Int64?
 }
 
@@ -209,6 +213,9 @@ struct GainerWatchMessage: Codable, Equatable {
   /// einem iPhone ohne Werte-Eingabe. Ein älteres iPhone ignoriert die Felder.
   var weightKg: Double?
   var repetitions: Int?
+  /// Sekunden und Meter des Satzes (#1189); `distanceMeters` ist die Distanz der Einheit.
+  var setDurationSeconds: Int?
+  var setDistanceMeters: Int?
   /// Zeitpunkt der letzten Drehung; nil ohne Drehung.
   var editedAtMs: Int64?
 
@@ -226,6 +233,8 @@ struct GainerWatchMessage: Codable, Equatable {
     if type == .completeSet, let values {
       message.weightKg = values.weightKg
       message.repetitions = values.repetitions
+      message.setDurationSeconds = values.durationSeconds
+      message.setDistanceMeters = values.distanceMeters
       message.editedAtMs = values.editedAtMs
     }
     if let metrics, metrics.sessionId == sessionId { message.attach(metrics) }

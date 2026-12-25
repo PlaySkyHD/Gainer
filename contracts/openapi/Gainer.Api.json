@@ -1215,6 +1215,18 @@
               "format": "int32",
               "default": 50
             }
+          },
+          {
+            "name": "protocolVersion",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
           }
         ],
         "responses": {
@@ -5723,6 +5735,33 @@
           },
           "bodyweightMissing": {
             "type": "boolean"
+          },
+          "maxLoadKg": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "maxDurationSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "maxDistanceMeters": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -5852,6 +5891,36 @@
             "items": {
               "$ref": "#/components/schemas/RepetitionRecordResponse"
             }
+          },
+          "maxLoadKg": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecordEventResponse"
+              }
+            ]
+          },
+          "maxDurationSeconds": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecordEventResponse"
+              }
+            ]
+          },
+          "maxDistanceMeters": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecordEventResponse"
+              }
+            ]
           }
         }
       },

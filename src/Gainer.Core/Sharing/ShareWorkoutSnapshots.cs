@@ -44,7 +44,12 @@ public sealed record ShareSetInput(
     int? Reps,
     decimal? Rir,
     string? Notes,
-    DateTime? CompletedAtUtc = null);
+    DateTime? CompletedAtUtc = null,
+    int? DurationSeconds = null,
+    int? DistanceMeters = null)
+{
+    public TrainingSetInput ToStatistics() => new(Type, WeightKg, Reps, Rir, DurationSeconds, DistanceMeters);
+}
 
 /// <summary>
 /// The workout and its context, loaded by <see cref="IShareTrainingSource" /> for one user: the earlier workouts for
@@ -206,6 +211,9 @@ public static class ShareWorkoutSnapshots
         RecordKind.EstimatedOneRepMax => OneRepMaxKind,
         RecordKind.MaxWeight => MaxWeightKind,
         RecordKind.Volume => "volume",
+        RecordKind.MaxLoad => "maxLoad",
+        RecordKind.MaxDuration => "maxDuration",
+        RecordKind.MaxDistance => "maxDistance",
         _ => MaxRepetitionsKind,
     };
 
@@ -242,7 +250,7 @@ public static class ShareWorkoutSnapshots
             Name = block.Name,
             BodyweightShare = context.BodyweightFactor(block) > 0,
             WithoutBodyweight = excluded,
-            VolumeKg = excluded ? null : TrainingStatistics.RoundForOutput(context.VolumeOf(block)),
+            VolumeKg = excluded || IsTimed(block.Type) ? null : TrainingStatistics.RoundForOutput(context.VolumeOf(block)),
             Notes = context.Include.Notes ? Blank(block.Notes) : null,
             Sets = sets,
             SetSpacingSeconds = SetSpacingSeconds(block.Sets
@@ -252,6 +260,9 @@ public static class ShareWorkoutSnapshots
             HeartRate = heartRate.Values?.ForExercise(heartRate.Index),
         };
     }
+
+    /// <summary>Whether the exercise measures time or carries; its sets have no volume, 1RM or body weight share.</summary>
+    private static bool IsTimed(ExerciseType type) => ExerciseTypes.MeasureOf(type) != SetMeasure.Repetitions;
 
     /// <summary>A working set as the totals count it: no warm-up and recorded.</summary>
     private static bool IsWorking(ShareSetInput set, ExerciseType type) =>
@@ -264,23 +275,29 @@ public static class ShareWorkoutSnapshots
         TrainingSetInput? previous,
         bool record)
     {
-        bool counts = set.Type != WorkoutSetType.Warmup && IsRecorded(set, block.Type) && !context.Excluded(block);
+        bool counts = IsWorking(set, block.Type) && !IsTimed(block.Type) && !context.Excluded(block);
         return new SharedSet
         {
             Type = WorkoutSetTypes.ToStorageValue(set.Type),
             WeightKg = set.WeightKg,
             Reps = set.Reps,
             Rir = set.Rir,
+            DurationSeconds = set.DurationSeconds,
+            DistanceMeters = set.DistanceMeters,
             OneRepMaxKg = counts
                 ? TrainingStatistics.RoundForOutput(context.Recorded(block, set).EstimatedOneRepMaxKg)
                 : null,
-            Previous = previous is null ? null : new SharedPreviousSet(previous.WeightKg, previous.Repetitions),
+            Previous = previous is null ? null : new SharedPreviousSet(
+                previous.WeightKg, previous.Repetitions, previous.DurationSeconds, previous.DistanceMeters),
             Record = record,
             Notes = context.Include.Notes ? Blank(set.Notes) : null,
         };
     }
 
-    /// <summary>The set that carries the exercise's record in this block: best 1RM, else heaviest, else most reps.</summary>
+    /// <summary>
+    /// The set that carries the exercise's record in this block: best 1RM, else heaviest, else most reps; measured in time
+    /// or carries the heaviest, else farthest, else longest.
+    /// </summary>
     private static int? RecordSetIndex(Context context, ShareExerciseInput block, IReadOnlyList<NewRecord> newRecords)
     {
         RecordKind[] kinds = newRecords
@@ -289,12 +306,24 @@ public static class ShareWorkoutSnapshots
             .ToArray();
         (int Index, RecordedSet Set)[] working = block.Sets
             .Select((set, index) => (index, set))
-            .Where(item => item.set.Type != WorkoutSetType.Warmup && IsRecorded(item.set, block.Type))
+            .Where(item => IsWorking(item.set, block.Type))
             .Select(item => (item.index, context.Recorded(block, item.set)))
             .ToArray();
         if (working.Length == 0)
         {
             return null;
+        }
+
+        if (IsTimed(block.Type))
+        {
+            Func<ShareSetInput, decimal>? timed = kinds switch
+            {
+                _ when kinds.Contains(RecordKind.MaxLoad) => set => set.WeightKg ?? 0m,
+                _ when kinds.Contains(RecordKind.MaxDistance) => set => set.DistanceMeters ?? 0,
+                _ when kinds.Contains(RecordKind.MaxDuration) => set => set.DurationSeconds ?? 0,
+                _ => null,
+            };
+            return timed is null ? null : working.MaxBy(item => timed(block.Sets[item.Index])).Index;
         }
 
         Func<RecordedSet, decimal>? measure = kinds switch
@@ -319,7 +348,7 @@ public static class ShareWorkoutSnapshots
                     block.SourceExerciseId,
                     block.Name,
                     block.Type,
-                    block.Sets.Select(set => new TrainingSetInput(set.Type, set.WeightKg, set.Reps, set.Rir)).ToArray()))
+                    block.Sets.Select(set => set.ToStatistics()).ToArray()))
                 .ToArray());
         return Muscles([input], data.MuscleExercises, workout.StartedAtUtc, workout.StartedAtUtc.AddTicks(1));
     }
@@ -363,7 +392,7 @@ public static class ShareWorkoutSnapshots
         {
             bool excluded = context.Excluded(block);
             withoutBodyweight |= excluded;
-            if (!excluded) rows.AddToday(block.SourceExerciseId, block.Name, context.VolumeOf(block));
+            if (!excluded && !IsTimed(block.Type)) rows.AddToday(block.SourceExerciseId, block.Name, context.VolumeOf(block));
         }
 
         Dictionary<Guid, TrainingBlockInput> previousInputs = previous.Exercises
@@ -374,7 +403,7 @@ public static class ShareWorkoutSnapshots
             TrainingBlockInput input = previousInputs[block.WorkoutExerciseId];
             bool excluded = context.Excluded(input.SourceExerciseId, input.ExerciseType);
             withoutBodyweight |= excluded;
-            if (!excluded) rows.AddBefore(block.SourceExerciseId, input.Name, block.VolumeKg);
+            if (!excluded && !IsTimed(input.ExerciseType)) rows.AddBefore(block.SourceExerciseId, input.Name, block.VolumeKg);
         }
 
         return new SharedComparison
@@ -399,12 +428,12 @@ public static class ShareWorkoutSnapshots
                 block.WorkoutExerciseId,
                 block.SourceExerciseId,
                 block.Type,
-                block.Sets.Select(set => new TrainingSetInput(set.Type, set.WeightKg, set.Reps, set.Rir)).ToArray(),
+                block.Sets.Select(set => set.ToStatistics()).ToArray(),
                 block.Name))
             .ToArray());
 
     private static bool IsRecorded(ShareSetInput set, ExerciseType type) =>
-        TrainingStatistics.IsRecorded(new TrainingSetInput(set.Type, set.WeightKg, set.Reps), type);
+        TrainingStatistics.IsRecorded(set.ToStatistics(), type);
 
     private static string LevelName(MuscleLevel level) => level switch
     {
@@ -476,12 +505,15 @@ public static class ShareWorkoutSnapshots
         public bool Excluded(Guid exerciseId, ExerciseType type) =>
             !Include.BodyWeight && FactorOf(exerciseId, type).Bodyweight > 0;
 
-        /// <summary>Weight records reveal the body weight; only repetition records stay for excluded exercises.</summary>
+        /// <summary>
+        /// Weight records reveal the body weight; excluded exercises keep repetition records and those in time, distance and
+        /// carried weight, which never contain body weight.
+        /// </summary>
         public bool RecordVisible(NewRecord record)
         {
             ShareExerciseInput? block = Data.Workout.Exercises
                 .FirstOrDefault(item => item.SourceExerciseId == record.ExerciseId);
-            return block is not null && (!Excluded(block) || record.Kind == RecordKind.MaxRepetitions);
+            return block is not null && (!Excluded(block) || !SharePeriods.ShowsBodyweight(record.Kind));
         }
 
         public string NameOf(Guid exerciseId) =>
@@ -496,13 +528,14 @@ public static class ShareWorkoutSnapshots
         }
 
         /// <summary>Working-set volume of the block with effective weights, as the workout summary counts it.</summary>
-        public decimal VolumeOf(ShareExerciseInput block) => block.Sets
+        public decimal VolumeOf(ShareExerciseInput block) => IsTimed(block.Type) ? 0m : block.Sets
             .Where(set => set.Type != WorkoutSetType.Warmup && IsRecorded(set, block.Type))
             .Sum(set => Recorded(block, set).VolumeKg);
 
         private (decimal Bodyweight, decimal Weight) FactorOf(Guid exerciseId, ExerciseType type)
         {
             Data.Factors.TryGetValue(exerciseId, out ExerciseFactorInput? factor);
+            if (IsTimed(type)) return (0m, factor?.WeightFactor ?? 1m);
             return (
                 factor?.BodyweightFactor ?? ExerciseFactors.DefaultBodyweightFactor(type),
                 factor?.WeightFactor ?? 1m);

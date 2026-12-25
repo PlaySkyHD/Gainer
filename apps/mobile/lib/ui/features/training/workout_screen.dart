@@ -5,6 +5,8 @@ import 'package:flutter/cupertino.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/timer/rest_timer_state.dart';
 import '../../../domain/models/training/cardio_block.dart';
+import '../../../domain/models/training/previous_values.dart';
+import '../../../domain/models/training/timed_sets.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_rules.dart';
@@ -572,7 +574,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     _editingNumber.value = _numericFocusCount > 0;
   }
 
-  /// Kg → Wdh. → (RIR) → Kg des nächsten Satzes → … in Lesereihenfolge.
+  /// Alle Wertfelder eines Satzes, dann die des nächsten, in Lesereihenfolge.
   void _moveFocus({required bool forward}) {
     final workout = _viewModel.workout;
     if (workout == null) return;
@@ -602,11 +604,12 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     for (final block in workout.exercises) {
       if (_isCollapsed(workout, block)) continue;
       for (final set in block.sets) {
-        if (block.exerciseTypeSnapshot != ExerciseKind.bodyweightOnly) {
-          yield (set.setId, SetField.weight);
+        for (final field in setFieldsOf(
+          block.exerciseTypeSnapshot,
+          showRir: _viewModel.showRir,
+        )) {
+          yield (set.setId, field);
         }
-        yield (set.setId, SetField.repetitions);
-        if (_viewModel.showRir) yield (set.setId, SetField.rir);
       }
     }
   }
@@ -1016,8 +1019,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
         _viewModel.placeholderValues[block.workoutExerciseId] ?? const [];
     final before = index < previous.length ? previous[index] : null;
     final values = nextSetValues(
-      weightKg: set.weightKg ?? before?.weightKg,
-      repetitions: set.repetitions ?? before?.repetitions,
+      withPreviousValues(set, before),
       kind: block.exerciseTypeSnapshot,
       unit: _viewModel.weightUnit,
     );
@@ -1282,15 +1284,22 @@ class _RestWindowBuilderState extends State<_RestWindowBuilder> {
 
 /// Werte des nächsten Satzes für „ALS NÄCHSTES“: „95 kg × 8“ und für
 /// VoiceOver „95 Kilogramm mal 8“; ohne Gewicht „8 Wdh.“ bzw. „8
-/// Wiederholungen“. Ohne Wiederholungen null.
-({String text, String spoken})? nextSetValues({
-  required double? weightKg,
-  required int? repetitions,
+/// Wiederholungen“; auf Zeit oder Strecke „32 kg · 40 m“. Ohne Wiederholungen
+/// bzw. ohne Werte null.
+({String text, String spoken})? nextSetValues(
+  LoggedSet set, {
   required ExerciseKind kind,
   required WeightUnit unit,
 }) {
+  if (!kind.hasRepetitions) {
+    final text = timedSetText(set, kind, unit);
+    final spoken = spokenTimedSet(set, kind, unit);
+    return text == null || spoken == null ? null : (text: text, spoken: spoken);
+  }
+  final weightKg = kind.hasWeight ? set.weightKg : null;
+  final repetitions = set.repetitions;
   if (repetitions == null) return null;
-  if (kind == ExerciseKind.bodyweightOnly || weightKg == null) {
+  if (weightKg == null) {
     return (text: '$repetitions Wdh.', spoken: '$repetitions Wiederholungen');
   }
   final weight = formatWeight(weightKg, unit);

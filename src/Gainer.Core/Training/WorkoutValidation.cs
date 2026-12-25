@@ -9,6 +9,9 @@ public static class WorkoutValidation
     public const int MinimumMobilityDurationSeconds = 5;
     public const int MaximumMobilityDurationSeconds = 1_800;
 
+    public const int MaximumSetDurationSeconds = 7_200;
+    public const int MaximumSetDistanceMeters = 10_000;
+
     private const int MaximumTitleLength = 160;
     private const int MaximumNotesLength = 2_000;
     private const int MaximumRepetitions = 10_000;
@@ -190,6 +193,7 @@ public static class WorkoutValidation
         {
             errors[$"{setPrefix}.Rir"] = "RIR must be between 0 and 10.";
         }
+        ValidateTimedValues(set, setPrefix, errors);
         ValidateNotes(set.Notes, $"{setPrefix}.Notes", errors);
         return set with
         {
@@ -197,6 +201,22 @@ public static class WorkoutValidation
             Notes = NormalizeText(set.Notes),
             CompletedAtUtc = set.CompletedAtUtc is { } completed ? ToUtc(completed) : null,
         };
+    }
+
+    /// <summary>
+    /// Only bounds: a duration on an exercise in repetitions is stored but never counted, so a workout cannot get stuck in
+    /// the outbox of the app over it.
+    /// </summary>
+    private static void ValidateTimedValues(WorkoutSetValues set, string setPrefix, Dictionary<string, string> errors)
+    {
+        if (set.DurationSeconds is < 1 or > MaximumSetDurationSeconds)
+        {
+            errors[$"{setPrefix}.DurationSeconds"] = "Duration must be between 1 and 7200 seconds.";
+        }
+        if (set.DistanceMeters is < 1 or > MaximumSetDistanceMeters)
+        {
+            errors[$"{setPrefix}.DistanceMeters"] = "Distance must be between 1 and 10000 metres.";
+        }
     }
 
     private static void ValidateNotes(string? notes, string key, Dictionary<string, string> errors)

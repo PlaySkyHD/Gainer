@@ -38,7 +38,7 @@ public static class PreviousValues
         {
             int occurrence = occurrences.TryGetValue(block.SourceExerciseId, out int count) ? count + 1 : 0;
             occurrences[block.SourceExerciseId] = occurrence;
-            TrainingBlockInput? source = SourceBlock(current, candidates, block.SourceExerciseId, occurrence);
+            TrainingBlockInput? source = SourceBlock(current, candidates, block, occurrence);
             result[block.WorkoutExerciseId] = MatchBySetType(block.Sets, source);
         }
 
@@ -69,46 +69,51 @@ public static class PreviousValues
     private static TrainingBlockInput? SourceBlock(
         PreviousValuesWorkout current,
         PreviousValuesWorkout[] candidates,
-        Guid exerciseId,
+        TrainingBlockInput target,
         int occurrence)
     {
         if (current.Source == PreviousValueSource.Workout)
         {
             PreviousValuesWorkout? source = candidates.FirstOrDefault(workout => workout.WorkoutId == current.SourceWorkoutId);
-            TrainingBlockInput? block = source is null ? null : PickBlock(source, exerciseId, occurrence);
+            TrainingBlockInput? block = source is null ? null : PickBlock(source, target, occurrence);
             if (block is not null) return block;
         }
 
         if (current.Source == PreviousValueSource.Plan && current.SourcePlanId is { } planId)
         {
-            TrainingBlockInput? block = LatestBlock(candidates, exerciseId, occurrence, workout => workout.SourcePlanId == planId);
+            TrainingBlockInput? block = LatestBlock(candidates, target, occurrence, workout => workout.SourcePlanId == planId);
             if (block is not null) return block;
         }
 
-        return LatestBlock(candidates, exerciseId, occurrence, _ => true);
+        return LatestBlock(candidates, target, occurrence, _ => true);
     }
 
     private static TrainingBlockInput? LatestBlock(
         PreviousValuesWorkout[] candidates,
-        Guid exerciseId,
+        TrainingBlockInput target,
         int occurrence,
         Func<PreviousValuesWorkout, bool> matches)
     {
         foreach (PreviousValuesWorkout workout in candidates)
         {
             if (!matches(workout)) continue;
-            TrainingBlockInput? block = PickBlock(workout, exerciseId, occurrence);
+            TrainingBlockInput? block = PickBlock(workout, target, occurrence);
             if (block is not null) return block;
         }
 
         return null;
     }
 
-    /// <summary>Das n-te Vorkommen trifft den n-ten geeigneten Block, sonst den ersten.</summary>
-    private static TrainingBlockInput? PickBlock(PreviousValuesWorkout workout, Guid exerciseId, int occurrence)
+    /// <summary>
+    /// Das n-te Vorkommen trifft den n-ten geeigneten Block, sonst den ersten. Geeignet sind nur Blöcke derselben
+    /// Messart: Wiederholungen sind kein Vorwert für eine Übung auf Zeit (#1189).
+    /// </summary>
+    private static TrainingBlockInput? PickBlock(PreviousValuesWorkout workout, TrainingBlockInput target, int occurrence)
     {
+        SetMeasure measure = ExerciseTypes.MeasureOf(target.ExerciseType);
         TrainingBlockInput[] eligible = workout.Exercises
-            .Where(block => block.SourceExerciseId == exerciseId && HasRecordedSet(block))
+            .Where(block => block.SourceExerciseId == target.SourceExerciseId
+                && ExerciseTypes.MeasureOf(block.ExerciseType) == measure && HasRecordedSet(block))
             .ToArray();
         if (eligible.Length == 0) return null;
         return occurrence < eligible.Length ? eligible[occurrence] : eligible[0];

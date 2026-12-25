@@ -12,6 +12,7 @@ import '../../core/german_date_time.dart' show formatGermanSpan;
 import '../../core/theme.dart';
 import '../sharing/share_link_feature.dart';
 import '../sharing/share_link_sheet.dart' show showWeekShareLinkSheet;
+import '../training/timed_values_format.dart' show timedRecordText;
 import '../training/training_statistics_view_model.dart'
     show formatStatisticsWeight;
 import 'week_review_strip.dart';
@@ -649,6 +650,7 @@ String _recordValue(
     '1RM ${formatStatisticsWeight(record.value, unit)}',
   RecordKind.volume => 'Volumen ${formatStatisticsWeight(record.value, unit)}',
   RecordKind.maxRepetitions => '${_number(record.value)} Wdh.',
+  _ => timedRecordText(record.kind, record.value, unit)?.text ?? '',
 };
 
 List<WeekReviewLead> _nutritionLeads(WeekReviewNutrition? n) {

@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
+import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
+import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_statistics_screen.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_statistics_view_model.dart';
 import 'package:gainer_mobile/ui/features/training/training_analysis_screen.dart';
@@ -62,6 +64,56 @@ void main() {
     );
     await settle(tester);
   }
+
+  testWidgets('Übung auf Zeit: keine Empfehlung statt „keine Einheit“', (
+    tester,
+  ) async {
+    phoneSize(tester);
+    final id = await tester.runAsync(() async {
+      harness.now = contextNow;
+      final hang = await harness.repository.createCustomExercise(
+        CatalogExercise(
+          id: harness.repository.newId(),
+          name: 'Dead Hang',
+          exerciseType: ExerciseKind.duration,
+          isBase: false,
+        ),
+      );
+      await harness.seedWorkout(
+        title: 'Zug',
+        start: contextNow.subtract(const Duration(days: 2)),
+        end: contextNow.subtract(const Duration(days: 2, hours: -1)),
+        blocks: [
+          WorkoutBlock(
+            workoutExerciseId: 'hang',
+            sourceExerciseId: hang.id,
+            exerciseNameSnapshot: hang.name,
+            exerciseTypeSnapshot: ExerciseKind.duration,
+            sets: [
+              LoggedSet.withValues(
+                setId: 's',
+                values: (
+                  weightKg: null,
+                  repetitions: null,
+                  durationSeconds: 45,
+                  distanceMeters: null,
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+      harness.now = contextNow;
+      return hang.id;
+    });
+    await pumpContext(tester, id!);
+
+    expect(
+      find.text('Für Übungen auf Zeit oder Strecke gibt es keine Empfehlung.'),
+      findsOneWidget,
+    );
+    expect(find.text('Keine Einheit im Zeitraum'), findsNothing);
+  });
 
   testWidgets('Alternative öffnet ihren Kontext ohne Einheiten', (
     tester,

@@ -61,6 +61,105 @@ final class WatchSetDraftTests: XCTestCase {
     XCTAssertEqual(assisted.initialFocus, .weight)
   }
 
+  // MARK: - Zeit und Strecke (#1189)
+
+  private static func timed(
+    _ kind: String, weightKg: Double? = nil, seconds: Int? = nil, meters: Int? = nil,
+    unit: String = "kg"
+  ) -> GainerWatchSetInput {
+    GainerWatchSetInput(
+      exerciseKind: kind, weightUnit: unit, weightKg: weightKg, durationSeconds: seconds,
+      distanceMeters: meters)
+  }
+
+  func testHoldsShowSecondsAndStepByFive() throws {
+    var hold = try Self.draft(Self.timed("duration", weightKg: 10, seconds: 47))
+    XCTAssertEqual(hold.fields, [.duration])
+    XCTAssertEqual(hold.initialFocus, .duration)
+    XCTAssertTrue(hold.isComplete)
+    XCTAssertEqual(hold.label(.duration), "Sek.")
+    XCTAssertEqual(hold.accessibilityLabel(.duration), "Sekunden")
+    XCTAssertEqual(hold.text(.duration), "47")
+    XCTAssertEqual(hold.step(.duration, by: 1, at: Self.now), .init(resetCrown: 50))
+    _ = hold.step(.duration, by: -1, at: Self.now)
+    XCTAssertEqual(hold.values, GainerWatchSetValues(durationSeconds: 45, editedAtMs: Self.ms(Self.now)))
+
+    let empty = try Self.draft(Self.timed("duration"))
+    XCTAssertFalse(empty.isComplete)
+    XCTAssertEqual(empty.crownStart(.duration), 5)
+    XCTAssertEqual(empty.limitText(.duration, atMaximum: true), "Höchstens 7200 s")
+  }
+
+  func testAddedWeightStaysOptionalForHolds() throws {
+    let loaded = try Self.draft(Self.timed("durationLoaded", seconds: 45))
+    XCTAssertEqual(loaded.fields, [.weight, .duration])
+    XCTAssertEqual(loaded.label(.weight), "+Kg")
+    XCTAssertTrue(loaded.isComplete)
+    XCTAssertEqual(loaded.initialFocus, .duration)
+  }
+
+  func testCarriesShowWeightAndOneMeasure() throws {
+    var walk = try Self.draft(Self.timed("carry", weightKg: 32, meters: 40))
+    XCTAssertEqual(walk.fields, [.weight, .distance])
+    XCTAssertEqual(walk.label(.distance), "Meter")
+    XCTAssertEqual(walk.accessibilityLabel(.weight), "Gewicht")
+    _ = walk.turn(.distance, crown: 50, at: Self.now)
+    XCTAssertEqual(walk.values.distanceMeters, 50)
+    XCTAssertNil(walk.values.durationSeconds)
+    XCTAssertEqual(walk.limitText(.distance, atMaximum: true), "Höchstens 10000 m")
+
+    let byTime = try Self.draft(Self.timed("carry", weightKg: 32, seconds: 45))
+    XCTAssertEqual(byTime.fields, [.weight, .duration])
+
+    // Hat der Satz beides, zeigt die Uhr Meter und verliert die Zeit nicht.
+    let both = try Self.draft(Self.timed("carry", weightKg: 32, seconds: 45, meters: 40))
+    XCTAssertEqual(both.fields, [.weight, .distance])
+    XCTAssertEqual(both.values.durationSeconds, 45)
+
+    let empty = try Self.draft(Self.timed("carry"))
+    XCTAssertEqual(empty.fields, [.weight, .distance])
+    XCTAssertFalse(empty.isComplete)
+    XCTAssertEqual(empty.initialFocus, .weight)
+  }
+
+  func testImplausibleOrForeignMeasuresAreEmpty() throws {
+    XCTAssertNil(try Self.draft(Self.timed("duration", seconds: 0)).durationSeconds)
+    XCTAssertNil(try Self.draft(Self.timed("duration", seconds: 7_201)).durationSeconds)
+    XCTAssertNil(try Self.draft(Self.timed("duration", seconds: 45, meters: 40)).distanceMeters)
+    XCTAssertNil(try Self.draft(Self.timed("carry", meters: 10_001)).distanceMeters)
+    XCTAssertNil(try Self.draft(Self.timed("strength", seconds: 45)).durationSeconds)
+  }
+
+  func testATurnOfTheMeasureSurvivesOlderPhoneChanges() throws {
+    var current = try Self.draft(Self.timed("carry", weightKg: 32, meters: 40))
+    _ = current.turn(.distance, crown: 50, at: Self.now)
+    let kept = GainerWatchSetDraft.adopting(
+      current, state: Self.state(input: Self.timed("carry", weightKg: 32, seconds: 60)))
+    XCTAssertEqual(kept?.distanceMeters, 50)
+    XCTAssertEqual(kept?.revision, current.revision)
+
+    var newer = Self.timed("carry", weightKg: 32, seconds: 60)
+    newer.valuesChangedAtMs = Self.ms(Self.now.addingTimeInterval(1))
+    let replaced = GainerWatchSetDraft.adopting(current, state: Self.state(input: newer))
+    XCTAssertEqual(replaced?.fields, [.weight, .duration])
+    XCTAssertEqual(replaced?.revision, current.revision + 1)
+  }
+
+  func testTheMessageKeepsSetAndSessionDistanceApart() throws {
+    let values = GainerWatchSetValues(weightKg: 32, durationSeconds: 45, distanceMeters: 40)
+    let metrics = GainerWatchMetrics(
+      sessionId: "w1", activeEnergyKcal: 100, distanceMeters: 900, at: Self.now)
+    let message = GainerWatchMessage.command(
+      .completeSet, sessionId: "w1", setId: "s1", values: values, metrics: metrics)
+    let data = try XCTUnwrap(GainerWatchWire.encodeData(message))
+    let decoded = try XCTUnwrap(GainerWatchWire.decodeData(GainerWatchMessage.self, from: data))
+    XCTAssertEqual(decoded.setDurationSeconds, 45)
+    XCTAssertEqual(decoded.setDistanceMeters, 40)
+    XCTAssertEqual(decoded.distanceMeters, 900)
+    let end = GainerWatchMessage.command(.end, sessionId: "w1", values: values)
+    XCTAssertNil(end.setDistanceMeters)
+  }
+
   func testWithoutValuesTheFirstMissingRequiredValueGetsTheCrown() throws {
     let empty = try Self.draft(Self.input(weightKg: nil, repetitions: nil, previousText: nil))
     XCTAssertFalse(empty.isComplete)

@@ -144,6 +144,7 @@ class WatchSetInput {
     required this.weightUnit,
     this.weightKg,
     this.repetitions,
+    this.measured = notMeasured,
     this.previousText,
     this.valuesChangedAtUtc,
   });
@@ -155,6 +156,9 @@ class WatchSetInput {
   /// erfasster Satz derselben Übung; null = „–“.
   final double? weightKg;
   final int? repetitions;
+
+  /// Nur bei Übungen auf Zeit oder Strecke (#1189).
+  final MeasuredValues measured;
 
   /// „80 × 8“ wie in der Satzzeile am iPhone; null ohne Vorwert.
   final String? previousText;
@@ -170,6 +174,7 @@ class WatchSetInput {
       other.weightUnit == weightUnit &&
       other.weightKg == weightKg &&
       other.repetitions == repetitions &&
+      other.measured == measured &&
       other.previousText == previousText &&
       other.valuesChangedAtUtc == valuesChangedAtUtc;
 
@@ -179,6 +184,7 @@ class WatchSetInput {
     weightUnit,
     weightKg,
     repetitions,
+    measured,
     previousText,
     valuesChangedAtUtc,
   );
@@ -326,10 +332,18 @@ class WatchCommand {
 
 /// Werte von „Satz erledigt“ der Uhr (#832).
 class WatchSetValues {
-  const WatchSetValues({this.weightKg, this.repetitions, this.editedAtUtc});
+  const WatchSetValues({
+    this.weightKg,
+    this.repetitions,
+    this.durationSeconds,
+    this.distanceMeters,
+    this.editedAtUtc,
+  });
 
   final double? weightKg;
   final int? repetitions;
+  final int? durationSeconds;
+  final int? distanceMeters;
 
   /// Zeit der letzten Drehung; null ohne Drehung.
   final DateTime? editedAtUtc;

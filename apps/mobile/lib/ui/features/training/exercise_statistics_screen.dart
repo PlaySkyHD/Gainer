@@ -11,6 +11,7 @@ import '../../core/theme.dart';
 import '../progress/bodyweight_missing_hint.dart';
 import 'exercise_links_widgets.dart';
 import 'exercise_statistics_view_model.dart';
+import 'timed_values_format.dart';
 import 'training_analysis_screen.dart'
     show analysisStatusLabel, recommendationLabel;
 import 'training_format.dart' show formatStatisticsVolume;
@@ -44,6 +45,9 @@ Future<void> openExerciseStatistics(
 }
 
 const _maxWeightLabel = 'Max. Gewicht';
+const _maxLoadLabel = 'Höchstes Gewicht';
+const _maxDurationLabel = 'Längste Zeit';
+const _maxDistanceLabel = 'Weiteste Strecke';
 
 class ExerciseStatisticsScreen extends StatefulWidget {
   const ExerciseStatisticsScreen({
@@ -196,11 +200,13 @@ class _HistoryBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Gewichte sind effektiv, bei Körpergewichtsübungen inklusive Körpergewicht.',
-          style: GainerTypography.label.copyWith(color: colors.secondaryText),
-        ),
-        const SizedBox(height: GainerSpacing.s),
+        if (model.hasRepetitionSets) ...[
+          Text(
+            'Gewichte sind effektiv, bei Körpergewichtsübungen inklusive Körpergewicht.',
+            style: GainerTypography.label.copyWith(color: colors.secondaryText),
+          ),
+          const SizedBox(height: GainerSpacing.s),
+        ],
         for (final session in sessions) ...[
           GainerCard(
             child: Column(
@@ -211,20 +217,23 @@ class _HistoryBody extends StatelessWidget {
                   date: formatGermanWeekdayDate(session.startedAtUtc),
                 ),
                 const SizedBox(height: GainerSpacing.xs),
-                for (var i = 0; i < session.sets.length; i++)
+                for (final (index, line) in _setLines(
+                  session,
+                  model.weightUnit,
+                ).indexed)
                   _SetLine(
-                    index: i + 1,
-                    result: session.sets[i],
-                    unit: model.weightUnit,
+                    index: index + 1,
+                    type: line.type,
+                    value: line.value,
                   ),
                 const SizedBox(height: GainerSpacing.xs),
-                Text(
-                  'Volumen ${formatStatisticsVolume(session.volumeKg, model.weightUnit)} · '
-                  'Max. ${formatStatisticsWeight(session.maxWeightKg, model.weightUnit)}',
-                  style: GainerTypography.label.copyWith(
-                    color: colors.secondaryText,
+                for (final line in _sessionTotals(session, model.weightUnit))
+                  Text(
+                    line,
+                    style: GainerTypography.label.copyWith(
+                      color: colors.secondaryText,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -234,6 +243,42 @@ class _HistoryBody extends StatelessWidget {
     );
   }
 }
+
+typedef _SetLineValue = ({SetType type, String value});
+
+/// Sätze einer Einheit, erst in Wiederholungen, dann auf Zeit oder Strecke.
+List<_SetLineValue> _setLines(
+  ExerciseWorkoutTotals session,
+  WeightUnit unit,
+) => [
+  for (final result in session.sets)
+    (
+      type: result.set.setType,
+      value:
+          '${formatStatisticsWeight(result.effectiveWeightKg, unit)} × ${result.repetitions}',
+    ),
+  for (final result in session.timedSets)
+    (
+      type: result.set.setType,
+      value: timedValuesText(result.values, unit).text,
+    ),
+];
+
+/// Fußzeilen einer Einheit, je Messart eine.
+List<String> _sessionTotals(ExerciseWorkoutTotals session, WeightUnit unit) => [
+  if (session.sets.isNotEmpty)
+    'Volumen ${formatStatisticsVolume(session.volumeKg, unit)} · '
+        'Max. ${formatStatisticsWeight(session.maxWeightKg, unit)}',
+  if (session.timedSets.isNotEmpty)
+    [
+      if (session.maxLoadKg case final load?)
+        '$_maxLoadLabel ${loadText(load, unit).text}',
+      if (session.maxDistanceMeters case final meters?)
+        '$_maxDistanceLabel ${distanceText(meters.round()).text}',
+      if (session.maxDurationSeconds case final seconds?)
+        '$_maxDurationLabel ${durationText(seconds.round()).text}',
+    ].join(' · '),
+];
 
 /// Titel links, Datum rechts. Ab Textgröße 1,5 steht das Datum unter dem Titel.
 class _SessionHeader extends StatelessWidget {
@@ -275,18 +320,18 @@ class _SessionHeader extends StatelessWidget {
 class _SetLine extends StatelessWidget {
   const _SetLine({
     required this.index,
-    required this.result,
-    required this.unit,
+    required this.type,
+    required this.value,
   });
 
   final int index;
-  final SetResult result;
-  final WeightUnit unit;
+  final SetType type;
+  final String value;
 
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final typeLabel = switch (result.set.setType) {
+    final typeLabel = switch (type) {
       SetType.normal => null,
       SetType.warmup => 'Aufwärmen',
       SetType.dropset => 'Dropsatz',
@@ -317,7 +362,7 @@ class _SetLine extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                '${formatStatisticsWeight(result.effectiveWeightKg, unit)} × ${result.repetitions}',
+                value,
                 textAlign: TextAlign.right,
                 style: GainerTypography.body.copyWith(
                   fontWeight: FontWeight.w600,
@@ -341,6 +386,9 @@ class _ChartBody extends StatelessWidget {
     ChartMetric.estimatedOneRepMax: '1RM',
     ChartMetric.maxWeight: _maxWeightLabel,
     ChartMetric.volume: 'Volumen',
+    ChartMetric.maxLoad: 'Gewicht',
+    ChartMetric.maxDistance: 'Strecke',
+    ChartMetric.maxDuration: 'Zeit',
   };
 
   static const _periodLabels = <ChartPeriod, String>{
@@ -357,12 +405,7 @@ class _ChartBody extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GainerSegmentedControl<ChartMetric>(
-            options: _metricLabels,
-            value: model.metric,
-            onChanged: model.selectMetric,
-          ),
-          const SizedBox(height: GainerSpacing.xs),
+          ..._metricControls(colors),
           GainerSegmentedControl<ChartPeriod>(
             options: _periodLabels,
             value: model.period,
@@ -457,7 +500,51 @@ class _ChartBody extends StatelessWidget {
       ),
     );
   }
+
+  /// Kennzahl der gewählten Messart; hat die Übung beide, davor die Messart.
+  List<Widget> _metricControls(GainerColors colors) {
+    const gap = SizedBox(height: GainerSpacing.xs);
+    final options = model.metricOptions;
+    return [
+      if (model.hasRepetitionSets && model.hasTimedSets) ...[
+        GainerSegmentedControl<bool>(
+          options: const {false: 'Wiederholungen', true: 'Zeit und Strecke'},
+          value: model.metric.isTimed,
+          onChanged: model.selectTimedMetrics,
+        ),
+        gap,
+      ],
+      if (options.length > 1) ...[
+        GainerSegmentedControl<ChartMetric>(
+          options: {
+            for (final option in options) option: _metricLabels[option]!,
+          },
+          value: model.metric,
+          onChanged: model.selectMetric,
+        ),
+        gap,
+      ] else ...[
+        Text(
+          _metricName(model.metric),
+          style: GainerTypography.cardTitle.copyWith(color: colors.primaryText),
+        ),
+        gap,
+      ],
+    ];
+  }
 }
+
+/// Rekordarten mit Werten; ohne Sätze auf Zeit oder Strecke alle Arten in
+/// Wiederholungen.
+List<RecordKind> _recordKindsOf(ExerciseStatisticsViewModel model) => [
+  for (final kind in RecordKind.values)
+    if (switch (kind) {
+      RecordKind.maxLoad || RecordKind.maxDuration || RecordKind.maxDistance =>
+        model.records?.eventsOf(kind).isNotEmpty ?? false,
+      _ => model.hasRepetitionSets,
+    })
+      kind,
+];
 
 class _RecordsBody extends StatelessWidget {
   const _RecordsBody({required this.model});
@@ -469,6 +556,9 @@ class _RecordsBody extends StatelessWidget {
     RecordKind.estimatedOneRepMax: 'Geschätztes 1RM',
     RecordKind.volume: 'Volumen',
     RecordKind.maxRepetitions: 'Max. Wdh.',
+    RecordKind.maxLoad: _maxLoadLabel,
+    RecordKind.maxDuration: _maxDurationLabel,
+    RecordKind.maxDistance: _maxDistanceLabel,
   };
 
   @override
@@ -490,7 +580,7 @@ class _RecordsBody extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: GainerSpacing.xs),
-              for (final kind in RecordKind.values)
+              for (final kind in _recordKindsOf(model))
                 _RecordRow(
                   label: _kindLabels[kind]!,
                   value: _current(records, kind),
@@ -499,36 +589,10 @@ class _RecordsBody extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: GainerSpacing.s),
-        GainerCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Wiederholungsrekorde',
-                style: GainerTypography.cardTitle.copyWith(
-                  color: colors.primaryText,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Höchstes Gewicht für mindestens so viele Wiederholungen',
-                style: GainerTypography.label.copyWith(
-                  color: colors.secondaryText,
-                ),
-              ),
-              const SizedBox(height: GainerSpacing.xs),
-              for (final threshold in repetitionRecordThresholds)
-                _RecordRow(
-                  label: '$threshold Wdh.',
-                  value: formatStatisticsWeight(
-                    records?.repRecords[threshold],
-                    model.weightUnit,
-                  ),
-                ),
-            ],
-          ),
-        ),
+        if (model.hasRepetitionSets) ...[
+          const SizedBox(height: GainerSpacing.s),
+          _RepetitionRecordsCard(records: records, unit: model.weightUnit),
+        ],
         const SizedBox(height: GainerSpacing.s),
         GainerCard(
           child: Column(
@@ -589,6 +653,45 @@ class _RecordsBody extends StatelessWidget {
       return dateB.compareTo(dateA);
     });
     return all;
+  }
+}
+
+class _RepetitionRecordsCard extends StatelessWidget {
+  const _RepetitionRecordsCard({required this.records, required this.unit});
+
+  final ExerciseRecords? records;
+  final WeightUnit unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GainerDesign.colorsOf(context);
+    return GainerCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Wiederholungsrekorde',
+            style: GainerTypography.cardTitle.copyWith(
+              color: colors.primaryText,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Höchstes Gewicht für mindestens so viele Wiederholungen',
+            style: GainerTypography.label.copyWith(color: colors.secondaryText),
+          ),
+          const SizedBox(height: GainerSpacing.xs),
+          for (final threshold in repetitionRecordThresholds)
+            _RecordRow(
+              label: '$threshold Wdh.',
+              value: formatStatisticsWeight(
+                records?.repRecords[threshold],
+                unit,
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 
@@ -759,17 +862,21 @@ class _TrendChartPainter extends CustomPainter {
       old.labelColor != labelColor;
 }
 
+String _metricName(ChartMetric metric) => switch (metric) {
+  ChartMetric.estimatedOneRepMax => 'Geschätztes 1RM',
+  ChartMetric.maxWeight => _maxWeightLabel,
+  ChartMetric.volume => 'Volumen',
+  ChartMetric.maxLoad => _maxLoadLabel,
+  ChartMetric.maxDistance => _maxDistanceLabel,
+  ChartMetric.maxDuration => _maxDurationLabel,
+};
+
 String _chartDescription(
   ChartMetric metric,
   List<ChartPoint> points,
   WeightUnit unit,
 ) {
-  final name = switch (metric) {
-    ChartMetric.estimatedOneRepMax => 'Geschätztes 1RM',
-    ChartMetric.maxWeight => _maxWeightLabel,
-    ChartMetric.volume => 'Volumen',
-  };
-  return '$name im Verlauf. ${points.map((point) => '${formatGermanLongDate(point.startedAtUtc)}: ${_formatValue(metric, point.value, unit)}').join(', ')}';
+  return '${_metricName(metric)} im Verlauf. ${points.map((point) => '${formatGermanLongDate(point.startedAtUtc)}: ${_formatValue(metric, point.value, unit)}').join(', ')}';
 }
 
 double _minOf(List<ChartPoint> points) =>
@@ -781,14 +888,20 @@ double _maxValueOf(List<ChartPoint> points) =>
 String _formatValue(ChartMetric metric, double value, WeightUnit unit) =>
     switch (metric) {
       ChartMetric.volume => formatStatisticsVolume(value, unit),
-      _ => formatStatisticsWeight(value, unit),
+      ChartMetric.maxDistance => distanceText(value.round()).text,
+      ChartMetric.maxDuration => durationText(value.round()).text,
+      ChartMetric.estimatedOneRepMax ||
+      ChartMetric.maxWeight ||
+      ChartMetric.maxLoad => formatStatisticsWeight(value, unit),
     };
 
 String _recordValue(RecordKind kind, double value, WeightUnit unit) =>
     switch (kind) {
       RecordKind.maxRepetitions => '${value.toInt()} Wdh.',
       RecordKind.volume => formatStatisticsVolume(value, unit),
-      _ => formatStatisticsWeight(value, unit),
+      _ =>
+        timedRecordText(kind, value, unit)?.text ??
+            formatStatisticsWeight(value, unit),
     };
 
 String _formatDate(DateTime utc) => formatGermanDate(utc);
@@ -838,7 +951,11 @@ class _ContextBody extends StatelessWidget {
           header: 'Verlauf · 3 Monate',
           children: [
             if (analysis == null)
-              const GainerListRow(title: 'Keine Einheit im Zeitraum')
+              GainerListRow(
+                title: model.contextIsTimed
+                    ? 'Für Übungen auf Zeit oder Strecke gibt es keine Empfehlung.'
+                    : 'Keine Einheit im Zeitraum',
+              )
             else ...[
               GainerListRow(
                 title: 'Status',

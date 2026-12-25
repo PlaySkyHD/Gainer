@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 
+import '../../../domain/models/training/previous_values.dart';
 import '../../../domain/models/training/training_suggestion.dart';
 import '../../../domain/models/training/warmup.dart';
 import '../../../domain/models/training/workout_input.dart';
@@ -15,6 +16,7 @@ import 'exercise_picker_sheet.dart';
 import 'exercise_statistics_screen.dart';
 import 'reorder_blocks_sheet.dart';
 import 'set_row.dart';
+import 'set_stopwatch_sheet.dart';
 import 'training_window_keys.dart';
 import 'workout_heart_rate_section.dart';
 import 'workout_text_sheet.dart';
@@ -258,23 +260,12 @@ class WorkoutBlockCard extends StatelessWidget {
       kind: block.exerciseTypeSnapshot,
       unit: viewModel.weightUnit,
       showRir: viewModel.showRir,
-      weightFocus: fieldFocus.node(set.setId, SetField.weight),
-      repetitionsFocus: fieldFocus.node(set.setId, SetField.repetitions),
-      rirFocus: fieldFocus.node(set.setId, SetField.rir),
+      focusOf: (field) => fieldFocus.node(set.setId, field),
       previous: before,
       placeholder: shown,
       // Getippt: Ein dadurch vollständiger Satz gilt erst mit dem
       // Verlassen des Feldes als erfasst.
-      onWeightChanged: (kg) =>
-          viewModel.setWeight(blockId, set.setId, kg, typing: true),
-      onRepetitionsChanged: (repetitions) => viewModel.setRepetitions(
-        blockId,
-        set.setId,
-        repetitions,
-        typing: true,
-      ),
-      onRirChanged: (rir) =>
-          viewModel.setRir(blockId, set.setId, rir, typing: true),
+      onChanged: (field, value) => _typeValue(set.setId, field, value),
       onInputSettled: () => viewModel.settleSet(set.setId),
       recorded: recorded,
       status: SetStatusActions(
@@ -293,6 +284,9 @@ class WorkoutBlockCard extends StatelessWidget {
             : null,
       ),
       onNotesTap: () => _editSetNotes(context, set),
+      onStopwatch: viewModel.isActive && _measuresTime
+          ? () => _openStopwatch(context, set.setId)
+          : null,
       menuSections: _setMenu(context, index, labels[index]),
       current: set.setId == _currentSetId,
       checkGroup: 'sets-$blockId',
@@ -313,13 +307,74 @@ class WorkoutBlockCard extends StatelessWidget {
     );
   }
 
+  bool get _measuresTime => setFieldsOf(
+    block.exerciseTypeSnapshot,
+    showRir: false,
+  ).contains(SetField.duration);
+
+  /// Übernimmt einen getippten Feldwert; `null` leert das Feld.
+  void _typeValue(String setId, SetField field, num? value) {
+    final blockId = block.workoutExerciseId;
+    unawaited(switch (field) {
+      SetField.weight => viewModel.setWeight(
+        blockId,
+        setId,
+        value?.toDouble(),
+        typing: true,
+      ),
+      SetField.repetitions => viewModel.setRepetitions(
+        blockId,
+        setId,
+        value?.toInt(),
+        typing: true,
+      ),
+      SetField.distance => viewModel.setDistance(
+        blockId,
+        setId,
+        value?.toInt(),
+        typing: true,
+      ),
+      SetField.duration => viewModel.setDuration(
+        blockId,
+        setId,
+        value?.toInt(),
+        typing: true,
+      ),
+      SetField.rir => viewModel.setRir(
+        blockId,
+        setId,
+        value?.toDouble(),
+        typing: true,
+      ),
+    });
+  }
+
+  /// Misst den Satz mit der Stoppuhr (#1189). Ziel ist die eingetragene, sonst
+  /// die vorgeschlagene Dauer. Mit dem Start hat der Satz begonnen, also endet
+  /// eine laufende Pause. Die übernommene Zeit gilt wie eine getippte.
+  Future<void> _openStopwatch(BuildContext context, String setId) async {
+    final settled = await _settledSet(setId);
+    if (settled == null || !context.mounted) return;
+    final timer = viewModel.activeWorkout.restTimer;
+    if (timer != null && timer.workoutId == viewModel.workoutId) {
+      unawaited(timer.close());
+    }
+    final seconds = await showSetStopwatchSheet(
+      context,
+      name: block.exerciseNameSnapshot,
+      targetSeconds: withPreviousValues(
+        settled.set,
+        settled.previous,
+      ).durationSeconds,
+    );
+    if (seconds == null) return;
+    await viewModel.setDuration(block.workoutExerciseId, setId, seconds);
+  }
+
   /// Nur wenn der angezeigte Platzhalter (Vorschlag oder Vorwert) ein leeres
   /// Feld füllen würde, ist das Satzlabel tippbar.
-  static bool _canApplyPrevious(LoggedSet set, LoggedSet? previous) {
-    if (previous == null) return false;
-    return (set.weightKg == null && previous.weightKg != null) ||
-        (set.repetitions == null && previous.repetitions != null);
-  }
+  static bool _canApplyPrevious(LoggedSet set, LoggedSet? previous) =>
+      withPreviousValues(set, previous) != set;
 
   /// Ein erfasster Satz öffnet sich per Haken wieder, solange genau einer
   /// der [candidates] drinsteht, verglichen auf den gespeicherten kg-Werten,
@@ -337,10 +392,7 @@ class WorkoutBlockCard extends StatelessWidget {
       return false;
     }
     return candidates.any(
-      (previous) =>
-          previous != null &&
-          set.weightKg == previous.weightKg &&
-          set.repetitions == previous.repetitions,
+      (previous) => previous != null && set.values == previous.values,
     );
   }
 
@@ -728,6 +780,8 @@ class WorkoutBlockCard extends StatelessWidget {
     final hasContent =
         set.weightKg != null ||
         set.repetitions != null ||
+        set.durationSeconds != null ||
+        set.distanceMeters != null ||
         set.rir != null ||
         (set.notes?.trim().isNotEmpty ?? false);
     if (hasContent) {

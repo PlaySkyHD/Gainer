@@ -29,7 +29,12 @@ public sealed record StravaManualActivity(
 
 public sealed record StravaStrengthExercise(string Name, IReadOnlyList<StravaStrengthSet> Sets);
 
-public sealed record StravaStrengthSet(WorkoutSetType SetType, decimal? WeightKg, int? Repetitions);
+public sealed record StravaStrengthSet(
+    WorkoutSetType SetType,
+    decimal? WeightKg,
+    int? Repetitions,
+    int? DurationSeconds = null,
+    int? DistanceMeters = null);
 
 /// <summary>Builds what Gainer sends to Strava. Pure functions; no I/O.</summary>
 public static class StravaActivityContent
@@ -194,31 +199,38 @@ public static class StravaActivityContent
     }
 
     /// <summary>
-    /// Working sets in order, equal neighbours merged: „3 × 8 · 80 kg, 1 × 6 · 85 kg“. Warm-up sets are left out.
+    /// Working sets in order, equal neighbours merged: „3 × 8 · 80 kg, 1 × 6 · 85 kg“, in time or distance
+    /// „3 × 45 s“ and „2 × 32 kg · 40 m“. Warm-up sets are left out.
     /// </summary>
     public static string? SetSummary(IReadOnlyList<StravaStrengthSet> sets)
     {
-        var groups = new List<(decimal? Weight, int? Reps, int Count)>();
+        var groups = new List<(StravaStrengthSet Set, int Count)>();
         foreach (StravaStrengthSet set in sets.Where(item => item.SetType != WorkoutSetType.Warmup))
         {
-            if (groups.Count > 0 && groups[^1].Weight == set.WeightKg && groups[^1].Reps == set.Repetitions)
+            // The set type does not show in the text, so a drop set merges with an equal normal set.
+            StravaStrengthSet values = set with { SetType = WorkoutSetType.Normal };
+            if (groups.Count > 0 && groups[^1].Set == values)
             {
                 groups[^1] = groups[^1] with { Count = groups[^1].Count + 1 };
             }
             else
             {
-                groups.Add((set.WeightKg, set.Repetitions, 1));
+                groups.Add((values, 1));
             }
         }
         if (groups.Count == 0) return null;
-        return string.Join(", ", groups.Select(group =>
-        {
-            string count;
-            if (group.Reps is { } reps) count = $"{group.Count} × {reps}";
-            else if (group.Count == 1) count = "1 Satz";
-            else count = $"{group.Count} Sätze";
-            return group.Weight is { } weight ? $"{count} · {Number(weight)} kg" : count;
-        }));
+        return string.Join(", ", groups.Select(group => GroupText(group.Set, group.Count)));
+    }
+
+    private static string GroupText(StravaStrengthSet set, int sets)
+    {
+        string? weight = set.WeightKg is { } kg ? $"{Number(kg)} kg" : null;
+        if (TimedSetText.Values(weight, set.DistanceMeters, set.DurationSeconds) is { } timed) return $"{sets} × {timed}";
+        string count;
+        if (set.Repetitions is { } reps) count = $"{sets} × {reps}";
+        else if (sets == 1) count = "1 Satz";
+        else count = $"{sets} Sätze";
+        return weight is null ? count : $"{count} · {weight}";
     }
 
     private static string ActivityName(string activityType) =>

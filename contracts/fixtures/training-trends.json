@@ -6,7 +6,7 @@
     "Abschnitte: fourWeeks und threeMonths wöchentlich ab start, year und all monatlich; der letzte Abschnitt enthält today. Trainings und Check-ins außerhalb von start bis today zählen nicht.",
     "workoutsPerWeek gesamt = Zahl der Trainings / ((Tage von start bis today inklusive) / 7); in series ist workoutsPerWeek die Zahl der Trainings je Abschnitt.",
     "averageDurationSeconds = ganzzahlig abgerundete Gesamtdauer in Sekunden / Trainings (ganzzahlige Division); null ohne Training. series.totalDuration und series.averageDuration in Minuten (ganze Sekunden je Training / 60).",
-    "repetitionsPerSet = Wiederholungen / Sätze, null ohne Satz. series.bodyweight = Mittel der Check-in-Gewichte je Abschnitt, null ohne Check-in. latestBodyweightKg = Check-in mit dem jüngsten Tag im Zeitraum.",
+    "repetitionsPerSet = Wiederholungen / Sätze in Wiederholungen, null ohne einen solchen Satz; Sätze auf Zeit oder beim Tragen zählen nur in setCount und series.sets. series.bodyweight = Mittel der Check-in-Gewichte je Abschnitt, null ohne Check-in. latestBodyweightKg = Check-in mit dem jüngsten Tag im Zeitraum.",
     "Zahlen werden auf 2 Nachkommastellen (Hälfte aufrunden) verglichen; null muss null sein."
   ],
   "cases": [
@@ -686,6 +686,164 @@
             0,
             1,
             0
+          ],
+          "repetitions": [
+            0,
+            10,
+            0
+          ],
+          "repetitionsPerSet": [
+            null,
+            10,
+            null
+          ],
+          "bodyweight": [
+            70,
+            null,
+            null
+          ]
+        }
+      }
+    },
+    {
+      "name": "zeitsaetze-zaehlen-nur-als-saetze",
+      "description": "Wie alle-ab-erstem-check-in, dazu zwei Sätze auf Zeit im selben Training und ein Training nur auf Zeit: mehr Sätze, aber Wiederholungen je Satz und Volumen unverändert.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-11-26",
+      "period": "all",
+      "includeWarmups": false,
+      "exercises": [
+        {
+          "id": "bench",
+          "exerciseType": "strength"
+        },
+        {
+          "id": "plank",
+          "exerciseType": "duration"
+        }
+      ],
+      "checkIns": [
+        {
+          "localDate": "2026-09-15",
+          "weightKg": 70
+        }
+      ],
+      "workouts": [
+        {
+          "workoutId": "a1",
+          "title": "a1",
+          "startedAtUtc": "2026-10-05T16:00:00Z",
+          "endedAtUtc": "2026-10-05T16:40:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "a1-bench",
+              "sourceExerciseId": "bench",
+              "exerciseNameSnapshot": "Bankdrücken",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "a1-bench-0",
+                  "setType": "normal",
+                  "weightKg": 50,
+                  "repetitions": 10
+                }
+              ]
+            },
+            {
+              "workoutExerciseId": "a1-plank",
+              "sourceExerciseId": "plank",
+              "exerciseNameSnapshot": "Unterarmstütz",
+              "exerciseTypeSnapshot": "duration",
+              "sets": [
+                {
+                  "setId": "a1-plank-0",
+                  "setType": "normal",
+                  "durationSeconds": 45
+                },
+                {
+                  "setId": "a1-plank-1",
+                  "setType": "normal",
+                  "durationSeconds": 45
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workoutId": "a2",
+          "title": "a2",
+          "startedAtUtc": "2026-11-05T16:00:00Z",
+          "endedAtUtc": "2026-11-05T16:40:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "a2-plank",
+              "sourceExerciseId": "plank",
+              "exerciseNameSnapshot": "Unterarmstütz",
+              "exerciseTypeSnapshot": "duration",
+              "sets": [
+                {
+                  "setId": "a2-plank-0",
+                  "setType": "normal",
+                  "durationSeconds": 45
+                },
+                {
+                  "setId": "a2-plank-1",
+                  "setType": "normal",
+                  "durationSeconds": 45
+                },
+                {
+                  "setId": "a2-plank-2",
+                  "setType": "normal",
+                  "durationSeconds": 45
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "start": "2026-09-01",
+        "bucketStarts": [
+          "2026-09-01",
+          "2026-10-01",
+          "2026-11-01"
+        ],
+        "workoutCount": 2,
+        "workoutsPerWeek": 0.16,
+        "averageDurationSeconds": 2400,
+        "totalDurationSeconds": 4800,
+        "volumeKg": 500,
+        "setCount": 6,
+        "repetitions": 10,
+        "repetitionsPerSet": 10,
+        "latestBodyweightKg": 70,
+        "series": {
+          "workoutsPerWeek": [
+            0,
+            1,
+            1
+          ],
+          "averageDuration": [
+            null,
+            40,
+            40
+          ],
+          "totalDuration": [
+            0,
+            40,
+            40
+          ],
+          "volume": [
+            0,
+            500,
+            0
+          ],
+          "sets": [
+            0,
+            3,
+            3
           ],
           "repetitions": [
             0,

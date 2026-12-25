@@ -145,7 +145,8 @@ public sealed class GainerStatisticsTools(
         "current rhythm (sequence only, null otherwise), completed workouts, sets and volume in kg × repetitions " +
         "without warm-ups, the previous week's volume and the change in whole percent (null when the previous week has " +
         "no volume), and new records of the week (per exercise and kind the highest value that beat an earlier one: " +
-        "maxWeight and estimatedOneRepMax in kg, volume in kg × repetitions, maxRepetitions). nutrition: logged days " +
+        "maxWeight and estimatedOneRepMax in kg, volume in kg × repetitions, maxRepetitions, and for sets in time or distance maxLoad in kg, maxDuration in " +
+        "seconds, maxDistance in metres). nutrition: logged days " +
         "(days with entries), average kcal and protein in grams over logged days, days within ±10 % of the kcal target " +
         "and days with at least 90 % of the protein target, each out of the logged days with that target (rest-day " +
         "target when the day counts as rest day, kcal target with the activity adjustment when it is on, as in " +

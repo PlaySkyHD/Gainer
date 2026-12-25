@@ -39,7 +39,9 @@ public sealed class GainerWorkoutWriteTools(
     [Description("Adds a finished strength workout of a past local day (today back to 30 days ago) with its " +
         "exercises and sets, as if it had been recorded in the app; running workouts are recorded on the phone only. " +
         "Each exercise by ID or name (resolved like get_exercise_context) with its sets in order: type Normal, Warmup or " +
-        "Dropset, weight in kg, repetitions, optional reps in reserve. The workout must be over: startTime plus " +
+        "Dropset, weight in kg, repetitions, optional reps in reserve. Exercises of type Duration and DurationLoaded take " +
+        "DurationSeconds instead of repetitions (DurationLoaded with an optional weight), type Carry takes a weight with " +
+        "DistanceMeters or DurationSeconds. The workout must be over: startTime plus " +
         "durationMinutes may not lie in the future. With a plan (planId or planName) the workout counts for that plan " +
         "in the training rhythm, takes the plan's name and previous-value setting and, as in the app, the plan's cardio " +
         "blocks; completedCardioBlockIds ticks them off. mobilityEntries adds the block \"Dehnen & Mobilität\" " +
@@ -109,7 +111,7 @@ public sealed class GainerWorkoutWriteTools(
             WorkoutMobilityEntries.Describe(values.MobilityEntries!, new StableIds([])),
             string.Join(',', (completedCardioBlockIds ?? []).Distinct().Order()));
         return await deduplicator.RunOnceAsync(request.User, "log_workout", arguments, again, () =>
-            TrainingWrites.RunWorkoutAsync(writer, async (session, token) =>
+            TrainingWrites.RunTimedSetsAsync(writer, async (session, token) =>
             {
                 WorkoutSnapshot saved = await session.CreateWorkoutAsync(values, token);
                 return new WriteResult<WorkoutResult>(WriteStatus.Done,
@@ -184,7 +186,7 @@ public sealed class GainerWorkoutWriteTools(
         // A newer check-in or profile changes an estimate; energy by hand, from the watch or imported stays.
         values = values.WithEnergy(
             await energy.ResolveAsync(current.StartedAtUtc, current.EndedAtUtc!.Value, current.Energy, cancellationToken));
-        return await TrainingWrites.RunWorkoutAsync(writer, async (session, token) =>
+        return await TrainingWrites.RunTimedSetsAsync(writer, async (session, token) =>
         {
             await CurrentAsync(workoutId, current.Version, token);
             WorkoutSnapshot saved = await session.SaveWorkoutAsync(current.Version, values, token);
@@ -214,7 +216,7 @@ public sealed class GainerWorkoutWriteTools(
             return pending;
         }
 
-        return await TrainingWrites.RunWorkoutAsync(writer, async (session, token) =>
+        return await TrainingWrites.RunTimedSetsAsync(writer, async (session, token) =>
         {
             await CurrentAsync(workoutId, current.Version, token);
             await session.DeleteWorkoutAsync(workoutId, current.Version, token);
@@ -261,14 +263,16 @@ public sealed class GainerWorkoutWriteTools(
             WorkoutExerciseInput input = inputs[index];
             WorkoutExerciseValues? previous = input.WorkoutExerciseId is { } id ? kept[id] : null;
             CatalogExerciseInput? exercise = selectorIndex.TryGetValue(index, out int position) ? resolved[position] : null;
-            blocks.Add(new WorkoutExerciseValues(
+            var block = new WorkoutExerciseValues(
                 previous?.WorkoutExerciseId ?? Guid.NewGuid(),
                 exercise?.ExerciseId ?? previous!.SourceExerciseId,
                 exercise?.Name ?? previous!.ExerciseNameSnapshot,
                 exercise is null ? previous!.ExerciseTypeSnapshot : ExerciseTypes.ToStorageValue(exercise.ExerciseType),
                 TrainingWrites.Text(input.Notes, previous?.Notes),
                 input.Superset is null ? previous?.SupersetId : supersets.Map(input.Superset),
-                input.Sets is null ? previous!.Sets : Sets(input.Sets, previous?.Sets ?? [], $"exercises[{index}]")));
+                input.Sets is null ? previous!.Sets : Sets(input.Sets, previous?.Sets ?? [], $"exercises[{index}]"));
+            if (input.Sets is not null || exercise is not null) EnsureMeasure(block, $"exercises[{index}]");
+            blocks.Add(block);
         }
 
         return blocks;
@@ -311,6 +315,25 @@ public sealed class GainerWorkoutWriteTools(
         return (selectors, index);
     }
 
+    /// <summary>
+    /// Values that do not belong to the type of the exercise would be saved but never counted, so the call fails and names
+    /// the expected fields. Kept sets of an unchanged exercise are not checked.
+    /// </summary>
+    private static void EnsureMeasure(WorkoutExerciseValues block, string field)
+    {
+        SetMeasure measure = ExerciseTypes.MeasureOf(ExerciseTypes.Parse(block.ExerciseTypeSnapshot));
+        (bool Fits, string Expected) = measure switch
+        {
+            SetMeasure.Duration => (block.Sets.All(set => set is { Repetitions: null, Rir: null, DistanceMeters: null }),
+                "is measured in time: pass DurationSeconds, without Repetitions, Rir and DistanceMeters"),
+            SetMeasure.Carry => (block.Sets.All(set => set is { Repetitions: null, Rir: null }),
+                "is a carry: pass WeightKg with DistanceMeters or DurationSeconds, without Repetitions and Rir"),
+            _ => (block.Sets.All(set => set is { DurationSeconds: null, DistanceMeters: null }),
+                "is measured in repetitions: pass Repetitions, without DurationSeconds and DistanceMeters"),
+        };
+        if (!Fits) throw new McpException($"{field}: {block.ExerciseNameSnapshot} {Expected}.");
+    }
+
     private static List<WorkoutSetValues> Sets(IReadOnlyList<WorkoutSetInput> sets, IReadOnlyList<WorkoutSetValues> previous, string field)
     {
         if (sets.Count is < 1 or > WorkoutValidation.MaximumSetsPerExercise)
@@ -335,7 +358,9 @@ public sealed class GainerWorkoutWriteTools(
                 set.Rir,
                 string.IsNullOrWhiteSpace(set.Notes) ? null : set.Notes.Trim(),
                 // A kept set keeps when it was ticked off; new sets have no completion time.
-                index < previous.Count ? previous[index].CompletedAtUtc : null));
+                index < previous.Count ? previous[index].CompletedAtUtc : null,
+                set.DurationSeconds,
+                set.DistanceMeters));
         }
 
         return result;
@@ -354,7 +379,7 @@ public sealed class GainerWorkoutWriteTools(
             exercise.ExerciseTypeSnapshot, exercise.Notes?.Trim(), ids.Of(exercise.SupersetId),
             string.Join('/', exercise.Sets.Select(set => string.Join(' ', ids.Of(set.SetId),
                 WorkoutSetTypes.ToStorageValue(WorkoutSetTypes.ParseOrNormal(set.SetType)), TrainingWrites.Invariant(set.WeightKg),
-                set.Repetitions, TrainingWrites.Invariant(set.Rir), set.Notes?.Trim()))))));
+                set.Repetitions, TrainingWrites.Invariant(set.Rir), set.DurationSeconds, set.DistanceMeters, set.Notes?.Trim()))))));
     }
 
     /// <summary>
@@ -414,16 +439,21 @@ public sealed class GainerWorkoutWriteTools(
     /// <summary>Sets as the app writes them, e.g. „Aufwärmen 40 kg × 10, 80 kg × 8“.</summary>
     private static string SetsText(IReadOnlyList<WorkoutSetValues> sets) => string.Join(", ", sets.Select(set =>
     {
-        string weight = set.WeightKg is { } kg ? $"{McpWrites.Number(kg)} kg " : string.Empty;
-        string repetitions = set.Repetitions is { } count ? $"× {count}" : "ohne Wiederholungen";
         string type = WorkoutSetTypes.ParseOrNormal(set.SetType) switch
         {
             WorkoutSetType.Warmup => "Aufwärmen ",
             WorkoutSetType.Dropset => "Dropsatz ",
             _ => string.Empty,
         };
-        return $"{type}{weight}{repetitions}";
+        string? weight = set.WeightKg is { } kg ? $"{McpWrites.Number(kg)} kg" : null;
+        return type + (TimedSetText.Values(weight, set.DistanceMeters, set.DurationSeconds) ?? RepetitionsText(weight, set.Repetitions));
     }));
+
+    private static string RepetitionsText(string? weight, int? repetitions)
+    {
+        string text = repetitions is { } count ? $"× {count}" : "ohne Wiederholungen";
+        return weight is null ? text : $"{weight} {text}";
+    }
 
     private static DateOnly LocalDay(WorkoutSnapshot workout) => LocalDays.DateOf(workout.StartedAtUtc, McpDates.TimeZone);
 

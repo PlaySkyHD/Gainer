@@ -188,6 +188,7 @@ class ApiClient {
     String? equipment,
     int offset = 0,
     int limit = 100,
+    int? protocolVersion,
   }) async {
     if (offset < 0 || limit < 1 || limit > 100) {
       throw ArgumentError(
@@ -204,6 +205,8 @@ class ApiClient {
         'targetMuscle': ?targetMuscle,
         'muscleGroup': ?muscleGroup,
         'equipment': ?equipment,
+        // Ohne sie liefert der Server neue Übungstypen als alte (#1189).
+        'protocolVersion': ?protocolVersion,
       },
     );
     return ApiExerciseCatalogResponse.fromJson(_asObject(response.data));

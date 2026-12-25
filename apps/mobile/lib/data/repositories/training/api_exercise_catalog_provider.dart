@@ -4,6 +4,7 @@ import '../../../domain/models/training/workout_model.dart';
 import '../../models/api/api_models.dart';
 import '../../services/api/api_client.dart';
 import '../sync/local_sync_store.dart';
+import '../sync/sync_protocol.dart';
 
 /// Unveränderlicher Basiskatalog. Eigene Übungen kommen aus dem lokalen
 /// Konto-Store, nicht aus diesem Katalog.
@@ -98,7 +99,11 @@ class ApiExerciseCatalogProvider
     var offset = 0;
     int? total;
     while (true) {
-      final page = await api.getExercises(offset: offset, limit: pageSize);
+      final page = await api.getExercises(
+        offset: offset,
+        limit: pageSize,
+        protocolVersion: nativeSyncProtocolVersion,
+      );
       if (page.offset != offset || (total != null && total != page.total)) {
         throw const _CatalogChangedMidRead();
       }
