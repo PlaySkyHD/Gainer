@@ -70,6 +70,8 @@ public static class GainerPersistenceExtensions
         builder.Services.AddScoped<IWaterIntakeQueries, WaterIntakeQueries>();
         builder.Services.AddScoped<IDailyActivityMutationHandler, DailyActivityMutationHandler>();
         builder.Services.AddScoped<IDailyActivityQueries, DailyActivityQueries>();
+        builder.Services.AddScoped<IDailyRecoveryMutationHandler, DailyRecoveryMutationHandler>();
+        builder.Services.AddScoped<IRecoveryQueries, RecoveryQueries>();
         builder.Services.AddScoped<IActivitySuggestionQueries, ActivitySuggestionQueries>();
         builder.Services.AddScoped<IUserProfileMutationHandler, UserProfileMutationHandler>();
         builder.Services.AddScoped<IUserProfileQueries, UserProfileQueries>();

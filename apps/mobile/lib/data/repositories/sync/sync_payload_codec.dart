@@ -13,6 +13,7 @@ import 'local_conflict_recovery.dart'
     show
         cardioTemplateAggregateType,
         dailyActivityAggregateType,
+        dailyRecoveryAggregateType,
         savedFoodAggregateType,
         trainingRestSettingsAggregateType,
         userProfileAggregateType,
@@ -54,6 +55,7 @@ class SyncPayloadCodec {
         'CardioTemplate' => cardioTemplateAggregateType,
         'WaterIntakeDay' => _waterIntakeDayType,
         'DailyActivityDay' => _dailyActivityDayType,
+        'DailyRecoveryDay' => dailyRecoveryAggregateType,
         'UserProfile' => userProfileAggregateType,
         'TrainingRestSettings' => trainingRestSettingsAggregateType,
         _ => null,
@@ -104,6 +106,8 @@ class SyncPayloadCodec {
       case _dailyActivityDayType:
         // Immer die Werte des ganzen Tages; null heißt „keine Daten“.
         return 'setDailyActivity';
+      case dailyRecoveryAggregateType:
+        return 'setDailyRecovery';
       case userProfileAggregateType:
         return 'saveUserProfile';
       case trainingRestSettingsAggregateType:
@@ -213,6 +217,15 @@ class SyncPayloadCodec {
           'baseVersion': baseVersion,
           'steps': body['steps'],
           'activeEnergyKcal': body['activeEnergyKcal'],
+        };
+      case dailyRecoveryAggregateType:
+        return {
+          'dailyRecoveryDayId': mutation.aggregateId,
+          'localDate': body['localDate'],
+          'baseVersion': baseVersion,
+          'sleepMinutes': body['sleepMinutes'],
+          'restingHeartRateBpm': body['restingHeartRateBpm'],
+          'hrvSdnnMs': body['hrvSdnnMs'],
         };
       case userProfileAggregateType:
         return userProfileServerPayload(
@@ -908,6 +921,7 @@ class SyncPayloadCodec {
       'nutritionTargetScheduleId',
       'waterIntakeDayId',
       'dailyActivityDayId',
+      'dailyRecoveryDayId',
     ]) {
       snapshot.remove(key);
     }

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
+import 'package:gainer_mobile/domain/models/health/daily_recovery.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_alternatives.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
 import 'package:gainer_mobile/domain/models/training/muscles.dart';
@@ -32,6 +33,12 @@ CatalogExercise fixtureExercise(Map<String, Object?> json) => CatalogExercise(
   isArchived: json['isArchived'] as bool? ?? false,
 );
 
+/// Erholungswerte eines Falls; ohne `recoveryDays` keine.
+List<DailyRecoveryDay> fixtureRecoveryDays(Map<String, Object?> testCase) => [
+  for (final item in fixtureList(testCase['recoveryDays'] ?? const []))
+    DailyRecoveryDay.fromJson(item! as Map<String, dynamic>),
+];
+
 TrainingAnalysis computeFixtureAnalysis(Map<String, Object?> testCase) {
   return TrainingAnalysis.compute(
     [
@@ -43,7 +50,7 @@ TrainingAnalysis computeFixtureAnalysis(Map<String, Object?> testCase) {
     ],
     checkIns: [
       for (final item in fixtureList(testCase['checkIns']))
-        _checkIn(item! as Map<String, Object?>),
+        fixtureCheckIn(item! as Map<String, Object?>),
     ],
     catalog: fixtureCatalog(testCase),
     period: TrendPeriod.values.byName(testCase['period']! as String),
@@ -54,6 +61,7 @@ TrainingAnalysis computeFixtureAnalysis(Map<String, Object?> testCase) {
         for (final item in fixtureList(testCase['bodyGoals'] ?? const []))
           _bodyGoal(item! as Map<String, Object?>),
       ],
+      recoveryDays: fixtureRecoveryDays(testCase),
     ),
   );
 }
@@ -120,6 +128,15 @@ Map<String, Object?> exerciseJson(ExerciseAnalysis item) => {
     'weightStepKg': item.recommendation.weightStepKg,
     'weightChangePercent': item.recommendation.weightChangePercent,
     'sleepMinutes': item.recommendation.sleepMinutes,
+    'recovery': switch (item.recommendation.recovery) {
+      final brake? => {
+        'restingHeartRateBpm': brake.restingHeartRateBpm,
+        'averageRestingHeartRateBpm': brake.averageRestingHeartRateBpm,
+        'hrvSdnnMs': brake.hrvSdnnMs,
+        'averageHrvSdnnMs': brake.averageHrvSdnnMs,
+      },
+      null => null,
+    },
     'bodyGoal': item.recommendation.bodyGoal?.name,
     'holdReason': item.recommendation.holdReason?.name,
     'text': item.recommendation.text(),
@@ -199,9 +216,10 @@ void expectFixtureMatches(String path, Object? expected, Object? actual) {
   }
 }
 
-DailyCheckIn _checkIn(Map<String, Object?> json) => DailyCheckIn(
+/// Check-in eines Falls; ohne `weightKg` spielt das Gewicht keine Rolle.
+DailyCheckIn fixtureCheckIn(Map<String, Object?> json) => DailyCheckIn(
   localDate: json['localDate']! as String,
-  weightKg: (json['weightKg']! as num).toDouble(),
+  weightKg: (json['weightKg'] as num? ?? 80).toDouble(),
   caloriesKcal: null,
   proteinGrams: null,
   carbohydrateGrams: null,

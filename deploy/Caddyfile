@@ -62,7 +62,7 @@
             </head>
             <body>
             <h1>Datenschutzerklärung für Gainer</h1>
-            <p>Stand: 14. Dezember 2026</p>
+            <p>Stand: 25. Dezember 2026</p>
 
             <h2>Verantwortlicher und Kontakt</h2>
             <p>Verantwortlich: {$GAINER_PRIVACY_CONTROLLER:[nicht konfiguriert]}</p>
@@ -78,6 +78,7 @@
             <li>Strecken von Outdoor-Einheiten: Standortpunkte mit Zeit und, wenn vorhanden, Höhe, nur während einer Einheit mit eingeschaltetem „Strecke aufzeichnen“.</li>
             <li>Check-ins: Gewicht, Körperfett, fettfreie Masse, Schlaf, Schritte, Ruhepuls, HRV, Kalorien und Makros.</li>
             <li>Aktivität aus Apple Health: Schritte und aktive Energie.</li>
+            <li>Erholung aus Apple Health: Schlaf, Ruhepuls und HRV je Tag. Gainer vergleicht sie mit deinem eigenen Schnitt und kann deswegen vorschlagen, das Trainingsgewicht zu halten.</li>
             <li>Persönliche Daten: Geburtsdatum, Größe, Geschlecht, Maximal- und Ruhepuls.</li>
             <li>Körperziele, Einträge im Gedächtnis des Assistenten und, nur wenn du sie verbindest, deine Strava-Verbindung.</li>
             <li>KI-Zustimmung: Fassung des Hinweises, dem du zugestimmt hast, und Zeitpunkt deiner Zustimmung. Bei einem Widerruf löscht Gainer diesen Eintrag.</li>
@@ -129,9 +130,9 @@
             </ul>
 
             <h2>Apple Health</h2>
-            <p>Gainer liest und schreibt Apple-Health-Daten nur, wenn du es in iOS erlaubst. Gainer nutzt deine Apple-Health-Daten für deine Trainings- und Gesundheitsübersicht. Sie werden nicht verkauft und nicht für Werbung genutzt. Wenn du einen KI-Assistenten über MCP verbindest, kann er auch aus Apple Health übernommene Werte abrufen. Deine gespeicherten Daten liegen außerdem auf dem Gainer-Server und in verschlüsselten Backups.</p>
+            <p>Gainer liest und schreibt Apple-Health-Daten nur, wenn du es in iOS erlaubst. Gainer nutzt deine Apple-Health-Daten für deine Trainings- und Gesundheitsübersicht, für den Vergleich deiner Erholungswerte mit deinem eigenen Schnitt und für Trainingsempfehlungen. Sie werden nicht verkauft und nicht für Werbung genutzt. Wenn du einen KI-Assistenten über MCP verbindest, kann er auch aus Apple Health übernommene Werte abrufen. Deine gespeicherten Daten liegen außerdem auf dem Gainer-Server und in verschlüsselten Backups.</p>
             <ul>
-            <li>Gelesen: Gewicht, Körperfett, fettfreie Masse, Schritte, Schlaf, Trainings, Herzfrequenz, Herzfrequenzvariabilität (HRV, nur für die Ruhemessung mit der Apple Watch), aktive Energie sowie Geh-, Lauf- und Raddistanz.</li>
+            <li>Gelesen: Gewicht, Körperfett, fettfreie Masse, Schritte, Schlaf, Trainings, Herzfrequenz, Ruhepuls, Herzfrequenzvariabilität (HRV), aktive Energie sowie Geh-, Lauf- und Raddistanz.</li>
             <li>Geschrieben: Gewicht, Körperfett, fettfreie Masse, Schlaf, Krafttrainings mit Herzfrequenz und Energie sowie Cardio mit Herzfrequenz, Distanz und Energie, Outdoor-Einheiten mit Strecke. Eine eigene Energie- oder Distanzprobe schreibt Gainer nur, wenn im Zeitraum keine Werte einer Apple Watch liegen.</li>
             </ul>
 

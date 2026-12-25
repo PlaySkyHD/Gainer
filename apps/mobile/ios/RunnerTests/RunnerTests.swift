@@ -227,6 +227,7 @@ class RunnerTests: XCTestCase {
       HKQuantityType(.distanceWalkingRunning),
       HKQuantityType(.distanceCycling),
       HKQuantityType(.heartRateVariabilitySDNN),
+      HKQuantityType(.restingHeartRate),
     ]
     let share: Set<HKSampleType> = [
       HKObjectType.workoutType(),
@@ -495,6 +496,45 @@ class RunnerTests: XCTestCase {
     XCTAssertEqual(window.asleepMinutes, 285)
     XCTAssertFalse(window.fromGainer)
     XCTAssertNil(NativeSleepAnalysis.summarize([segment(.inBed, 0, 480), segment(.awake, 0, 30)]))
+  }
+
+  func testATypeNotYetAskedForCountsAsNoSamples() {
+    XCTAssertTrue(NativeHealthActivity.meansNoSamples(HKError(.errorAuthorizationNotDetermined)))
+    XCTAssertTrue(NativeHealthActivity.meansNoSamples(HKError(.errorNoData)))
+    XCTAssertFalse(NativeHealthActivity.meansNoSamples(HKError(.errorDatabaseInaccessible)))
+  }
+
+  func testRecoveryNightsBelongToTheDayAfterTheEvening() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Berlin"))
+    func date(_ day: Int, _ hour: Int, _ minute: Int = 0) throws -> Date {
+      try XCTUnwrap(
+        calendar.date(from: DateComponents(year: 2026, month: 11, day: day, hour: hour, minute: minute)))
+    }
+    func segment(_ start: Date, _ end: Date, gainer: Bool = false) -> NativeSleepSegment {
+      NativeSleepSegment(
+        start: start,
+        end: end,
+        rawValue: HKCategoryValueSleepAnalysis.asleepCore.rawValue,
+        sourceName: "Uhr",
+        fromGainer: gainer
+      )
+    }
+    let nights = NativeHealthActivity.nights(
+      [
+        segment(try date(27, 23, 10), try date(28, 6, 45)),
+        // Mittagsschlaf nach 14:00 und vor 18:00 gehört zu keiner Nacht.
+        segment(try date(28, 15), try date(28, 16)),
+        segment(try date(28, 23), try date(29, 7), gainer: true),
+      ],
+      from: try date(28, 0), to: try date(30, 0), calendar: calendar)
+
+    XCTAssertEqual(nights.map(\.localDate), ["2026-11-28", "2026-11-29"])
+    XCTAssertEqual(nights.map(\.fromGainer), [false, true])
+    XCTAssertEqual(
+      nights.first?.bedtimeUtcEpochMilliseconds, NativeHealthActivity.milliseconds(try date(27, 23, 10)))
+    XCTAssertEqual(
+      nights.first?.wakeUtcEpochMilliseconds, NativeHealthActivity.milliseconds(try date(28, 6, 45)))
   }
 
   func testSleepAnalysisCountsOverlappingSourcesOnceAndPrefersForeignSamples() throws {

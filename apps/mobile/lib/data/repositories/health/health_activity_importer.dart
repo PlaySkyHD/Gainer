@@ -13,7 +13,9 @@ import '../../services/platform/health_activity_platform.dart';
 import '../cardio/cardio_repository.dart';
 import '../sync/local_sync_store.dart';
 import 'daily_activity_repository.dart';
+import 'daily_recovery_repository.dart';
 import 'health_authorization.dart';
+import 'health_recovery_import.dart';
 import 'health_workout_import.dart';
 
 /// Merkt, ob auf diesem Gerät schon nach Apple Health gefragt wurde; setzt
@@ -61,7 +63,7 @@ class InstallationHealthImportAuthorizationFlag
 /// Ergebnis eines Importlaufs (für Tests und Diagnose; keine Anzeige).
 class HealthActivityImportResult {
   const HealthActivityImportResult({
-    this.daysSaved = 0,
+    this.savedDays = (activity: 0, recovery: 0),
     this.imported = 0,
     this.skippedByType = 0,
     this.skippedOwn = 0,
@@ -71,8 +73,11 @@ class HealthActivityImportResult {
     this.workoutsRead = false,
   });
 
-  /// Tage, deren Aktivität neu gespeichert wurde.
-  final int daysSaved;
+  /// Tage, deren Aktivität bzw. Erholungswerte neu gespeichert wurden.
+  final ({int activity, int recovery}) savedDays;
+
+  int get daysSaved => savedDays.activity;
+  int get recoveryDaysSaved => savedDays.recovery;
 
   /// Neu angelegte Cardio-Einheiten.
   final int imported;
@@ -96,9 +101,15 @@ class HealthActivityImportResult {
   final bool workoutsRead;
 }
 
-/// Importiert Tagesaktivität und Cardio-Workouts aus Apple Health in das
-/// aktive Konto, automatisch beim Öffnen des Kontos und bei jeder Rückkehr in
-/// die App.
+/// Die Tageswerte aus Apple Health, je Sync-Ressource ein Repository.
+typedef HealthDayRepositories = ({
+  DailyActivityRepository activity,
+  DailyRecoveryRepository recovery,
+});
+
+/// Importiert Tagesaktivität, Erholungswerte und Cardio-Workouts aus Apple
+/// Health in das aktive Konto, automatisch beim Öffnen des Kontos und bei
+/// jeder Rückkehr in die App.
 ///
 /// Ein Lauf auf einmal; ein weiterer Auslöser schließt sich dem laufenden an.
 /// Gelesen wird nach Zeitraum und Anker, deshalb kommen auch Proben an, die
@@ -110,7 +121,7 @@ class HealthActivityImporter {
   HealthActivityImporter({
     required this.platform,
     required this.store,
-    required this.dailyActivity,
+    required this.days,
     required this.cardio,
     required this.authorization,
     DateTime Function()? clock,
@@ -132,7 +143,7 @@ class HealthActivityImporter {
 
   final HealthActivityPlatform platform;
   final LocalSyncStore store;
-  final DailyActivityRepository dailyActivity;
+  final HealthDayRepositories days;
   final CardioRepository cardio;
 
   /// Die gemeinsame Health-Anfrage, die „Zugriff erlauben und übernehmen“
@@ -140,6 +151,12 @@ class HealthActivityImporter {
   final HealthAuthorization authorization;
   final DateTime Function() _clock;
   final bool Function() _isActive;
+
+  final _recoveryChanges = ValueNotifier<int>(0);
+
+  /// Meldet sich nach jedem Lauf, der Erholungswerte neu gespeichert hat;
+  /// Übersicht und Check-in laden dann neu.
+  Listenable get recoveryChanges => _recoveryChanges;
 
   Future<HealthActivityImportResult>? _running;
   AppLifecycleListener? _lifecycle;
@@ -155,7 +172,14 @@ class HealthActivityImporter {
     if (_disposed || _activated) return;
     _activated = true;
     _lifecycle = AppLifecycleListener(onResume: () => unawaited(run()));
+    authorization.addListener(_onAuthorization);
     unawaited(run());
+  }
+
+  /// Nach einem beantworteten Dialog gleich übernehmen, egal welche
+  /// Health-Funktion gefragt hat; ohne Dialog ändert sich nichts.
+  void _onAuthorization() {
+    if (authorization.lastRequestAsked) unawaited(run());
   }
 
   /// Ein Importlauf. Läuft schon einer, liefert dies dessen Ergebnis. Wirft
@@ -175,6 +199,7 @@ class HealthActivityImporter {
     _disposed = true;
     _lifecycle?.dispose();
     _lifecycle = null;
+    authorization.removeListener(_onAuthorization);
     await _running;
   }
 
@@ -214,6 +239,11 @@ class HealthActivityImporter {
       // Tage und Workouts sind unabhängig; Workouts versuchen es trotzdem.
     }
     try {
+      await _importRecovery(counts);
+    } on Object {
+      // Auch die Erholungswerte halten die Workouts nicht auf.
+    }
+    try {
       await _importWorkouts(counts);
     } on Object {
       // Der Anker bleibt; der nächste Lauf liest dieselben Workouts erneut.
@@ -240,8 +270,23 @@ class HealthActivityImporter {
           sample.activeEnergyKcal,
         ),
       );
-      if (await dailyActivity.save(day)) counts.daysSaved++;
+      if (await days.activity.save(day)) counts.daysSaved++;
     }
+  }
+
+  Future<void> _importRecovery(_Counts counts) async {
+    if (!_canRun) return;
+    final now = _clock();
+    final first = LocalDay.of(now.toLocal()).addDays(-(lookbackDays - 1));
+    final reading = await platform.readRecovery(
+      fromUtc: first.toDateTime().toUtc(),
+      toUtc: now.toUtc(),
+    );
+    for (final day in recoveryDaysFrom(reading)) {
+      if (!_canRun) return;
+      if (await days.recovery.save(day)) counts.recoveryDaysSaved++;
+    }
+    if (counts.recoveryDaysSaved > 0) _recoveryChanges.value++;
   }
 
   Future<void> _importWorkouts(_Counts counts) async {
@@ -374,6 +419,7 @@ class HealthActivityImporter {
 
 class _Counts {
   int daysSaved = 0;
+  int recoveryDaysSaved = 0;
   int imported = 0;
   int skippedByType = 0;
   int skippedOwn = 0;
@@ -383,7 +429,7 @@ class _Counts {
   bool workoutsRead = false;
 
   HealthActivityImportResult result() => HealthActivityImportResult(
-    daysSaved: daysSaved,
+    savedDays: (activity: daysSaved, recovery: recoveryDaysSaved),
     imported: imported,
     skippedByType: skippedByType,
     skippedOwn: skippedOwn,

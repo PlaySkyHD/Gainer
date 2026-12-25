@@ -673,6 +673,17 @@ const waterIntakeAggregateType = 'water-intake-day';
 /// Lokaler Typ der Tagesaktivität aus Apple Health (Server: `DailyActivityDay`).
 const dailyActivityAggregateType = 'daily-activity-day';
 
+/// Lokaler Typ der Erholungswerte aus Apple Health (Server:
+/// `DailyRecoveryDay`).
+const dailyRecoveryAggregateType = 'daily-recovery-day';
+
+/// Tageswerte aus Apple Health. Ihre ID ist je Konto und Tag fest
+/// (`HealthDayRepository`), auch auf anderen Geräten.
+const healthDayAggregateTypes = {
+  dailyActivityAggregateType,
+  dailyRecoveryAggregateType,
+};
+
 /// Lokaler Typ des Nutzerprofils (Server: `UserProfile`). Es ist nicht
 /// erzwingbar: Der Mutationsbody trägt die ausdrücklich geänderten Felder und
 /// den Übernahmemodus, die Arbeitskopie nicht.
@@ -715,6 +726,7 @@ const forceableAggregateTypes = {
   _cardioSessionType,
   waterIntakeAggregateType,
   dailyActivityAggregateType,
+  dailyRecoveryAggregateType,
   savedFoodAggregateType,
   cardioTemplateAggregateType,
 };
@@ -820,6 +832,7 @@ bool _hasServerType(String aggregateType) => switch (aggregateType) {
   _cardioSessionType ||
   waterIntakeAggregateType ||
   dailyActivityAggregateType ||
+  dailyRecoveryAggregateType ||
   userProfileAggregateType ||
   trainingRestSettingsAggregateType => true,
   _ => false,
@@ -845,7 +858,8 @@ String? _resourceTitle(String aggregateType, Object? workingCopy) {
     case _dailyCheckInType ||
         _nutritionDayType ||
         waterIntakeAggregateType ||
-        dailyActivityAggregateType:
+        dailyActivityAggregateType ||
+        dailyRecoveryAggregateType:
       return text('localDate');
     case _cardioSessionType:
       final started = DateTime.tryParse(text('startedAtUtc') ?? '')?.toLocal();
@@ -886,6 +900,7 @@ String _serverType(String aggregateType) => switch (aggregateType) {
   _cardioSessionType => 'CardioSession',
   waterIntakeAggregateType => 'WaterIntakeDay',
   dailyActivityAggregateType => 'DailyActivityDay',
+  dailyRecoveryAggregateType => 'DailyRecoveryDay',
   userProfileAggregateType => 'UserProfile',
   trainingRestSettingsAggregateType => 'TrainingRestSettings',
   _ => throw ArgumentError.value(aggregateType, 'aggregateType'),

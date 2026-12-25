@@ -55,7 +55,7 @@ With Gainer:
 | Intake | `get_nutrition_averages` (30 days) | mean kcal per logged day, number of logged days, average target, days within ±10 % |
 | Single days | `get_nutrition_days` | half-logged days, unlogged weekends, which target applied |
 | Weight trend | `get_overview` (30 or 90 days) | the app's weekly weight trend (a regression over the period's weigh-ins), the 7-day average, the number of weigh-in days |
-| Context | `list_check_ins`, `get_body_goals` | single weights, steps, sleep; goal kind, start and target weight |
+| Context | `list_check_ins`, `get_recovery`, `get_body_goals` | single weights and steps; sleep; goal kind, start and target weight |
 
 Rough arithmetic: 7,700 kcal / 7 days ≈ 1,100 kcal per day for each kg per week of trend.
 Example: mean 2,300 kcal per logged day, trend −0.4 kg per week → maintenance ≈ 2,300 + 0.4 × 1,100 ≈ 2,740 kcal. Present this as an estimate with a range, not as a fact. The 7,700 figure fits mainly fat-dominated loss; in the first 1–2 weeks of a phase and in lean people the lost weight has a lower energy density, so the same scale change means a smaller real energy gap. Down-weight those weeks.

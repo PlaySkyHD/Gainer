@@ -10,7 +10,7 @@ import '../../core/theme.dart';
 import '../training/training_analysis_screen.dart' show recommendationText;
 import '../training/training_schedule_format.dart';
 
-/// So viele Übungen nennt der Hinweis zur kurzen Nacht, danach „N weitere“.
+/// So viele Übungen nennt der Hinweis zu einer Bremse, danach „N weitere“.
 const _shownExercises = 2;
 
 const _analysisAction = 'Analyse ansehen';
@@ -31,6 +31,11 @@ const _analysisAction = 'Analyse ansehen';
     text:
         'Letzte Nacht ${formatSleepDuration(sleepMinutes)} Schlaf. '
         'Betrifft: ${_affected(exerciseNames)}',
+    action: _analysisAction,
+  ),
+  RecoveryHint(:final brake, :final exerciseNames) => (
+    title: 'Ruhepuls und HRV auffällig: Gewicht halten',
+    text: '${brake.text(', ')}. Betrifft: ${_affected(exerciseNames)}',
     action: _analysisAction,
   ),
   MissedTrainingHint(:final training) => (

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/insights/day_hint_source.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
+import 'package:gainer_mobile/domain/models/health/daily_recovery.dart';
 import 'package:gainer_mobile/domain/models/training/day_hint.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
@@ -23,6 +24,8 @@ class _FakeSource implements DayHintSource {
   bool failInputs = false;
   bool failSave = false;
 
+  List<DailyRecoveryDay> recoveryDays = const [];
+
   /// Hält [readInputs] an, bis er fertig ist.
   Completer<void>? gate;
 
@@ -36,6 +39,7 @@ class _FakeSource implements DayHintSource {
       checkIns: checkIns,
       catalog: const <CatalogExercise>[],
       bodyGoals: const <BodyGoal>[],
+      recoveryDays: recoveryDays,
       suggestionsEnabled: true,
     );
   }

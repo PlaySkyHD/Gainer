@@ -17,11 +17,16 @@ class BodyViewModel extends ChangeNotifier {
     this.repository, {
     this.health,
     this.weightSync,
+    this.recoveryChanges,
     this.trainingPreferences,
     this.energyCalculator,
   }) {
     weightSync?.changes.addListener(_onWeightImported);
+    recoveryChanges?.addListener(_onRecoveryImported);
   }
+
+  /// Meldet neu übernommene Erholungswerte; die Werte werden dann neu gelesen.
+  final Listenable? recoveryChanges;
 
   /// Automatische Übernahme des Gewichts aus Apple Health; läuft beim Laden
   /// mit, und jede Übernahme (auch beim Öffnen der App) lädt die Check-ins neu.
@@ -134,6 +139,8 @@ class BodyViewModel extends ChangeNotifier {
   /// Neue Check-ins oder Gewichte aus Apple Health: nur die Check-ins neu
   /// lesen, ohne erneuten Abgleich.
   void _onWeightImported() => unawaited(_reloadSnapshot());
+
+  void _onRecoveryImported() => unawaited(_reloadSnapshot());
 
   Future<void> _reloadSnapshot() async {
     if (_disposed) return;
@@ -322,6 +329,7 @@ class BodyViewModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     weightSync?.changes.removeListener(_onWeightImported);
+    recoveryChanges?.removeListener(_onRecoveryImported);
     super.dispose();
   }
 }

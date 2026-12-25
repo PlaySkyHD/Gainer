@@ -96,18 +96,16 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
         List<TrainingWorkoutInput> workouts = await context.FinishedWorkoutsAsync(
             LocalDays.StartOfDayUtc(start, timeZone), null, null, cancellationToken);
         Dictionary<Guid, ExerciseFactorInput> factors = await context.ExerciseFactorsAsync(workouts, userId, cancellationToken);
-        // The check-in of a day holds the night before it; the sleep brake reads the analysis day.
-        int? sleepMinutes = await context.DailyCheckIns.AsNoTracking()
-            .Where(item => item.LocalDate == today)
-            .Select(item => item.SleepMinutes)
-            .FirstOrDefaultAsync(cancellationToken);
+        // The values of a day hold the night before it; the brakes read the analysis day.
+        RecoveryAssessment recovery = RecoveryBaseline.Assess(
+            await RecoveryQueries.ReadDaysAsync(context, today, today, cancellationToken), today);
         List<AnalysisBodyGoal> goals = await context.BodyGoals.AsNoTracking()
             .Where(item => item.EndedAtUtc == null && item.StartDate <= today)
             .Select(item => new AnalysisBodyGoal(item.Kind, item.StartDate, item.EndedAtUtc))
             .ToListAsync(cancellationToken);
         return new AnalysisInputs(
             workouts, checkIns, factors,
-            new AnalysisDay(timeZone, period, today, sleepMinutes, TrainingAnalysis.ActiveBodyGoal(goals, today)));
+            new AnalysisDay(timeZone, period, today, recovery, TrainingAnalysis.ActiveBodyGoal(goals, today)));
     }
 
     /// <summary>Base catalog and the user's own exercises, archived ones included as in the app.</summary>
@@ -144,7 +142,7 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
     }
 
     private sealed record AnalysisDay(
-        TimeZoneInfo TimeZone, TrendPeriod Period, DateOnly Today, int? SleepMinutes, BodyGoalKind? BodyGoal);
+        TimeZoneInfo TimeZone, TrendPeriod Period, DateOnly Today, RecoveryAssessment Recovery, BodyGoalKind? BodyGoal);
 
     private sealed record AnalysisInputs(
         List<TrainingWorkoutInput> Workouts,
@@ -152,11 +150,11 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
         Dictionary<Guid, ExerciseFactorInput> Factors,
         AnalysisDay Day)
     {
-        public TrainingAnalysisSnapshot Compute(ExerciseCatalogIndex catalog) => TrainingAnalysis.WithSleepBrake(
+        public TrainingAnalysisSnapshot Compute(ExerciseCatalogIndex catalog) => TrainingAnalysis.WithBrakes(
             TrainingAnalysis.Compute(
                 Workouts, CheckIns, Factors, Day.TimeZone, Day.Period, Day.Today,
                 new TrainingAnalysisOptions(catalog, Day.BodyGoal)),
-            Day.SleepMinutes);
+            Day.Recovery);
     }
 
     public async Task<TrainingHeatmapSnapshot> HeatmapAsync(

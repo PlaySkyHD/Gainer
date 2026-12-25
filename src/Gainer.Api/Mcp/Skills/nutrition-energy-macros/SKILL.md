@@ -41,7 +41,7 @@ When a target has `origin: Calculated` in `get_nutrition_targets`, its `reason` 
 
 1. `get_nutrition_targets`: which target applied in the period, origin and derivation.
 2. `get_nutrition_averages` with 30 days (7 for a quick look): mean kcal per logged day, logged days, average target, days within ±10 %. With a rest-day target, compare the mean intake with the average target of the logged days, not with one day's target.
-3. `get_overview` with 30 days: the app's weekly weight trend and the number of weigh-in days; `list_check_ins` for single weights, steps and sleep.
+3. `get_overview` with 30 days: the app's weekly weight trend and the number of weigh-in days; `list_check_ins` for single weights and steps, `get_recovery` for sleep.
 4. Judge logging first: few logged days, days with implausibly low totals (half-logged), or unlogged weekends make the average useless. Inconsistent logging breaks the estimate; consistent under-logging does not.
 5. Check `effectiveFrom` of the target versions: if a new target started inside the window, the trend and the intake mean mix two phases. Wait for a full window or say so.
 6. Estimate the real maintenance (rough): mean logged kcal − (trend in kg per week × 7,700 / 7). Down-weight the first 1–2 weeks of a new phase (water and glycogen) and look for other distortions: creatine start, change of diet form, illness, travel.

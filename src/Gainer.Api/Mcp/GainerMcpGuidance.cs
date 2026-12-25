@@ -26,7 +26,8 @@ public static class GainerMcpGuidance
         Cardio blocks of a training plan (with an optional target: zone, bpm range or interval template) are set through
         save_training_plan, started by the user in the app and ticked off with log_workout or update_workout. Apple
         Health also supplies daily steps, active energy and body weight (a check-in with only the weight on days without
-        one), which reach Gainer when the app opens. Outdoor sessions recorded with GPS carry splits, elevation and best
+        one), as well as sleep, resting heart rate and HRV (SDNN), which reach Gainer when the app opens; get_recovery
+        compares them with the user's own average. Outdoor sessions recorded with GPS carry splits, elevation and best
         efforts; request coordinates with includeTrack only when the user asks about the route.
         - Write only when the user asks for it, and say first what you will log (food, amount, meal, day; workout,
           exercises, sets). Never claim a change that no tool result with status Done confirms.

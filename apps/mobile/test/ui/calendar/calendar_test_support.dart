@@ -4,6 +4,7 @@ import 'package:gainer_mobile/data/models/api/api_models.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/daily_activity_repository.dart';
+import 'package:gainer_mobile/data/repositories/health/daily_recovery_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/health_body_composition_sync.dart';
 import 'package:gainer_mobile/data/repositories/health/health_steps_sync.dart';
 import 'package:gainer_mobile/data/repositories/health/health_weight_sync.dart';
@@ -16,6 +17,7 @@ import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/health/daily_activity.dart';
+import 'package:gainer_mobile/domain/models/health/daily_recovery.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
@@ -215,6 +217,21 @@ class CalendarHarness {
     ids: () => testId(_ids++),
     clock: () => training.now,
   ).save(DailyActivityDay(localDate: date.toIso(), activeEnergyKcal: kcal));
+
+  /// Schlaf, Ruhepuls und HRV aus Apple Health für [date].
+  Future<void> recovery(LocalDay date, {int? sleep, int? rate, int? hrv}) =>
+      DailyRecoveryRepository(
+        store: training.store,
+        ids: () => testId(_ids++),
+        clock: () => training.now,
+      ).save(
+        DailyRecoveryDay(
+          localDate: date.toIso(),
+          sleepMinutes: sleep,
+          restingHeartRateBpm: rate,
+          hrvSdnnMs: hrv,
+        ),
+      );
 
   /// Eine Cardio-Einheit um 17 Uhr; mit [loggedAverageBpm] wie von einem
   /// Assistenten nachgetragen, ohne Pulsreihe und mit gespeichertem Ø-Puls.

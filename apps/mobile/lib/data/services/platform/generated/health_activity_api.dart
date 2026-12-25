@@ -154,6 +154,193 @@ class HealthActivityDayData {
   }
 }
 
+/// Eine Nacht: frühester Beginn und spätestes Ende der Schlafphasen zwischen
+/// 18:00 des Vortags und 14:00 von [localDate], ausgewertet wie im Check-in.
+class HealthActivityNight {
+  HealthActivityNight({
+    required this.localDate,
+    required this.bedtimeUtcEpochMilliseconds,
+    required this.wakeUtcEpochMilliseconds,
+    required this.fromGainer,
+  });
+
+  String localDate;
+
+  int bedtimeUtcEpochMilliseconds;
+
+  int wakeUtcEpochMilliseconds;
+
+  /// Es liegen nur Schlafproben vor, die diese App geschrieben hat.
+  bool fromGainer;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      localDate,
+      bedtimeUtcEpochMilliseconds,
+      wakeUtcEpochMilliseconds,
+      fromGainer,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static HealthActivityNight decode(Object result) {
+    result as List<Object?>;
+    return HealthActivityNight(
+      localDate: result[0]! as String,
+      bedtimeUtcEpochMilliseconds: result[1]! as int,
+      wakeUtcEpochMilliseconds: result[2]! as int,
+      fromGainer: result[3]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! HealthActivityNight || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(localDate, other.localDate) &&
+        _deepEquals(
+          bedtimeUtcEpochMilliseconds,
+          other.bedtimeUtcEpochMilliseconds,
+        ) &&
+        _deepEquals(wakeUtcEpochMilliseconds, other.wakeUtcEpochMilliseconds) &&
+        _deepEquals(fromGainer, other.fromGainer);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'HealthActivityNight(localDate: $localDate, bedtimeUtcEpochMilliseconds: $bedtimeUtcEpochMilliseconds, wakeUtcEpochMilliseconds: $wakeUtcEpochMilliseconds, fromGainer: $fromGainer)';
+  }
+}
+
+/// Eine Messprobe: Ruhepuls in bpm oder HRV (SDNN) in ms.
+class HealthActivityRecoverySample {
+  HealthActivityRecoverySample({
+    required this.startUtcEpochMilliseconds,
+    required this.endUtcEpochMilliseconds,
+    required this.value,
+  });
+
+  int startUtcEpochMilliseconds;
+
+  int endUtcEpochMilliseconds;
+
+  double value;
+
+  List<Object?> _toList() {
+    return <Object?>[startUtcEpochMilliseconds, endUtcEpochMilliseconds, value];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static HealthActivityRecoverySample decode(Object result) {
+    result as List<Object?>;
+    return HealthActivityRecoverySample(
+      startUtcEpochMilliseconds: result[0]! as int,
+      endUtcEpochMilliseconds: result[1]! as int,
+      value: result[2]! as double,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! HealthActivityRecoverySample ||
+        other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(
+          startUtcEpochMilliseconds,
+          other.startUtcEpochMilliseconds,
+        ) &&
+        _deepEquals(endUtcEpochMilliseconds, other.endUtcEpochMilliseconds) &&
+        _deepEquals(value, other.value);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'HealthActivityRecoverySample(startUtcEpochMilliseconds: $startUtcEpochMilliseconds, endUtcEpochMilliseconds: $endUtcEpochMilliseconds, value: $value)';
+  }
+}
+
+/// Rohe Erholungswerte eines Zeitraums; leere Listen heißen „keine Probe“.
+class HealthActivityRecoveryData {
+  HealthActivityRecoveryData({
+    required this.nights,
+    required this.restingHeartRates,
+    required this.heartRateVariabilities,
+  });
+
+  List<HealthActivityNight> nights;
+
+  List<HealthActivityRecoverySample> restingHeartRates;
+
+  List<HealthActivityRecoverySample> heartRateVariabilities;
+
+  List<Object?> _toList() {
+    return <Object?>[nights, restingHeartRates, heartRateVariabilities];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static HealthActivityRecoveryData decode(Object result) {
+    result as List<Object?>;
+    return HealthActivityRecoveryData(
+      nights: (result[0]! as List<Object?>).cast<HealthActivityNight>(),
+      restingHeartRates: (result[1]! as List<Object?>)
+          .cast<HealthActivityRecoverySample>(),
+      heartRateVariabilities: (result[2]! as List<Object?>)
+          .cast<HealthActivityRecoverySample>(),
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! HealthActivityRecoveryData ||
+        other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(nights, other.nights) &&
+        _deepEquals(restingHeartRates, other.restingHeartRates) &&
+        _deepEquals(heartRateVariabilities, other.heartRateVariabilities);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'HealthActivityRecoveryData(nights: $nights, restingHeartRates: $restingHeartRates, heartRateVariabilities: $heartRateVariabilities)';
+  }
+}
+
 /// Ein Pulswert, [offsetMilliseconds] nach Beginn des Workouts.
 class HealthActivityHeartRatePoint {
   HealthActivityHeartRatePoint({
@@ -403,14 +590,23 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is HealthActivityDayData) {
       buffer.putUint8(129);
       writeValue(buffer, value.encode());
-    } else if (value is HealthActivityHeartRatePoint) {
+    } else if (value is HealthActivityNight) {
       buffer.putUint8(130);
       writeValue(buffer, value.encode());
-    } else if (value is HealthActivityWorkout) {
+    } else if (value is HealthActivityRecoverySample) {
       buffer.putUint8(131);
       writeValue(buffer, value.encode());
-    } else if (value is HealthActivityWorkoutBatch) {
+    } else if (value is HealthActivityRecoveryData) {
       buffer.putUint8(132);
+      writeValue(buffer, value.encode());
+    } else if (value is HealthActivityHeartRatePoint) {
+      buffer.putUint8(133);
+      writeValue(buffer, value.encode());
+    } else if (value is HealthActivityWorkout) {
+      buffer.putUint8(134);
+      writeValue(buffer, value.encode());
+    } else if (value is HealthActivityWorkoutBatch) {
+      buffer.putUint8(135);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -423,10 +619,16 @@ class _PigeonCodec extends StandardMessageCodec {
       case 129:
         return HealthActivityDayData.decode(readValue(buffer)!);
       case 130:
-        return HealthActivityHeartRatePoint.decode(readValue(buffer)!);
+        return HealthActivityNight.decode(readValue(buffer)!);
       case 131:
-        return HealthActivityWorkout.decode(readValue(buffer)!);
+        return HealthActivityRecoverySample.decode(readValue(buffer)!);
       case 132:
+        return HealthActivityRecoveryData.decode(readValue(buffer)!);
+      case 133:
+        return HealthActivityHeartRatePoint.decode(readValue(buffer)!);
+      case 134:
+        return HealthActivityWorkout.decode(readValue(buffer)!);
+      case 135:
         return HealthActivityWorkoutBatch.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -477,6 +679,31 @@ class HealthActivityApi {
     );
     return (pigeonVar_replyValue! as List<Object?>)
         .cast<HealthActivityDayData>();
+  }
+
+  /// Nächte sowie Ruhepuls- und HRV-Proben je lokalem Tag von
+  /// [fromUtcEpochMilliseconds] bis höchstens jetzt, in der Gerätezeitzone.
+  Future<HealthActivityRecoveryData> readRecovery(
+    int fromUtcEpochMilliseconds,
+    int toUtcEpochMilliseconds,
+  ) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.HealthActivityApi.readRecovery$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[fromUtcEpochMilliseconds, toUtcEpochMilliseconds],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as HealthActivityRecoveryData;
   }
 
   /// Workouts, die seit [anchor] hinzukamen und ab [sinceUtcEpochMilliseconds]

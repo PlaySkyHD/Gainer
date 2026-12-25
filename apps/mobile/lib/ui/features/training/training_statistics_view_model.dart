@@ -7,6 +7,7 @@ import '../../../data/repositories/training/training_preferences.dart';
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/german_number_format.dart';
+import '../../../domain/models/health/daily_recovery.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/training_heatmap.dart';
 import '../../../domain/models/training/training_schedule.dart';
@@ -54,6 +55,7 @@ typedef StatisticsInputs = ({
   List<DailyCheckIn> checkIns,
   List<CatalogExercise> catalog,
   List<BodyGoal> bodyGoals,
+  List<DailyRecoveryDay> recoveryDays,
 });
 
 Future<StatisticsInputs> loadStatisticsInputs(
@@ -72,6 +74,7 @@ Future<StatisticsInputs> loadStatisticsInputs(
     checkIns: await repository.readCheckIns(),
     catalog: await repository.readExercises(includeArchived: true),
     bodyGoals: await repository.readBodyGoals(),
+    recoveryDays: await repository.readRecoveryDays(),
   );
 }
 

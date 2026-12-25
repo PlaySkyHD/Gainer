@@ -13,6 +13,10 @@ class FakeHealthActivityPlatform implements HealthActivityPlatform {
   /// Tagessummen je lokalem Datum; fehlende Tage liefern null-Werte.
   final Map<String, ({double? steps, double? activeEnergyKcal})> days = {};
 
+  /// Rohe Erholungswerte, unabhängig vom angefragten Zeitraum geliefert.
+  HealthRecoveryReading recovery = const HealthRecoveryReading();
+  Object? recoveryError;
+
   /// Alle Workouts in Apple Health in Schreibreihenfolge.
   final List<HealthWorkout> workouts = [];
 
@@ -49,6 +53,15 @@ class FakeHealthActivityPlatform implements HealthActivityPlatform {
       day = DateTime(day.year, day.month, day.day + 1);
     }
     return result;
+  }
+
+  @override
+  Future<HealthRecoveryReading> readRecovery({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+  }) async {
+    if (recoveryError case final error?) throw error;
+    return recovery;
   }
 
   @override

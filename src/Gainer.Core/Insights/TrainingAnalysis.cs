@@ -108,6 +108,9 @@ public sealed record TrainingRecommendation(
     BodyGoalKind? BodyGoal = null,
     HoldReason? HoldReason = null)
 {
+    /// <summary>Set when the recovery brake turned an increase into <see cref="RecommendationKind.KeepWeight"/>.</summary>
+    public RecoveryBrake? Recovery { get; init; }
+
     /// <summary>Short German reason with the numbers, worded as in the app.</summary>
     public string Text => TrainingAnalysis.RecommendationText(this);
 
@@ -117,6 +120,13 @@ public sealed record TrainingRecommendation(
     /// </summary>
     public IReadOnlyList<ExerciseAlternative> Alternatives { get; init; } = [];
 }
+
+/// <summary>Resting heart rate and HRV (SDNN) of the analysis day with the user's own averages.</summary>
+public sealed record RecoveryBrake(
+    int RestingHeartRateBpm,
+    int AverageRestingHeartRateBpm,
+    int HrvSdnnMs,
+    int AverageHrvSdnnMs);
 
 public sealed record ExerciseAnalysis(
     Guid ExerciseId,
@@ -250,15 +260,19 @@ public static class TrainingAnalysis
             .FirstOrDefault();
 
     /// <summary>
-    /// Sleep brake, a conservative Gainer heuristic: with at most 360 minutes of sleep in the check-in of the
-    /// analysis day, an increase of the weight becomes <see cref="RecommendationKind.KeepWeight"/> with the last top
-    /// set's logged weight and repetitions. Without a sleep value nothing changes; missing is not zero.
+    /// Brakes of the analysis day, conservative Gainer heuristics: with at most 360 minutes of sleep, or with resting
+    /// heart rate and HRV both clearly worse than the own average, an increase of the weight becomes
+    /// <see cref="RecommendationKind.KeepWeight"/> with the last top set's logged weight and repetitions. A short night
+    /// is named first. Without the values nothing changes; missing is not zero.
     /// </summary>
-    public static TrainingAnalysisSnapshot WithSleepBrake(TrainingAnalysisSnapshot analysis, int? sleepMinutes)
+    public static TrainingAnalysisSnapshot WithBrakes(TrainingAnalysisSnapshot analysis, RecoveryAssessment day)
     {
         ArgumentNullException.ThrowIfNull(analysis);
+        ArgumentNullException.ThrowIfNull(day);
         const int shortNightMinutes = 360;
-        if (sleepMinutes is not { } minutes || minutes > shortNightMinutes) return analysis;
+        int? shortSleep = day.Sleep.Value is { } minutes && minutes <= shortNightMinutes ? minutes : null;
+        RecoveryBrake? recovery = shortSleep is null ? RecoveryBrakeOf(day) : null;
+        if (shortSleep is null && recovery is null) return analysis;
         return analysis with
         {
             Exercises = analysis.Exercises
@@ -270,13 +284,21 @@ public static class TrainingAnalysis
                             Kind = RecommendationKind.KeepWeight,
                             SuggestedWeightKg = item.Sessions[^1].TopLoggedWeightKg,
                             SuggestedRepetitions = item.Sessions[^1].TopSetMinRepetitions,
-                            SleepMinutes = minutes,
+                            SleepMinutes = shortSleep,
+                            Recovery = recovery,
                         },
                     }
                     : item)
                 .ToArray(),
         };
     }
+
+    private static RecoveryBrake? RecoveryBrakeOf(RecoveryAssessment day) =>
+        day.HeartRateAndHrvWorse
+        && day.RestingHeartRate is { Value: { } rate, Average: { } averageRate }
+        && day.HrvSdnn is { Value: { } hrv, Average: { } averageHrv }
+            ? new RecoveryBrake(rate, averageRate, hrv, averageHrv)
+            : null;
 
     /// <summary>Adds causes and, for ChangeStimulus, alternatives from the catalog.</summary>
     private static ExerciseAnalysis[] Link(
@@ -340,6 +362,9 @@ public static class TrainingAnalysis
                 : $"Im Bereich {range}: {weight} halten und auf {recommendation.SuggestedRepetitions} Wdh. je Satz steigern.",
             RecommendationKind.KeepWeight when recommendation.SleepMinutes is { } sleep =>
                 $"Gewicht halten: letzte Nacht {SleepDuration(sleep)} Schlaf (6 h oder weniger).",
+            RecommendationKind.KeepWeight when recommendation.Recovery is { } recovery =>
+                $"Gewicht halten: Ruhepuls {recovery.RestingHeartRateBpm} bpm (Schnitt {recovery.AverageRestingHeartRateBpm}) " +
+                $"und HRV {recovery.HrvSdnnMs} ms (Schnitt {recovery.AverageHrvSdnnMs}) deutlich schlechter als dein Schnitt.",
             RecommendationKind.KeepWeight =>
                 $"Unter {recommendation.RepetitionRangeLow} Wdh. im Bereich {range}: {weight ?? "Belastung"} halten, " +
                 $"bis alle Sätze {recommendation.SuggestedRepetitions} Wdh. schaffen.",

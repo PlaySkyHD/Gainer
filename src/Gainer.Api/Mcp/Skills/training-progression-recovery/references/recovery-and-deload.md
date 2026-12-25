@@ -31,7 +31,7 @@ The 72 h figure is a derivation; the studies measured small groups of young trai
 | One night without sleep cut muscle protein synthesis after a meal by 18 %, raised cortisol 21 %, lowered testosterone 24 % (13 adults) | Limited | Lamon et al. 2021, Physiol Rep, https://doi.org/10.14814/phy2.14660 |
 | Five nights of 4 h in bed lowered myofibrillar protein synthesis to 1.24 %/day vs 1.53 %/day with 8 h; three HIIT sessions kept it at 1.61 %/day | Limited | Saner et al. 2020, J Physiol, https://doi.org/10.1113/JP278828 |
 
-Gainer's sleep brake uses the ≤6 h definition of Craven et al. 2022 as a conservative heuristic: one night of 6 h or less in today's check-in holds an increase of the weight (`KeepWeight`, `SleepMinutes`). It is an app rule, not a validated threshold; Knowles et al. 2018 found little strength loss after a single night.
+Gainer's sleep brake uses the ≤6 h definition of Craven et al. 2022 as a conservative heuristic: one night of 6 h or less today (check-in, else Apple Health) holds an increase of the weight (`KeepWeight`, `SleepMinutes`). It is an app rule, not a validated threshold; Knowles et al. 2018 found little strength loss after a single night.
 
 Rules (Derivation):
 
@@ -47,10 +47,16 @@ Rule (Derivation): in high-stress weeks (exams, deadlines, family), expect slowe
 
 ## 4. Readiness data in Gainer
 
-`list_check_ins` holds sleep minutes, resting heart rate and resting HRV. HRV is RMSSD from a chest strap or SDNN when the user measured with the Apple Watch; the two are not directly comparable, and the check-in does not say which method a value came from. Read an HRV trend only roughly, especially if the user may have switched between strap and watch. No validated readiness marker (HRV, questionnaires, CK) was found for routine use in gym-goers, and no study gives thresholds for them. Use them as context only:
+`list_check_ins` holds sleep minutes, resting heart rate and resting HRV. HRV is RMSSD from a chest strap or SDNN when the user measured with the Apple Watch; the two are not directly comparable, and the check-in does not say which method a value came from. Read an HRV trend of the check-ins only roughly, especially if the user may have switched between strap and watch.
 
-- Mention a clear pattern the data shows, averaged only over nights with a check-in and with their count ("im Schnitt 5 h 40 min Schlaf an 5 von 7 Tagen mit Eintrag"), and connect it to the user's own report of how they feel. A day without a check-in is missing, not zero sleep.
-- Do not derive a training decision from one HRV or resting-pulse value, and do not read illness from them. If the user is worried about unusual values or feels ill, refer them to a doctor.
+`get_recovery` holds the values Gainer takes from Apple Health on its own: sleep, resting heart rate and HRV as SDNN during the sleep, each with the user's average of the 28 days before (from 14 values on). A value stands out from one standard deviation on, the rule of the HRV-guided endurance studies by Kiviniemi et al. (2007, Eur J Appl Physiol, https://doi.org/10.1007/s00421-007-0552-2; 2010, Med Sci Sports Exerc, https://doi.org/10.1249/MSS.0b013e3181cd5f39), and from a minimum distance on; 3 bpm matches the usual spread of a person's daily resting heart rate (Quer et al. 2020, PLoS One, https://doi.org/10.1371/journal.pone.0227709). Window, minimum number of days, 10 % HRV and 30 min sleep are Gainer heuristics.
+
+Gainer's recovery brake holds an increase of the weight (`KeepWeight`, `Recovery`) only when resting heart rate is clearly above and HRV clearly below the own average on the same day. It is an app rule: the studies used morning measurements in endurance training, and HRV-guided strength training has shown no strength advantage so far (Addleman et al. 2024, J Funct Morphol Kinesiol, PMC11204851).
+
+No validated readiness marker (HRV, questionnaires, CK) was found for routine use in gym-goers, and no study gives thresholds for them. Use them as context only:
+
+- Mention a clear pattern the data shows, averaged only over nights with a value and with their count ("im Schnitt 5 h 40 min Schlaf an 5 von 7 Tagen mit Eintrag"), and connect it to the user's own report of how they feel. A day without a value is missing, not zero sleep.
+- Beyond Gainer's own brakes, do not derive a training decision from one HRV or resting-pulse value, and do not read illness from them. If the user is worried about unusual values or feels ill, refer them to a doctor.
 
 ## 5. Overreaching and overtraining
 

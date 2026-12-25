@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:math';
 
 import '../../../domain/models/body/body_tracking.dart';
+import '../../../domain/models/health/daily_recovery.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
+import '../health/daily_recovery_repository.dart';
 import '../nutrition/nutrition_repository.dart' show NutritionSaveException;
 import '../sync/day_row_selection.dart';
 import '../sync/local_sync_store.dart';
@@ -19,6 +21,7 @@ class BodyTrackingSnapshot {
     required this.goalHistory,
     required this.checkIns,
     this.pendingResting = const [],
+    this.recoveryDays = const [],
   });
 
   final ({String id, BodyGoal value})? activeGoal;
@@ -27,6 +30,9 @@ class BodyTrackingSnapshot {
 
   /// Gemessene Ruhewerte von Tagen ohne Check-in (warten auf den Check-in).
   final List<RestingEntry> pendingResting;
+
+  /// Erholungswerte aus Apple Health, getrennt von den Check-ins.
+  final List<DailyRecoveryDay> recoveryDays;
 
   /// Ruhewerte aus Check-ins und wartende Werte, ältester Tag zuerst.
   List<RestingEntry> get restingEntries {
@@ -184,6 +190,11 @@ class BodyRepository {
       activeGoal: active.isEmpty ? null : active.single,
       goalHistory: List.unmodifiable(history),
       checkIns: List.unmodifiable(parsedCheckIns),
+      recoveryDays: await DailyRecoveryRepository(
+        store: store,
+        ids: ids,
+        clock: clock,
+      ).readAll(),
       pendingResting: [
         for (final entry in (await _readPending()).entries)
           RestingEntry(

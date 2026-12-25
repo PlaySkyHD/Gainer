@@ -125,7 +125,7 @@ String _reason(TrainingRecommendation recommendation) {
       'Oberes Ende von $range in allen Sätzen erreicht.',
     RecommendationKind.increaseReps =>
       'Im Bereich $range: Wiederholungen steigern.',
-    RecommendationKind.keepWeight when recommendation.sleepMinutes != null =>
+    RecommendationKind.keepWeight when recommendation.brake != null =>
       recommendation.text(),
     RecommendationKind.keepWeight =>
       'Unter $low Wdh. im Bereich $range: Gewicht halten.',

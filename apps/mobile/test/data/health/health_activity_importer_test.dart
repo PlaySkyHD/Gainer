@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/local/local_mutation.dart';
 import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/daily_activity_repository.dart';
+import 'package:gainer_mobile/data/repositories/health/daily_recovery_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/health_activity_importer.dart';
 import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/water_intake_repository.dart';
@@ -15,6 +16,7 @@ import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/data/services/platform/health_activity_platform.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_draft.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
+import 'package:gainer_mobile/domain/models/health/daily_recovery.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 
 import '../../support/fake_health_activity_platform.dart';
@@ -34,6 +36,7 @@ void main() {
   late LocalSyncStore store;
   late CardioRepository cardio;
   late DailyActivityRepository days;
+  late DailyRecoveryRepository recovery;
   late FakeHealthActivityPlatform health;
   late MemoryHealthImportAuthorizationFlag flag;
   late FakeHealthPlatform access;
@@ -48,7 +51,7 @@ void main() {
   HealthActivityImporter newImporter() => HealthActivityImporter(
     platform: health,
     store: store,
-    dailyActivity: days,
+    days: (activity: days, recovery: recovery),
     cardio: cardio,
     authorization: authorization,
     clock: () => now,
@@ -65,6 +68,11 @@ void main() {
       clock: () => now,
     );
     days = DailyActivityRepository(
+      store: store,
+      ids: () => _id(nextId++),
+      clock: () => now,
+    );
+    recovery = DailyRecoveryRepository(
       store: store,
       ids: () => _id(nextId++),
       clock: () => now,
@@ -319,6 +327,134 @@ void main() {
         dailyActivityDayId(_accountId, today),
         dailyActivityDayId(_accountId.toUpperCase(), today),
       );
+    });
+  });
+
+  group('Erholungswerte', () {
+    final localToday = LocalDay.of(now.toLocal());
+
+    /// Ortszeit am Tag [back] Tage vor heute.
+    DateTime at(int back, int hour, [int minute = 0]) {
+      final day = localToday.addDays(-back);
+      return DateTime(day.year, day.month, day.day, hour, minute).toUtc();
+    }
+
+    HealthNight night({int back = 0, bool fromGainer = false}) => HealthNight(
+      localDate: localToday.addDays(-back).toIso(),
+      bedtimeUtc: at(back + 1, 23, 10),
+      wakeUtc: at(back, 6, 45),
+      fromGainer: fromGainer,
+    );
+
+    HealthRecoverySample sample(DateTime start, double value) =>
+        HealthRecoverySample(startUtc: start, endUtc: start, value: value);
+
+    test(
+      'Schlaf, jüngster Ruhepuls und HRV im Schlaf, ohne Check-in',
+      () async {
+        health.recovery = HealthRecoveryReading(
+          nights: [night()],
+          restingHeartRates: [sample(at(0, 9), 56), sample(at(0, 7), 59)],
+          heartRateVariabilities: [
+            sample(at(0, 2), 48),
+            sample(at(0, 5), 53),
+            sample(at(0, 11), 20),
+          ],
+        );
+
+        final result = await importer.run();
+
+        expect(result.recoveryDaysSaved, 1);
+        expect(
+          await recovery.read(today),
+          DailyRecoveryDay(
+            localDate: today,
+            sleepMinutes: 455,
+            restingHeartRateBpm: 56,
+            // 50,5 rundet auf.
+            hrvSdnnMs: 51,
+          ),
+        );
+        expect(await store.readOutbox(), hasLength(1));
+      },
+    );
+
+    test('nur Schlaf aus Gainer: weder Schlaf noch HRV', () async {
+      health.recovery = HealthRecoveryReading(
+        nights: [night(fromGainer: true)],
+        restingHeartRates: [sample(at(0, 7), 56)],
+        heartRateVariabilities: [sample(at(0, 3), 50)],
+      );
+      await importer.run();
+      expect(
+        await recovery.read(today),
+        DailyRecoveryDay(localDate: today, restingHeartRateBpm: 56),
+      );
+    });
+
+    test('unverändert oder nicht mehr geliefert speichert nichts', () async {
+      var changes = 0;
+      importer.recoveryChanges.addListener(() => changes++);
+      health.recovery = HealthRecoveryReading(
+        nights: [night(back: 1)],
+        restingHeartRates: [sample(at(1, 7), 56)],
+      );
+      await importer.run();
+      final stored = await recovery.read(yesterday);
+      expect((await importer.run()).recoveryDaysSaved, 0);
+
+      health.recovery = HealthRecoveryReading(
+        restingHeartRates: [sample(at(1, 7), 56)],
+      );
+      expect((await importer.run()).recoveryDaysSaved, 0);
+      expect(await recovery.read(yesterday), stored);
+      expect(changes, 1);
+    });
+
+    test('Werte außerhalb der Grenzen entfallen', () async {
+      health.recovery = HealthRecoveryReading(
+        nights: [night()],
+        restingHeartRates: [sample(at(0, 7), 24.4), sample(at(1, 7), 24.5)],
+        heartRateVariabilities: [
+          sample(at(0, 3), 0.4),
+          sample(at(0, 4), 300),
+          sample(at(0, 5), 301),
+        ],
+      );
+      await importer.run();
+      final stored = await recovery.read(today);
+      expect(stored!.restingHeartRateBpm, isNull);
+      expect(stored.hrvSdnnMs, 300);
+      expect((await recovery.read(yesterday))!.restingHeartRateBpm, 25);
+    });
+
+    test('ein Lesefehler hält die Workouts nicht auf', () async {
+      health.recoveryError = StateError('locked');
+      health.workouts.add(workout(1, heartRatePoints: 360));
+      final result = await importer.run();
+      expect(result.recoveryDaysSaved, 0);
+      expect(result.imported, 1);
+    });
+
+    test('übernimmt sofort nach dem beantworteten Dialog', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      importer.activate();
+      await importer.run();
+      health.recovery = HealthRecoveryReading(nights: [night()]);
+
+      // Ergänzte Freigaben über eine andere Health-Funktion. Kein eigener Lauf
+      // im Test: Er verdeckte einen fehlenden Auslöser.
+      final imported = Completer<void>();
+      importer.recoveryChanges.addListener(imported.complete);
+      expect(await authorization.request(), isTrue);
+      await imported.future.timeout(const Duration(seconds: 5));
+      expect((await recovery.read(today))!.sleepMinutes, 455);
+
+      // Ohne offene Typen gibt es keinen Dialog und keinen weiteren Lauf.
+      final reads = health.dailyRequests.length;
+      expect(await authorization.request(), isTrue);
+      await pumpEventQueue();
+      expect(health.dailyRequests, hasLength(reads));
     });
   });
 
@@ -798,7 +934,7 @@ void main() {
       importer = HealthActivityImporter(
         platform: health,
         store: store,
-        dailyActivity: days,
+        days: (activity: days, recovery: recovery),
         cardio: cardio,
         authorization: authorization,
         clock: () => now,

@@ -150,8 +150,8 @@ class _HealthConnectionSectionState extends State<HealthConnectionSection> {
   String _footer(HealthConnectionStatus status) => switch (status) {
     HealthConnectionStatus.notConnected =>
       'Ein Dialog für alles, was Gainer liest und schreibt: Gewicht, '
-          'Körperwerte, Schlaf, Schritte, aktive Energie, Trainings, Puls '
-          'und HRV. Einzelnes kannst du dort abwählen.',
+          'Körperwerte, Schlaf, Schritte, aktive Energie, Trainings, Puls, '
+          'Ruhepuls und HRV. Einzelnes kannst du dort abwählen.',
     HealthConnectionStatus.newTypes =>
       'Diese Version nutzt weitere Daten aus Apple Health. Ein Dialog fragt '
           'nur das Neue ab.',

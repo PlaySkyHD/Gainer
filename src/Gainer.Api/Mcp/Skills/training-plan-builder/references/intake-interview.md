@@ -7,7 +7,7 @@ No validated "AI fitness intake questionnaire" exists. The nine blocks and their
 ## Run the interview briefly
 
 - Build a plan only because the user asked for one. A new user has too few workouts for `get_training_analysis` (it reports InsufficientData), so the answers here drive the first plan. With enough history, start from `get_training_analysis` and adapt the existing plan instead of starting over.
-- Before asking anything, read `get_user_memory`. Then read the data: `list_workouts` and `get_overview` (90 days) show current activity and training age, `list_training_plans` and `get_training_schedule` show the current setup, and `list_check_ins` shows sleep. Do not ask what memory or data already answer. Confirm stored facts briefly instead ("You train at home with dumbbells up to 24 kg. Is that still right?").
+- Before asking anything, read `get_user_memory`. Then read the data: `list_workouts` and `get_overview` (90 days) show current activity and training age, `list_training_plans` and `get_training_schedule` show the current setup, and `get_recovery` shows sleep. Do not ask what memory or data already answer. Confirm stored facts briefly instead ("You train at home with dumbbells up to 24 kg. Is that still right?").
 - Ask at most 2–3 questions per turn. Start with the health screen. It can go as one yes/no checklist, which counts as one question. Then go roughly in block order, merging blocks when the user answers several at once.
 - Offer choices instead of open questions where you can ("2, 3 or 4 days?"). Choice supports autonomous motivation, which goes with long-term adherence (Teixeira et al. 2012, IJBNPA, https://doi.org/10.1186/1479-5868-9-78).
 - When an answer is a stable fact, offer to save it with `save_user_memory`. Save only with the user's OK, and only if the tool exists. Store health details only as far as safety needs them and with the user's knowledge.
@@ -78,7 +78,7 @@ Drives: exercise choice, enjoyment and placement around other sports. Positive f
 
 ### 8. Sleep and stress
 
-Ask: "How many hours do you usually sleep?" and "How stressful are the coming weeks?" Check `list_check_ins` for logged sleep first.
+Ask: "How many hours do you usually sleep?" and "How stressful are the coming weeks?" Check `get_recovery` for recorded sleep first.
 
 Drives: starting volume and recovery expectations. In 135 students training twice a week for 12 weeks, those with low stress gained more bench press and squat strength than those with high stress (Bartholomew et al. 2008, J Strength Cond Res, https://doi.org/10.1519/JSC.0b013e318173d0bf). Chronic stress slowed recovery of muscle function after heavy leg presses (Stults-Kolehmainen & Bartholomew 2012, Med Sci Sports Exerc, https://doi.org/10.1249/mss.0b013e31825f67a0). During a calorie deficit, 5.5 h instead of 8.5 h sleep cut the share of weight lost as fat (0.6 vs 1.4 kg fat) and raised fat-free mass loss (n = 10, Limited) (Nedeltcheva et al. 2010, Ann Intern Med, https://doi.org/10.7326/0003-4819-153-7-201010050-00006). Memory: state, re-ask at each check-in.
 

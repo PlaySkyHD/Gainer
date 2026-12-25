@@ -1,4 +1,6 @@
 import '../body/body_tracking.dart';
+import '../health/daily_recovery.dart';
+import '../health/recovery_baseline.dart';
 import 'exercise_alternatives.dart';
 import 'exercise_catalog_model.dart';
 import 'muscle_volume.dart' show MuscleRole;
@@ -65,12 +67,63 @@ enum HoldReason {
 /// 1RM-Änderung in Prozent zum Deload (konservative Gainer-Heuristik).
 const _deloadDeclinePercent = -10.0;
 
+/// Warum heute keine Gewichtssteigerung vorgeschlagen wird (konservative
+/// Gainer-Heuristiken).
+sealed class DayBrake {
+  const DayBrake();
+
+  /// Eine kurze Nacht geht vor; sonst Ruhepuls und HRV, wenn beide auffällig
+  /// schlechter sind. Ohne Werte keine Bremse: fehlend ist nicht 0.
+  static DayBrake? _of(RecoveryAssessment day) {
+    if (day.sleep.value case final minutes?
+        when minutes <= shortNightSleepMinutes) {
+      return SleepBrake(minutes);
+    }
+    if (!day.heartRateAndHrvWorse) return null;
+    return RecoveryBrake(
+      restingHeartRateBpm: day.restingHeartRate.value!,
+      averageRestingHeartRateBpm: day.restingHeartRate.average!,
+      hrvSdnnMs: day.hrvSdnn.value!,
+      averageHrvSdnnMs: day.hrvSdnn.average!,
+    );
+  }
+}
+
+final class SleepBrake extends DayBrake {
+  const SleepBrake(this.sleepMinutes);
+
+  final int sleepMinutes;
+}
+
+/// Ruhepuls und HRV (SDNN) des Tages mit dem eigenen Schnitt.
+final class RecoveryBrake extends DayBrake {
+  const RecoveryBrake({
+    required this.restingHeartRateBpm,
+    required this.averageRestingHeartRateBpm,
+    required this.hrvSdnnMs,
+    required this.averageHrvSdnnMs,
+  });
+
+  final int restingHeartRateBpm;
+  final int averageRestingHeartRateBpm;
+  final int hrvSdnnMs;
+  final int averageHrvSdnnMs;
+
+  /// „Ruhepuls 62 bpm (Schnitt 56)“ und „HRV 38 ms (Schnitt 52)“, verbunden mit
+  /// [separator].
+  String text(String separator) =>
+      'Ruhepuls $restingHeartRateBpm bpm (Schnitt $averageRestingHeartRateBpm)'
+      '$separator'
+      'HRV $hrvSdnnMs ms (Schnitt $averageHrvSdnnMs)';
+}
+
 /// Optionale Eingaben von [TrainingAnalysis.compute].
 class TrainingAnalysisOptions {
   const TrainingAnalysisOptions({
     this.index,
     this.bodyGoals = const [],
-    this.sleepBrake = true,
+    this.recoveryDays = const [],
+    this.dayBrakes = true,
   });
 
   /// Index des Katalogs, wenn der Aufrufer ihn schon gebaut hat.
@@ -79,9 +132,13 @@ class TrainingAnalysisOptions {
   /// Körperziele des Nutzers; maßgeblich ist [activeBodyGoalKind].
   final List<BodyGoal> bodyGoals;
 
-  /// Ob eine kurze Nacht „Gewicht erhöhen“ bremst. Aus für den Ausblick nach
-  /// dem Training: Die Bremse gilt nur für den Tag des Check-ins.
-  final bool sleepBrake;
+  /// Erholungswerte aus Apple Health; mindestens der Analysetag und die 28 Tage
+  /// davor.
+  final List<DailyRecoveryDay> recoveryDays;
+
+  /// Ob Schlaf sowie Ruhepuls und HRV „Gewicht erhöhen“ bremsen. Aus für den
+  /// Ausblick nach dem Training: Die Bremsen gelten nur für den Analysetag.
+  final bool dayBrakes;
 }
 
 /// Ziel, nach dem die Analyse von [today] rechnet: unter den nicht beendeten
@@ -229,7 +286,7 @@ class TrainingRecommendation {
     this.weightStepKg,
     this.sessionsSinceBest = 0,
     this.weightChangePercent,
-    this.sleepMinutes,
+    this.brake,
     this.hold,
     this.alternatives = const [],
   });
@@ -250,9 +307,21 @@ class TrainingRecommendation {
   /// Änderung des Gewichts beim Deload in Prozent (auf zwei Stellen gerundet).
   final double? weightChangePercent;
 
-  /// Schlafdauer der letzten Nacht, wenn die Schlafbremse aus „Gewicht
-  /// erhöhen“ „Gewicht halten“ gemacht hat; sonst `null`.
-  final int? sleepMinutes;
+  /// Was heute aus „Gewicht erhöhen“ „Gewicht halten“ gemacht hat; sonst
+  /// `null`.
+  final DayBrake? brake;
+
+  /// Schlafdauer der letzten Nacht, wenn die Schlafbremse greift.
+  int? get sleepMinutes => switch (brake) {
+    SleepBrake(:final sleepMinutes) => sleepMinutes,
+    _ => null,
+  };
+
+  /// Ruhepuls und HRV mit Schnitt, wenn die Erholungsbremse greift.
+  RecoveryBrake? get recovery => switch (brake) {
+    final RecoveryBrake value => value,
+    _ => null,
+  };
 
   /// Bei [RecommendationKind.hold] das Körperziel (Erhalt oder Cut) und der
   /// Grund; sonst `null`.
@@ -274,26 +343,24 @@ class TrainingRecommendation {
         weightStepKg: weightStepKg,
         sessionsSinceBest: sessionsSinceBest,
         weightChangePercent: weightChangePercent,
-        sleepMinutes: sleepMinutes,
+        brake: brake,
         hold: hold,
         alternatives: value,
       );
 
-  /// „Gewicht halten“ mit dem letzten Topsatz [last] nach einer kurzen Nacht.
-  TrainingRecommendation _keptAfterShortSleep(
-    AnalysisSession last,
-    int minutes,
-  ) => TrainingRecommendation(
-    kind: RecommendationKind.keepWeight,
-    suggestedWeightKg: last.topLoggedWeightKg,
-    suggestedRepetitions: last.topSetMinRepetitions,
-    range: range,
-    weightStepKg: weightStepKg,
-    sessionsSinceBest: sessionsSinceBest,
-    weightChangePercent: weightChangePercent,
-    sleepMinutes: minutes,
-    alternatives: alternatives,
-  );
+  /// „Gewicht halten“ mit dem letzten Topsatz [last] wegen [value].
+  TrainingRecommendation _braked(AnalysisSession last, DayBrake value) =>
+      TrainingRecommendation(
+        kind: RecommendationKind.keepWeight,
+        suggestedWeightKg: last.topLoggedWeightKg,
+        suggestedRepetitions: last.topSetMinRepetitions,
+        range: range,
+        weightStepKg: weightStepKg,
+        sessionsSinceBest: sessionsSinceBest,
+        weightChangePercent: weightChangePercent,
+        brake: value,
+        alternatives: alternatives,
+      );
 
   /// Begründung auf Deutsch, gleich formuliert wie auf dem Server.
   /// [formatWeight] formatiert Gewichte, Standard „92,5 kg“.
@@ -317,6 +384,9 @@ class TrainingRecommendation {
       RecommendationKind.keepWeight when sleepMinutes != null =>
         'Gewicht halten: letzte Nacht ${formatSleepDuration(sleepMinutes!)} '
             'Schlaf (6 h oder weniger).',
+      RecommendationKind.keepWeight when recovery != null =>
+        'Gewicht halten: ${recovery!.text(' und ')} deutlich schlechter als '
+            'dein Schnitt.',
       RecommendationKind.keepWeight =>
         'Unter $repetitionRangeLow Wdh. im Bereich $range: '
             '${weight ?? 'Belastung'} halten, bis alle Sätze $reps Wdh. '
@@ -463,12 +533,13 @@ class TrainingAnalysisOverall {
 }
 
 /// Version der Regeln der Trainingsanalyse; der Server meldet dieselbe.
+/// v4: Erholungsbremse und Schlaf aus Apple Health;
 /// v3: Status und Empfehlung nach dem aktiven Körperziel (gehalten, halten);
 /// v2: Deload auf die Stufe abgerundet und Schlafbremse; v1 war das
 /// unversionierte Verhalten.
-const trainingAnalysisAlgorithmVersion = 'training-analysis-v3';
+const trainingAnalysisAlgorithmVersion = 'training-analysis-v4';
 
-/// Höchstens so viele Minuten Schlaf im Check-in des Analysetags bremsen eine
+/// Höchstens so viele Minuten Schlaf am Analysetag bremsen eine
 /// Gewichtssteigerung (konservative Gainer-Heuristik).
 const shortNightSleepMinutes = 360;
 
@@ -564,30 +635,29 @@ class TrainingAnalysis {
         overall,
         options.index ?? ExerciseCatalogIndex.of(catalog),
         (start: start, today: today),
-        options.sleepBrake ? _sleepOn(checkIns, today) : null,
+        options.dayBrakes
+            ? DayBrake._of(
+                RecoveryAssessment.of(
+                  today,
+                  checkIns: checkIns,
+                  recoveryDays: options.recoveryDays,
+                ),
+              )
+            : null,
       ),
       overall: overall,
       bodyGoal: goal,
     );
   }
 
-  /// Schlaf aus dem Check-in von [today]; ohne Check-in oder Wert `null`.
-  static int? _sleepOn(List<DailyCheckIn> checkIns, LocalDay today) {
-    final iso = today.toIso();
-    for (final checkIn in checkIns) {
-      if (checkIn.localDate == iso) return checkIn.sleepMinutes;
-    }
-    return null;
-  }
-
   /// Ergänzt Gründe, bei „Reiz wechseln“ Alternativen aus dem Katalog und
-  /// wendet die Schlafbremse an.
+  /// wendet die Bremse des Tages an.
   static List<ExerciseAnalysis> _link(
     List<ExerciseAnalysis> analyses,
     TrainingAnalysisOverall overall,
     ExerciseCatalogIndex catalog,
     ({LocalDay start, LocalDay today}) period,
-    int? sleepMinutes,
+    DayBrake? brake,
   ) {
     final halves = AnalysisHalves.of(
       analyses,
@@ -599,34 +669,24 @@ class TrainingAnalysis {
       for (final item in analyses)
         item._linked(
           analysisCausesOf(item, analyses, overall, catalog.muscles, halves),
-          _withSleepBrake(
+          _withBrake(
             item,
             _withAlternatives(item, catalog.find(item.exerciseId), catalog),
-            sleepMinutes,
+            brake,
           ),
         ),
     ];
   }
 
-  /// Schlafbremse: Nach höchstens [shortNightSleepMinutes] Minuten Schlaf
-  /// wird aus „Gewicht erhöhen“ „Gewicht halten“ mit Gewicht und
-  /// Wiederholungen des letzten Topsatzes. Ohne Schlafwert keine Bremse:
-  /// fehlend ist nicht 0.
-  static TrainingRecommendation _withSleepBrake(
+  /// Mit [brake] wird aus „Gewicht erhöhen“ „Gewicht halten“ mit Gewicht und
+  /// Wiederholungen des letzten Topsatzes; alles andere bleibt.
+  static TrainingRecommendation _withBrake(
     ExerciseAnalysis item,
     TrainingRecommendation recommendation,
-    int? sleepMinutes,
-  ) {
-    if (sleepMinutes == null ||
-        sleepMinutes > shortNightSleepMinutes ||
-        recommendation.kind != RecommendationKind.increaseWeight) {
-      return recommendation;
-    }
-    return recommendation._keptAfterShortSleep(
-      item.sessions.last,
-      sleepMinutes,
-    );
-  }
+    DayBrake? brake,
+  ) => brake == null || recommendation.kind != RecommendationKind.increaseWeight
+      ? recommendation
+      : recommendation._braked(item.sessions.last, brake);
 
   static TrainingRecommendation _withAlternatives(
     ExerciseAnalysis item,

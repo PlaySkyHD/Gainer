@@ -48,7 +48,7 @@ Derivation: for non-competitors, water or salt manipulation brings no fat-loss o
 1. `get_overview` (7, 30 or 90 days) and `list_check_ins` for the weight entries. Use the weekly trend; a missing check-in is a missing value, not a change.
 2. Compare the last days with the same weekday a week earlier and with the 7-day average.
 3. `get_nutrition_days` for the days before the jump: unusually high carbohydrates or salt, a restaurant or party day, or a large late meal fit a water or gut-content swing. Salt totals are incomplete when entries have no salt value, and salt added in cooking is usually not logged; say so.
-4. `list_workouts` or `list_cardio_sessions` for an unusually hard or long session the day before; `list_check_ins` for sleep if the user logs it.
+4. `list_workouts` or `list_cardio_sessions` for an unusually hard or long session the day before; `get_recovery` for sleep.
 5. Wait for the trend: if the 7-day average still rises after 2–4 days, look at intake versus target with the nutrition tools, not at salt.
 
 Answer pattern: "Your weight on <day> was <x> kg, <y> kg above last week's average. The day before, you logged <carbs> g carbohydrates and <salt> g salt (only entries with a salt value counted). A jump like this after a carb- and salt-rich day usually fades within a few days and is water, not fat. Let's look at the 7-day average next week."

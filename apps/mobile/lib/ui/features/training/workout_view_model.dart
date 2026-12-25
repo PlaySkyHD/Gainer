@@ -8,6 +8,7 @@ import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../data/repositories/training/training_preferences.dart';
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
+import '../../../domain/models/health/daily_recovery.dart';
 import '../../../domain/models/timer/training_rest_settings.dart';
 import '../../../domain/models/training/cardio_block.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
@@ -77,6 +78,7 @@ class WorkoutViewModel extends ChangeNotifier {
   List<DailyCheckIn> _checkIns = const [];
   List<CatalogExercise> _catalog = const [];
   List<BodyGoal> _bodyGoals = const [];
+  List<DailyRecoveryDay> _recoveryDays = const [];
   TrainingRestSettings _trainingPresets = TrainingRestSettings.defaults;
   StreamSubscription<StoredTrainingRestSettings>? _trainingPresetsSubscription;
   TrainingAnalysis? _analysis;
@@ -87,6 +89,7 @@ class WorkoutViewModel extends ChangeNotifier {
     List<DailyCheckIn> checkIns,
     List<CatalogExercise> catalog,
     List<BodyGoal> bodyGoals,
+    List<DailyRecoveryDay> recoveryDays,
     LocalDay today,
   })?
   _analyzedInputs;
@@ -250,6 +253,7 @@ class WorkoutViewModel extends ChangeNotifier {
         identical(inputs.checkIns, _checkIns) &&
         identical(inputs.catalog, _catalog) &&
         identical(inputs.bodyGoals, _bodyGoals) &&
+        identical(inputs.recoveryDays, _recoveryDays) &&
         inputs.today == today) {
       return _analysis;
     }
@@ -258,6 +262,7 @@ class WorkoutViewModel extends ChangeNotifier {
       checkIns: _checkIns,
       catalog: _catalog,
       bodyGoals: _bodyGoals,
+      recoveryDays: _recoveryDays,
       today: today,
     );
     try {
@@ -267,7 +272,10 @@ class WorkoutViewModel extends ChangeNotifier {
         catalog: _catalog,
         period: TrendPeriod.threeMonths,
         today: today,
-        options: TrainingAnalysisOptions(bodyGoals: _bodyGoals),
+        options: TrainingAnalysisOptions(
+          bodyGoals: _bodyGoals,
+          recoveryDays: _recoveryDays,
+        ),
       );
     } catch (_) {
       // Ohne Analyse zeigt das Training die Werte vom letzten Mal.
@@ -602,6 +610,10 @@ class WorkoutViewModel extends ChangeNotifier {
     await _tryLoad(() async {
       final goals = await repository.readBodyGoals();
       if (!_disposed) _bodyGoals = goals;
+    });
+    await _tryLoad(() async {
+      final recovery = await repository.readRecoveryDays();
+      if (!_disposed) _recoveryDays = recovery;
     });
     await _tryLoad(() async {
       final stored = await activeWorkout.restSettings?.read();

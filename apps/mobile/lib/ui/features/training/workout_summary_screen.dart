@@ -179,7 +179,7 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
 
   /// Empfehlung der Trainingsanalyse je Übung, gerechnet wie im Training
   /// (3 Monate, lokaler Starttag), aber mit diesem Training und ohne
-  /// Schlafbremse: Die gilt nur für heute, nicht für das nächste Mal. Fehler
+  /// Bremsen: Die gelten nur für heute, nicht für das nächste Mal. Fehler
   /// lassen nur den Ausblick weg.
   Future<List<ExerciseOutlook>> _outlook(
     Workout workout,
@@ -200,7 +200,7 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
         today: localDayOfUtc(workout.startedAtUtc),
         options: TrainingAnalysisOptions(
           bodyGoals: await widget.repository.readBodyGoals(),
-          sleepBrake: false,
+          dayBrakes: false,
         ),
       );
       final byExercise = {

@@ -216,6 +216,7 @@ class MobileShell extends StatelessWidget {
                 refresh: Listenable.merge([
                   account.syncStatus,
                   account.activeWorkout,
+                  account.healthImport?.recoveryChanges,
                 ]),
                 onboarding: CalendarOnboarding(
                   personalData: account.personalData,

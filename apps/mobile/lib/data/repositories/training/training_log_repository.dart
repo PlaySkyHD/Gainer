@@ -1,4 +1,5 @@
 import '../../../domain/models/body/body_tracking.dart';
+import '../../../domain/models/health/daily_recovery.dart';
 import '../../../domain/models/training/cardio_plan_completion.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/previous_values.dart' as previous;
@@ -13,6 +14,7 @@ import '../../../domain/models/training/workout_validation.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
 import '../cardio/cardio_repository.dart';
+import '../health/daily_recovery_repository.dart';
 import '../privacy/ai_consent_repository.dart';
 import '../profile/personal_data.dart';
 import '../sync/day_row_selection.dart';
@@ -109,6 +111,14 @@ class TrainingLogRepository {
     readWorkouts: _workoutsStartedBetween,
     readCardioCompletions: readCardioCompletions,
   );
+
+  /// Hier nur gelesen; der Import schreibt.
+  late final _recovery = DailyRecoveryRepository(
+    store: store,
+    ids: _ids,
+    clock: _clock,
+  );
+
   final IdFactory _ids;
   final DateTime Function() _clock;
 
@@ -260,6 +270,10 @@ class TrainingLogRepository {
     for (final row in onePerLocalDate(await store.readAggregates(_checkInType)))
       DailyCheckIn.fromJson(_asMap(row.workingCopy)),
   ];
+
+  /// Erholungswerte aus Apple Health desselben Kontos; die Trainingsanalyse
+  /// vergleicht ihren Tag mit den 28 Tagen davor.
+  Future<List<DailyRecoveryDay>> readRecoveryDays() => _recovery.readAll();
 
   /// Aktive und beendete Körperziele desselben Kontos; die Trainingsanalyse
   /// wählt daraus das aktive Ziel ihres Tages (#959).

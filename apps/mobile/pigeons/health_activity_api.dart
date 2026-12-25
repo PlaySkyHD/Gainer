@@ -28,6 +28,50 @@ class HealthActivityDayData {
   final double? activeEnergyKcal;
 }
 
+/// Eine Nacht: frühester Beginn und spätestes Ende der Schlafphasen zwischen
+/// 18:00 des Vortags und 14:00 von [localDate], ausgewertet wie im Check-in.
+class HealthActivityNight {
+  const HealthActivityNight({
+    required this.localDate,
+    required this.bedtimeUtcEpochMilliseconds,
+    required this.wakeUtcEpochMilliseconds,
+    required this.fromGainer,
+  });
+
+  final String localDate;
+  final int bedtimeUtcEpochMilliseconds;
+  final int wakeUtcEpochMilliseconds;
+
+  /// Es liegen nur Schlafproben vor, die diese App geschrieben hat.
+  final bool fromGainer;
+}
+
+/// Eine Messprobe: Ruhepuls in bpm oder HRV (SDNN) in ms.
+class HealthActivityRecoverySample {
+  const HealthActivityRecoverySample({
+    required this.startUtcEpochMilliseconds,
+    required this.endUtcEpochMilliseconds,
+    required this.value,
+  });
+
+  final int startUtcEpochMilliseconds;
+  final int endUtcEpochMilliseconds;
+  final double value;
+}
+
+/// Rohe Erholungswerte eines Zeitraums; leere Listen heißen „keine Probe“.
+class HealthActivityRecoveryData {
+  const HealthActivityRecoveryData({
+    required this.nights,
+    required this.restingHeartRates,
+    required this.heartRateVariabilities,
+  });
+
+  final List<HealthActivityNight> nights;
+  final List<HealthActivityRecoverySample> restingHeartRates;
+  final List<HealthActivityRecoverySample> heartRateVariabilities;
+}
+
 /// Ein Pulswert, [offsetMilliseconds] nach Beginn des Workouts.
 class HealthActivityHeartRatePoint {
   const HealthActivityHeartRatePoint({
@@ -108,6 +152,14 @@ abstract class HealthActivityApi {
     int fromUtcEpochMilliseconds,
     int toUtcEpochMilliseconds,
     String? timeZoneId,
+  );
+
+  /// Nächte sowie Ruhepuls- und HRV-Proben je lokalem Tag von
+  /// [fromUtcEpochMilliseconds] bis höchstens jetzt, in der Gerätezeitzone.
+  @async
+  HealthActivityRecoveryData readRecovery(
+    int fromUtcEpochMilliseconds,
+    int toUtcEpochMilliseconds,
   );
 
   /// Workouts, die seit [anchor] hinzukamen und ab [sinceUtcEpochMilliseconds]

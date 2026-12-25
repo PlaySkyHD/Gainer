@@ -28,6 +28,7 @@ import '../../repositories/cardio/watch_recording_importer.dart';
 import '../../repositories/health/cardio_health_exporter.dart';
 import '../../repositories/health/check_in_health_coordinator.dart';
 import '../../repositories/health/daily_activity_repository.dart';
+import '../../repositories/health/daily_recovery_repository.dart';
 import '../../repositories/health/health_activity_importer.dart';
 import '../../repositories/health/health_authorization.dart';
 import '../../repositories/health/health_review_coordinator.dart';
@@ -899,10 +900,17 @@ class MobileAuthController extends ChangeNotifier
     return HealthActivityImporter(
       platform: platform,
       store: store,
-      dailyActivity: DailyActivityRepository(
-        store: store,
-        ids: newUuidV4,
-        clock: DateTime.now,
+      days: (
+        activity: DailyActivityRepository(
+          store: store,
+          ids: newUuidV4,
+          clock: DateTime.now,
+        ),
+        recovery: DailyRecoveryRepository(
+          store: store,
+          ids: newUuidV4,
+          clock: DateTime.now,
+        ),
       ),
       cardio: cardio,
       authorization: authorization,
@@ -1148,6 +1156,12 @@ class MobileAuthController extends ChangeNotifier
       setting: InstallationHealthWeightAutoImportSetting(installDb),
       isActive: scopeActive,
     );
+    final healthImport = _healthImporter(
+      store: store,
+      cardio: cardio,
+      authorization: healthAuthorization,
+      isActive: scopeActive,
+    );
     final bodyViewModel = BodyViewModel(
       body,
       trainingPreferences: training.preferences,
@@ -1157,13 +1171,8 @@ class MobileAuthController extends ChangeNotifier
         authorization: healthAuthorization,
       ),
       weightSync: healthWeight,
+      recoveryChanges: healthImport?.recoveryChanges,
       energyCalculator: energyCalculator,
-    );
-    final healthImport = _healthImporter(
-      store: store,
-      cardio: cardio,
-      authorization: healthAuthorization,
-      isActive: scopeActive,
     );
     final nutritionViewModel = NutritionViewModel(
       repository: nutrition,

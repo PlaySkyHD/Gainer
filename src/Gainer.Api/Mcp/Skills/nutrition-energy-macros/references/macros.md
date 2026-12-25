@@ -78,7 +78,7 @@ Defaults (Derivation): protein first, then fat at least 20 % of energy and about
 
 - Over 14 days of deficit, 5.5 instead of 8.5 hours of sleep opportunity cut fat loss by 55 % (0.6 vs 1.4 kg) and raised fat-free-mass loss by 60 % (2.4 vs 1.5 kg) (Nedeltcheva et al. 2010, Ann Intern Med, https://doi.org/10.7326/0003-4819-153-7-201010050-00006). Limited.
 - About one hour less sleep on 5 nights a week lowered the fat share of the loss over 8 weeks (p = 0.016); catch-up sleep did not fully make up for it (Wang et al. 2018, Sleep, https://doi.org/10.1093/sleep/zsy027). Limited.
-- Default (Derivation): at least 7–8 hours in bed belong to every fat-loss plan. Address chronically short sleep (`list_check_ins` has sleep minutes) before cutting calories further.
+- Default (Derivation): at least 7–8 hours in bed belong to every fat-loss plan. Address chronically short sleep (`get_recovery` has sleep from check-ins and Apple Health) before cutting calories further.
 
 ## Meal frequency, timing and fasting
 

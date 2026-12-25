@@ -44,7 +44,11 @@ enum GainerHealthTypes {
     ]
   }
 
-  /// HRV (SDNN) der Apple Watch für die Ruhemessung; Gainer schreibt keine HRV.
+  /// Erholungswerte (#1187): Ruhepuls lesen. Schlaf und HRV stehen schon in `checkInRead` und
+  /// `heartRateVariability`; Gainer schreibt keinen Ruhepuls.
+  static var restingHeartRate: HKQuantityType { HKQuantityType(.restingHeartRate) }
+
+  /// HRV (SDNN) der Apple Watch für Erholungswerte und Ruhemessung; Gainer schreibt keine HRV.
   static var heartRateVariability: HKQuantityType { HKQuantityType(.heartRateVariabilitySDNN) }
 
   /// Strecke einer Outdoor-Einheit (#823), nur schreiben für den Export. Gainers eigene Route einer
@@ -72,6 +76,7 @@ enum GainerHealthTypes {
   static var phoneRead: Set<HKObjectType> {
     var types = checkInRead.union(activityImportRead)
     types.insert(heartRateVariability)
+    types.insert(restingHeartRate)
     // Routen nur schreiben (#823): Eigene Routen findet HealthKit auch ohne Leserecht,
     // fremde liest Gainer nicht.
     return types
