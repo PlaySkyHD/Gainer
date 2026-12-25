@@ -79,17 +79,15 @@ class LocalWeekReviewSource implements WeekReviewSource {
   @override
   Future<WeekReviewData> read() async {
     final projection = await _projection();
-    final schedule = projection?.schedule;
+    final weekStart = mondayOf(LocalDay.of(DateTime.now()));
     final days = await nutrition?.readDays('0001-01-01', '9999-12-31');
     final activityDays = await dailyActivity.readAll();
     return WeekReviewData(
       input: WeekReviewInput(
-        weekStart: mondayOf(LocalDay.of(DateTime.now())),
+        weekStart: weekStart,
         workouts: await training.readDiary(),
         catalog: await training.readExercisesOffline(),
-        weeklyGoal: schedule != null && schedule.isSequence
-            ? schedule.weeklyGoal
-            : null,
+        weeklyGoal: projection?.weeklyGoalOf(weekStart),
         nutritionDays: days?.days ?? const [],
         nutritionTargets: days?.targets,
         projection: projection,

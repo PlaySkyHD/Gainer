@@ -57,14 +57,20 @@ final class StagnationHint extends DayHint {
 ///
 /// Übungshinweise betreffen nur Übungen des heute offenen Plans und brauchen
 /// [analysis] sowie „Vorschläge als Vorwerte“ ([suggestionsEnabled]). Bei
-/// laufendem ([running]) oder heute beendetem Training gibt es keinen Hinweis.
+/// laufendem ([running]) oder heute beendetem Training und an einem Pausentag
+/// gibt es keinen Hinweis.
 DayHint? dayHint({
   required TrainingScheduleProjection projection,
   required TrainingAnalysis? analysis,
   required bool running,
   required bool suggestionsEnabled,
 }) {
-  if (running || projection.hasFinishedOn(projection.today)) return null;
+  final today = projection.today;
+  if (running ||
+      projection.hasFinishedOn(today) ||
+      projection.breakOn(today) != null) {
+    return null;
+  }
   final exercises = suggestionsEnabled && analysis != null
       ? _exercisesOfToday(projection, analysis)
       : const <ExerciseAnalysis>[];

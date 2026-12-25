@@ -15,7 +15,7 @@ namespace Gainer.Core.Sync;
 /// <c>TrainingRestSettingsVersion</c>, <c>SavedFoodsVersion</c>, <c>WorkoutHeartRateVersion</c>,
 /// <c>UnitEnergyVersion</c>, <c>ActivityAdjustmentVersion</c>, <c>ManualCardioVersion</c>, <c>OutdoorCardioVersion</c>,
 /// <c>CardioTemplatesVersion</c>, <c>TreadmillVersion</c>, <c>DailyRecoveryVersion</c>,
-/// <c>TimedSetsVersion</c> and <c>CurrentVersion</c>.
+/// <c>TimedSetsVersion</c>, <c>TrainingBreaksVersion</c> and <c>CurrentVersion</c>.
 /// </remarks>
 public static class SyncResourceProtocol
 {
@@ -30,7 +30,7 @@ public static class SyncResourceProtocol
 
     /// <summary>
     /// Water intake, plus cardio sessions, training schedules and nutrition day templates, which shipped after
-    /// protocol 3 without their own version. Cardio sessions now need protocol 9 and training schedules protocol 11.
+    /// protocol 3 without their own version. Cardio sessions and training schedules now need a later one.
     /// </summary>
     public const int ProtocolFour = 4;
 
@@ -72,8 +72,7 @@ public static class SyncResourceProtocol
 
     /// <summary>
     /// Training schedules in the mode <c>sequence</c> with the next plan and the weekly goal. Protocol-10 apps fail on
-    /// the unknown mode, so training schedules need this version, and connector writes of the schedule need an active
-    /// writer on it.
+    /// the unknown mode, so training schedules needed this version until <see cref="ProtocolTwentyThree"/>.
     /// </summary>
     public const int ProtocolEleven = 11;
 
@@ -152,8 +151,14 @@ public static class SyncResourceProtocol
     /// </summary>
     public const int ProtocolTwentyTwo = 22;
 
+    /// <summary>
+    /// Breaks and earlier weekly goals of a training schedule (#1192). Protocol-22 apps would drop both when saving the
+    /// schedule, so training schedules need this version, and connector writes of the schedule need an active writer on it.
+    /// </summary>
+    public const int ProtocolTwentyThree = 23;
+
     /// <summary>Newest protocol this server speaks.</summary>
-    public const int CurrentVersion = ProtocolTwentyTwo;
+    public const int CurrentVersion = ProtocolTwentyThree;
 
     private static readonly Dictionary<string, int> MinimumVersions = new(StringComparer.Ordinal)
     {
@@ -166,7 +171,7 @@ public static class SyncResourceProtocol
         [nameof(ResourceKind.TrainingPlan)] = ProtocolTwenty,
         [nameof(ResourceKind.Workout)] = ProtocolTwentyTwo,
         [nameof(ResourceKind.CardioSession)] = ProtocolTwenty,
-        [nameof(ResourceKind.TrainingSchedule)] = ProtocolEleven,
+        [nameof(ResourceKind.TrainingSchedule)] = ProtocolTwentyThree,
         [nameof(ResourceKind.NutritionDayTemplate)] = ProtocolFour,
         [nameof(ResourceKind.WaterIntakeDay)] = ProtocolFour,
         [nameof(ResourceKind.UserProfile)] = ProtocolEight,

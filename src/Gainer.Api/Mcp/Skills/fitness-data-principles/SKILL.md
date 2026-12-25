@@ -14,6 +14,7 @@ The Gainer tools compute their figures exactly as the Gainer app does. Answers s
 | How am I doing? How did the last weeks go? | `get_overview` (7, 30 or 90 days) | the same tool with `endDaysAgo` for the period before, `get_training_trends` |
 | How was my week? How did last week go? | `get_week_review` (a completed week Monday to Sunday, default the last one; `weekStart` for an earlier Monday; the app's figures and sentences with per-day values Monday to Sunday, an area or day value without data is null) | `get_training_trends` or `get_overview` for longer periods, `get_workout_summary` for a single workout |
 | What is on today? What comes next? | `get_training_today` | `get_training_schedule` for the next days or missed workouts |
+| How many weeks in a row did I reach my weekly goal? Am I on a break? | `get_training_today` (`rhythm.weekStreak`, null without a weekly goal; `rhythm.breaks` and `day.isBreak`) | `get_week_review` for an earlier week (`weekStreak` through that week) |
 | How is exercise X developing, why is it stuck, what should I change? | `get_exercise_context` (accepts the exercise name) | `get_exercise_alternatives` for replacements |
 | Which stretches, mobility drills or foam-roll exercises exist, e.g. for calves or the back? | `search_mobility_exercises` (filters kind and region) | not part of `search_exercises`; no sets, volume or statistics |
 | Which exercises progress, hold, stagnate or show fatigue? | `get_training_analysis` | `get_exercise_context` for one exercise |
@@ -97,6 +98,8 @@ The write tools exist only if the user allowed writing when connecting Gainer. W
 | set up or change the training rhythm | `save_training_schedule` | when replacing a rhythm |
 | move, skip or restore one planned workout | `reschedule_workout` (days from `get_training_schedule`) | none |
 | push the whole cycle back | `shift_training_schedule` | none |
+| pause training for some days or weeks | `save_training_break` (first and last day; `replacesFrom` changes or ends an existing one); never ask why | when it changes or joins an existing break |
+| remove a break | `delete_training_break` | yes |
 | delete the rhythm | `delete_training_schedule` | yes |
 | change the rest timer presets for warm-up or normal sets | `set_training_rest_settings` (5 to 1800 seconds; a running rest on the phone keeps its time) | yes |
 | create, change or delete a cardio interval template (e.g. 4×4) | `save_cardio_template` (phases with name, duration and a zone 1–5, a bpm range or no target; built-in templates are fixed, save a copy under a new name), `delete_cardio_template` | when changing or deleting |

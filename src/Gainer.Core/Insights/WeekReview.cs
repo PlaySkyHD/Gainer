@@ -35,6 +35,7 @@ public sealed class WeekReviewInput
     /// <summary>Display names of the exercises; a missing one falls back to the name in the latest workout of the week.</summary>
     public IReadOnlyDictionary<Guid, string> ExerciseNames { get; init; } = new Dictionary<Guid, string>();
 
+    /// <summary>The weekly goal that applied at the end of the week (<see cref="Training.WeekStreak.GoalOf"/>).</summary>
     public int? WeeklyGoal { get; init; }
 
     public IReadOnlyCollection<NutritionAverageDayInput> NutritionDays { get; init; } = [];

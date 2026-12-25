@@ -4,8 +4,10 @@ import 'package:gainer_mobile/domain/models/nutrition/activity_adjustment.dart';
 import 'package:gainer_mobile/domain/models/nutrition/day_target.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition_averages.dart';
+import 'package:gainer_mobile/domain/models/training/training_break.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
+import 'package:gainer_mobile/domain/models/training/week_streak.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 
 // Donnerstag, 22. Oktober 2026.
@@ -143,6 +145,26 @@ void main() {
       final projection = _project(moved);
       expect(automaticDayKind(monday, projection), NutritionDayKind.rest);
       expect(automaticDayKind(tuesday, projection), NutritionDayKind.training);
+    });
+
+    test('a break makes a rest day unless there was a training', () {
+      final paused = week.withContinuity(
+        ScheduleContinuity(
+          breaks: [TrainingBreak(from: _today, through: _today)],
+        ),
+      );
+      expect(
+        automaticDayKind(_today, _project(week)),
+        NutritionDayKind.training,
+      );
+      expect(automaticDayKind(_today, _project(paused)), NutritionDayKind.rest);
+      expect(
+        automaticDayKind(
+          _today,
+          _project(paused, workouts: [_workout(_today, planId: 'Beine')]),
+        ),
+        NutritionDayKind.training,
+      );
     });
 
     test('skipping makes a rest day', () {

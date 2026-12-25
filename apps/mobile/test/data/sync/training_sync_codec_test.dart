@@ -527,6 +527,8 @@ void main() {
           'nextPlanId': null,
           'nextSetAtUtc': null,
           'weeklyGoal': null,
+          'breaks': <Object?>[],
+          'goalHistory': <Object?>[],
         },
       );
     });
@@ -570,6 +572,8 @@ void main() {
           'nextPlanId': _planId,
           'nextSetAtUtc': '2026-10-21T08:00:00.000Z',
           'weeklyGoal': 3,
+          'breaks': <Object?>[],
+          'goalHistory': <Object?>[],
         },
       );
     });

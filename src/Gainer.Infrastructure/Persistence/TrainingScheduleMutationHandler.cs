@@ -89,7 +89,11 @@ public sealed class TrainingScheduleMutationHandler(
             schedule.NextSetAtUtc,
             schedule.WeeklyGoal,
             schedule.UpdatedAtUtc,
-            schedule.Version);
+            schedule.Version)
+        {
+            Breaks = values.Breaks,
+            GoalHistory = values.GoalHistory,
+        };
         changeCollector?.CaptureUpsert(snapshot);
         return snapshot;
     }
@@ -141,6 +145,10 @@ public sealed class TrainingScheduleMutationHandler(
             await context.TrainingScheduleShifts.Where(item => item.ScheduleId == scheduleId).ToListAsync(cancellationToken));
         context.TrainingScheduleExceptions.RemoveRange(
             await context.TrainingScheduleExceptions.Where(item => item.ScheduleId == scheduleId).ToListAsync(cancellationToken));
+        context.TrainingScheduleBreaks.RemoveRange(
+            await context.TrainingScheduleBreaks.Where(item => item.ScheduleId == scheduleId).ToListAsync(cancellationToken));
+        context.TrainingScheduleGoalPeriods.RemoveRange(
+            await context.TrainingScheduleGoalPeriods.Where(item => item.ScheduleId == scheduleId).ToListAsync(cancellationToken));
     }
 
     /// <summary>Every referenced plan must exist and belong to the user; archived plans are allowed.</summary>
@@ -221,6 +229,20 @@ public sealed class TrainingScheduleMutationHandler(
                 MovedToDate = exception.MovedToDate,
             });
         }
+        context.TrainingScheduleBreaks.AddRange(values.Breaks.Select(item => new TrainingScheduleBreak
+        {
+            Id = Guid.NewGuid(),
+            ScheduleId = scheduleId,
+            FromDate = item.From,
+            ThroughDate = item.Through,
+        }));
+        context.TrainingScheduleGoalPeriods.AddRange(values.GoalHistory.Select(item => new TrainingScheduleGoalPeriod
+        {
+            Id = Guid.NewGuid(),
+            ScheduleId = scheduleId,
+            ThroughWeek = item.ThroughWeek,
+            Goal = item.Goal,
+        }));
     }
 
     private async Task SaveOrConflictAsync(CancellationToken cancellationToken)

@@ -25111,6 +25111,37 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gainer.Core.Training.TrainingScheduleBreak", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("FromDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("ScheduleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("ThroughDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ScheduleId", "FromDate")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "ScheduleId");
+
+                    b.ToTable("training_schedule_breaks", "training", t =>
+                        {
+                            t.HasCheckConstraint("CK_training_schedule_breaks_period", "\"ThroughDate\" >= \"FromDate\"");
+                        });
+                });
+
             modelBuilder.Entity("Gainer.Core.Training.TrainingScheduleDeviation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -25150,6 +25181,37 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.ToTable("training_schedule_exceptions", "training", t =>
                         {
                             t.HasCheckConstraint("CK_training_schedule_exceptions_position", "\"Position\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Gainer.Core.Training.TrainingScheduleGoalPeriod", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("Goal")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ScheduleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("ThroughWeek")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ScheduleId", "ThroughWeek")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "ScheduleId");
+
+                    b.ToTable("training_schedule_goal_periods", "training", t =>
+                        {
+                            t.HasCheckConstraint("CK_training_schedule_goal_periods_goal", "\"Goal\" IS NULL OR \"Goal\" BETWEEN 1 AND 7");
                         });
                 });
 
@@ -26408,6 +26470,21 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Gainer.Core.Training.TrainingScheduleBreak", b =>
+                {
+                    b.HasOne("Gainer.Core.Training.TrainingSchedule", null)
+                        .WithMany()
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Gainer.Core.Training.TrainingScheduleDeviation", b =>
                 {
                     b.HasOne("Gainer.Core.Training.TrainingSchedule", null)
@@ -26427,6 +26504,21 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId", "PlanId")
                         .HasPrincipalKey("UserId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Gainer.Core.Training.TrainingScheduleGoalPeriod", b =>
+                {
+                    b.HasOne("Gainer.Core.Training.TrainingSchedule", null)
+                        .WithMany()
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

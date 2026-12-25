@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/insights/week_review.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/domain/models/training/training_statistics.dart';
+import 'package:gainer_mobile/domain/models/training/week_streak.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/ui/features/week_review/week_review_sheet.dart';
 import 'package:gainer_mobile/ui/features/week_review/week_review_strip.dart';
@@ -383,6 +384,25 @@ void main() {
     expect(sections[2].leads.single.detail, '↓ −0,4 kg zur Vorwoche');
     expect(sections[3].leads, isEmpty);
     expect(sections[3].rows, isEmpty);
+  });
+
+  test('letzte Zeile des Trainings nennt Serie und Pause', () {
+    WeekReviewRow? row(int weeks, {bool paused = false, int? goal = 3}) =>
+        weekReviewSections(
+          WeekReview(weekStart: _monday, nutrition: _nutrition),
+          unit: WeightUnit.kg,
+          cardioTargetMinutes: 150,
+          streak: WeekStreak(weeks: weeks, goal: goal, paused: paused),
+        ).first.rows.lastOrNull;
+
+    expect(row(1), isNull);
+    expect(row(6, goal: null), isNull);
+    expect(row(6), (label: 'Wochenziel in Folge', value: '6 Wochen'));
+    expect(row(1, paused: true), (label: 'Wochenziel', value: 'Pause'));
+    expect(row(6, paused: true), (
+      label: 'Wochenziel in Folge',
+      value: 'Pause · 6 Wochen',
+    ));
   });
 
   test('Rekorde auf Zeit und Strecke nennen ihre Einheit (#1189)', () {

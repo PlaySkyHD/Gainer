@@ -100,6 +100,7 @@ class TodayWidgetSnapshot {
     TrainingScheduleProjection projection,
     LocalDay date,
   ) {
+    if (projection.breakOn(date) != null) return 'Pause';
     if (projection.schedule?.isSequence ?? false) {
       final next = projection.nextInSequence();
       return next == null
@@ -110,10 +111,11 @@ class TodayWidgetSnapshot {
     if (open != null) return open;
     return switch (projection.day(date).baseKind) {
       ScheduleBaseKind.none => _noPlan,
-      ScheduleBaseKind.paused => 'Pausiert',
-      // Auch ein Trainingstag, dessen Training verschoben oder ausgelassen
-      // ist.
-      ScheduleBaseKind.rest || ScheduleBaseKind.training => 'Ruhetag',
+      // Auch ein durch Verschieben freier Tag und ein Trainingstag, dessen
+      // Training verschoben oder ausgelassen ist.
+      ScheduleBaseKind.rest ||
+      ScheduleBaseKind.paused ||
+      ScheduleBaseKind.training => 'Ruhetag',
     };
   }
 

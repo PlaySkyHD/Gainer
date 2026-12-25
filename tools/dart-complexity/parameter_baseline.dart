@@ -161,5 +161,4 @@ const parameterBaseline = <String, int>{
   'lib/ui/features/training/training_today_card.dart TrainingTodayCard': 11,
   'lib/ui/features/training/training_today_card.dart _OpenToday': 8,
   'lib/ui/features/training/training_window_keys.dart TrainingWindowKey': 9,
-  'lib/ui/features/week_review/week_review_sheet.dart _WeekContent': 8,
 };

@@ -25,14 +25,17 @@ public sealed class GainerScheduleTools(ITrainingScheduleQueries schedules, Time
         "TodayCycleSlot is the cycle slot that counts for today. A slot without plan is a rest day; PlanArchived marks " +
         "a slot whose plan is archived or no longer found (then PlanName is omitted); such a slot also counts as rest day. " +
         "Per day: BaseKind (None without rhythm or before ValidFrom, Rest also for a slot whose plan is archived or not found, " +
-        "Paused for days freed by shifting the cycle, Training), the slot index, the finished strength workouts started " +
+        "Paused for days freed by shifting the cycle, not a break, Training), IsBreak for a day in a break of the user, the slot index, the finished strength workouts started " +
         "that day, the AutomaticDayKind that selects the rest-day nutrition target (Training when a strength workout " +
         "was finished or a workout of the rhythm is due, done, missed or moved in; otherwise Rest) and the workouts: " +
         "the one the rhythm plans there plus those moved in from another day (MovedInFrom). Status: Planned (today or " +
         "later, not done), Done (a finished workout from this plan was started that day, or, for a plan without exercises, all its cardio " +
         "blocks were started from the plan and finished that day: then CompletedByCardioSessionIds names the session), Missed (past, no workout " +
         "finished), InsteadOf (past, a workout from another plan was finished instead), Moved (only this workout lies " +
-        "on MovedToDate) or Skipped. The range is from and the days after it (days in total, not an end date); it " +
+        "on MovedToDate), Skipped or OnBreak (dropped because the day lies in a break). Rhythm.Breaks lists every break " +
+        "(\"Pause\", a neutral period without a reason; never ask for one), Rhythm.WeekStreak with a weekly goal the weeks " +
+        "in a row that reached the goal valid at their end: weeks with a break day or without a goal neither count nor end " +
+        "it, the running week counts once reached. Do not use the streak to pressure the user. The range is from and the days after it (days in total, not an end date); it " +
         "defaults to today and the next 14 days, covers at most 62 days, and from may lie in the past, at most 10 years " +
         "from today.")]
     public async Task<TrainingScheduleResult> GetTrainingSchedule(
@@ -60,7 +63,7 @@ public sealed class GainerScheduleTools(ITrainingScheduleQueries schedules, Time
             today,
             start,
             through,
-            schedule is null ? null : Rhythm(projection, schedule),
+            schedule is null ? null : Rhythm(projection, schedule, await StreakAsync(schedule, today, cancellationToken)),
             projection.Days(start, through).Select(day => Day(projection, day)).ToList());
     }
 
@@ -70,7 +73,8 @@ public sealed class GainerScheduleTools(ITrainingScheduleQueries schedules, Time
         "exists, today's projected day with the same fields as get_training_schedule (open, done, moved and skipped " +
         "workouts, finished workouts, AutomaticDayKind), and the next open (Planned) workout after today within 60 days, " +
         "which the card names on a rest day. Rhythm is the rhythm as in get_training_schedule; in the mode Sequence " +
-        "nothing is planned and the card names Rhythm.NextPlan (\"Als Nächstes\") and Rhythm.WeekProgress.")]
+        "nothing is planned and the card names Rhythm.NextPlan (\"Als Nächstes\"), Rhythm.WeekProgress and from 2 weeks on " +
+        "Rhythm.WeekStreak. On a day in a break (Day.IsBreak) the card shows \"Pause\" instead of a workout.")]
     public async Task<TrainingTodayResult> GetTrainingToday(CancellationToken cancellationToken = default)
     {
         DateOnly today = McpDates.Today(timeProvider);
@@ -83,10 +87,18 @@ public sealed class GainerScheduleTools(ITrainingScheduleQueries schedules, Time
             projection.Schedule is not null,
             Day(projection, projection.Day(today)),
             next is null ? null : Training(next),
-            projection.Schedule is { } schedule ? Rhythm(projection, schedule) : null);
+            projection.Schedule is { } schedule
+                ? Rhythm(projection, schedule, await StreakAsync(schedule, today, cancellationToken))
+                : null);
     }
 
-    internal static ScheduleRhythmResult Rhythm(TrainingScheduleProjection projection, ScheduleProjectionInput schedule) => new(
+    private Task<WeekStreakResult> StreakAsync(ScheduleProjectionInput schedule, DateOnly today, CancellationToken cancellationToken) =>
+        schedules.WeekStreakAsync(schedule, WeekStreak.MondayOf(today), today, McpDates.TimeZone, cancellationToken);
+
+    internal static ScheduleRhythmResult Rhythm(
+        TrainingScheduleProjection projection,
+        ScheduleProjectionInput schedule,
+        WeekStreakResult streak) => new(
         schedule.Mode,
         schedule.Mode == TrainingScheduleMode.Cycle ? schedule.AnchorDate : null,
         schedule.ValidFrom,
@@ -102,7 +114,9 @@ public sealed class GainerScheduleTools(ITrainingScheduleQueries schedules, Time
             schedule.Mode == TrainingScheduleMode.Sequence ? schedule.WeeklyGoal : null,
             projection.WeekProgress() is { } progress
                 ? new ScheduleWeekProgressResult(progress.Done, progress.Goal, progress.WeekStart)
-                : null);
+                : null,
+            schedule.WeeklyGoal is null ? null : streak.Weeks,
+            schedule.Breaks.Select(item => new ScheduleBreakResult(item.From, item.Through)).ToList());
 
     internal static ScheduleDayResult Day(TrainingScheduleProjection projection, ScheduleDay day) => new(
         day.Date,
@@ -112,7 +126,8 @@ public sealed class GainerScheduleTools(ITrainingScheduleQueries schedules, Time
         day.IsFree,
         projection.AutomaticDayKind(day),
         projection.FinishedOn(day.Date).Select(workout => workout.WorkoutId).ToList(),
-        day.Trainings.Select(Training).ToList());
+        day.Trainings.Select(Training).ToList(),
+        day.IsBreak);
 
     private static ScheduledTrainingResult Training(ScheduledTraining training) => new(
         training.PlanId,
@@ -141,7 +156,12 @@ public sealed record ScheduleRhythmResult(
     IReadOnlyList<ScheduleSlotResult> Slots,
     ScheduleNextPlanResult? NextPlan = null,
     int? WeeklyGoal = null,
-    ScheduleWeekProgressResult? WeekProgress = null);
+    ScheduleWeekProgressResult? WeekProgress = null,
+    int? WeekStreak = null,
+    IReadOnlyList<ScheduleBreakResult>? Breaks = null);
+
+/// <summary>A break of the user, both days included.</summary>
+public sealed record ScheduleBreakResult(DateOnly From, DateOnly Through);
 
 /// <summary>Sequence only: the plan due next.</summary>
 public sealed record ScheduleNextPlanResult(Guid PlanId, string PlanName);
@@ -159,7 +179,8 @@ public sealed record ScheduleDayResult(
     bool IsFree,
     NutritionDayKind AutomaticDayKind,
     IReadOnlyList<Guid> FinishedWorkoutIds,
-    IReadOnlyList<ScheduledTrainingResult> Trainings);
+    IReadOnlyList<ScheduledTrainingResult> Trainings,
+    bool IsBreak = false);
 
 public sealed record ScheduledTrainingResult(
     Guid PlanId,

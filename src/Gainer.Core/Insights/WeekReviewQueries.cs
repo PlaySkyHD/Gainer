@@ -1,9 +1,13 @@
 using Gainer.Core.Profile;
+using Gainer.Core.Training;
 
 namespace Gainer.Core.Insights;
 
-/// <summary>The inputs of the week review of the signed-in user and the weight unit of the account.</summary>
-public sealed record WeekReviewData(WeekReviewInput Input, ProfileWeightUnit WeightUnit);
+/// <summary>
+/// The inputs of the week review of the signed-in user, the weight unit of the account and the streak of reached weekly
+/// goals up to and including the week.
+/// </summary>
+public sealed record WeekReviewData(WeekReviewInput Input, ProfileWeightUnit WeightUnit, WeekStreakResult Streak);
 
 /// <summary>Loads everything <see cref="WeekReviewCalculator.Compute"/> reads for the signed-in user.</summary>
 public interface IWeekReviewQueries

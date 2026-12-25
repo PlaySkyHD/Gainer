@@ -18,6 +18,7 @@ import '../sharing/share_link_feature.dart';
 import 'active_workout_controller.dart';
 import 'plan_start.dart';
 import 'schedule_day_actions.dart';
+import 'training_break_actions.dart';
 import 'training_diary_section.dart';
 import 'training_home_view_model.dart';
 import 'training_plans_section.dart';
@@ -151,6 +152,18 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
       context,
       repository: widget.repository,
       action: action,
+    );
+    if (changed && mounted) await _viewModel.refreshToday();
+  }
+
+  Future<void> _applyBreakChoice(TrainingBreakChoice choice) async {
+    final projection = _viewModel.projection;
+    if (projection == null) return;
+    final changed = await applyTrainingBreakChoice(
+      context,
+      repository: widget.repository,
+      projection: projection,
+      choice: choice,
     );
     if (changed && mounted) await _viewModel.refreshToday();
   }
@@ -318,7 +331,10 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
               onOpenCardio: _openCardio,
               onStartPlan: _startPlan,
               onTodayActions: _openTodayActions,
-              onSequenceAction: _applySequenceAction,
+              dayActions: (
+                onSequence: _applySequenceAction,
+                onBreak: _applyBreakChoice,
+              ),
             ),
             TrainingSegment.plans => TrainingPlansSection(
               repository: widget.repository,

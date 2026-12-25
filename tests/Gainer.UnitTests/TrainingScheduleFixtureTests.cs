@@ -197,7 +197,12 @@ public sealed class TrainingScheduleFixtureTests
                 .ToArray(),
             json.TryGetProperty("nextPlanId", out JsonElement next) ? OptionalName(next, names) : null,
             OptionalUtc(json, "nextSetAtUtc"),
-            json.TryGetProperty("weeklyGoal", out JsonElement goal) && goal.ValueKind == JsonValueKind.Number ? goal.GetInt32() : null);
+            json.TryGetProperty("weeklyGoal", out JsonElement goal) && goal.ValueKind == JsonValueKind.Number ? goal.GetInt32() : null)
+        {
+            Breaks = Items(json, "breaks")
+                .Select(item => new TrainingScheduleBreakValues(Date(item.GetProperty("from")), Date(item.GetProperty("through"))))
+                .ToArray(),
+        };
     }
 
     private static Guid? OptionalName(JsonElement value, FixtureNames names) =>
@@ -212,6 +217,7 @@ public sealed class TrainingScheduleFixtureTests
         day.GetProperty("isFree").GetBoolean(),
         day.GetProperty("hasFinished").GetBoolean(),
         day.GetProperty("automaticDayKind").GetString(),
+        day.TryGetProperty("isBreak", out JsonElement isBreak) && isBreak.GetBoolean(),
         string.Join("; ", day.GetProperty("trainings").EnumerateArray().Select(training => string.Join(",",
             training.GetProperty("planId").GetString(),
             training.GetProperty("planName").GetString(),
@@ -232,6 +238,7 @@ public sealed class TrainingScheduleFixtureTests
         day.IsFree,
         projection.HasFinishedOn(day.Date),
         Camel(projection.AutomaticDayKind(day).ToString()),
+        day.IsBreak,
         string.Join("; ", day.Trainings.Select(training => string.Join(",",
             names.NameOf(training.PlanId),
             training.PlanName,

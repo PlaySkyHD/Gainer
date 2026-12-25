@@ -61,6 +61,24 @@ public sealed class TrainingScheduleDeviation : UserOwnedEntity
     public DateOnly? MovedToDate { get; init; }
 }
 
+/// <summary>A training break ("Pause"): a neutral period of local days, both ends included, without a reason.</summary>
+public sealed class TrainingScheduleBreak : UserOwnedEntity
+{
+    public Guid Id { get; init; }
+    public Guid ScheduleId { get; init; }
+    public DateOnly FromDate { get; init; }
+    public DateOnly ThroughDate { get; init; }
+}
+
+/// <summary>An earlier weekly goal with the Monday of the last week it applied to; a null goal means none applied.</summary>
+public sealed class TrainingScheduleGoalPeriod : UserOwnedEntity
+{
+    public Guid Id { get; init; }
+    public Guid ScheduleId { get; init; }
+    public DateOnly ThroughWeek { get; init; }
+    public int? Goal { get; init; }
+}
+
 public enum TrainingScheduleMode
 {
     Cycle,

@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/nutrition/day_target.dart';
+import 'package:gainer_mobile/domain/models/training/training_break.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
+import 'package:gainer_mobile/domain/models/training/week_streak.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 
 import '../../support/contract_fixture.dart';
@@ -63,6 +65,8 @@ Map<String, Object?> projectFixtureCase(Map<String, Object?> testCase) {
             day.date,
             projection,
           ).name.toLowerCase(),
+          // Fehlt in der Fixture außerhalb einer Pause.
+          if (day.isBreak) 'isBreak': true,
           'trainings': [
             for (final training in day.trainings)
               {
@@ -124,6 +128,13 @@ TrainingSchedule? _schedule(Map<String, Object?>? json) {
     nextPlanId: json['nextPlanId'] as String?,
     nextSetAtUtc: nextSet == null ? null : DateTime.parse(nextSet),
     weeklyGoal: (json['weeklyGoal'] as num?)?.toInt(),
+  ).withContinuity(
+    ScheduleContinuity(
+      breaks: [
+        for (final item in fixtureList(json['breaks']))
+          TrainingBreak.fromJson(item! as Map<String, Object?>),
+      ],
+    ),
   );
 }
 

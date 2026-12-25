@@ -31,7 +31,7 @@ public static class SyncProtocol
     /// <c>categoryIds</c> on custom exercises); protocol 4 added the water intake resource. Older clients cannot apply
     /// these changes.
     /// </summary>
-    public const int CurrentVersion = 22;
+    public const int CurrentVersion = 23;
 
     /// <summary>Lowest protocol of an active writer that lets connected assistants write.</summary>
     public const int ForeignMergeVersion = 6;
@@ -139,6 +139,13 @@ public static class SyncProtocol
     /// only while the active writer speaks it. The exercise catalog lists the former types for older apps.
     /// </summary>
     public const int TimedSetsVersion = 22;
+
+    /// <summary>
+    /// Lowest protocol that knows the breaks and earlier weekly goals of a training schedule (#1192). Older apps must
+    /// update before they pull or write the schedule or register for an account with one, because they would drop both
+    /// when saving it; connected assistants write the schedule only while the active writer speaks it.
+    /// </summary>
+    public const int TrainingBreaksVersion = 23;
 
     /// <summary>
     /// Protocol of a pull without <c>protocolVersion</c>. Apps before protocol 4 do not send it and expect

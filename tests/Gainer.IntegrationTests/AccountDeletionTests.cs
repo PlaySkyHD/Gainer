@@ -496,6 +496,20 @@ public sealed class AccountDeletionTests
                 Date = today,
                 PlanId = plan,
             });
+            context.TrainingScheduleBreaks.Add(new TrainingScheduleBreak
+            {
+                Id = Guid.NewGuid(),
+                ScheduleId = schedule,
+                FromDate = today,
+                ThroughDate = today,
+            });
+            context.TrainingScheduleGoalPeriods.Add(new TrainingScheduleGoalPeriod
+            {
+                Id = Guid.NewGuid(),
+                ScheduleId = schedule,
+                ThroughWeek = today,
+                Goal = 3,
+            });
             context.Workouts.Add(Workout(firstWorkout, $"First {label}", now.AddDays(-7), plan, sourceWorkout: null));
         });
         await SaveAsync(id, context =>

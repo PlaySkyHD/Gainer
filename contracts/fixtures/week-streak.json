@@ -1,0 +1,963 @@
+{
+  "rules": [
+    "Alle Tage sind lokale Kalendertage, Wochen gehen von Montag bis Sonntag.",
+    "streak: Rückwärts ab week bis zur Woche des frühesten Trainingstags. Ziel einer Woche = goal des Eintrags mit dem kleinsten throughWeek >= Woche, sonst weeklyGoal; ist das goal des allerersten Eintrags null, gilt für seine Wochen das Ziel danach (nächster Eintrag, sonst weeklyGoal). Ohne Ziel weiter; mindestens so viele Trainingstage wie das Ziel zählt +1; sonst weiter, wenn die Woche nicht vor der Woche von today liegt oder einen Pausentag hat; sonst Ende.",
+    "expected je week: weeks = Länge der Serie, goal = Ziel dieser Woche, paused = Ziel gesetzt, nicht erreicht und mindestens ein Pausentag.",
+    "goalChange: Wechsel von previous zu next in der Woche von today. Gleich: unverändert. Letzter Eintrag ab der Vorwoche: unverändert, ohne ihn, wenn er next entspricht. Sonst neuer Eintrag Vorwoche mit previous; höchstens 520 Einträge, der älteste entfällt.",
+    "breaks: aufsteigend nach from; überlappende und direkt anschließende Pausen werden eine."
+  ],
+  "cases": [
+    {
+      "kind": "streak",
+      "name": "sechs-wochen",
+      "description": "Sechs erreichte Wochen, davor eine verfehlte; die laufende Woche ist offen und beendet nichts.",
+      "today": "2026-10-21",
+      "weeklyGoal": 3,
+      "goalHistory": [],
+      "breaks": [],
+      "trainingDays": [
+        "2026-08-24",
+        "2026-08-26",
+        "2026-08-28",
+        "2026-08-31",
+        "2026-09-02",
+        "2026-09-07",
+        "2026-09-09",
+        "2026-09-11",
+        "2026-09-14",
+        "2026-09-16",
+        "2026-09-18",
+        "2026-09-21",
+        "2026-09-23",
+        "2026-09-25",
+        "2026-09-28",
+        "2026-09-30",
+        "2026-10-02",
+        "2026-10-04",
+        "2026-10-05",
+        "2026-10-07",
+        "2026-10-09",
+        "2026-10-12",
+        "2026-10-14",
+        "2026-10-16",
+        "2026-10-19"
+      ],
+      "expected": [
+        {
+          "week": "2026-10-19",
+          "weeks": 6,
+          "goal": 3,
+          "paused": false
+        },
+        {
+          "week": "2026-10-12",
+          "weeks": 6,
+          "goal": 3,
+          "paused": false
+        },
+        {
+          "week": "2026-09-21",
+          "weeks": 3,
+          "goal": 3,
+          "paused": false
+        },
+        {
+          "week": "2026-08-31",
+          "weeks": 0,
+          "goal": 3,
+          "paused": false
+        },
+        {
+          "week": "2026-08-24",
+          "weeks": 1,
+          "goal": 3,
+          "paused": false
+        }
+      ]
+    },
+    {
+      "kind": "streak",
+      "name": "laufende-woche-erreicht",
+      "description": "Genau erreichtes Ziel der laufenden Woche zählt sofort.",
+      "today": "2026-10-21",
+      "weeklyGoal": 3,
+      "goalHistory": [],
+      "breaks": [],
+      "trainingDays": [
+        "2026-10-12",
+        "2026-10-14",
+        "2026-10-16",
+        "2026-10-19",
+        "2026-10-21",
+        "2026-10-20"
+      ],
+      "expected": [
+        {
+          "week": "2026-10-19",
+          "weeks": 2,
+          "goal": 3,
+          "paused": false
+        }
+      ]
+    },
+    {
+      "kind": "streak",
+      "name": "knapp-unter-dem-ziel",
+      "description": "Ein Tag unter dem Ziel beendet die Serie, genau das Ziel nicht.",
+      "today": "2026-10-21",
+      "weeklyGoal": 4,
+      "goalHistory": [],
+      "breaks": [],
+      "trainingDays": [
+        "2026-09-28",
+        "2026-09-30",
+        "2026-10-02",
+        "2026-10-04",
+        "2026-10-05",
+        "2026-10-07",
+        "2026-10-09",
+        "2026-10-12",
+        "2026-10-14",
+        "2026-10-16",
+        "2026-10-18"
+      ],
+      "expected": [
+        {
+          "week": "2026-10-19",
+          "weeks": 1,
+          "goal": 4,
+          "paused": false
+        },
+        {
+          "week": "2026-10-05",
+          "weeks": 0,
+          "goal": 4,
+          "paused": false
+        },
+        {
+          "week": "2026-09-28",
+          "weeks": 1,
+          "goal": 4,
+          "paused": false
+        }
+      ]
+    },
+    {
+      "kind": "streak",
+      "name": "pause-ein-tag",
+      "description": "Ein einziger Pausentag, hier der Sonntag, macht die verfehlte Woche neutral; vor und nach ihr wird gezählt.",
+      "today": "2026-10-21",
+      "weeklyGoal": 3,
+      "goalHistory": [],
+      "breaks": [
+        {
+          "from": "2026-10-11",
+          "through": "2026-10-11"
+        }
+      ],
+      "trainingDays": [
+        "2026-09-28",
+        "2026-09-30",
+        "2026-10-02",
+        "2026-10-05",
+        "2026-10-07",
+        "2026-10-12",
+        "2026-10-14",
+        "2026-10-16"
+      ],
+      "expected": [
+        {
+          "week": "2026-10-19",
+          "weeks": 2,
+          "goal": 3,
+          "paused": false
+        },
+        {
+          "week": "2026-10-05",
+          "weeks": 1,
+          "goal": 3,
+          "paused": true
+        }
+      ]
+    },
+    {
+      "kind": "streak",
+      "name": "pause-am-nachbartag",
+      "description": "Eine Pause bis zum Sonntag davor und ab dem Montag danach hilft der verfehlten Woche nicht.",
+      "today": "2026-10-21",
+      "weeklyGoal": 3,
+      "goalHistory": [],
+      "breaks": [
+        {
+          "from": "2026-10-03",
+          "through": "2026-10-04"
+        },
+        {
+          "from": "2026-10-12",
+          "through": "2026-10-12"
+        }
+      ],
+      "trainingDays": [
+        "2026-09-28",
+        "2026-09-30",
+        "2026-10-02",
+        "2026-10-05",
+        "2026-10-07",
+        "2026-10-12",
+        "2026-10-14",
+        "2026-10-16"
+      ],
+      "expected": [
+        {
+          "week": "2026-10-19",
+          "weeks": 1,
+          "goal": 3,
+          "paused": false
+        },
+        {
+          "week": "2026-10-05",
+          "weeks": 0,
+          "goal": 3,
+          "paused": false
+        }
+      ]
+    },
+    {
+      "kind": "streak",
+      "name": "pause-und-ziel-erreicht",
+      "description": "Mit erreichtem Ziel zählt die Woche trotz Pause und ist nicht pausiert.",
+      "today": "2026-10-21",
+      "weeklyGoal": 2,
+      "goalHistory": [],
+      "breaks": [
+        {
+          "from": "2026-10-12",
+          "through": "2026-10-18"
+        }
+      ],
+      "trainingDays": [
+        "2026-10-05",
+        "2026-10-07",
+        "2026-10-12",
+        "2026-10-14"
+      ],
+      "expected": [
+        {
+          "week": "2026-10-19",
+          "weeks": 2,
+          "goal": 2,
+          "paused": false
+        },
+        {
+          "week": "2026-10-12",
+          "weeks": 2,
+          "goal": 2,
+          "paused": false
+        }
+      ]
+    },
+    {
+      "kind": "streak",
+      "name": "pause-ueber-wochen",
+      "description": "Drei Wochen Pause ohne Training zählen nicht und beenden nichts.",
+      "today": "2026-10-21",
+      "weeklyGoal": 2,
+      "goalHistory": [],
+      "breaks": [
+        {
+          "from": "2026-09-28",
+          "through": "2026-10-21"
+        }
+      ],
+      "trainingDays": [
+        "2026-09-14",
+        "2026-09-16",
+        "2026-09-21",
+        "2026-09-23"
+      ],
+      "expected": [
+        {
+          "week": "2026-10-19",
+          "weeks": 2,
+          "goal": 2,
+          "paused": true
+        },
+        {
+          "week": "2026-10-12",
+          "weeks": 2,
+          "goal": 2,
+          "paused": true
+        },
+        {
+          "week": "2026-09-28",
+          "weeks": 2,
+          "goal": 2,
+          "paused": true
+        },
+        {
+          "week": "2026-09-21",
+          "weeks": 2,
+          "goal": 2,
+          "paused": false
+        }
+      ]
+    },
+    {
+      "kind": "streak",
+      "name": "ziel-erhoeht",
+      "description": "Frühere Wochen gelten nach dem Ziel, das an ihrem Ende galt; die Änderung gilt ab dieser Woche.",
+      "today": "2026-10-21",
+      "weeklyGoal": 4,
+      "goalHistory": [
+        {
+          "throughWeek": "2026-10-12",
+          "goal": 2
+        }
+      ],
+      "breaks": [],
+      "trainingDays": [
+        "2026-09-21",
+        "2026-09-28",
+        "2026-09-30",
+        "2026-10-05",
+        "2026-10-07",
+        "2026-10-12",
+        "2026-10-14",
+        "2026-10-19",
+        "2026-10-21"
+      ],
+      "expected": [
+        {
+          "week": "2026-10-19",
+          "weeks": 3,
+          "goal": 4,
+          "paused": false
+        },
+        {
+          "week": "2026-10-12",
+          "weeks": 3,
+          "goal": 2,
+          "paused": false
+        }
+      ]
+    },
+    {
+      "kind": "streak",
+      "name": "ziel-zeitweise-aus",
+      "description": "Wochen ohne Ziel sind neutral, auch mit Training; danach gilt das heutige Ziel.",
+      "today": "2026-10-21",
+      "weeklyGoal": 3,
+      "goalHistory": [
+        {
+          "throughWeek": "2026-09-21",
+          "goal": 2
+        },
+        {
+          "throughWeek": "2026-10-05",
+          "goal": null
+        }
+      ],
+      "breaks": [],
+      "trainingDays": [
+        "2026-09-14",
+        "2026-09-16",
+        "2026-09-21",
+        "2026-09-23",
+        "2026-09-28",
+        "2026-09-29",
+        "2026-09-30",
+        "2026-10-02",
+        "2026-10-04",
+        "2026-10-05",
+        "2026-10-12",
+        "2026-10-14",
+        "2026-10-16"
+      ],
+      "expected": [
+        {
+          "week": "2026-10-19",
+          "weeks": 3,
+          "goal": 3,
+          "paused": false
+        },
+        {
+          "week": "2026-10-05",
+          "weeks": 2,
+          "goal": null,
+          "paused": false
+        },
+        {
+          "week": "2026-09-21",
+          "weeks": 2,
+          "goal": 2,
+          "paused": false
+        }
+      ]
+    },
+    {
+      "kind": "streak",
+      "name": "anderer-modus",
+      "description": "Ohne heutiges Ziel zählen die früheren Wochen mit Ziel weiter.",
+      "today": "2026-10-21",
+      "weeklyGoal": null,
+      "goalHistory": [
+        {
+          "throughWeek": "2026-10-05",
+          "goal": 3
+        }
+      ],
+      "breaks": [],
+      "trainingDays": [
+        "2026-09-28",
+        "2026-09-30",
+        "2026-10-02",
+        "2026-10-05",
+        "2026-10-07",
+        "2026-10-09",
+        "2026-10-12"
+      ],
+      "expected": [
+        {
+          "week": "2026-10-19",
+          "weeks": 2,
+          "goal": null,
+          "paused": false
+        },
+        {
+          "week": "2026-10-12",
+          "weeks": 2,
+          "goal": null,
+          "paused": false
+        }
+      ]
+    },
+    {
+      "kind": "streak",
+      "name": "erstes-ziel-gilt-rueckwaerts",
+      "description": "Vor dem ersten Ziel überhaupt gab es keines: Es gilt auch für alle Wochen davor.",
+      "today": "2026-10-21",
+      "weeklyGoal": 2,
+      "goalHistory": [
+        {
+          "throughWeek": "2026-10-12",
+          "goal": null
+        }
+      ],
+      "breaks": [],
+      "trainingDays": [
+        "2026-09-28",
+        "2026-09-30",
+        "2026-10-05",
+        "2026-10-07",
+        "2026-10-12",
+        "2026-10-14"
+      ],
+      "expected": [
+        {
+          "week": "2026-10-19",
+          "weeks": 3,
+          "goal": 2,
+          "paused": false
+        },
+        {
+          "week": "2026-10-12",
+          "weeks": 3,
+          "goal": 2,
+          "paused": false
+        },
+        {
+          "week": "2026-09-28",
+          "weeks": 1,
+          "goal": 2,
+          "paused": false
+        }
+      ]
+    },
+    {
+      "kind": "streak",
+      "name": "erstes-ziel-spaeter-erhoeht",
+      "description": "Rückwärts gilt das erste Ziel, nicht das heutige.",
+      "today": "2026-10-21",
+      "weeklyGoal": 4,
+      "goalHistory": [
+        {
+          "throughWeek": "2026-09-28",
+          "goal": null
+        },
+        {
+          "throughWeek": "2026-10-12",
+          "goal": 2
+        }
+      ],
+      "breaks": [],
+      "trainingDays": [
+        "2026-09-28",
+        "2026-09-30",
+        "2026-10-05",
+        "2026-10-07",
+        "2026-10-12",
+        "2026-10-14"
+      ],
+      "expected": [
+        {
+          "week": "2026-10-19",
+          "weeks": 3,
+          "goal": 4,
+          "paused": false
+        },
+        {
+          "week": "2026-10-12",
+          "weeks": 3,
+          "goal": 2,
+          "paused": false
+        },
+        {
+          "week": "2026-09-28",
+          "weeks": 1,
+          "goal": 2,
+          "paused": false
+        }
+      ]
+    },
+    {
+      "kind": "streak",
+      "name": "ohne-training",
+      "description": "Ohne Trainingstag ist die Serie 0.",
+      "today": "2026-10-21",
+      "weeklyGoal": 3,
+      "goalHistory": [],
+      "breaks": [],
+      "trainingDays": [],
+      "expected": [
+        {
+          "week": "2026-10-19",
+          "weeks": 0,
+          "goal": 3,
+          "paused": false
+        }
+      ]
+    },
+    {
+      "kind": "streak",
+      "name": "ohne-ziel",
+      "description": "Ohne Ziel gibt es keine Serie, auch mit Pause.",
+      "today": "2026-10-21",
+      "weeklyGoal": null,
+      "goalHistory": [],
+      "breaks": [
+        {
+          "from": "2026-10-12",
+          "through": "2026-10-12"
+        }
+      ],
+      "trainingDays": [
+        "2026-10-12",
+        "2026-10-14",
+        "2026-10-16",
+        "2026-10-19",
+        "2026-10-21",
+        "2026-10-23"
+      ],
+      "expected": [
+        {
+          "week": "2026-10-19",
+          "weeks": 0,
+          "goal": null,
+          "paused": false
+        }
+      ]
+    },
+    {
+      "kind": "streak",
+      "name": "sonntag-und-montag",
+      "description": "Am Sonntag läuft die Woche noch, am Montag darauf ist sie verfehlt.",
+      "today": "2026-10-25",
+      "weeklyGoal": 3,
+      "goalHistory": [],
+      "breaks": [],
+      "trainingDays": [
+        "2026-10-12",
+        "2026-10-14",
+        "2026-10-16",
+        "2026-10-19",
+        "2026-10-21"
+      ],
+      "expected": [
+        {
+          "week": "2026-10-19",
+          "weeks": 1,
+          "goal": 3,
+          "paused": false
+        }
+      ]
+    },
+    {
+      "kind": "streak",
+      "name": "montag-danach",
+      "description": "Der Montag nach einer verfehlten Woche.",
+      "today": "2026-10-26",
+      "weeklyGoal": 3,
+      "goalHistory": [],
+      "breaks": [],
+      "trainingDays": [
+        "2026-10-12",
+        "2026-10-14",
+        "2026-10-16",
+        "2026-10-19",
+        "2026-10-21"
+      ],
+      "expected": [
+        {
+          "week": "2026-10-26",
+          "weeks": 0,
+          "goal": 3,
+          "paused": false
+        },
+        {
+          "week": "2026-10-19",
+          "weeks": 0,
+          "goal": 3,
+          "paused": false
+        },
+        {
+          "week": "2026-10-12",
+          "weeks": 1,
+          "goal": 3,
+          "paused": false
+        }
+      ]
+    },
+    {
+      "kind": "streak",
+      "name": "jahreswechsel",
+      "description": "Wochen über den Jahreswechsel.",
+      "today": "2027-01-06",
+      "weeklyGoal": 1,
+      "goalHistory": [],
+      "breaks": [],
+      "trainingDays": [
+        "2026-12-22",
+        "2026-12-31",
+        "2027-01-05"
+      ],
+      "expected": [
+        {
+          "week": "2027-01-04",
+          "weeks": 3,
+          "goal": 1,
+          "paused": false
+        },
+        {
+          "week": "2026-12-28",
+          "weeks": 2,
+          "goal": 1,
+          "paused": false
+        }
+      ]
+    },
+    {
+      "kind": "goalChange",
+      "name": "ziel-unveraendert",
+      "description": "Gleiches Ziel lässt den Verlauf stehen.",
+      "today": "2026-10-21",
+      "history": [
+        {
+          "throughWeek": "2026-09-28",
+          "goal": 2
+        }
+      ],
+      "previous": 3,
+      "next": 3,
+      "expected": [
+        {
+          "throughWeek": "2026-09-28",
+          "goal": 2
+        }
+      ]
+    },
+    {
+      "kind": "goalChange",
+      "name": "erstes-ziel",
+      "description": "Das erste Ziel überhaupt merkt sich, dass es vorher keines gab; rückwärts gilt es trotzdem (erstes-ziel-gilt-rueckwaerts).",
+      "today": "2026-10-21",
+      "history": [],
+      "previous": null,
+      "next": 3,
+      "expected": [
+        {
+          "throughWeek": "2026-10-12",
+          "goal": null
+        }
+      ]
+    },
+    {
+      "kind": "goalChange",
+      "name": "erstes-ziel-korrigiert",
+      "description": "Das in derselben Woche korrigierte erste Ziel hat für keine frühere Woche gegolten.",
+      "today": "2026-10-21",
+      "history": [
+        {
+          "throughWeek": "2026-10-12",
+          "goal": null
+        }
+      ],
+      "previous": 5,
+      "next": 3,
+      "expected": [
+        {
+          "throughWeek": "2026-10-12",
+          "goal": null
+        }
+      ]
+    },
+    {
+      "kind": "goalChange",
+      "name": "erstes-ziel-zurueckgenommen",
+      "description": "In derselben Woche wieder ausgeschaltet: als hätte es nie eines gegeben.",
+      "today": "2026-10-21",
+      "history": [
+        {
+          "throughWeek": "2026-10-12",
+          "goal": null
+        }
+      ],
+      "previous": 5,
+      "next": null,
+      "expected": []
+    },
+    {
+      "kind": "goalChange",
+      "name": "ziel-geaendert",
+      "description": "Das bisherige Ziel galt bis zur Vorwoche.",
+      "today": "2026-10-21",
+      "history": [],
+      "previous": 3,
+      "next": 4,
+      "expected": [
+        {
+          "throughWeek": "2026-10-12",
+          "goal": 3
+        }
+      ]
+    },
+    {
+      "kind": "goalChange",
+      "name": "ziel-ausgeschaltet",
+      "description": "Ausschalten oder ein anderer Modus ist eine Änderung auf kein Ziel.",
+      "today": "2026-10-21",
+      "history": [
+        {
+          "throughWeek": "2026-09-14",
+          "goal": 2
+        }
+      ],
+      "previous": 3,
+      "next": null,
+      "expected": [
+        {
+          "throughWeek": "2026-09-14",
+          "goal": 2
+        },
+        {
+          "throughWeek": "2026-10-12",
+          "goal": 3
+        }
+      ]
+    },
+    {
+      "kind": "goalChange",
+      "name": "ziel-wieder-an",
+      "description": "Die Wochen ohne Ziel bleiben ohne Ziel.",
+      "today": "2026-10-21",
+      "history": [
+        {
+          "throughWeek": "2026-09-14",
+          "goal": 3
+        }
+      ],
+      "previous": null,
+      "next": 3,
+      "expected": [
+        {
+          "throughWeek": "2026-09-14",
+          "goal": 3
+        },
+        {
+          "throughWeek": "2026-10-12",
+          "goal": null
+        }
+      ]
+    },
+    {
+      "kind": "goalChange",
+      "name": "zweite-aenderung-der-woche",
+      "description": "In derselben Woche gilt nur das letzte Ziel.",
+      "today": "2026-10-21",
+      "history": [
+        {
+          "throughWeek": "2026-10-12",
+          "goal": 3
+        }
+      ],
+      "previous": 4,
+      "next": 5,
+      "expected": [
+        {
+          "throughWeek": "2026-10-12",
+          "goal": 3
+        }
+      ]
+    },
+    {
+      "kind": "goalChange",
+      "name": "zurueckgestellt",
+      "description": "Zurück auf das Ziel der Vorwoche hinterlässt keine Spur.",
+      "today": "2026-10-21",
+      "history": [
+        {
+          "throughWeek": "2026-09-21",
+          "goal": 2
+        },
+        {
+          "throughWeek": "2026-10-12",
+          "goal": 3
+        }
+      ],
+      "previous": 4,
+      "next": 3,
+      "expected": [
+        {
+          "throughWeek": "2026-09-21",
+          "goal": 2
+        }
+      ]
+    },
+    {
+      "kind": "goalChange",
+      "name": "uhr-zurueckgestellt",
+      "description": "Ein Eintrag in der Zukunft verhindert einen zweiten.",
+      "today": "2026-10-21",
+      "history": [
+        {
+          "throughWeek": "2026-11-02",
+          "goal": 3
+        }
+      ],
+      "previous": 4,
+      "next": 5,
+      "expected": [
+        {
+          "throughWeek": "2026-11-02",
+          "goal": 3
+        }
+      ]
+    },
+    {
+      "kind": "goalChange",
+      "name": "sonntag",
+      "description": "Am Sonntag gilt die Änderung noch für diese Woche.",
+      "today": "2026-10-25",
+      "history": [],
+      "previous": 3,
+      "next": 2,
+      "expected": [
+        {
+          "throughWeek": "2026-10-12",
+          "goal": 3
+        }
+      ]
+    },
+    {
+      "kind": "breaks",
+      "name": "pausen-getrennt",
+      "description": "Ein freier Tag dazwischen trennt; die Reihenfolge ist aufsteigend.",
+      "breaks": [
+        {
+          "from": "2026-06-09",
+          "through": "2026-06-10"
+        },
+        {
+          "from": "2026-06-01",
+          "through": "2026-06-07"
+        }
+      ],
+      "expected": [
+        {
+          "from": "2026-06-01",
+          "through": "2026-06-07"
+        },
+        {
+          "from": "2026-06-09",
+          "through": "2026-06-10"
+        }
+      ]
+    },
+    {
+      "kind": "breaks",
+      "name": "pausen-anschliessend",
+      "description": "Direkt anschließend wird eine Pause.",
+      "breaks": [
+        {
+          "from": "2026-06-01",
+          "through": "2026-06-07"
+        },
+        {
+          "from": "2026-06-08",
+          "through": "2026-06-10"
+        }
+      ],
+      "expected": [
+        {
+          "from": "2026-06-01",
+          "through": "2026-06-10"
+        }
+      ]
+    },
+    {
+      "kind": "breaks",
+      "name": "pausen-ueberlappend",
+      "description": "Überlappend und enthalten.",
+      "breaks": [
+        {
+          "from": "2026-06-05",
+          "through": "2026-06-20"
+        },
+        {
+          "from": "2026-06-01",
+          "through": "2026-06-07"
+        },
+        {
+          "from": "2026-06-10",
+          "through": "2026-06-12"
+        }
+      ],
+      "expected": [
+        {
+          "from": "2026-06-01",
+          "through": "2026-06-20"
+        }
+      ]
+    },
+    {
+      "kind": "breaks",
+      "name": "pausen-ueber-zeitumstellung",
+      "description": "Anschließend über die Zeitumstellung am 25. Oktober.",
+      "breaks": [
+        {
+          "from": "2026-10-26",
+          "through": "2026-10-27"
+        },
+        {
+          "from": "2026-10-24",
+          "through": "2026-10-25"
+        }
+      ],
+      "expected": [
+        {
+          "from": "2026-10-24",
+          "through": "2026-10-27"
+        }
+      ]
+    }
+  ]
+}

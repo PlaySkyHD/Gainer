@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../core/components/components.dart';
+import 'training_break_actions.dart';
 import 'training_plans_view_model.dart';
 import 'training_schedule_format.dart';
 
@@ -35,14 +36,8 @@ List<ScheduledTrainingMenuEntry> scheduledTrainingMenuEntries(
   TrainingScheduleProjection projection,
   ScheduledTraining training,
 ) {
-  final actions = projection.actionsFor(training);
   return [
-    for (final group in _mainGroups(
-      projection,
-      training,
-      actions,
-      _moves(actions),
-    ))
+    for (final group in _mainGroupsOf(projection, training))
       for (final action in group)
         (
           choice: action.value,
@@ -118,21 +113,87 @@ List<GainerMenuSection> sequenceMenuSections(
   ];
 }
 
+/// Kontext-Sheet der Karte „Heute“ für langes Drücken und die
+/// VoiceOver-Aktion „Tagesaktionen“ bei geplanten Tagen: die Aktionen des
+/// einen Trainings aus [actionable], bei mehreren erst deren Auswahl, und
+/// danach die Pause wie im Pull-down „…“.
+Future<void> showTodayActions(
+  BuildContext context, {
+  required TrainingScheduleProjection projection,
+  required List<ScheduledTraining> actionable,
+  required ScheduledTrainingActionsCallback onActions,
+  ValueChanged<TrainingBreakChoice>? onBreak,
+}) async {
+  final today = projection.today;
+  final single = actionable.length == 1 ? actionable.single : null;
+  GainerSheetAction<VoidCallback> entry<T>(
+    GainerSheetAction<T> action,
+    VoidCallback run,
+  ) => GainerSheetAction(
+    label: action.label,
+    icon: action.icon,
+    value: run,
+    hint: action.hint,
+  );
+  final chosen = await showGainerActionSheet<VoidCallback>(
+    context: context,
+    title: switch (single) {
+      final training? =>
+        '${training.planName} · ${scheduleDateLabel(training.date)}',
+      null when projection.breakOn(today) != null => 'Pause',
+      null => 'Heute',
+    },
+    groups: [
+      if (single != null)
+        for (final group in _mainGroupsOf(projection, single))
+          [
+            for (final action in group)
+              entry(action, () => onActions(single, choice: action.value)),
+          ]
+      else if (actionable.isNotEmpty)
+        [
+          for (final training in actionable)
+            GainerSheetAction(
+              label: training.planName,
+              icon: CupertinoIcons.flame,
+              value: () => onActions(training),
+              hint: scheduledStatusLabel(training, today),
+            ),
+        ],
+      if (onBreak != null)
+        [
+          for (final action in trainingBreakEntries(projection))
+            entry(action, () => onBreak(action.value)),
+        ],
+    ],
+  );
+  chosen?.call();
+}
+
 /// Auswahl im Kontext-Sheet der Reihenfolge.
-enum _SequenceChoice { skip, setNext }
+enum _SequenceChoice { skip, setNext, pause }
 
 /// Kontext-Sheet der Reihenfolge für langes Drücken und die VoiceOver-Aktion
-/// „Tagesaktionen“: dieselben Aktionen wie [sequenceMenuSections].
-/// „Überspringen“ nennt den dann folgenden Plan als Hinweis; „Als Nächstes
-/// festlegen…“ öffnet wie „Verschieben…“ ein zweites Sheet mit den aktiven
-/// Plänen der Liste, der aktuelle mit Haken. Liefert die gewählte Aktion oder
-/// null ohne Auswahl bzw. wenn nichts dran ist.
-Future<SequenceAction?> chooseSequenceAction(
+/// „Tagesaktionen“: dieselben Aktionen wie [sequenceMenuSections] und danach
+/// die Pause. „Überspringen“ nennt den dann folgenden Plan als Hinweis; „Als
+/// Nächstes festlegen…“ öffnet wie „Verschieben…“ ein zweites Sheet mit den
+/// aktiven Plänen der Liste, der aktuelle mit Haken. Meldet die gewählte
+/// Aktion an [actions].
+Future<void> showSequenceActions(
   BuildContext context,
   TrainingScheduleProjection projection,
+  TodayCardActions actions,
 ) async {
   final current = projection.nextInSequence();
-  if (current == null) return null;
+  if (current == null || projection.breakOn(projection.today) != null) {
+    return showTodayActions(
+      context,
+      projection: projection,
+      actionable: const [],
+      onActions: (_, {choice}) {},
+      onBreak: actions.onBreak,
+    );
+  }
   final skipTarget = projection.sequenceSkipTarget();
   final chosen = await showGainerActionSheet<_SequenceChoice>(
     context: context,
@@ -152,30 +213,49 @@ Future<SequenceAction?> chooseSequenceAction(
           value: _SequenceChoice.setNext,
         ),
       ],
-    ],
-  );
-  if (chosen == null || !context.mounted) return null;
-  if (chosen == _SequenceChoice.skip) return SequenceAction.skip(current);
-
-  final planId = await showGainerActionSheet<String>(
-    context: context,
-    title: 'Als Nächstes festlegen',
-    groups: [
       [
-        for (final planId in projection.sequencePlans)
+        for (final action in trainingBreakEntries(projection))
           GainerSheetAction(
-            label: projection.planName(planId),
-            icon: planId == current
-                ? CupertinoIcons.checkmark
-                : CupertinoIcons.flame,
-            value: planId,
-            hint: planId == current ? 'Ist gerade als Nächstes dran.' : null,
+            label: action.label,
+            icon: action.icon,
+            value: _SequenceChoice.pause,
           ),
       ],
     ],
   );
-  return planId == null ? null : SequenceAction.setNext(planId);
+  if (chosen == null || !context.mounted) return;
+  switch (chosen) {
+    case _SequenceChoice.skip:
+      actions.onSequence(SequenceAction.skip(current));
+    case _SequenceChoice.pause:
+      actions.onBreak(TrainingBreakChoice.add);
+    case _SequenceChoice.setNext:
+      final planId = await _chooseNextPlan(context, projection, current);
+      if (planId != null) actions.onSequence(SequenceAction.setNext(planId));
+  }
 }
+
+Future<String?> _chooseNextPlan(
+  BuildContext context,
+  TrainingScheduleProjection projection,
+  String current,
+) => showGainerActionSheet<String>(
+  context: context,
+  title: 'Als Nächstes festlegen',
+  groups: [
+    [
+      for (final planId in projection.sequencePlans)
+        GainerSheetAction(
+          label: projection.planName(planId),
+          icon: planId == current
+              ? CupertinoIcons.checkmark
+              : CupertinoIcons.flame,
+          value: planId,
+          hint: planId == current ? 'Ist gerade als Nächstes dran.' : null,
+        ),
+    ],
+  ],
+);
 
 /// Führt eine Tagesaktion der Reihenfolge sofort aus, ohne weiteres Sheet.
 /// Hat sich „als Nächstes“ seit dem Öffnen geändert, erklärt ein Hinweis,
@@ -251,6 +331,14 @@ Future<bool> showScheduledTrainingActions(
   return _applyAction(context, repository, training, action);
 }
 
+List<List<GainerSheetAction<ScheduledTrainingChoice>>> _mainGroupsOf(
+  TrainingScheduleProjection projection,
+  ScheduledTraining training,
+) {
+  final actions = projection.actionsFor(training);
+  return _mainGroups(projection, training, actions, _moves(actions));
+}
+
 List<List<GainerSheetAction<ScheduledTrainingChoice>>> _mainGroups(
   TrainingScheduleProjection projection,
   ScheduledTraining training,
@@ -285,7 +373,7 @@ List<List<GainerSheetAction<ScheduledTrainingChoice>>> _mainGroups(
           label: 'Ab heute weiter',
           icon: CupertinoIcons.arrow_right_circle,
           value: ScheduledTrainingChoice.continueFromToday,
-          hint: 'Der Rhythmus rückt nach, die Tage davor sind pausiert.',
+          hint: 'Der Rhythmus rückt nach, die Tage davor bleiben frei.',
         ),
     ],
     if (has(ScheduleActionKind.undo))
