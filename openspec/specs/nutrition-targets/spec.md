@@ -116,7 +116,7 @@ Eine Mutation des Zielplans MUST nur Tage ab dem Beginn ihrer neuesten Version v
 Die App MUST für jeden lokalen Tag automatisch bestimmen, ob er Trainingstag oder Ruhetag ist:
 
 1. Ein nicht gelöschtes Krafttraining wurde an dem Tag gestartet und beendet: **Trainingstag**.
-2. Laut Rhythmus steht ein Training an, das weder verschoben noch übersprungen ist, auch erledigt, verpasst oder hierher verschoben: **Trainingstag**.
+2. Laut Rhythmus steht ein Training an, das weder verschoben noch übersprungen ist noch in einer Pause entfällt, auch erledigt, verpasst oder hierher verschoben: **Trainingstag**.
 3. Sonst, auch ohne Rhythmus: **Ruhetag**.
 
 Cardio MUST NOT die Tagesart beeinflussen.
@@ -150,6 +150,11 @@ Cardio MUST NOT die Tagesart beeinflussen.
 - **GIVEN** laut Rhythmus war gestern Ruhetag und ein dort beendetes Training wurde gelöscht
 - **WHEN** die App die Tagesart von gestern bestimmt
 - **THEN** ist gestern ein Ruhetag
+
+#### Scenario: Pause
+- **GIVEN** heute ist Push geplant, und eine Pause schließt heute ein
+- **WHEN** die App die Tagesart von heute ohne beendetes Krafttraining bestimmt
+- **THEN** ist heute ein Ruhetag, die Zielwerte bleiben unverändert, und eine selbst gewählte Tagesart hat weiter Vorrang
 
 ### Requirement: Tagesart manuell festlegen
 
