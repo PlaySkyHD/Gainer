@@ -133,6 +133,56 @@ class ActiveWorkoutController extends ChangeNotifier {
   WorkoutScreenLink? screenFor(String workoutId) =>
       _screen?.workoutId == workoutId ? _screen : null;
 
+  /// Öffnende Trainingsscreens, deren Stand noch lädt.
+  final List<({String workoutId, Completer<void> loaded})> _openingScreens = [];
+
+  /// Laufende Änderung ohne Screen ([editWithoutScreen]).
+  Future<void>? _editWithoutScreen;
+
+  /// Lädt einen öffnenden Trainingsscreen mit [load] (samt [attachScreen]).
+  ///
+  /// Screen und kurzlebiges ViewModel speichern je das ganze Training. Läse
+  /// der Screen während einer Änderung von Uhr oder Live-Aktivität, überschriebe
+  /// seine nächste Eingabe den gerade erfassten Satz (#1188). Deshalb wartet er
+  /// eine solche Änderung ab, und Befehle warten auf ihn ([screenLoaded]).
+  Future<void> openScreen(
+    String workoutId,
+    Future<void> Function() load,
+  ) async {
+    final opening = (workoutId: workoutId, loaded: Completer<void>());
+    _openingScreens.add(opening);
+    try {
+      final edit = _editWithoutScreen;
+      if (edit != null) await edit;
+      await load();
+    } finally {
+      _openingScreens.remove(opening);
+      opening.loaded.complete();
+    }
+  }
+
+  /// Ende des Ladens, solange ein Screen von [workoutId] öffnet; sonst null.
+  Future<void>? screenLoaded(String workoutId) {
+    for (final opening in _openingScreens) {
+      if (opening.workoutId == workoutId) return opening.loaded.future;
+    }
+    return null;
+  }
+
+  /// Führt [edit] mit einem eigenen ViewModel aus; ein Screen, der dabei
+  /// öffnet, liest erst danach. Vorher muss [screenLoaded] null sein.
+  Future<void> editWithoutScreen(Future<void> Function() edit) {
+    final running = edit();
+    final done = running.then<void>((_) {}, onError: (Object _) {});
+    _editWithoutScreen = done;
+    unawaited(
+      done.whenComplete(() {
+        if (identical(_editWithoutScreen, done)) _editWithoutScreen = null;
+      }),
+    );
+    return running;
+  }
+
   /// Merkt „Beenden“ für das Training, bis sein Screen es übernimmt.
   void requestFinish(String workoutId) {
     if (_active?.workoutId == workoutId) _finishRequestedFor = workoutId;

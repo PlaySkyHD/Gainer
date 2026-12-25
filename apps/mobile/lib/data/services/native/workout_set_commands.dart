@@ -42,14 +42,17 @@ class WorkoutSetCommands {
 
   Future<void>? _tail;
 
-  /// Führt [action] nach allen früheren Befehlen aus.
-  Future<T> run<T>(Future<T> Function() action) {
+  /// Führt [action] für das Training [workoutId] nach allen früheren Befehlen
+  /// aus und erst, wenn kein Trainingsscreen mehr lädt. [action] wählt ohne
+  /// eigenes Warten davor zwischen offenem Screen und [withViewModel]; ein
+  /// inzwischen öffnender Screen läse sonst einen überholten Stand.
+  Future<T> run<T>(String workoutId, Future<T> Function() action) {
     // Ohne laufenden Befehl sofort in der Zone des Aufrufers starten, wie
     // `TrainingLogRepository._serialStart`.
     final previous = _tail;
     final result = previous == null
-        ? Future.sync(action)
-        : previous.then((_) => action());
+        ? _whenLoaded(workoutId, action)
+        : previous.then((_) => _whenLoaded(workoutId, action));
     final tail = result.then<void>((_) {}, onError: (Object _) {});
     _tail = tail;
     unawaited(
@@ -58,6 +61,17 @@ class WorkoutSetCommands {
       }),
     );
     return result;
+  }
+
+  Future<T> _whenLoaded<T>(
+    String workoutId,
+    Future<T> Function() action,
+  ) async {
+    while (true) {
+      final loading = activeWorkout.screenLoaded(workoutId);
+      if (loading == null) return action();
+      await loading;
+    }
   }
 
   /// Trägt [values] in den Satz [setId] des aktiven Trainings [workoutId] ein,
@@ -113,7 +127,7 @@ class WorkoutSetCommands {
   Future<void> withViewModel(
     String workoutId,
     Future<Object?> Function(WorkoutViewModel model) action,
-  ) async {
+  ) => activeWorkout.editWithoutScreen(() async {
     final model = WorkoutViewModel(
       repository: training,
       activeWorkout: activeWorkout,
@@ -125,7 +139,7 @@ class WorkoutSetCommands {
     } finally {
       model.dispose();
     }
-  }
+  });
 
   /// Übung des Satzes [setId] und ob er schon erfasst ist; null, wenn er
   /// weder der nächste offene noch erfasst ist.

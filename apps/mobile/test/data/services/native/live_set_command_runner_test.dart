@@ -11,6 +11,7 @@ import 'package:gainer_mobile/data/services/platform/watch_platform.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
+import 'package:gainer_mobile/ui/features/training/workout_view_model.dart';
 
 import '../../../ui/training/rest_timer_test_support.dart';
 import '../../../ui/training/training_test_support.dart';
@@ -38,6 +39,7 @@ class _FakePlatform implements LiveActivityPlatform, LiveSetCommandPlatform {
   Future<List<LiveSetCommand>> takeCommands() async {
     final commands = List.of(queued);
     queued.clear();
+    if (commands.isNotEmpty) log.add('take');
     return commands;
   }
 
@@ -284,7 +286,7 @@ void main() {
   test('eine hängende Pause hält die Bestätigung nicht auf', () async {
     await activate();
     // Etwa eine offene Berechtigungsfrage für Mitteilungen.
-    final update = commands.run(() async {
+    final update = commands.run(workout.workoutId, () async {
       active.lastRestUpdate = Completer<void>().future;
     });
     await update;
@@ -379,12 +381,94 @@ void main() {
     const values = WatchSetValues(weightKg: 82.5, repetitions: 6);
 
     final results = await Future.wait([
-      commands.run(() => commands.complete(workout.workoutId, 's2', values)),
-      commands.run(() => commands.complete(workout.workoutId, 's3', values)),
+      commands.run(
+        workout.workoutId,
+        () => commands.complete(workout.workoutId, 's2', values),
+      ),
+      commands.run(
+        workout.workoutId,
+        () => commands.complete(workout.workoutId, 's3', values),
+      ),
     ]);
 
     expect(results, [SetCommandOutcome.recorded, SetCommandOutcome.recorded]);
     final all = await sets();
     expect(all.map((set) => set.weightKg), [80, 82.5, 82.5]);
+  });
+
+  group('Trainingsscreen öffnet währenddessen', () {
+    late WorkoutViewModel screen;
+
+    setUp(() {
+      screen = WorkoutViewModel(
+        repository: harness.repository,
+        activeWorkout: active,
+        workoutId: workout.workoutId,
+      );
+      addTearDown(screen.dispose);
+    });
+
+    Future<void> open() => active.openScreen(workout.workoutId, () async {
+      await screen.load();
+      active.attachScreen(
+        WorkoutScreenLink(
+          workoutId: workout.workoutId,
+          applyPreviousValues: screen.applyPreviousValues,
+          applySetValues: screen.applySetValues,
+          finish: () async {},
+        ),
+      );
+    });
+
+    /// Nächste Eingabe im Screen; er speichert dabei das ganze Training.
+    Future<void> editFirstSet() async {
+      await screen.setWeight('bench', 's1', 85);
+      final all = await sets();
+      expect(all[0].weightKg, 85);
+      expect((all[1].weightKg, all[1].repetitions), (80, 8));
+      expect(platform.finished, [('c1', true)]);
+    }
+
+    test('Befehl nach Beginn des Ladens wartet auf den Screen', () async {
+      await activate();
+
+      final opening = open();
+      await send(command());
+      await opening;
+
+      await editFirstSet();
+    });
+
+    test('Screen nach Beginn des Befehls liest den neuen Stand', () async {
+      await activate();
+
+      platform.send(command());
+      // Bis das kurzlebige ViewModel läuft, aber vor dem Ende des Befehls.
+      while (!platform.log.contains('take')) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      await open();
+      for (var i = 0; i < 5; i++) {
+        await pumpEventQueue();
+      }
+
+      await editFirstSet();
+    });
+
+    test('scheitert das Laden, läuft der Befehl ohne Screen', () async {
+      await activate();
+
+      final opening = active.openScreen(
+        workout.workoutId,
+        () async => throw StateError('kaputt'),
+      );
+      await Future.wait([
+        expectLater(opening, throwsStateError),
+        send(command()),
+      ]);
+
+      expect((await sets())[1].weightKg, 80);
+      expect(platform.finished, [('c1', true)]);
+    });
   });
 }

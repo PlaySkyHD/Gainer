@@ -142,10 +142,12 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     );
     WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(_rememberOffset);
-    _viewModel.load().then((_) {
-      _attachScreenLink();
-      return _restorePosition();
-    });
+    widget.activeWorkout
+        .openScreen(widget.workoutId, () async {
+          await _viewModel.load();
+          _attachScreenLink();
+        })
+        .then((_) => _restorePosition());
   }
 
   /// Befehle der Apple Watch für dieses Training.

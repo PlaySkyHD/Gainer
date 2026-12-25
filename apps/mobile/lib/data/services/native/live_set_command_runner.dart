@@ -65,7 +65,7 @@ class LiveSetCommandRunner {
   Future<void> _execute(LiveSetCommand command) async {
     var outcome = SetCommandOutcome.failed;
     try {
-      outcome = await commands.run(() => _complete(command));
+      outcome = await commands.run(command.workoutId, () => _complete(command));
       if (outcome == SetCommandOutcome.recorded) {
         await commands.restUpdated.timeout(restTimeout, onTimeout: () {});
       }

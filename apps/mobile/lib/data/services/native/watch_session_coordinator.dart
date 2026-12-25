@@ -479,9 +479,17 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
     try {
       switch (command.type) {
         case WatchCommandType.end:
-          await setCommands.run(() => _end(command.sessionId));
+          await setCommands.run(
+            command.sessionId,
+            () => _end(command.sessionId),
+          );
         case WatchCommandType.completeSet:
-          await setCommands.run(() => _completeSet(command));
+          // Vorwerte vorher lesen: Ab der Wahl zwischen Screen und ViewModel
+          // darf der Befehl nicht mehr warten (`WorkoutSetCommands.run`).
+          if (activeWorkout.active?.workoutId == command.sessionId) {
+            await _loadHistory(command.sessionId);
+          }
+          await setCommands.run(command.sessionId, () => _completeSet(command));
         case WatchCommandType.pause:
           // Fremde Session-ID oder unpassender Zustand: der Controller ändert
           // nichts.
@@ -535,7 +543,6 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
         cardio.isBusy) {
       return;
     }
-    await _loadHistory(workout.workoutId);
     final values = command.values;
     if (values != null) {
       await setCommands.complete(workout.workoutId, command.setId, values);

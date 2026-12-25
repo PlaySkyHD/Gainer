@@ -132,6 +132,66 @@ void main() {
       expect(coordinator.sentState?.sessionId, workout.workoutId);
     });
 
+    testWidgets('Satz erledigt, während der Screen öffnet, übersteht die '
+        'nächste Eingabe im Screen (#1188)', (tester) async {
+      await setUpShell(tester);
+      final active = fixture.account.activeWorkout;
+      final blockId = workout.exercises.single.workoutExerciseId;
+
+      watch.queued.add(
+        WatchCommand(
+          type: WatchCommandType.completeSet,
+          sessionId: workout.workoutId,
+          setId: 's2',
+          values: const WatchSetValues(weightKg: 80, repetitions: 7),
+        ),
+      );
+      // Der Befehl kommt im selben Frame, in dem der Screen zu laden beginnt.
+      Future<void>? commands;
+      void sendWhenOpening(Duration _) {
+        if (find
+            .byType(WorkoutScreen, skipOffstage: false)
+            .evaluate()
+            .isEmpty) {
+          WidgetsBinding.instance.addPostFrameCallback(sendWhenOpening);
+          return;
+        }
+        expect(active.screenFor(workout.workoutId), isNull);
+        commands = coordinator.drainCommands();
+      }
+
+      WidgetsBinding.instance.addPostFrameCallback(sendWhenOpening);
+      fixture.controller.shell.requestOpenWorkout(workout.workoutId);
+      await settle(tester);
+      expect(commands, isNotNull);
+      await _runWithFrames(
+        tester,
+        () => commands!,
+        'Die Befehle der Uhr sind ausgeführt.',
+      );
+      await settle(tester);
+
+      final screen = active.screenFor(workout.workoutId)!;
+      await _runWithFrames(
+        tester,
+        () => screen.applySetValues(blockId, 's1', (
+          weightKg: 82.5,
+          repetitions: 8,
+          durationSeconds: null,
+          distanceMeters: null,
+        )),
+        'Die Eingabe im Screen ist gespeichert.',
+      );
+      await settle(tester);
+
+      final sets = active.active!.exercises.single.sets;
+      expect(sets.map((set) => (set.weightKg, set.repetitions)), [
+        (82.5, 8),
+        (80, 7),
+      ]);
+      await finishConfirmation(tester);
+    });
+
     testWidgets('offener Screen mit Fehlwerten: die Rückfrage bleibt stehen '
         'und beendet', (tester) async {
       await setUpShell(tester);
