@@ -200,7 +200,9 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
   /// Pausenart), wenn er bereit oder abgelaufen ist. Ein laufender oder
   /// pausierter Timer bleibt unverändert.
   Future<void> autoStart() async {
-    if (_ended || !_canStartFresh) return;
+    if (_ended) return;
+    _expireIfReached();
+    if (!_canStartFresh) return;
     await _commit(_fresh().start(now: _clock()));
   }
 
@@ -265,9 +267,13 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Aufrufen, sobald ein Satz vollständig erfasst ist. Erst dann verlässt ein
   /// abgelaufener Timer die 0:00-Anzeige (zur Vorgabe der nächsten
-  /// Pausenart); Teileingaben tun das nicht.
+  /// Pausenart); Teileingaben tun das nicht. Lief die Pause ab, während iOS die
+  /// App angehalten hatte, stand der Sekundentakt still; der Ablauf gilt dann
+  /// ab hier (#1188).
   Future<void> onSetRecorded() async {
-    if (_ended || _state.phase != RestTimerPhase.expired) return;
+    if (_ended) return;
+    _expireIfReached();
+    if (_state.phase != RestTimerPhase.expired) return;
     await _commit(_fresh());
   }
 

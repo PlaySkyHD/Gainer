@@ -7,7 +7,10 @@ import '../../../domain/models/widget/today_widget_snapshot.dart';
 import '../native/rest_timer_alert_port.dart';
 import 'generated/mobile_platform_api.dart';
 import 'gps_track_platform.dart';
+import 'live_set_platform.dart';
 import 'pigeon_gps_track_platform.dart';
+import 'pigeon_live_set_platform.dart';
+import 'pigeon_watch_platform.dart';
 import 'platform_ports.dart';
 
 /// Routes user-initiated Apple system features through the typed Pigeon API.
@@ -31,6 +34,9 @@ class PigeonNativeFeaturesPlatform
 
   /// GPS-Aufzeichnung für Cardio draußen (#823) über dieselbe Pigeon-API.
   late final GpsTrackPlatform gpsTrack = PigeonGpsTrackPlatform(api: _api);
+
+  /// „Satz erledigt“ der Live-Aktivität (#1188) über dieselbe Pigeon-API.
+  late final LiveSetCommandPlatform liveSets = PigeonLiveSetPlatform(api: _api);
 
   Future<PlatformRoute?> readPendingRoute() => _api.readPendingRoute();
 
@@ -381,6 +387,10 @@ class PigeonNativeFeaturesPlatform
     LiveActivityState state,
   ) {
     final detail = state.detail;
+    final entry = switch (detail?.controls) {
+      final LiveSetEntry entry => entry,
+      _ => null,
+    };
     return PlatformLiveActivityState(
       sessionId: state.sessionId,
       timerPhase: state.timerPhase.name,
@@ -403,9 +413,12 @@ class PigeonNativeFeaturesPlatform
               exerciseName: detail.exerciseName,
               setIndex: detail.setIndex,
               setCount: detail.setCount,
-              exerciseIndex: detail.exerciseIndex,
-              exerciseCount: detail.exerciseCount,
+              exerciseIndex: detail.exercise?.index,
+              exerciseCount: detail.exercise?.count,
               targetText: detail.targetText,
+              setId: entry?.setId,
+              setInput: platformWatchSetInput(entry?.input),
+              allSetsDone: detail.controls is LiveSetsDone,
             ),
     );
   }

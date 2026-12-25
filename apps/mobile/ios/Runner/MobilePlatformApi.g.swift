@@ -606,6 +606,12 @@ struct PlatformLiveActivityDetail: Hashable, CustomStringConvertible {
   var exerciseCount: Int64? = nil
   /// Zielwert des nächsten Satzes aus dem Vorwert, z. B. „Ziel 60 kg × 10“.
   var targetText: String? = nil
+  /// Nächster offener Satz mit Startwerten für die Bedienzeile (#1188); beide
+  /// fehlen, wenn kein Satz offen ist.
+  var setId: String? = nil
+  var setInput: PlatformWatchSetInput? = nil
+  /// Es gibt Sätze, aber keinen offenen mehr.
+  var allSetsDone: Bool
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -617,6 +623,9 @@ struct PlatformLiveActivityDetail: Hashable, CustomStringConvertible {
     let exerciseIndex: Int64? = nilOrValue(pigeonVar_list[4])
     let exerciseCount: Int64? = nilOrValue(pigeonVar_list[5])
     let targetText: String? = nilOrValue(pigeonVar_list[6])
+    let setId: String? = nilOrValue(pigeonVar_list[7])
+    let setInput: PlatformWatchSetInput? = nilOrValue(pigeonVar_list[8])
+    let allSetsDone = pigeonVar_list[9] as! Bool
 
     return PlatformLiveActivityDetail(
       title: title,
@@ -625,7 +634,10 @@ struct PlatformLiveActivityDetail: Hashable, CustomStringConvertible {
       setCount: setCount,
       exerciseIndex: exerciseIndex,
       exerciseCount: exerciseCount,
-      targetText: targetText
+      targetText: targetText,
+      setId: setId,
+      setInput: setInput,
+      allSetsDone: allSetsDone
     )
   }
   func toList() -> [Any?] {
@@ -637,13 +649,16 @@ struct PlatformLiveActivityDetail: Hashable, CustomStringConvertible {
       exerciseIndex,
       exerciseCount,
       targetText,
+      setId,
+      setInput,
+      allSetsDone,
     ]
   }
   static func == (lhs: PlatformLiveActivityDetail, rhs: PlatformLiveActivityDetail) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MobilePlatformApiPigeonInternal.deepEquals(lhs.title, rhs.title) && MobilePlatformApiPigeonInternal.deepEquals(lhs.exerciseName, rhs.exerciseName) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setIndex, rhs.setIndex) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setCount, rhs.setCount) && MobilePlatformApiPigeonInternal.deepEquals(lhs.exerciseIndex, rhs.exerciseIndex) && MobilePlatformApiPigeonInternal.deepEquals(lhs.exerciseCount, rhs.exerciseCount) && MobilePlatformApiPigeonInternal.deepEquals(lhs.targetText, rhs.targetText)
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.title, rhs.title) && MobilePlatformApiPigeonInternal.deepEquals(lhs.exerciseName, rhs.exerciseName) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setIndex, rhs.setIndex) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setCount, rhs.setCount) && MobilePlatformApiPigeonInternal.deepEquals(lhs.exerciseIndex, rhs.exerciseIndex) && MobilePlatformApiPigeonInternal.deepEquals(lhs.exerciseCount, rhs.exerciseCount) && MobilePlatformApiPigeonInternal.deepEquals(lhs.targetText, rhs.targetText) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setId, rhs.setId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setInput, rhs.setInput) && MobilePlatformApiPigeonInternal.deepEquals(lhs.allSetsDone, rhs.allSetsDone)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -655,10 +670,92 @@ struct PlatformLiveActivityDetail: Hashable, CustomStringConvertible {
     MobilePlatformApiPigeonInternal.deepHash(value: exerciseIndex, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: exerciseCount, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: targetText, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: setId, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: setInput, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: allSetsDone, hasher: &hasher)
   }
 
   public var description: String {
-    return "PlatformLiveActivityDetail(title: \(String(describing: title)), exerciseName: \(String(describing: exerciseName)), setIndex: \(String(describing: setIndex)), setCount: \(String(describing: setCount)), exerciseIndex: \(String(describing: exerciseIndex)), exerciseCount: \(String(describing: exerciseCount)), targetText: \(String(describing: targetText)))"
+    return "PlatformLiveActivityDetail(title: \(String(describing: title)), exerciseName: \(String(describing: exerciseName)), setIndex: \(String(describing: setIndex)), setCount: \(String(describing: setCount)), exerciseIndex: \(String(describing: exerciseIndex)), exerciseCount: \(String(describing: exerciseCount)), targetText: \(String(describing: targetText)), setId: \(String(describing: setId)), setInput: \(String(describing: setInput)), allSetsDone: \(String(describing: allSetsDone)))"
+  }
+}
+
+/// „Satz erledigt“ der Live-Aktivität mit den gezeigten Werten (#1188).
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct PlatformLiveSetCommand: Hashable, CustomStringConvertible {
+  var id: String
+  var sessionId: String
+  var setId: String
+  var weightKg: Double? = nil
+  var repetitions: Int64? = nil
+  var durationSeconds: Int64? = nil
+  var distanceMeters: Int64? = nil
+  /// Letzte Anpassung auf der Karte; fehlt ohne Anpassung.
+  var editedAtUtcEpochMilliseconds: Int64? = nil
+  /// Danach gilt der Befehl als nicht bestätigt und darf nichts mehr ändern.
+  var expiresAtUtcEpochMilliseconds: Int64
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PlatformLiveSetCommand? {
+    let id = pigeonVar_list[0] as! String
+    let sessionId = pigeonVar_list[1] as! String
+    let setId = pigeonVar_list[2] as! String
+    let weightKg: Double? = nilOrValue(pigeonVar_list[3])
+    let repetitions: Int64? = nilOrValue(pigeonVar_list[4])
+    let durationSeconds: Int64? = nilOrValue(pigeonVar_list[5])
+    let distanceMeters: Int64? = nilOrValue(pigeonVar_list[6])
+    let editedAtUtcEpochMilliseconds: Int64? = nilOrValue(pigeonVar_list[7])
+    let expiresAtUtcEpochMilliseconds = pigeonVar_list[8] as! Int64
+
+    return PlatformLiveSetCommand(
+      id: id,
+      sessionId: sessionId,
+      setId: setId,
+      weightKg: weightKg,
+      repetitions: repetitions,
+      durationSeconds: durationSeconds,
+      distanceMeters: distanceMeters,
+      editedAtUtcEpochMilliseconds: editedAtUtcEpochMilliseconds,
+      expiresAtUtcEpochMilliseconds: expiresAtUtcEpochMilliseconds
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      id,
+      sessionId,
+      setId,
+      weightKg,
+      repetitions,
+      durationSeconds,
+      distanceMeters,
+      editedAtUtcEpochMilliseconds,
+      expiresAtUtcEpochMilliseconds,
+    ]
+  }
+  static func == (lhs: PlatformLiveSetCommand, rhs: PlatformLiveSetCommand) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.id, rhs.id) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setId, rhs.setId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.weightKg, rhs.weightKg) && MobilePlatformApiPigeonInternal.deepEquals(lhs.repetitions, rhs.repetitions) && MobilePlatformApiPigeonInternal.deepEquals(lhs.durationSeconds, rhs.durationSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.distanceMeters, rhs.distanceMeters) && MobilePlatformApiPigeonInternal.deepEquals(lhs.editedAtUtcEpochMilliseconds, rhs.editedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.expiresAtUtcEpochMilliseconds, rhs.expiresAtUtcEpochMilliseconds)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PlatformLiveSetCommand")
+    MobilePlatformApiPigeonInternal.deepHash(value: id, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: sessionId, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: setId, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: weightKg, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: repetitions, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: durationSeconds, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: distanceMeters, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: editedAtUtcEpochMilliseconds, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: expiresAtUtcEpochMilliseconds, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PlatformLiveSetCommand(id: \(String(describing: id)), sessionId: \(String(describing: sessionId)), setId: \(String(describing: setId)), weightKg: \(String(describing: weightKg)), repetitions: \(String(describing: repetitions)), durationSeconds: \(String(describing: durationSeconds)), distanceMeters: \(String(describing: distanceMeters)), editedAtUtcEpochMilliseconds: \(String(describing: editedAtUtcEpochMilliseconds)), expiresAtUtcEpochMilliseconds: \(String(describing: expiresAtUtcEpochMilliseconds)))"
   }
 }
 
@@ -2331,46 +2428,48 @@ private class MobilePlatformApiPigeonCodecReader: FlutterStandardReader {
     case 141:
       return PlatformLiveActivityDetail.fromList(self.readValue() as! [Any?])
     case 142:
-      return PlatformTodayDay.fromList(self.readValue() as! [Any?])
+      return PlatformLiveSetCommand.fromList(self.readValue() as! [Any?])
     case 143:
-      return PlatformTodaySnapshot.fromList(self.readValue() as! [Any?])
+      return PlatformTodayDay.fromList(self.readValue() as! [Any?])
     case 144:
-      return PlatformLiveActivityState.fromList(self.readValue() as! [Any?])
+      return PlatformTodaySnapshot.fromList(self.readValue() as! [Any?])
     case 145:
-      return PlatformRoute.fromList(self.readValue() as! [Any?])
+      return PlatformLiveActivityState.fromList(self.readValue() as! [Any?])
     case 146:
-      return PlatformHeartRateSensor.fromList(self.readValue() as! [Any?])
+      return PlatformRoute.fromList(self.readValue() as! [Any?])
     case 147:
-      return PlatformHeartRateSample.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateSensor.fromList(self.readValue() as! [Any?])
     case 148:
-      return PlatformCardioPhase.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateSample.fromList(self.readValue() as! [Any?])
     case 149:
-      return PlatformCardioMonitoringConfig.fromList(self.readValue() as! [Any?])
+      return PlatformCardioPhase.fromList(self.readValue() as! [Any?])
     case 150:
-      return PlatformHeartRateStatus.fromList(self.readValue() as! [Any?])
+      return PlatformCardioMonitoringConfig.fromList(self.readValue() as! [Any?])
     case 151:
-      return PlatformCardioExport.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateStatus.fromList(self.readValue() as! [Any?])
     case 152:
-      return PlatformGpsTrackStatus.fromList(self.readValue() as! [Any?])
+      return PlatformCardioExport.fromList(self.readValue() as! [Any?])
     case 153:
-      return PlatformCompletedWorkoutExport.fromList(self.readValue() as! [Any?])
+      return PlatformGpsTrackStatus.fromList(self.readValue() as! [Any?])
     case 154:
-      return PlatformPasskeyRegistration.fromList(self.readValue() as! [Any?])
+      return PlatformCompletedWorkoutExport.fromList(self.readValue() as! [Any?])
     case 155:
-      return PlatformPasskeyAssertion.fromList(self.readValue() as! [Any?])
+      return PlatformPasskeyRegistration.fromList(self.readValue() as! [Any?])
     case 156:
-      return PlatformDictationState.fromList(self.readValue() as! [Any?])
+      return PlatformPasskeyAssertion.fromList(self.readValue() as! [Any?])
     case 157:
-      return PlatformWatchAvailability.fromList(self.readValue() as! [Any?])
+      return PlatformDictationState.fromList(self.readValue() as! [Any?])
     case 158:
-      return PlatformWatchZone.fromList(self.readValue() as! [Any?])
+      return PlatformWatchAvailability.fromList(self.readValue() as! [Any?])
     case 159:
-      return PlatformWatchState.fromList(self.readValue() as! [Any?])
+      return PlatformWatchZone.fromList(self.readValue() as! [Any?])
     case 160:
-      return PlatformWatchSetInput.fromList(self.readValue() as! [Any?])
+      return PlatformWatchState.fromList(self.readValue() as! [Any?])
     case 161:
-      return PlatformWatchCommand.fromList(self.readValue() as! [Any?])
+      return PlatformWatchSetInput.fromList(self.readValue() as! [Any?])
     case 162:
+      return PlatformWatchCommand.fromList(self.readValue() as! [Any?])
+    case 163:
       return PlatformHeartRateVariability.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -2419,68 +2518,71 @@ private class MobilePlatformApiPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? PlatformLiveActivityDetail {
       super.writeByte(141)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformTodayDay {
+    } else if let value = value as? PlatformLiveSetCommand {
       super.writeByte(142)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformTodaySnapshot {
+    } else if let value = value as? PlatformTodayDay {
       super.writeByte(143)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformLiveActivityState {
+    } else if let value = value as? PlatformTodaySnapshot {
       super.writeByte(144)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformRoute {
+    } else if let value = value as? PlatformLiveActivityState {
       super.writeByte(145)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateSensor {
+    } else if let value = value as? PlatformRoute {
       super.writeByte(146)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateSample {
+    } else if let value = value as? PlatformHeartRateSensor {
       super.writeByte(147)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioPhase {
+    } else if let value = value as? PlatformHeartRateSample {
       super.writeByte(148)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioMonitoringConfig {
+    } else if let value = value as? PlatformCardioPhase {
       super.writeByte(149)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateStatus {
+    } else if let value = value as? PlatformCardioMonitoringConfig {
       super.writeByte(150)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioExport {
+    } else if let value = value as? PlatformHeartRateStatus {
       super.writeByte(151)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformGpsTrackStatus {
+    } else if let value = value as? PlatformCardioExport {
       super.writeByte(152)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCompletedWorkoutExport {
+    } else if let value = value as? PlatformGpsTrackStatus {
       super.writeByte(153)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformPasskeyRegistration {
+    } else if let value = value as? PlatformCompletedWorkoutExport {
       super.writeByte(154)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformPasskeyAssertion {
+    } else if let value = value as? PlatformPasskeyRegistration {
       super.writeByte(155)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformDictationState {
+    } else if let value = value as? PlatformPasskeyAssertion {
       super.writeByte(156)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchAvailability {
+    } else if let value = value as? PlatformDictationState {
       super.writeByte(157)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchZone {
+    } else if let value = value as? PlatformWatchAvailability {
       super.writeByte(158)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchState {
+    } else if let value = value as? PlatformWatchZone {
       super.writeByte(159)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchSetInput {
+    } else if let value = value as? PlatformWatchState {
       super.writeByte(160)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchCommand {
+    } else if let value = value as? PlatformWatchSetInput {
       super.writeByte(161)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateVariability {
+    } else if let value = value as? PlatformWatchCommand {
       super.writeByte(162)
+      super.writeValue(value.toList())
+    } else if let value = value as? PlatformHeartRateVariability {
+      super.writeByte(163)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -2562,6 +2664,10 @@ protocol MobilePlatformApi {
   func updateLiveActivity(state: PlatformLiveActivityState) async throws -> Bool
   func endLiveActivity(sessionId: String) async throws
   func endAllLiveActivities() async throws
+  /// Liefert und leert die wartenden Befehle der Live-Aktivität (#1188).
+  func takeLiveSetCommands() async throws -> [PlatformLiveSetCommand]
+  /// Ergebnis eines Befehls; ohne [confirmed] ist der Satz nicht gespeichert.
+  func finishLiveSetCommand(id: String, confirmed: Bool) async throws
   /// Ob Live Activities für die App in den iOS-Einstellungen erlaubt sind.
   func areLiveActivitiesEnabled() async throws -> Bool
   /// Öffnet die Einstellungen der App, z. B. um Live Activities einzuschalten.
@@ -3369,6 +3475,41 @@ class MobilePlatformApiSetup {
       }
     } else {
       endAllLiveActivitiesChannel.setMessageHandler(nil)
+    }
+    /// Liefert und leert die wartenden Befehle der Live-Aktivität (#1188).
+    let takeLiveSetCommandsChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.takeLiveSetCommands\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      takeLiveSetCommandsChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.takeLiveSetCommands()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      takeLiveSetCommandsChannel.setMessageHandler(nil)
+    }
+    /// Ergebnis eines Befehls; ohne [confirmed] ist der Satz nicht gespeichert.
+    let finishLiveSetCommandChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.finishLiveSetCommand\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      finishLiveSetCommandChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let idArg = args[0] as! String
+        let confirmedArg = args[1] as! Bool
+        Task { @MainActor in
+          do {
+            try await api.finishLiveSetCommand(id: idArg, confirmed: confirmedArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      finishLiveSetCommandChannel.setMessageHandler(nil)
     }
     /// Ob Live Activities für die App in den iOS-Einstellungen erlaubt sind.
     let areLiveActivitiesEnabledChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.areLiveActivitiesEnabled\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
@@ -4186,6 +4327,45 @@ class MobileRouteFlutterApi: MobileRouteFlutterApiProtocol {
       let channelName: String = "dev.flutter.pigeon.gainer_mobile.MobileRouteFlutterApi.dispatchRoute\(messageChannelSuffix)"
       let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
       channel.sendMessage([routeArg] as [Any?]) { response in
+        guard let listResponse = response as? [Any?] else {
+          continuation.resume(throwing: createConnectionError(withChannelName: channelName))
+          return
+        }
+        if listResponse.count > 1 {
+          let code: String = listResponse[0] as! String
+          let message: String? = nilOrValue(listResponse[1])
+          let details: String? = nilOrValue(listResponse[2])
+          continuation.resume(throwing: PigeonError(code: code, message: message, details: details))
+        } else {
+          continuation.resume()
+        }
+      }
+    }
+  }
+}
+
+/// Meldet neue Befehle der Live-Aktivität; Dart holt sie mit
+/// `takeLiveSetCommands`.
+///
+/// Generated protocol from Pigeon that represents Flutter messages that can be called from Swift.
+protocol MobileLiveSetFlutterApiProtocol {
+  @MainActor func liveSetCommandsAvailable() async throws
+}
+class MobileLiveSetFlutterApi: MobileLiveSetFlutterApiProtocol {
+  private let binaryMessenger: FlutterBinaryMessenger
+  private let messageChannelSuffix: String
+  init(binaryMessenger: FlutterBinaryMessenger, messageChannelSuffix: String = "") {
+    self.binaryMessenger = binaryMessenger
+    self.messageChannelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+  }
+  var codec: MobilePlatformApiPigeonCodec {
+    return MobilePlatformApiPigeonCodec.shared
+  }
+  @MainActor func liveSetCommandsAvailable() async throws {
+    return try await withCheckedThrowingContinuation { continuation in
+      let channelName: String = "dev.flutter.pigeon.gainer_mobile.MobileLiveSetFlutterApi.liveSetCommandsAvailable\(messageChannelSuffix)"
+      let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+      channel.sendMessage(nil) { response in
         guard let listResponse = response as? [Any?] else {
           continuation.resume(throwing: createConnectionError(withChannelName: channelName))
           return

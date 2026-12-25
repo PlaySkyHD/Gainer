@@ -65,11 +65,13 @@ import '../../services/api/api_session_service.dart';
 import '../../services/local/local_database.dart';
 import '../../services/local/pending_handover_secret_store.dart';
 import '../../services/native/extension_snapshot_generation.dart';
+import '../../services/native/live_set_command_runner.dart';
 import '../../services/native/native_feature_lifecycle_coordinator.dart';
 import '../../services/native/reminder_scheduler.dart';
 import '../../services/native/today_widget_publisher.dart';
 import '../../services/native/training_live_activity_coordinator.dart';
 import '../../services/native/watch_session_coordinator.dart';
+import '../../services/native/workout_set_commands.dart';
 import '../../services/platform/health_activity_platform.dart';
 import '../../services/platform/pigeon_app_version_platform.dart';
 import '../../services/platform/pigeon_external_url_platform.dart';
@@ -1118,6 +1120,11 @@ class MobileAuthController extends ChangeNotifier
         drafts: WorkoutWatchMetricsDrafts(store),
       ),
     );
+    // „Satz erledigt“ von Uhr und Live-Aktivität teilt Regeln und Reihenfolge.
+    final setCommands = WorkoutSetCommands(
+      training: training,
+      activeWorkout: activeWorkout,
+    );
     // Eine gemeinsame Health-Anfrage je Konto für alle Auslöser; sie setzt
     // beide bisherigen Merker der Installation.
     final healthAuthorization = HealthAuthorization(
@@ -1270,7 +1277,7 @@ class MobileAuthController extends ChangeNotifier
         activeWorkout: activeWorkout,
         platform: nativeFeatures,
         preferences: training.preferences,
-        readHistory: training.readDiary,
+        setCommands: setCommands,
         isSessionActive: scopeActive,
       ),
       watchSession: _watchSession(
@@ -1295,6 +1302,13 @@ class MobileAuthController extends ChangeNotifier
       ),
     );
     nextScope.watchRecordings = watchRecordings;
+    nextScope.watchSession?.setCommands = setCommands;
+    nextScope.liveSetCommands = LiveSetCommandRunner(
+      platform: nativeFeatures.liveSets,
+      commands: setCommands,
+      liveActivity: nextScope.trainingLiveActivity,
+      isSessionActive: scopeActive,
+    );
     nextScope.reminders = _remindersFor(nextScope);
     account = nextScope;
     nextScope.nativeLifecycle.activate();
@@ -1320,7 +1334,10 @@ class MobileAuthController extends ChangeNotifier
     unawaited(nextScope.cardioSession.load());
     final workoutLoaded = nextScope.activeWorkout.load();
     unawaited(
-      workoutLoaded.whenComplete(nextScope.trainingLiveActivity.activate),
+      workoutLoaded.whenComplete(() async {
+        await nextScope.trainingLiveActivity.activate();
+        if (scopeActive()) nextScope.liveSetCommands?.activate();
+      }),
     );
     // Erst mit geladenem Training steht fest, ob gerade eines läuft.
     unawaited(
@@ -1694,6 +1711,10 @@ class AccountScope {
   /// nach dem Anlegen gesetzt, damit der Konstruktor nicht weiter wächst.
   WatchRecordingImporter? watchRecordings;
 
+  /// „Satz erledigt“ der Live-Aktivität (#1188). Wird direkt nach dem Anlegen
+  /// gesetzt.
+  LiveSetCommandRunner? liveSetCommands;
+
   /// Lokale Erinnerungen (#1152). Wird direkt nach dem Anlegen gesetzt.
   ReminderScheduler? reminders;
 
@@ -1846,6 +1867,7 @@ class AccountScope {
     await personalData.dispose();
     _syncStatusTracker.dispose();
     await reminders?.dispose();
+    await liveSetCommands?.dispose();
     await trainingLiveActivity.dispose();
     await healthImport?.dispose();
     await watchSession?.dispose();

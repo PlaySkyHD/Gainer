@@ -142,11 +142,12 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     );
     WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(_rememberOffset);
-    _viewModel.load().then((_) {
-      _attachScreenLink();
-      return _restorePosition();
-    });
+    _load().then((_) => _restorePosition());
   }
+
+  /// Einziger Weg, das Training für diesen Screen zu lesen: beim Öffnen, bei
+  /// „Erneut laden“ und nach „Training fortsetzen“.
+  Future<void> _load() => _viewModel.loadForScreen(_attachScreenLink);
 
   /// Befehle der Apple Watch für dieses Training.
   late final WorkoutScreenLink _screenLink = WorkoutScreenLink(
@@ -527,7 +528,11 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     final outcome = await _viewModel.requestFinish(
       applyPreviousValues: applyPreviousValues,
     );
-    if (outcome != WorkoutFinishOutcome.finished || !mounted) return;
+    if (outcome != WorkoutFinishOutcome.finished) return;
+    // Der Stand hier ist beendet. Setzt die Zusammenfassung das Training fort,
+    // meldet sich der Screen nach dem Laden neu an.
+    widget.activeWorkout.detachScreen(_screenLink);
+    if (!mounted) return;
     unawaited(GainerHaptics.success());
     final result = await openWorkoutSummary(
       context,
@@ -539,7 +544,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     if (!mounted) return;
     if (result == WorkoutSummaryResult.resumed) {
       await widget.activeWorkout.load();
-      await _viewModel.load();
+      await _load();
     } else {
       _close();
     }
@@ -743,7 +748,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 
   Future<void> Function()? _retryAction(Workout? workout) {
     if (_viewModel.hasUnsavedChanges) return _viewModel.retrySave;
-    if (workout == null) return _viewModel.load;
+    if (workout == null) return _load;
     return null;
   }
 

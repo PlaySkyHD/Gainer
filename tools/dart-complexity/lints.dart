@@ -80,6 +80,9 @@ const dataToUiExceptions = {
   'lib/data/services/native/watch_session_coordinator.dart':
       'spiegelt laufende Trainings- und Cardio-Controller auf die Apple Watch '
       'und führt deren Befehle aus.',
+  'lib/data/services/native/workout_set_commands.dart':
+      'führt „Satz erledigt“ von Apple Watch und Live-Aktivität über das '
+      'ViewModel des laufenden Trainings aus.',
   'lib/data/services/native/native_feature_lifecycle_coordinator.dart':
       'meldet App-Lebenszyklus und Erweiterungsrouten an die ViewModels von '
       'Körper und Ernährung.',

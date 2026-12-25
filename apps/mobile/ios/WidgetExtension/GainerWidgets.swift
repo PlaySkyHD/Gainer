@@ -1,4 +1,5 @@
 import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -364,7 +365,7 @@ private struct GainerWorkoutLiveActivity: Widget {
 
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: GainerWorkoutActivityAttributes.self) { context in
-      GainerActivityView(state: context.state)
+      GainerActivityView(state: context.state, sessionId: context.attributes.sessionId)
         .widgetURL(GainerExtensionURL.route(.training, source: "liveActivity"))
     } dynamicIsland: { context in
       DynamicIsland {
@@ -377,10 +378,17 @@ private struct GainerWorkoutLiveActivity: Widget {
           }
         }
         DynamicIslandExpandedRegion(.trailing) {
-          GainerActivityClock(state: context.state)
-            .font(.subheadline)
-            .multilineTextAlignment(.trailing)
-            .frame(width: 64, alignment: .trailing)
+          Group {
+            if context.state.detail?.hasSetRow == true, GainerRestPhase(context.state).isPause {
+              // Unten steht die Bedienzeile, also hier die Pause statt der Trainingszeit.
+              GainerTimeReadout(state: context.state, font: .subheadline)
+            } else {
+              GainerActivityClock(state: context.state)
+                .font(.subheadline)
+            }
+          }
+          .multilineTextAlignment(.trailing)
+          .frame(width: 64, alignment: .trailing)
         }
         DynamicIslandExpandedRegion(.center) {
           if let detail = context.state.detail {
@@ -391,7 +399,7 @@ private struct GainerWorkoutLiveActivity: Widget {
               Text("Satz \(detail.setIndex) von \(detail.setCount)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-              if let targetText = detail.targetText {
+              if !detail.hasSetRow, let targetText = detail.targetText {
                 Text(targetText)
                   .font(.caption2)
                   .foregroundStyle(.secondary)
@@ -401,7 +409,10 @@ private struct GainerWorkoutLiveActivity: Widget {
           }
         }
         DynamicIslandExpandedRegion(.bottom) {
-          if GainerRestPhase(context.state).isPause {
+          if let detail = context.state.detail, detail.hasSetRow {
+            GainerSetRow(detail: detail, sessionId: context.attributes.sessionId)
+              .dynamicTypeSize(...DynamicTypeSize.xLarge)
+          } else if GainerRestPhase(context.state).isPause {
             HStack(spacing: 10) {
               GainerTimeReadout(
                 state: context.state,
@@ -685,29 +696,61 @@ private enum GainerCardioStyle {
   }
 }
 
-/// Sperrbildschirm: oben Icon, Titel und Trainingszeit; darunter links die Zeit
-/// (Pause oder Training), rechts die Übung mit Satz und Ziel; unten Fortschritt.
+/// Sperrbildschirm: oben Icon, Titel und Trainingszeit; darunter links die Zeit (Pause oder
+/// Training), rechts die Übung mit Satz und Ziel; unten die Bedienzeile (#1188), sonst
+/// Fortschritt und Übungsposition. Ab Schriftgröße XXL bleiben Übung, Zeit, Satz und
+/// Bedienzeile, damit die Karte in 160 pt passt.
 private struct GainerActivityView: View {
   let state: GainerWorkoutActivityAttributes.ContentState
+  let sessionId: String
+
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      HStack(alignment: .center, spacing: 8) {
-        GainerAppIconImage(size: 20)
-        Text(GainerActivityText.title(for: state))
-          .font(.subheadline.weight(.semibold))
-          .foregroundStyle(Color("GainerWindowText"))
-          .lineLimit(1)
-        Spacer(minLength: 8)
-        // Ohne Pause steht die Trainingszeit bereits groß in der Karte.
-        if GainerRestPhase(state).isPause {
-          GainerActivityClock(state: state)
-            .font(.subheadline)
-            .foregroundStyle(Color("GainerWindowSecondary"))
-            .multilineTextAlignment(.trailing)
-            .frame(width: 72, alignment: .trailing)
+    layout
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(Color("GainerWindow"))
+      .activityBackgroundTint(Color("GainerWindow"))
+      .activitySystemActionForegroundColor(.white)
+      // Anzeigefenster wie die Pausenleiste: Die Karte bleibt in Hell und Dunkel dunkel.
+      .environment(\.colorScheme, .dark)
+      .accessibilityElement(children: .contain)
+  }
+
+  @ViewBuilder private var layout: some View {
+    if let detail = state.detail, detail.hasSetRow {
+      Group {
+        if typeSize >= .xxLarge {
+          GainerLargeTypeLayout(state: state, detail: detail, sessionId: sessionId)
+        } else {
+          rowLayout(detail)
         }
       }
+      .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+      .padding(.horizontal, 14)
+      .padding(.vertical, 10)
+    } else {
+      plainLayout
+        .padding(14)
+    }
+  }
+
+  private func rowLayout(_ detail: GainerWorkoutActivityAttributes.ContentState.Detail) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      header
+      HStack(alignment: .top, spacing: 12) {
+        GainerTimeColumn(state: state, compact: true)
+        // Über der Standardgröße reicht die Höhe nicht für den Zielwert; er steht als
+        // Startwert schon in der Bedienzeile.
+        GainerExerciseColumn(detail: detail, nameLines: 1, showsTarget: typeSize <= .large)
+      }
+      GainerSetRow(detail: detail, sessionId: sessionId)
+    }
+  }
+
+  private var plainLayout: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      header
       if let detail = state.detail {
         HStack(alignment: .top, spacing: 12) {
           GainerTimeColumn(state: state)
@@ -721,20 +764,205 @@ private struct GainerActivityView: View {
           .frame(maxWidth: .infinity)
       }
     }
-    .padding(14)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Color("GainerWindow"))
-    .activityBackgroundTint(Color("GainerWindow"))
-    .activitySystemActionForegroundColor(.white)
-    // Anzeigefenster wie die Pausenleiste: Die Karte bleibt in Hell und Dunkel dunkel.
-    .environment(\.colorScheme, .dark)
-    .accessibilityElement(children: .contain)
+  }
+
+  private var header: some View {
+    HStack(alignment: .center, spacing: 8) {
+      GainerAppIconImage(size: 20)
+      Text(GainerActivityText.title(for: state))
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(Color("GainerWindowText"))
+        .lineLimit(1)
+      Spacer(minLength: 8)
+      // Ohne Pause steht die Trainingszeit bereits groß in der Karte.
+      if GainerRestPhase(state).isPause {
+        GainerActivityClock(state: state)
+          .font(.subheadline)
+          .foregroundStyle(Color("GainerWindowSecondary"))
+          .multilineTextAlignment(.trailing)
+          .frame(width: 72, alignment: .trailing)
+      }
+    }
   }
 }
 
-/// Linke Spalte: Statusbeschriftung und die große Zeit.
+/// Karte ab Schriftgröße XXL: Übung und Zeit, Satzposition, Bedienzeile.
+private struct GainerLargeTypeLayout: View {
+  let state: GainerWorkoutActivityAttributes.ContentState
+  let detail: GainerWorkoutActivityAttributes.ContentState.Detail
+  let sessionId: String
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
+        Text(detail.exerciseName)
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(Color("GainerWindowText"))
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+        Spacer(minLength: 8)
+        GainerTimeReadout(
+          state: state, font: .system(.subheadline, design: .monospaced, weight: .semibold)
+        )
+        .multilineTextAlignment(.trailing)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .frame(width: 104, alignment: .trailing)
+      }
+      Text("Satz \(detail.setIndex) von \(detail.setCount)")
+        .font(.caption)
+        .foregroundStyle(Color("GainerWindowSecondary"))
+        .lineLimit(1)
+      GainerSetRow(detail: detail, sessionId: sessionId, height: 52)
+        .padding(.top, 4)
+    }
+  }
+}
+
+extension GainerWorkoutActivityAttributes.ContentState.Detail {
+  /// Unten steht die Bedienzeile oder ihr Hinweis; ältere Zustände haben beides nicht.
+  fileprivate var hasSetRow: Bool { entry != nil || allSetsDone == true }
+}
+
+/// Bedienzeile der Trainings-Live-Aktivität (#1188): Werte in Schritten, rechts „Satz erledigt“.
+/// Ohne vollständige Werte, ohne offenen Satz oder ohne Bestätigung der App steht dort ein
+/// Hinweis; ein Tipp darauf öffnet wie die übrige Karte das Training.
+private struct GainerSetRow: View {
+  let detail: GainerWorkoutActivityAttributes.ContentState.Detail
+  let sessionId: String
+  var height: CGFloat = 44
+
+  var body: some View {
+    if detail.unconfirmed == true {
+      GainerSetRowHint(
+        text: "Nicht bestätigt. Gainer öffnen", symbol: "exclamationmark.triangle.fill",
+        height: height)
+    } else if let entry = detail.entry, let draft = entry.draft, draft.isComplete {
+      controls(entry, draft)
+    } else if detail.entry != nil {
+      GainerSetRowHint(text: "Werte in Gainer eintragen", height: height)
+    } else {
+      GainerSetRowHint(text: "Alle Sätze erledigt", symbol: "checkmark", height: height)
+    }
+  }
+
+  private func controls(_ entry: GainerLiveSetEntry, _ draft: GainerWatchSetDraft) -> some View {
+    HStack(spacing: 8) {
+      ForEach(draft.fields, id: \.self) { field in
+        GainerSetStepper(
+          draft: draft, field: field, sessionId: sessionId, setId: entry.setId, height: height)
+      }
+      doneButton(entry, draft)
+    }
+  }
+
+  private func doneButton(_ entry: GainerLiveSetEntry, _ draft: GainerWatchSetDraft) -> some View {
+    // Bei nur einem Wert ist Platz für das Wort.
+    let isWide = draft.fields.count == 1
+    return Button(intent: GainerCompleteLiveSetIntent(sessionId: sessionId, setId: entry.setId)) {
+      HStack(spacing: 6) {
+        Image(systemName: "checkmark")
+        if isWide {
+          Text("Erledigt")
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+        }
+      }
+      .font(.body.weight(.bold))
+      .foregroundStyle(Color("GainerInk"))
+      .frame(minWidth: 48, maxWidth: isWide ? .infinity : 48, minHeight: height, maxHeight: height)
+      .background(Color("GainerAccent"), in: RoundedRectangle(cornerRadius: 12))
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(
+      GainerLiveSetEntry.doneLabel(
+        draft, exercise: detail.exerciseName, position: detail.setIndex, count: detail.setCount))
+  }
+}
+
+/// Ein Wert mit „−“ und „+“. VoiceOver liest den Wert an den Tasten.
+private struct GainerSetStepper: View {
+  let draft: GainerWatchSetDraft
+  let field: GainerLiveSetEntry.Field
+  let sessionId: String
+  let setId: String
+  let height: CGFloat
+
+  var body: some View {
+    HStack(spacing: 0) {
+      button(up: false)
+      VStack(spacing: 0) {
+        Text(draft.text(field))
+          .font(.system(.callout, design: .monospaced, weight: .semibold))
+          .foregroundStyle(Color("GainerWindowText"))
+          .lineLimit(1)
+          .minimumScaleFactor(0.5)
+          .invalidatableContent()
+        Text(draft.label(field))
+          .font(.caption2)
+          .foregroundStyle(Color("GainerWindowSecondary"))
+          .lineLimit(1)
+          .minimumScaleFactor(0.5)
+      }
+      .frame(maxWidth: .infinity)
+      .accessibilityHidden(true)
+      button(up: true)
+    }
+    .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
+    .background(Color("GainerWindowTrack"), in: RoundedRectangle(cornerRadius: 12))
+  }
+
+  private func button(up: Bool) -> some View {
+    Button(
+      intent: GainerAdjustLiveSetIntent(sessionId: sessionId, setId: setId, field: field, up: up)
+    ) {
+      Image(systemName: up ? "plus" : "minus")
+        .font(.system(size: 17, weight: .semibold))
+        .foregroundStyle(Color("GainerWindowText"))
+        .frame(width: 40, height: height)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(GainerLiveSetEntry.stepLabel(draft, field, up: up))
+  }
+}
+
+/// Hinweis an der Stelle der Bedienzeile.
+private struct GainerSetRowHint: View {
+  let text: String
+  var symbol: String?
+  let height: CGFloat
+
+  var body: some View {
+    HStack(spacing: 8) {
+      if let symbol {
+        Image(systemName: symbol)
+          .accessibilityHidden(true)
+      }
+      Text(text)
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+      Spacer(minLength: 4)
+      Image(systemName: "chevron.right")
+        .foregroundStyle(Color("GainerWindowSecondary"))
+        .accessibilityHidden(true)
+    }
+    .font(.subheadline.weight(.semibold))
+    .foregroundStyle(Color("GainerWindowText"))
+    .padding(.horizontal, 12)
+    .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
+    .background(Color("GainerWindowTrack"), in: RoundedRectangle(cornerRadius: 12))
+    .accessibilityElement(children: .combine)
+    .accessibilityHint("Öffnet das Training")
+  }
+}
+
+/// Linke Spalte: Statusbeschriftung und die große Zeit; über der Bedienzeile kleiner und mit dem
+/// Pausenbalken darunter.
 private struct GainerTimeColumn: View {
   let state: GainerWorkoutActivityAttributes.ContentState
+  var compact = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
@@ -743,36 +971,45 @@ private struct GainerTimeColumn: View {
         .tracking(0.8)
         .foregroundStyle(Color("GainerWindowSecondary"))
         .lineLimit(1)
-      GainerTimeReadout(state: state, font: .system(size: 40, weight: .semibold, design: .monospaced))
-        .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
+      GainerTimeReadout(
+        state: state,
+        font: .system(size: compact ? 30 : 40, weight: .semibold, design: .monospaced)
+      )
+      .multilineTextAlignment(.leading)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .lineLimit(1)
+      .minimumScaleFactor(0.6)
+      if compact, GainerRestPhase(state).isPause {
+        GainerRestProgress(state: state)
+      }
     }
-    .frame(width: 140, alignment: .leading)
+    .frame(width: compact ? 112 : 140, alignment: .leading)
   }
 }
 
 /// Rechte Spalte: Übung, Satzposition mit Punkten und der Zielwert.
 private struct GainerExerciseColumn: View {
   let detail: GainerWorkoutActivityAttributes.ContentState.Detail
+  var nameLines = 2
+  var showsTarget = true
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
       Text(detail.exerciseName)
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(Color("GainerWindowText"))
-        .lineLimit(2)
+        .lineLimit(nameLines)
       HStack(spacing: 6) {
         Text("Satz \(detail.setIndex) von \(detail.setCount)")
           .font(.caption)
           .foregroundStyle(Color("GainerWindowSecondary"))
           .lineLimit(1)
         if detail.setCount <= GainerSetDots.maxCount {
-          GainerSetDots(current: detail.setIndex, count: detail.setCount)
+          GainerSetDots(
+            current: detail.setIndex, count: detail.setCount, allDone: detail.allSetsDone == true)
         }
       }
-      if let targetText = detail.targetText {
+      if showsTarget, let targetText = detail.targetText {
         Text(targetText)
           .font(.caption)
           .foregroundStyle(Color("GainerWindowSecondary"))
@@ -815,6 +1052,7 @@ private struct GainerSetDots: View {
 
   let current: Int
   let count: Int
+  let allDone: Bool
 
   var body: some View {
     HStack(spacing: 4) {
@@ -828,7 +1066,7 @@ private struct GainerSetDots: View {
 
   @ViewBuilder
   private func dot(at index: Int) -> some View {
-    let position = min(max(current, 1), count) - 1
+    let position = allDone ? count : min(max(current, 1), count) - 1
     if index < position {
       RoundedRectangle(cornerRadius: 2).fill(Color("GainerAccent"))
     } else if index == position {

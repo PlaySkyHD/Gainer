@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
 import 'package:gainer_mobile/data/services/native/training_live_activity_coordinator.dart';
+import 'package:gainer_mobile/data/services/native/workout_set_commands.dart';
+import 'package:gainer_mobile/data/services/platform/live_set_platform.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
@@ -117,7 +119,11 @@ void main() {
       isSessionActive: () => true,
       preferences: harness.repository.preferences,
       clock: fixture.clock.read,
-      readHistory: () => harness.repository.readDiary(),
+      setCommands: WorkoutSetCommands(
+        training: harness.repository,
+        activeWorkout: active,
+        clock: fixture.clock.read,
+      ),
     );
   });
 
@@ -542,8 +548,7 @@ void main() {
 
       final detail = platform.states.last.detail!;
       expect(detail.targetText, isNull);
-      expect(detail.exerciseIndex, 1);
-      expect(detail.exerciseCount, 1);
+      expect(detail.exercise, (index: 1, count: 1));
     });
 
     test('Übungsposition zählt die Übungen des Trainings', () async {
@@ -551,8 +556,7 @@ void main() {
       final workout = await startTraining(
         blocks: [_block('Latzug'), _block('Rudern')],
       );
-      expect(platform.states.last.detail!.exerciseIndex, 1);
-      expect(platform.states.last.detail!.exerciseCount, 2);
+      expect(platform.states.last.detail!.exercise, (index: 1, count: 2));
 
       await harness.repository.saveWorkout(
         workout.copyWith(
@@ -562,8 +566,7 @@ void main() {
       await active.load();
       await _flush();
 
-      expect(platform.states.last.detail!.exerciseIndex, 2);
-      expect(platform.states.last.detail!.exerciseCount, 2);
+      expect(platform.states.last.detail!.exercise, (index: 2, count: 2));
     });
 
     test(
@@ -586,5 +589,133 @@ void main() {
         expect(platform.states.last.restDurationSeconds, 240);
       },
     );
+  });
+
+  group('Bedienzeile (#1188)', () {
+    LiveSetEntry entry() =>
+        platform.states.last.detail!.controls! as LiveSetEntry;
+
+    WorkoutBlock kindBlock(ExerciseKind kind, LoggedSet first) => WorkoutBlock(
+      workoutExerciseId: 'block-$kind',
+      sourceExerciseId: 'source-$kind',
+      exerciseNameSnapshot: 'Übung',
+      exerciseTypeSnapshot: kind,
+      sets: [
+        first,
+        const LoggedSet(setId: 'open'),
+      ],
+    );
+
+    test('Startwerte sind die Werte vom letzten Mal', () async {
+      await seedPreviousWorkout([_block('Latzug', recorded: 3)]);
+      await startTraining(blocks: [_block('Latzug', recorded: 1)]);
+
+      expect(entry().setId, 'Latzug-1');
+      expect(entry().input.weightKg, 40);
+      expect(entry().input.repetitions, 10);
+      expect(entry().input.weightUnit, WeightUnit.kg);
+      expect(entry().input.valuesChangedAtUtc, isNull);
+    });
+
+    test('ohne Vorwert bleibt der Satz ohne Startwerte', () async {
+      await startTraining(blocks: [_block('Latzug')]);
+
+      expect(entry().input.weightKg, isNull);
+      expect(entry().input.repetitions, isNull);
+    });
+
+    test('jede Übungsart trägt ihre eigenen Maße', () async {
+      for (final (kind, set, weight, measured) in [
+        (
+          ExerciseKind.duration,
+          const LoggedSet(setId: 'a')
+              .copyWithMeasured((durationSeconds: 30, distanceMeters: null)),
+          null,
+          (durationSeconds: 30, distanceMeters: null),
+        ),
+        (
+          ExerciseKind.durationLoaded,
+          const LoggedSet(
+            setId: 'a',
+            weightKg: 10,
+          ).copyWithMeasured((durationSeconds: 45, distanceMeters: null)),
+          10.0,
+          (durationSeconds: 45, distanceMeters: null),
+        ),
+        (
+          ExerciseKind.carry,
+          const LoggedSet(
+            setId: 'a',
+            weightKg: 32,
+          ).copyWithMeasured((durationSeconds: null, distanceMeters: 40)),
+          32.0,
+          (durationSeconds: null, distanceMeters: 40),
+        ),
+      ]) {
+        final workout = await startTraining(blocks: [kindBlock(kind, set)]);
+        final input = entry().input;
+        expect(input.exerciseKind, kind);
+        expect(input.weightKg, weight, reason: kind.name);
+        expect(input.repetitions, isNull);
+        expect(input.measured, measured, reason: kind.name);
+        await harness.repository.deleteWorkout(workout.workoutId);
+        await active.load();
+      }
+    });
+
+    test('eine Änderung in der App trägt ihre Zeit', () async {
+      final workout = await startTraining(blocks: [_block('Latzug')]);
+      fixture.clock.now = _now.add(const Duration(minutes: 3));
+
+      await harness.repository.saveWorkout(
+        workout.copyWith(
+          exercises: [
+            _block('Latzug').copyWith(
+              sets: const [LoggedSet(setId: 'Latzug-0', weightKg: 90)],
+            ),
+          ],
+        ),
+      );
+      await active.load();
+      await _flush();
+
+      expect(entry().input.weightKg, 90);
+      expect(entry().input.valuesChangedAtUtc, fixture.clock.now);
+    });
+
+    test('ohne offenen Satz steht „alle erledigt“', () async {
+      await startTraining(blocks: [_block('Latzug', recorded: 3)]);
+
+      expect(platform.states.last.detail!.controls, const LiveSetsDone());
+      expect(platform.states.last.detail!.setIndex, 3);
+    });
+
+    test('eine Übung ohne Sätze verdeckt den nächsten offenen Satz '
+        'nicht', () async {
+      await startTraining(blocks: [_block('Leer', sets: 0), _block('Rudern')]);
+
+      expect(platform.states.last.detail!.exerciseName, 'Rudern');
+      expect(entry().setId, 'Rudern-0');
+    });
+
+    test('ohne Detailfreigabe gibt es keine Bedienzeile', () async {
+      await startTraining(blocks: [_block('Latzug')]);
+      expect(coordinator.offersSetControls, isTrue);
+
+      await setDetails(false);
+
+      expect(coordinator.offersSetControls, isFalse);
+      expect(platform.states.last.detail, isNull);
+    });
+
+    test('refresh sendet auch einen unveränderten Stand', () async {
+      await startTraining(blocks: [_block('Latzug')]);
+      final before = platform.states.length;
+
+      await coordinator.refresh();
+
+      expect(platform.states, hasLength(before + 1));
+      expect(platform.states.last, platform.states[before - 1]);
+    });
   });
 }

@@ -133,6 +133,81 @@ class ActiveWorkoutController extends ChangeNotifier {
   WorkoutScreenLink? screenFor(String workoutId) =>
       _screen?.workoutId == workoutId ? _screen : null;
 
+  /// Öffnende Trainingsscreens, deren Stand noch lädt.
+  final List<({String workoutId, Future<void> done})> _openingScreens = [];
+
+  /// Laufende Änderungen außerhalb eines offenen Screens: Befehle ohne Screen
+  /// ([editWithoutScreen]) und das letzte Speichern eines schon geschlossenen
+  /// ([holdUntilSaved]).
+  final List<({String workoutId, Future<void> done})> _detachedEdits = [];
+
+  static Future<void>? _pendingIn(
+    List<({String workoutId, Future<void> done})> entries,
+    String workoutId,
+  ) {
+    for (final entry in entries) {
+      if (entry.workoutId == workoutId) return entry.done;
+    }
+    return null;
+  }
+
+  /// Hält [work] in [entries], bis es endet; ein Fehler gilt als Ende.
+  static void _track(
+    List<({String workoutId, Future<void> done})> entries,
+    String workoutId,
+    Future<Object?> work,
+  ) {
+    late final ({String workoutId, Future<void> done}) entry;
+    void remove() => entries.remove(entry);
+    entry = (
+      workoutId: workoutId,
+      done: work.then<void>((_) => remove(), onError: (Object _) => remove()),
+    );
+    entries.add(entry);
+  }
+
+  /// Lädt einen Trainingsscreen mit [load] (samt [attachScreen]).
+  ///
+  /// Screen und kurzlebiges ViewModel speichern je das ganze Training. Läse
+  /// der Screen während einer Änderung von Uhr oder Live-Aktivität, überschriebe
+  /// seine nächste Eingabe den gerade erfassten Satz (#1188). Deshalb wartet er
+  /// solche Änderungen ab, und Befehle warten auf ihn ([readyForCommand]).
+  Future<void> openScreen(String workoutId, Future<void> Function() load) {
+    Future<void> run() async {
+      while (true) {
+        final edit = _pendingIn(_detachedEdits, workoutId);
+        if (edit == null) return load();
+        await edit;
+      }
+    }
+
+    final opening = run();
+    _track(_openingScreens, workoutId, opening);
+    return opening;
+  }
+
+  /// Worauf ein Befehl für [workoutId] noch warten muss: einen ladenden
+  /// Screen oder eine Änderung ohne Screen; null, wenn er laufen darf.
+  Future<void>? readyForCommand(String workoutId) =>
+      _pendingIn(_openingScreens, workoutId) ??
+      _pendingIn(_detachedEdits, workoutId);
+
+  /// Führt [edit] mit einem eigenen ViewModel aus; ein Screen, der dabei
+  /// öffnet, liest erst danach. Vorher muss [readyForCommand] null sein.
+  Future<void> editWithoutScreen(
+    String workoutId,
+    Future<void> Function() edit,
+  ) {
+    final running = edit();
+    _track(_detachedEdits, workoutId, running);
+    return running;
+  }
+
+  /// Der Screen von [workoutId] ist zu, aber [saved] schreibt noch seine
+  /// letzten Eingaben.
+  void holdUntilSaved(String workoutId, Future<void> saved) =>
+      _track(_detachedEdits, workoutId, saved);
+
   /// Merkt „Beenden“ für das Training, bis sein Screen es übernimmt.
   void requestFinish(String workoutId) {
     if (_active?.workoutId == workoutId) _finishRequestedFor = workoutId;
@@ -165,6 +240,11 @@ class ActiveWorkoutController extends ChangeNotifier {
 
   /// Pausentimer des aktiven Trainings; null ohne aktives Training oder ohne Fabrik.
   RestTimerController? get restTimer => _restTimer;
+
+  /// Folge des zuletzt erfassten Satzes für den Pausentimer (Pausenart,
+  /// automatischer Start). „Satz erledigt“ der Live-Aktivität wartet darauf,
+  /// bevor iOS die App wieder anhalten darf (#1188).
+  Future<void> lastRestUpdate = Future<void>.value();
 
   /// Fehler des letzten Ladevorgangs; null, wenn er geklappt hat.
   Object? lastLoadError;

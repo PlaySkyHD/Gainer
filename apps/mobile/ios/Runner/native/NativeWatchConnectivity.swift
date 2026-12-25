@@ -470,11 +470,18 @@ final class NativeWatchConnectivity {
   nonisolated static func withSetInput(_ result: GainerWatchState, from state: PlatformWatchState)
     -> GainerWatchState
   {
-    guard result.kind == .strength, result.setId != nil, let input = state.setInput,
-      isPlausibleId(input.exerciseKind), isPlausibleId(input.weightUnit)
+    guard result.kind == .strength, result.setId != nil,
+      let input = state.setInput.flatMap(setInput(from:))
     else { return result }
     var next = result
-    next.setInput = GainerWatchSetInput(
+    next.setInput = input
+    return next
+  }
+
+  /// Startwerte aus Dart für Uhr und Live-Aktivität; nil ohne plausible Übungsart oder Einheit.
+  nonisolated static func setInput(from input: PlatformWatchSetInput) -> GainerWatchSetInput? {
+    guard isPlausibleId(input.exerciseKind), isPlausibleId(input.weightUnit) else { return nil }
+    return GainerWatchSetInput(
       exerciseKind: input.exerciseKind,
       weightUnit: input.weightUnit,
       weightKg: input.weightKg.flatMap {
@@ -493,7 +500,6 @@ final class NativeWatchConnectivity {
         !$0.isEmpty && $0.count <= maxPreviousTextLength ? $0 : nil
       },
       valuesChangedAtMs: input.valuesChangedAtUtcEpochMilliseconds.flatMap { $0 > 0 ? $0 : nil })
-    return next
   }
 
   /// Höchstzahl der Sätze einer Übung, die die Uhr als Punkte zeigt.

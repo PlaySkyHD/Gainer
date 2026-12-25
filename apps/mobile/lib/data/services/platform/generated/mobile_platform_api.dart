@@ -600,6 +600,9 @@ class PlatformLiveActivityDetail {
     this.exerciseIndex,
     this.exerciseCount,
     this.targetText,
+    this.setId,
+    this.setInput,
+    required this.allSetsDone,
   });
 
   String title;
@@ -618,6 +621,15 @@ class PlatformLiveActivityDetail {
   /// Zielwert des nächsten Satzes aus dem Vorwert, z. B. „Ziel 60 kg × 10“.
   String? targetText;
 
+  /// Nächster offener Satz mit Startwerten für die Bedienzeile (#1188); beide
+  /// fehlen, wenn kein Satz offen ist.
+  String? setId;
+
+  PlatformWatchSetInput? setInput;
+
+  /// Es gibt Sätze, aber keinen offenen mehr.
+  bool allSetsDone;
+
   List<Object?> _toList() {
     return <Object?>[
       title,
@@ -627,6 +639,9 @@ class PlatformLiveActivityDetail {
       exerciseIndex,
       exerciseCount,
       targetText,
+      setId,
+      setInput,
+      allSetsDone,
     ];
   }
 
@@ -644,6 +659,9 @@ class PlatformLiveActivityDetail {
       exerciseIndex: result[4] as int?,
       exerciseCount: result[5] as int?,
       targetText: result[6] as String?,
+      setId: result[7] as String?,
+      setInput: result[8] as PlatformWatchSetInput?,
+      allSetsDone: result[9]! as bool,
     );
   }
 
@@ -663,7 +681,10 @@ class PlatformLiveActivityDetail {
         _deepEquals(setCount, other.setCount) &&
         _deepEquals(exerciseIndex, other.exerciseIndex) &&
         _deepEquals(exerciseCount, other.exerciseCount) &&
-        _deepEquals(targetText, other.targetText);
+        _deepEquals(targetText, other.targetText) &&
+        _deepEquals(setId, other.setId) &&
+        _deepEquals(setInput, other.setInput) &&
+        _deepEquals(allSetsDone, other.allSetsDone);
   }
 
   @override
@@ -672,7 +693,110 @@ class PlatformLiveActivityDetail {
 
   @override
   String toString() {
-    return 'PlatformLiveActivityDetail(title: $title, exerciseName: $exerciseName, setIndex: $setIndex, setCount: $setCount, exerciseIndex: $exerciseIndex, exerciseCount: $exerciseCount, targetText: $targetText)';
+    return 'PlatformLiveActivityDetail(title: $title, exerciseName: $exerciseName, setIndex: $setIndex, setCount: $setCount, exerciseIndex: $exerciseIndex, exerciseCount: $exerciseCount, targetText: $targetText, setId: $setId, setInput: $setInput, allSetsDone: $allSetsDone)';
+  }
+}
+
+/// „Satz erledigt“ der Live-Aktivität mit den gezeigten Werten (#1188).
+class PlatformLiveSetCommand {
+  PlatformLiveSetCommand({
+    required this.id,
+    required this.sessionId,
+    required this.setId,
+    this.weightKg,
+    this.repetitions,
+    this.durationSeconds,
+    this.distanceMeters,
+    this.editedAtUtcEpochMilliseconds,
+    required this.expiresAtUtcEpochMilliseconds,
+  });
+
+  String id;
+
+  String sessionId;
+
+  String setId;
+
+  double? weightKg;
+
+  int? repetitions;
+
+  int? durationSeconds;
+
+  int? distanceMeters;
+
+  /// Letzte Anpassung auf der Karte; fehlt ohne Anpassung.
+  int? editedAtUtcEpochMilliseconds;
+
+  /// Danach gilt der Befehl als nicht bestätigt und darf nichts mehr ändern.
+  int expiresAtUtcEpochMilliseconds;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      id,
+      sessionId,
+      setId,
+      weightKg,
+      repetitions,
+      durationSeconds,
+      distanceMeters,
+      editedAtUtcEpochMilliseconds,
+      expiresAtUtcEpochMilliseconds,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PlatformLiveSetCommand decode(Object result) {
+    result as List<Object?>;
+    return PlatformLiveSetCommand(
+      id: result[0]! as String,
+      sessionId: result[1]! as String,
+      setId: result[2]! as String,
+      weightKg: result[3] as double?,
+      repetitions: result[4] as int?,
+      durationSeconds: result[5] as int?,
+      distanceMeters: result[6] as int?,
+      editedAtUtcEpochMilliseconds: result[7] as int?,
+      expiresAtUtcEpochMilliseconds: result[8]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PlatformLiveSetCommand || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(id, other.id) &&
+        _deepEquals(sessionId, other.sessionId) &&
+        _deepEquals(setId, other.setId) &&
+        _deepEquals(weightKg, other.weightKg) &&
+        _deepEquals(repetitions, other.repetitions) &&
+        _deepEquals(durationSeconds, other.durationSeconds) &&
+        _deepEquals(distanceMeters, other.distanceMeters) &&
+        _deepEquals(
+          editedAtUtcEpochMilliseconds,
+          other.editedAtUtcEpochMilliseconds,
+        ) &&
+        _deepEquals(
+          expiresAtUtcEpochMilliseconds,
+          other.expiresAtUtcEpochMilliseconds,
+        );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PlatformLiveSetCommand(id: $id, sessionId: $sessionId, setId: $setId, weightKg: $weightKg, repetitions: $repetitions, durationSeconds: $durationSeconds, distanceMeters: $distanceMeters, editedAtUtcEpochMilliseconds: $editedAtUtcEpochMilliseconds, expiresAtUtcEpochMilliseconds: $expiresAtUtcEpochMilliseconds)';
   }
 }
 
@@ -2726,68 +2850,71 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is PlatformLiveActivityDetail) {
       buffer.putUint8(141);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformTodayDay) {
+    } else if (value is PlatformLiveSetCommand) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformTodaySnapshot) {
+    } else if (value is PlatformTodayDay) {
       buffer.putUint8(143);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformLiveActivityState) {
+    } else if (value is PlatformTodaySnapshot) {
       buffer.putUint8(144);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformRoute) {
+    } else if (value is PlatformLiveActivityState) {
       buffer.putUint8(145);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateSensor) {
+    } else if (value is PlatformRoute) {
       buffer.putUint8(146);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateSample) {
+    } else if (value is PlatformHeartRateSensor) {
       buffer.putUint8(147);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCardioPhase) {
+    } else if (value is PlatformHeartRateSample) {
       buffer.putUint8(148);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCardioMonitoringConfig) {
+    } else if (value is PlatformCardioPhase) {
       buffer.putUint8(149);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateStatus) {
+    } else if (value is PlatformCardioMonitoringConfig) {
       buffer.putUint8(150);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCardioExport) {
+    } else if (value is PlatformHeartRateStatus) {
       buffer.putUint8(151);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformGpsTrackStatus) {
+    } else if (value is PlatformCardioExport) {
       buffer.putUint8(152);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCompletedWorkoutExport) {
+    } else if (value is PlatformGpsTrackStatus) {
       buffer.putUint8(153);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformPasskeyRegistration) {
+    } else if (value is PlatformCompletedWorkoutExport) {
       buffer.putUint8(154);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformPasskeyAssertion) {
+    } else if (value is PlatformPasskeyRegistration) {
       buffer.putUint8(155);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformDictationState) {
+    } else if (value is PlatformPasskeyAssertion) {
       buffer.putUint8(156);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchAvailability) {
+    } else if (value is PlatformDictationState) {
       buffer.putUint8(157);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchZone) {
+    } else if (value is PlatformWatchAvailability) {
       buffer.putUint8(158);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchState) {
+    } else if (value is PlatformWatchZone) {
       buffer.putUint8(159);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchSetInput) {
+    } else if (value is PlatformWatchState) {
       buffer.putUint8(160);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchCommand) {
+    } else if (value is PlatformWatchSetInput) {
       buffer.putUint8(161);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateVariability) {
+    } else if (value is PlatformWatchCommand) {
       buffer.putUint8(162);
+      writeValue(buffer, value.encode());
+    } else if (value is PlatformHeartRateVariability) {
+      buffer.putUint8(163);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -2833,46 +2960,48 @@ class _PigeonCodec extends StandardMessageCodec {
       case 141:
         return PlatformLiveActivityDetail.decode(readValue(buffer)!);
       case 142:
-        return PlatformTodayDay.decode(readValue(buffer)!);
+        return PlatformLiveSetCommand.decode(readValue(buffer)!);
       case 143:
-        return PlatformTodaySnapshot.decode(readValue(buffer)!);
+        return PlatformTodayDay.decode(readValue(buffer)!);
       case 144:
-        return PlatformLiveActivityState.decode(readValue(buffer)!);
+        return PlatformTodaySnapshot.decode(readValue(buffer)!);
       case 145:
-        return PlatformRoute.decode(readValue(buffer)!);
+        return PlatformLiveActivityState.decode(readValue(buffer)!);
       case 146:
-        return PlatformHeartRateSensor.decode(readValue(buffer)!);
+        return PlatformRoute.decode(readValue(buffer)!);
       case 147:
-        return PlatformHeartRateSample.decode(readValue(buffer)!);
+        return PlatformHeartRateSensor.decode(readValue(buffer)!);
       case 148:
-        return PlatformCardioPhase.decode(readValue(buffer)!);
+        return PlatformHeartRateSample.decode(readValue(buffer)!);
       case 149:
-        return PlatformCardioMonitoringConfig.decode(readValue(buffer)!);
+        return PlatformCardioPhase.decode(readValue(buffer)!);
       case 150:
-        return PlatformHeartRateStatus.decode(readValue(buffer)!);
+        return PlatformCardioMonitoringConfig.decode(readValue(buffer)!);
       case 151:
-        return PlatformCardioExport.decode(readValue(buffer)!);
+        return PlatformHeartRateStatus.decode(readValue(buffer)!);
       case 152:
-        return PlatformGpsTrackStatus.decode(readValue(buffer)!);
+        return PlatformCardioExport.decode(readValue(buffer)!);
       case 153:
-        return PlatformCompletedWorkoutExport.decode(readValue(buffer)!);
+        return PlatformGpsTrackStatus.decode(readValue(buffer)!);
       case 154:
-        return PlatformPasskeyRegistration.decode(readValue(buffer)!);
+        return PlatformCompletedWorkoutExport.decode(readValue(buffer)!);
       case 155:
-        return PlatformPasskeyAssertion.decode(readValue(buffer)!);
+        return PlatformPasskeyRegistration.decode(readValue(buffer)!);
       case 156:
-        return PlatformDictationState.decode(readValue(buffer)!);
+        return PlatformPasskeyAssertion.decode(readValue(buffer)!);
       case 157:
-        return PlatformWatchAvailability.decode(readValue(buffer)!);
+        return PlatformDictationState.decode(readValue(buffer)!);
       case 158:
-        return PlatformWatchZone.decode(readValue(buffer)!);
+        return PlatformWatchAvailability.decode(readValue(buffer)!);
       case 159:
-        return PlatformWatchState.decode(readValue(buffer)!);
+        return PlatformWatchZone.decode(readValue(buffer)!);
       case 160:
-        return PlatformWatchSetInput.decode(readValue(buffer)!);
+        return PlatformWatchState.decode(readValue(buffer)!);
       case 161:
-        return PlatformWatchCommand.decode(readValue(buffer)!);
+        return PlatformWatchSetInput.decode(readValue(buffer)!);
       case 162:
+        return PlatformWatchCommand.decode(readValue(buffer)!);
+      case 163:
         return PlatformHeartRateVariability.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -3723,6 +3852,46 @@ class MobilePlatformApi {
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// Liefert und leert die wartenden Befehle der Live-Aktivität (#1188).
+  Future<List<PlatformLiveSetCommand>> takeLiveSetCommands() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.takeLiveSetCommands$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return (pigeonVar_replyValue! as List<Object?>)
+        .cast<PlatformLiveSetCommand>();
+  }
+
+  /// Ergebnis eines Befehls; ohne [confirmed] ist der Satz nicht gespeichert.
+  Future<void> finishLiveSetCommand(String id, bool confirmed) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.finishLiveSetCommand$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[id, confirmed],
+    );
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
       pigeonVar_replyList,
@@ -4685,6 +4854,47 @@ abstract class MobileRouteFlutterApi {
           final PlatformRoute arg_route = args[0]! as PlatformRoute;
           try {
             await api.dispatchRoute(arg_route);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+  }
+}
+
+/// Meldet neue Befehle der Live-Aktivität; Dart holt sie mit
+/// `takeLiveSetCommands`.
+abstract class MobileLiveSetFlutterApi {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  Future<void> liveSetCommandsAvailable();
+
+  static void setUp(
+    MobileLiveSetFlutterApi? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) {
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty
+        ? '.$messageChannelSuffix'
+        : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.gainer_mobile.MobileLiveSetFlutterApi.liveSetCommandsAvailable$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          try {
+            await api.liveSetCommandsAvailable();
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);

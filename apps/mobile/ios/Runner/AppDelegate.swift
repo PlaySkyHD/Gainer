@@ -35,6 +35,7 @@ import UserNotifications
     NativeWatchConnectivity.shared.attach(
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
     )
+    GainerLiveSetActions.attach(binaryMessenger: engineBridge.applicationRegistrar.messenger())
     // Karte der Outdoor-Einheiten (#823) als Plattformansicht.
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "GainerTrackMap") {
       registrar.register(

@@ -10,12 +10,15 @@ import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_rules.dart';
 import '../../../ui/features/training/active_workout_controller.dart';
 import '../../../ui/features/training/rest_timer_controller.dart';
+import '../platform/live_set_platform.dart';
 import '../platform/platform_ports.dart';
+import 'watch_set_values.dart';
+import 'workout_set_commands.dart';
 
 /// Hält genau eine Live Activity für das aktive Training des Kontos. Sie zeigt
 /// Trainingszeit, Pausenstatus und bei Freigabe Titel, Übung, Satzposition und
-/// den Zielwert des nächsten Satzes aus dem Vorwert. Erfasste Werte erscheinen
-/// nie.
+/// den Zielwert des nächsten Satzes aus dem Vorwert sowie die Bedienzeile mit
+/// seinen Startwerten (#1188).
 ///
 /// Die Activity wird nur bei Änderungen des Zustands aktualisiert, nicht jede
 /// Sekunde: die Zeiten rendert das System aus den Zielzeitpunkten. Ist Live
@@ -29,7 +32,7 @@ class TrainingLiveActivityCoordinator {
     required this.isSessionActive,
     this.enabled = true,
     DateTime Function()? clock,
-    this.readHistory,
+    this.setCommands,
   }) : _clock = clock ?? DateTime.now;
 
   /// Gültigkeit ohne Pause: iOS markiert die Activity danach als veraltet.
@@ -48,9 +51,9 @@ class TrainingLiveActivityCoordinator {
   final bool enabled;
   final DateTime Function() _clock;
 
-  /// Liefert das Tagebuch des Kontos für die Vorwerte. Fehlt es, gibt es keinen
-  /// Zielwert.
-  final Future<List<Workout>> Function()? readHistory;
+  /// Tagebuch des Kontos für die Vorwerte und Änderungszeiten der Sätze. Fehlt
+  /// es, gibt es weder Zielwert noch Bedienzeile.
+  final WorkoutSetCommands? setCommands;
 
   /// Tagebuch ohne das aktive Training, einmal je Training geladen.
   String? _historyWorkoutId;
@@ -115,6 +118,20 @@ class TrainingLiveActivityCoordinator {
     unawaited(_refreshEnabled());
   }
 
+  /// Ob die Karte „Satz erledigt“ anbietet: nur mit Detailfreigabe.
+  bool get offersSetControls =>
+      !_disposed && _activated && preferences.liveActivityDetails.value;
+
+  /// Sendet den aktuellen Stand in jedem Fall und wartet darauf, etwa nach
+  /// „Satz erledigt“ auf der Karte (#1188).
+  Future<void> refresh() {
+    if (_disposed || !_activated) return Future<void>.value();
+    _retryNotBefore = null;
+    _sent = null;
+    _request();
+    return _queue;
+  }
+
   void _onChanged() {
     _attachTimer();
     _request();
@@ -172,11 +189,11 @@ class TrainingLiveActivityCoordinator {
 
   /// Lädt das Tagebuch genau einmal je Training. Ein Lesefehler gilt als leer.
   Future<void> _loadHistory(String workoutId) async {
-    final read = readHistory;
-    if (read == null || _historyWorkoutId == workoutId) return;
+    final sets = setCommands;
+    if (sets == null || _historyWorkoutId == workoutId) return;
     try {
       _history = [
-        for (final candidate in await read())
+        for (final candidate in await sets.training.readDiary())
           if (candidate.workoutId != workoutId) candidate,
       ];
     } catch (_) {
@@ -234,53 +251,73 @@ class TrainingLiveActivityCoordinator {
     _ => null,
   };
 
-  /// Erste Übung mit unvollständigen Sätzen; sind alle vollständig, die letzte.
+  /// Übung des nächsten offenen Satzes; ist keiner offen, die letzte Übung.
   /// Ein Satz mit laufender Eingabe bleibt offen, bis sie abgeschlossen ist
   /// (#816).
   LiveActivityDetail? _detailFor(Workout workout) {
     final blocks = workout.exercises;
     if (blocks.isEmpty) return null;
-    final pendingSetId = activeWorkout.pendingSetId;
-    final found = blocks.indexWhere(
-      (block) => !isBlockComplete(block, pendingSetId: pendingSetId),
-    );
-    final blockIndex = found >= 0 ? found : blocks.length - 1;
-    final block = blocks[blockIndex];
-    final unrecorded = block.sets.indexWhere(
-      (set) => !countsAsRecorded(
-        set,
-        block.exerciseTypeSnapshot,
-        pendingSetId: pendingSetId,
-      ),
-    );
-    final position = unrecorded >= 0 ? unrecorded + 1 : block.sets.length;
-    final setIndex = math.max(position, 1);
+    final open = nextOpenSet(workout, pendingSetId: activeWorkout.pendingSetId);
+    final block = open?.block ?? blocks.last;
+    final setIndex = open?.position ?? math.max(block.sets.length, 1);
+    final previous = _previousSet(workout, block, setIndex - 1);
     return LiveActivityDetail(
       title: workout.title,
       exerciseName: block.exerciseNameSnapshot,
       setIndex: setIndex,
       setCount: math.max(block.sets.length, 1),
-      exerciseIndex: blockIndex + 1,
-      exerciseCount: blocks.length,
-      targetText: _targetText(workout, block, setIndex),
+      exercise: (index: blocks.indexOf(block) + 1, count: blocks.length),
+      targetText: _targetText(previous, block.exerciseTypeSnapshot),
+      controls: open == null
+          ? _controlsWithoutOpenSet(workout)
+          : _entryFor(workout, block, setIndex - 1, previous),
     );
   }
 
-  /// Zielwert des Satzes [setIndex] aus dem Vorwert; ohne Vorwert `null`.
-  String? _targetText(Workout workout, WorkoutBlock block, int setIndex) {
+  LiveSetControls? _controlsWithoutOpenSet(Workout workout) =>
+      workout.exercises.any((block) => block.sets.isNotEmpty)
+      ? const LiveSetsDone()
+      : null;
+
+  /// Bedienzeile für den offenen Satz mit denselben Startwerten wie auf der
+  /// Uhr, nie mit einem Vorschlag (#1188).
+  LiveSetControls? _entryFor(
+    Workout workout,
+    WorkoutBlock block,
+    int index,
+    LoggedSet? previous,
+  ) {
+    final changes = setCommands?.changes;
+    if (changes == null) return null;
+    changes.observe(workout);
+    final setId = block.sets[index].setId;
+    return LiveSetEntry(
+      setId: setId,
+      input: watchSetInput(
+        block: block,
+        index: index,
+        previous: previous,
+        unit: preferences.weightUnit.value,
+        changedAt: changes.changedAt(setId),
+      ),
+    );
+  }
+
+  /// Vorwert des Satzes [index] von [block]; ohne Vorwert `null`.
+  LoggedSet? _previousSet(Workout workout, WorkoutBlock block, int index) {
     final previous = previousValuesFor(
       workout,
       _history,
     )[block.workoutExerciseId];
-    final index = setIndex - 1;
-    if (previous == null || index < 0 || index >= previous.length) return null;
-    final set = previous[index];
-    if (set == null) return null;
-    final target = targetSetText(
-      set,
-      block.exerciseTypeSnapshot,
-      preferences.weightUnit.value,
-    );
+    return previous == null || index >= previous.length
+        ? null
+        : previous[index];
+  }
+
+  /// Zielwert aus dem Vorwert; ohne Vorwert `null`.
+  String? _targetText(LoggedSet? previous, ExerciseKind kind) {
+    if (previous == null) return null;
+    final target = targetSetText(previous, kind, preferences.weightUnit.value);
     return target == null ? null : 'Ziel $target';
   }
 

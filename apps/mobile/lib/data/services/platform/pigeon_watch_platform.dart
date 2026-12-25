@@ -125,10 +125,11 @@ PlatformWatchState platformWatchState(WatchState state) => PlatformWatchState(
   hasSets: state.hasSets,
   activeEnergyKcal: state.activeEnergyKcal,
   distanceMeters: state.distanceMeters,
-  setInput: _platformSetInput(state.set?.input),
+  setInput: platformWatchSetInput(state.set?.input),
 );
 
-PlatformWatchSetInput? _platformSetInput(WatchSetInput? input) {
+/// Startwerte im Pigeon-Format, für Uhr und Live-Aktivität.
+PlatformWatchSetInput? platformWatchSetInput(WatchSetInput? input) {
   if (input == null) return null;
   return PlatformWatchSetInput(
     exerciseKind: input.exerciseKind.wireValue,

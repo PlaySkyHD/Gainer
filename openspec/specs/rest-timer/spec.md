@@ -134,7 +134,7 @@ Auf unterstützten iPhones SHALL während eines aktiven Trainings eine Live Acti
 
 ### Requirement: Datenschutz der Live Activity
 
-Die Detailanzeige ist standardmäßig aktiv und SHALL Trainingstitel, aktuelle Übung, Position des als Nächstes anstehenden Satzes und, sofern vorhanden, dessen Zielwert aus der Vorwertquelle zeigen – auch während einer Pause. Eingetragene Ist-Werte erscheinen nicht. Ist sie abgeschaltet, DÜRFEN Systemflächen nur Trainings-/Pausenstatus und Zeiten zeigen.
+Die Detailanzeige ist standardmäßig aktiv und SHALL Trainingstitel, aktuelle Übung, Position des als Nächstes anstehenden Satzes und, sofern vorhanden, dessen Zielwert aus der Vorwertquelle zeigen – auch während einer Pause. Von Ist-Werten erscheinen nur die Startwerte der Bedienzeile für diesen Satz, nie bereits erfasste Sätze als solche. Ist sie abgeschaltet, DÜRFEN Systemflächen nur Trainings-/Pausenstatus und Zeiten zeigen und keine Bedienzeile.
 
 #### Scenario: Übung nach erfasstem Satz
 - **GIVEN** Standardeinstellung, Training „Pull“, Latzug mit drei Sätzen, der erste ist erfasst
@@ -155,6 +155,11 @@ Die Detailanzeige ist standardmäßig aktiv und SHALL Trainingstitel, aktuelle �
 - **GIVEN** eine Live Activity eines anderen, inzwischen abgemeldeten Kontos
 - **WHEN** der Nutzer sie antippt
 - **THEN** öffnet die App den aktuellen Zugangspfad, zeigt keine Daten des alten Kontos und führt keine Mutation aus
+
+#### Scenario: Details abgeschaltet ohne Bedienzeile
+- **GIVEN** „Details in Live-Aktivität“ ist aus und ein Satz ist offen
+- **WHEN** das iPhone gesperrt wird
+- **THEN** zeigt die Live Activity weder Werte noch Tasten
 
 ### Requirement: Shortcuts starten den Timer
 
@@ -221,6 +226,11 @@ Ist „Timer automatisch starten“ eingeschaltet, SHALL der Timer mit der Vorga
 - **WHEN** der Nutzer „1“ ins Wdh.-Feld tippt und im Feld bleibt
 - **THEN** läuft noch keine Pause und die Tastatur bleibt offen
 
+#### Scenario: Vorige Pause bei angehaltener App abgelaufen
+- **GIVEN** „Timer automatisch starten“ ist an, eine Pause lief ab, während iOS die App angehalten hatte
+- **WHEN** der Nutzer auf dem Sperrbildschirm „Satz erledigt“ tippt
+- **THEN** läuft genau eine neue Pause mit der Vorgabe und ihrer Benachrichtigung
+
 ### Requirement: Kompakte und große Timeransicht
 
 Die kompakte Timerleiste SHALL als Anzeigefenster unten schweben: oben die Segmentskala, darunter der Kicker „Pause · von M:SS“ bzw. „Angehalten“ über dem Countdown und „Als Nächstes“, unten Anhalten/Fortsetzen (⏸/▶), „−15 s“, „+15 s“ und ✕. Ein Stopp-Symbol MUST entfallen. Im Training trägt die Leiste den Glow, in Mitternacht der Pausenbalken den Verlauf. Antippen, Hochziehen oder der Timer-Knopf öffnen die große Ansicht.
@@ -252,7 +262,7 @@ Die kompakte Timerleiste SHALL als Anzeigefenster unten schweben: oben die Segme
 
 ### Requirement: Live-Activity-Layout
 
-Die Sperrbildschirm-Karte SHALL in Hell und Dunkel ein dunkles Anzeigefenster sein und ohne Abschneiden in die von iOS erlaubte Höhe passen: oben App-Icon und Trainingstitel, während einer Pause rechtsbündig die Trainingszeit; darunter links die Pause mit Fortschrittsbalken in Signalfarbe (ohne Pause die Übung), rechts Satzposition mit Satzquadraten, Zielwert und „Übung x/y“. Die kompakte Dynamic Island zeigt links den kleinen Pausenring oder das Icon und rechts Countdown oder Trainingszeit.
+Die Sperrbildschirm-Karte SHALL in Hell und Dunkel ein dunkles Anzeigefenster sein und ohne Abschneiden in die von iOS erlaubte Höhe passen: oben App-Icon und Trainingstitel, in der Pause rechts die Trainingszeit; darunter links Pause mit Balken in Signalfarbe, sonst Trainingszeit, rechts Übung, Satzposition mit Satzquadraten und Zielwert; unten die Bedienzeile, sonst „Übung x/y“. Die kompakte Dynamic Island zeigt links Pausenring oder Icon und rechts Countdown oder Trainingszeit.
 
 #### Scenario: Pause mit Übung
 - **GIVEN** Details aktiv, Training „Legs 2“, Beinbeuger mit zwei Sätzen, der erste erfasst, Pause läuft mit 0:32
@@ -513,3 +523,32 @@ Spielt die App einen Timerton selbst (Pausenende oder Probe), MUST er auch im St
 - **GIVEN** die App ist geöffnet und kann den gewählten Ton nicht abspielen, etwa weil ein Anruf die Audio-Wiedergabe belegt
 - **WHEN** die Pause abläuft
 - **THEN** ertönt der iOS-Standardton und das Gerät gibt eine Haptik
+
+### Requirement: Bedienzeile der Live Activity
+
+Mit Details und offenem Satz SHALL die Karte und die erweiterte Dynamic Island unten eine Bedienzeile zeigen: je Wert „−“, Wert mit Einheit und „+“, dazu als Signaltaste „Satz erledigt“ (Haken). Ohne vollständige Startwerte MUST dort „Werte in Gainer eintragen“ stehen, ohne offenen Satz „Alle Sätze erledigt“. Ab Schriftgröße XXL entfallen Titelzeile, Zielwert und Balken; die Tasten bleiben. VoiceOver MUST jede Taste mit Wert und Wirkung lesen.
+
+#### Scenario: Kraftsatz in der Pause
+- **GIVEN** Details aktiv, Bankdrücken Satz 2 von 4 mit Startwerten 80 kg und 8 Wdh., eine Pause läuft
+- **WHEN** das iPhone gesperrt ist
+- **THEN** zeigt die Karte unten „80 Kg“ und „8 Wdh.“ je mit „−“ und „+“ und den Haken, darüber Pause, Übung und Satzposition
+
+#### Scenario: Kein Startwert
+- **GIVEN** der nächste offene Satz gehört zu einer Übung, die nie eingetragen wurde
+- **WHEN** das iPhone gesperrt ist
+- **THEN** steht unten „Werte in Gainer eintragen“ ohne Tasten, und ein Tipp öffnet das Training
+
+#### Scenario: Alle Sätze erledigt
+- **GIVEN** der letzte offene Satz ist erfasst
+- **WHEN** der Nutzer den Sperrbildschirm ansieht
+- **THEN** steht unten „Alle Sätze erledigt“ ohne Tasten
+
+#### Scenario: Große Schrift
+- **GIVEN** die Schriftgröße XXL oder größer
+- **WHEN** die Karte einen offenen Satz zeigt
+- **THEN** sind Übung, Zeit, Satzposition, Werte und alle Tasten ohne Abschneiden sichtbar, Titelzeile, Zielwert und Balken fehlen
+
+#### Scenario: VoiceOver
+- **GIVEN** VoiceOver ist aktiv und die Karte zeigt 80 kg
+- **WHEN** der Fokus auf „−“ beim Gewicht liegt
+- **THEN** liest VoiceOver „Gewicht verringern, 80 Kilogramm“

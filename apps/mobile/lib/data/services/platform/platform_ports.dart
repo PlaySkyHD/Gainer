@@ -14,6 +14,7 @@ import '../../../domain/models/training/watch_metrics.dart';
 import '../../../domain/models/training/workout_heart_rate.dart';
 import '../../../domain/models/widget/today_widget_snapshot.dart';
 import 'generated/mobile_platform_api.dart';
+import 'live_set_platform.dart';
 
 abstract interface class CapturePlatform {
   Future<String?> scanBarcode();
@@ -337,9 +338,9 @@ class LiveActivityDetail {
     required this.exerciseName,
     required this.setIndex,
     required this.setCount,
-    this.exerciseIndex,
-    this.exerciseCount,
+    this.exercise,
     this.targetText,
+    this.controls,
   });
 
   final String title;
@@ -347,12 +348,14 @@ class LiveActivityDetail {
   final int setIndex;
   final int setCount;
 
-  /// 1-basierte Position der Übung im Training.
-  final int? exerciseIndex;
-  final int? exerciseCount;
+  /// 1-basierte Position der Übung im Training und Zahl der Übungen.
+  final ({int index, int count})? exercise;
 
   /// Zielwert des nächsten Satzes aus dem Vorwert, z. B. „Ziel 60 kg × 10“.
   final String? targetText;
+
+  /// Bedienzeile (#1188); null, solange das Training keinen Satz hat.
+  final LiveSetControls? controls;
 
   @override
   bool operator ==(Object other) =>
@@ -361,9 +364,9 @@ class LiveActivityDetail {
       other.exerciseName == exerciseName &&
       other.setIndex == setIndex &&
       other.setCount == setCount &&
-      other.exerciseIndex == exerciseIndex &&
-      other.exerciseCount == exerciseCount &&
-      other.targetText == targetText;
+      other.exercise == exercise &&
+      other.targetText == targetText &&
+      other.controls == controls;
 
   @override
   int get hashCode => Object.hash(
@@ -371,14 +374,14 @@ class LiveActivityDetail {
     exerciseName,
     setIndex,
     setCount,
-    exerciseIndex,
-    exerciseCount,
+    exercise,
     targetText,
+    controls,
   );
 }
 
-/// Neutraler Zustand einer Trainings-Live-Activity. Er enthält keine erfassten
-/// Gewichte, Wiederholungen oder Kontodaten; die Restzeit leitet die Oberfläche
+/// Neutraler Zustand einer Trainings-Live-Activity. Er enthält keine Kontodaten
+/// und Werte nur als Startwerte des nächsten Satzes ([LiveSetEntry]); die Restzeit leitet die Oberfläche
 /// aus dem Zielzeitpunkt ab.
 class LiveActivityState {
   const LiveActivityState({
