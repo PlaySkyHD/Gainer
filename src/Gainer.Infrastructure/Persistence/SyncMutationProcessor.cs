@@ -105,7 +105,8 @@ public sealed class SyncMutationProcessor(
             BodyGoalConflictException or TrainingPlanConflictException or TrainingScheduleConflictException or WorkoutConflictException or
             NutritionDayConflictException or NutritionDayTemplateConflictException or ReusableMealConflictException or NutritionTargetScheduleConflictException or
             CardioSessionConflictException or WaterIntakeConflictException or UserProfileConflictException or DailyActivityConflictException or
-            TrainingRestSettingsConflictException or SavedFoodConflictException or CardioTemplateConflictException)
+            TrainingRestSettingsConflictException or SavedFoodConflictException or CardioTemplateConflictException or
+            DailyRecoveryConflictException)
         {
             throw await StaleBaseVersionAsync(command, cancellationToken);
         }
@@ -113,27 +114,21 @@ public sealed class SyncMutationProcessor(
             TrainingPlanNotFoundException or TrainingScheduleNotFoundException or WorkoutNotFoundException or NutritionDayNotFoundException or
             NutritionDayTemplateNotFoundException or ReusableMealNotFoundException or NutritionTargetScheduleNotFoundException or CardioSessionNotFoundException or
             WaterIntakeNotFoundException or UserProfileNotFoundException or DailyActivityNotFoundException or
-            TrainingRestSettingsNotFoundException or SavedFoodNotFoundException or CardioTemplateNotFoundException)
+            TrainingRestSettingsNotFoundException or SavedFoodNotFoundException or CardioTemplateNotFoundException or
+            DailyRecoveryNotFoundException)
         {
             throw new SyncMutationConflictException("resource_not_found", "The resource is no longer available.");
         }
         catch (Exception exception) when (exception is NutritionValidationException or UserProfileValidationException
-            or DailyActivityValidationException or TrainingRestSettingsValidationException)
+            or DailyActivityValidationException or DailyRecoveryValidationException or TrainingRestSettingsValidationException)
         {
             throw new SyncMutationValidationException(
-                InvalidPayload, "The nutrition, profile, daily activity or rest settings payload is invalid.");
+                InvalidPayload, "The nutrition, profile, daily activity, daily recovery or rest settings payload is invalid.");
         }
-        catch (DailyActivityDayExistsException)
+        catch (Exception exception) when (exception is DailyActivityDayExistsException or DailyRecoveryDayExistsException
+            or WaterIntakeDayExistsException)
         {
-            throw new SyncMutationValidationException(
-                "daily_activity_day_exists",
-                "Another daily activity id already holds this local date.");
-        }
-        catch (WaterIntakeDayExistsException)
-        {
-            throw new SyncMutationValidationException(
-                "water_day_exists",
-                "Another water intake id already holds this local date.");
+            throw DayAlreadyStored(exception);
         }
         catch (Exception exception) when (IsRetryableConcurrency(exception))
         {
@@ -153,6 +148,16 @@ public sealed class SyncMutationProcessor(
                 exception);
         }
     }
+
+    /// <summary>Another id already holds the local date; resending cannot resolve that, so it is no version conflict.</summary>
+    private static SyncMutationValidationException DayAlreadyStored(Exception exception) => exception switch
+    {
+        DailyActivityDayExistsException => new(
+            "daily_activity_day_exists", "Another daily activity id already holds this local date."),
+        DailyRecoveryDayExistsException => new(
+            "daily_recovery_day_exists", "Another daily recovery id already holds this local date."),
+        _ => new("water_day_exists", "Another water intake id already holds this local date."),
+    };
 
     /// <summary>
     /// Runs the domain handler. Every handler saves its own changes, so a database error raised here comes from the

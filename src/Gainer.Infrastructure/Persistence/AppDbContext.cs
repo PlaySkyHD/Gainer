@@ -74,6 +74,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
     /// <summary>Daily activity totals (steps, active energy) from Apple Health, one row per local day.</summary>
     public DbSet<DailyActivityDay> DailyActivityDays => Set<DailyActivityDay>();
 
+    /// <summary>Daily recovery values from Apple Health, one row per user and local day.</summary>
+    public DbSet<DailyRecoveryDay> DailyRecoveryDays => Set<DailyRecoveryDay>();
+
     public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
 
     /// <summary>Rest timer presets for warm-up and normal sets, one row per user.</summary>
@@ -1547,6 +1550,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                 table.HasCheckConstraint(
                     "CK_daily_activity_days_active_energy",
                     $"\"ActiveEnergyKcal\" IS NULL OR (\"ActiveEnergyKcal\" >= 0 AND \"ActiveEnergyKcal\" <= {DailyActivityLimits.MaxActiveEnergyKcal})");
+            });
+            day.HasKey(item => item.Id);
+            day.Property(item => item.Version).IsConcurrencyToken();
+            day.HasIndex(item => new { item.UserId, item.LocalDate }).IsUnique();
+            day.HasOne<AppUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<DailyRecoveryDay>(day =>
+        {
+            day.ToTable("daily_recovery_days", DatabaseSchemas.Tracking, table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_daily_recovery_days_sleep",
+                    $"\"SleepMinutes\" IS NULL OR (\"SleepMinutes\" >= {DailyRecoveryLimits.MinSleepMinutes} AND \"SleepMinutes\" <= {DailyRecoveryLimits.MaxSleepMinutes})");
+                table.HasCheckConstraint(
+                    "CK_daily_recovery_days_resting_heart_rate",
+                    $"\"RestingHeartRateBpm\" IS NULL OR (\"RestingHeartRateBpm\" >= {DailyRecoveryLimits.MinRestingHeartRateBpm} AND \"RestingHeartRateBpm\" <= {DailyRecoveryLimits.MaxRestingHeartRateBpm})");
+                table.HasCheckConstraint(
+                    "CK_daily_recovery_days_hrv",
+                    $"\"HrvSdnnMs\" IS NULL OR (\"HrvSdnnMs\" >= {DailyRecoveryLimits.MinHrvSdnnMs} AND \"HrvSdnnMs\" <= {DailyRecoveryLimits.MaxHrvSdnnMs})");
             });
             day.HasKey(item => item.Id);
             day.Property(item => item.Version).IsConcurrencyToken();

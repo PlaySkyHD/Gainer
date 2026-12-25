@@ -14,7 +14,7 @@ namespace Gainer.Core.Sync;
 /// <c>DailyActivityVersion</c>, <c>SequenceScheduleVersion</c>,
 /// <c>TrainingRestSettingsVersion</c>, <c>SavedFoodsVersion</c>, <c>WorkoutHeartRateVersion</c>,
 /// <c>UnitEnergyVersion</c>, <c>ActivityAdjustmentVersion</c>, <c>ManualCardioVersion</c>, <c>OutdoorCardioVersion</c>,
-/// <c>CardioTemplatesVersion</c>
+/// <c>CardioTemplatesVersion</c>, <c>TreadmillVersion</c>, <c>DailyRecoveryVersion</c>
 /// and <c>CurrentVersion</c>.
 /// </remarks>
 public static class SyncResourceProtocol
@@ -139,8 +139,14 @@ public static class SyncResourceProtocol
     /// </summary>
     public const int ProtocolTwenty = 20;
 
+    /// <summary>
+    /// Daily recovery values from Apple Health (#1187): sleep, resting heart rate and HRV (SDNN) per local day.
+    /// Protocol-20 apps do not know the resource and would stop pulling at it.
+    /// </summary>
+    public const int ProtocolTwentyOne = 21;
+
     /// <summary>Newest protocol this server speaks.</summary>
-    public const int CurrentVersion = ProtocolTwenty;
+    public const int CurrentVersion = ProtocolTwentyOne;
 
     private static readonly Dictionary<string, int> MinimumVersions = new(StringComparer.Ordinal)
     {
@@ -161,6 +167,7 @@ public static class SyncResourceProtocol
         [nameof(ResourceKind.TrainingRestSettings)] = ProtocolTwelve,
         [nameof(ResourceKind.SavedFood)] = ProtocolThirteen,
         [nameof(ResourceKind.CardioTemplate)] = ProtocolNineteen,
+        [nameof(ResourceKind.DailyRecoveryDay)] = ProtocolTwentyOne,
     };
 
     /// <summary>Resource types with an entry in the table.</summary>

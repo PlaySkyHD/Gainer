@@ -99,10 +99,6 @@ public sealed class TrainingAnalysisFixtureTests
             .ToArray();
         TrendPeriod period = Enum.Parse<TrendPeriod>(fixtureCase.GetProperty("period").GetString()!, ignoreCase: true);
         DateOnly today = Date(fixtureCase.GetProperty("today"));
-        int? sleepMinutes = fixtureCase.GetProperty("checkIns").EnumerateArray()
-            .Where(item => Date(item.GetProperty("localDate")) == today)
-            .Select(item => OptionalInt(item, "sleepMinutes"))
-            .FirstOrDefault();
         AnalysisBodyGoal[] goals = fixtureCase.TryGetProperty("bodyGoals", out JsonElement bodyGoals)
             ? bodyGoals.EnumerateArray()
                 .Select(item => new AnalysisBodyGoal(
@@ -113,9 +109,9 @@ public sealed class TrainingAnalysisFixtureTests
             : [];
         var options = new TrainingAnalysisOptions(
             ExerciseCatalogIndex.Of(Catalog(fixtureCase, ids)), TrainingAnalysis.ActiveBodyGoal(goals, today));
-        return TrainingAnalysis.WithSleepBrake(
+        return TrainingAnalysis.WithBrakes(
             TrainingAnalysis.Compute(workouts, checkIns, factors, timeZone, period, today, options),
-            sleepMinutes);
+            RecoveryBaselineFixtureTests.Assess(fixtureCase));
     }
 
     private static JsonObject ToJson(TrainingAnalysisSnapshot analysis, FixtureNames ids) => new()
@@ -192,6 +188,15 @@ public sealed class TrainingAnalysisFixtureTests
             ["weightStepKg"] = Round(item.Recommendation.WeightStepKg),
             ["weightChangePercent"] = Round(item.Recommendation.WeightChangePercent),
             ["sleepMinutes"] = item.Recommendation.SleepMinutes,
+            ["recovery"] = item.Recommendation.Recovery is { } recovery
+                ? new JsonObject
+                {
+                    ["restingHeartRateBpm"] = recovery.RestingHeartRateBpm,
+                    ["averageRestingHeartRateBpm"] = recovery.AverageRestingHeartRateBpm,
+                    ["hrvSdnnMs"] = recovery.HrvSdnnMs,
+                    ["averageHrvSdnnMs"] = recovery.AverageHrvSdnnMs,
+                }
+                : null,
             ["bodyGoal"] = item.Recommendation.BodyGoal is { } goal ? Camel(goal.ToString()) : null,
             ["holdReason"] = item.Recommendation.HoldReason is { } reason ? Camel(reason.ToString()) : null,
             ["text"] = item.Recommendation.Text,

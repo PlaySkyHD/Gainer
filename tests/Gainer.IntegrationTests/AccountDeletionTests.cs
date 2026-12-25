@@ -644,6 +644,7 @@ public sealed class AccountDeletionTests
         await SaveAsync(id, context =>
         {
             context.DailyActivityDays.Add(new DailyActivityDay { Id = Guid.NewGuid(), LocalDate = today, Steps = 8000, CreatedAtUtc = now, UpdatedAtUtc = now, Version = 1 });
+            context.DailyRecoveryDays.Add(new DailyRecoveryDay { Id = Guid.NewGuid(), LocalDate = today, SleepMinutes = 440, CreatedAtUtc = now, UpdatedAtUtc = now, Version = 1 });
             context.DailyCheckIns.Add(new DailyCheckIn { Id = Guid.NewGuid(), LocalDate = today, WeightKg = 80, CreatedAtUtc = now, UpdatedAtUtc = now, Version = 1 });
             context.BodyGoals.Add(new BodyGoal
             {

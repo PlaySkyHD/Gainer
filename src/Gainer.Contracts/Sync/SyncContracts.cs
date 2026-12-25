@@ -29,7 +29,7 @@ public static class SyncProtocol
     /// <c>categoryIds</c> on custom exercises); protocol 4 added the water intake resource. Older clients cannot apply
     /// these changes.
     /// </summary>
-    public const int CurrentVersion = 20;
+    public const int CurrentVersion = 21;
 
     /// <summary>Lowest protocol of an active writer that lets connected assistants write.</summary>
     public const int ForeignMergeVersion = 6;
@@ -123,6 +123,12 @@ public static class SyncProtocol
     /// before they pull or write cardio sessions, training plans or workouts or register for an account with them.
     /// </summary>
     public const int TreadmillVersion = 20;
+
+    /// <summary>
+    /// Lowest protocol that knows the daily recovery values from Apple Health (#1187); older apps must update before they
+    /// pull or write them or register for an account with them.
+    /// </summary>
+    public const int DailyRecoveryVersion = 21;
 
     /// <summary>
     /// Protocol of a pull without <c>protocolVersion</c>. Apps before protocol 4 do not send it and expect

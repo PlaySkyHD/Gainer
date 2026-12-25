@@ -380,6 +380,7 @@ public sealed class SyncPersistenceTests
         [nameof(ResourceKind.WaterIntakeDay)] = "setWaterIntake",
         [nameof(ResourceKind.UserProfile)] = "saveUserProfile",
         [nameof(ResourceKind.DailyActivityDay)] = "setDailyActivity",
+        [nameof(ResourceKind.DailyRecoveryDay)] = "setDailyRecovery",
         [nameof(ResourceKind.TrainingRestSettings)] = "saveTrainingRestSettings",
         [nameof(ResourceKind.SavedFood)] = "saveSavedFood",
         [nameof(ResourceKind.CardioTemplate)] = "saveCardioTemplate",

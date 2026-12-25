@@ -274,6 +274,52 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gainer.Core.BodyTracking.DailyRecoveryDay", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("HrvSdnnMs")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("LocalDate")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("RestingHeartRateBpm")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SleepMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "LocalDate")
+                        .IsUnique();
+
+                    b.ToTable("daily_recovery_days", "tracking", t =>
+                        {
+                            t.HasCheckConstraint("CK_daily_recovery_days_hrv", "\"HrvSdnnMs\" IS NULL OR (\"HrvSdnnMs\" >= 1 AND \"HrvSdnnMs\" <= 300)");
+
+                            t.HasCheckConstraint("CK_daily_recovery_days_resting_heart_rate", "\"RestingHeartRateBpm\" IS NULL OR (\"RestingHeartRateBpm\" >= 25 AND \"RestingHeartRateBpm\" <= 150)");
+
+                            t.HasCheckConstraint("CK_daily_recovery_days_sleep", "\"SleepMinutes\" IS NULL OR (\"SleepMinutes\" >= 1 AND \"SleepMinutes\" <= 1440)");
+                        });
+                });
+
             modelBuilder.Entity("Gainer.Core.Feedback.FeedbackEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -25924,6 +25970,15 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Gainer.Core.BodyTracking.DailyCheckIn", b =>
+                {
+                    b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Gainer.Core.BodyTracking.DailyRecoveryDay", b =>
                 {
                     b.HasOne("Gainer.Infrastructure.Persistence.AppUser", null)
                         .WithMany()

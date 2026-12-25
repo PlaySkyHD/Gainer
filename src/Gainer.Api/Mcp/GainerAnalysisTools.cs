@@ -36,18 +36,21 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
         "logged working weights in the period, at most 2.5 kg, default 2.5 kg) for strength and weighted bodyweight " +
         "exercises, " +
         "ChangeStimulus for bodyweight-only and assisted ones; a top set below the range -> KeepWeight; otherwise " +
-        "IncreaseReps by one. Sleep brake, a conservative Gainer heuristic and not a research threshold: when the " +
-        "check-in of today (Europe/Berlin; it holds the night before) has 360 minutes of sleep or less, IncreaseWeight " +
+        "IncreaseReps by one. Sleep brake, a conservative Gainer heuristic and not a research threshold: when today " +
+        "(Europe/Berlin; it holds the night before) has 360 minutes of sleep or less, from the check-in or else from Apple Health, IncreaseWeight " +
         "becomes KeepWeight with the last top set's logged weight and repetitions and SleepMinutes gives the sleep; " +
-        "without a check-in or sleep value today there is no brake. Body goal: BodyGoal is the active goal (not ended, " +
+        "without a sleep value today there is no brake. Recovery brake, also a heuristic: when resting heart rate is clearly " +
+        "above and HRV (SDNN) clearly below the own average today (both; rules in get_recovery) and the sleep brake does " +
+        "not apply, IncreaseWeight becomes KeepWeight the same way and Recovery gives both values with their averages; one " +
+        "value alone or a missing one never brakes. Body goal: BodyGoal is the active goal (not ended, " +
         "start on or before today; the latest start wins), null without one; without a goal and with Bulk the rules " +
         "above apply unchanged. With Maintain or Cut: Holding replaces Stagnating (no causes, no ChangeStimulus from a " +
         "plateau); a fatigue signal still gives Deload; without one Regressing deloads only at an e1RM change of -10 % " +
         "or less, a conservative Gainer heuristic and not a research threshold, otherwise the recommendation is Hold " +
         "with the last top set's logged weight and smallest repetitions (HoldReason SlightDecline). With Cut, " +
         "IncreaseReps inside the range becomes Hold (HoldReason InRange); the top of the range keeps IncreaseWeight " +
-        "with the sleep brake and below the range KeepWeight. Hold carries BodyGoal and HoldReason; the sleep brake " +
-        "does not change it. AlgorithmVersion names the rules (training-analysis-v3). Weights in recommendations are the logged weights (added or assistance weight); " +
+        "with both brakes and below the range KeepWeight. Hold carries BodyGoal and HoldReason; the brakes " +
+        "do not change it. AlgorithmVersion names the rules (training-analysis-v4). Weights in recommendations are the logged weights (added or assistance weight); " +
         "Text is the German reason the app shows. ChangeStimulus recommendations list up to 3 Alternatives ranked " +
         "as in get_exercise_alternatives. Causes (only for Stagnating and Regressing, never for Holding): the period is split at day " +
         "count / 2 (rounded down); MuscleVolumeDecreased / MuscleVolumeIncreased when the weekly working sets of a " +
@@ -145,6 +148,7 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
             item.Recommendation.Alternatives.Select(GainerExerciseTools.ToResult).ToList())
         {
             SleepMinutes = item.Recommendation.SleepMinutes,
+            Recovery = item.Recommendation.Recovery,
             BodyGoal = item.Recommendation.BodyGoal,
             HoldReason = item.Recommendation.HoldReason,
         },
@@ -256,6 +260,9 @@ public sealed record RecommendationResult(
 {
     /// <summary>Minutes of sleep last night when the sleep brake turned IncreaseWeight into KeepWeight; else null.</summary>
     public int? SleepMinutes { get; init; }
+
+    /// <summary>Resting heart rate and HRV with averages when the recovery brake turned IncreaseWeight into KeepWeight; else null.</summary>
+    public RecoveryBrake? Recovery { get; init; }
 
     /// <summary>For Hold: the body goal (Maintain or Cut) behind it; else null.</summary>
     public BodyGoalKind? BodyGoal { get; init; }

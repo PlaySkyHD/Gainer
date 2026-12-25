@@ -361,6 +361,17 @@ public sealed class SyncMutationExecutor(
     {
         switch (content.Operation)
         {
+            case "setDailyRecovery":
+                {
+                    SetDailyRecoveryPayload payload = Deserialize<SetDailyRecoveryPayload>(content.Payload);
+                    ValidateExpectation(content, ResourceKind.DailyRecoveryDay, payload.DailyRecoveryDayId, payload.BaseVersion);
+                    DailyRecoveryDaySnapshot snapshot = await new DailyRecoveryMutationHandler(context, userContext, timeProvider, collector)
+                        .SetAsync(SetDailyRecoveryMutation.Create(
+                            Metadata(mutationId, content), payload.DailyRecoveryDayId, payload.LocalDate, payload.BaseVersion,
+                            new DailyRecoveryValues(payload.SleepMinutes, payload.RestingHeartRateBpm, payload.HrvSdnnMs)),
+                            cancellationToken);
+                    return Result(collector, snapshot);
+                }
             case "saveSavedFood":
                 {
                     (Guid savedFoodId, long baseVersion, SavedFoodDraft values) = SavedFoodSyncPayload.ParseSave(content.Payload);
@@ -714,6 +725,13 @@ public sealed class SyncMutationExecutor(
         long BaseVersion,
         int? Steps,
         int? ActiveEnergyKcal);
+    private sealed record SetDailyRecoveryPayload(
+        Guid DailyRecoveryDayId,
+        DateOnly LocalDate,
+        long BaseVersion,
+        int? SleepMinutes,
+        int? RestingHeartRateBpm,
+        int? HrvSdnnMs);
     private sealed record SaveReusableMealPayload(
         Guid ReusableMealId,
         long BaseVersion,

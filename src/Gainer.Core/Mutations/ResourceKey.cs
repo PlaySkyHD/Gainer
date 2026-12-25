@@ -58,4 +58,7 @@ public enum ResourceKind
 
     /// <summary>An own cardio interval template (sync protocol 19).</summary>
     CardioTemplate = 19,
+
+    /// <summary>Sleep, resting heart rate and HRV (SDNN) from Apple Health, one per local day (sync protocol 21).</summary>
+    DailyRecoveryDay = 20,
 }

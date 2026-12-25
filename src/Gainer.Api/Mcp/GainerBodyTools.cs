@@ -51,7 +51,9 @@ public sealed class GainerBodyTools(
         "steps, sleep minutes, resting heart rate (bpm), resting HRV in ms (RMSSD from a chest strap, or SDNN when " +
         "measured with the Apple Watch; not directly comparable, and the method is not marked per value), body " +
         "fat (percent), lean body " +
-        "mass (kg, everything but fat, not muscle mass) and active energy in kcal. Steps and active energy come from " +
+        "mass (kg, everything but fat, not muscle mass) and active energy in kcal. Sleep, resting heart rate and HRV " +
+        "here are only what the check-in holds; the values Gainer takes from Apple Health on its own, with a comparison " +
+        "to the own average, are in get_recovery. Steps and active energy come from " +
         "Apple Health per day, also on days without a weight; such days have weightKg null. When a check-in and " +
         "Apple Health both have steps, the higher value counts. Active energy is a wearable estimate; it changes a " +
         "day's calorie target only through the activity adjustment the user can switch on (get_nutrition_days), never " +

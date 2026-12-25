@@ -75,6 +75,7 @@ public static class GainerConnectorExtensions
             .WithTools<GainerCardioTools>(ToolJson)
             .WithTools<GainerCardioTemplateTools>(ToolJson)
             .WithTools<GainerBodyTools>(ToolJson)
+            .WithTools<GainerRecoveryTools>(ToolJson)
             .WithTools<GainerNutritionTools>(ToolJson)
             .WithTools<GainerCaffeineTools>(ToolJson)
             .WithTools<GainerAccountTools>(ToolJson)
