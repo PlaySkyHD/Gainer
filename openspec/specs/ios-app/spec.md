@@ -637,12 +637,3 @@ Tippt der Nutzer auf eine Erinnerung, SHALL die App nach Prüfung der Sitzung Tr
 #### Scenario: Erholungswerte genannt
 - **WHEN** ein Browser `GET /datenschutz` aufruft
 - **THEN** enthält die Seite „Erholung aus Apple Health: Schlaf, Ruhepuls und HRV“ und nennt den Ruhepuls unter „Gelesen“
-
-### Requirement: Pause im Widget Heute
-
-An Pausentagen ohne offenes, laufendes oder abgeschlossenes Training SHALL das Widget „Heute“ in jedem Modus „Pause“ als Plan des Tages zeigen. Durch Verschieben frei gewordene Tage MUST „Ruhetag“ heißen. Kalorien, Protein und Wochenfortschritt bleiben unverändert.
-
-#### Scenario: Pause endet ohne geöffnete App
-- **GIVEN** eine Pause bis heute, und morgen ist „Beine“ geplant
-- **WHEN** das Widget nach Mitternacht ohne geöffnete App neu lädt
-- **THEN** zeigt es „Beine“ statt „Pause“
