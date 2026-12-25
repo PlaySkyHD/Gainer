@@ -31,7 +31,7 @@ struct GainerWatchSetDraft: Equatable {
     case lbs
   }
 
-  enum Field: Hashable {
+  enum Field: String {
     case weight
     case repetitions
     case duration

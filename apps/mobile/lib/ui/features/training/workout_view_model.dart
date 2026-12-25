@@ -1229,7 +1229,7 @@ class WorkoutViewModel extends ChangeNotifier {
   void _notifyRestTimer(RestKind kind) {
     final timer = activeWorkout.restTimer;
     if (timer != null && timer.workoutId == workoutId) {
-      unawaited(_onSetRecorded(timer, kind));
+      unawaited(activeWorkout.lastRestUpdate = _onSetRecorded(timer, kind));
     }
   }
 

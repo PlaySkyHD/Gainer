@@ -90,8 +90,8 @@ struct GainerPendingRoute: Codable, Equatable {
 @available(iOS 17.0, *)
 struct GainerWorkoutActivityAttributes: ActivityAttributes {
   struct ContentState: Codable, Hashable {
-    /// Nur bei ausdrücklicher Detailfreigabe. Erfasste Ist-Werte gehören nie hierher;
-    /// `targetText` ist nur der Zielwert des nächsten Satzes aus dem Vorwert.
+    /// Nur bei Detailfreigabe. `targetText` ist der Zielwert des nächsten Satzes aus dem
+    /// Vorwert; Werte zum Bearbeiten stehen nur in `entry`.
     struct Detail: Codable, Hashable {
       let title: String
       let exerciseName: String
@@ -101,18 +101,43 @@ struct GainerWorkoutActivityAttributes: ActivityAttributes {
       let exerciseIndex: Int?
       let exerciseCount: Int?
       let targetText: String?
+      /// Bedienzeile (#1188): nächster offener Satz mit den gezeigten Werten.
+      var entry: GainerLiveSetEntry? = nil
+      /// Es gibt Sätze, aber keinen offenen mehr.
+      var allSetsDone: Bool? = nil
+      /// Die App hat „Satz erledigt“ nicht bestätigt; der nächste Stand aus der App löscht es.
+      var unconfirmed: Bool? = nil
     }
 
     let startedAt: Date
     /// One of `ready`, `running`, `paused`, `expired`.
-    let timerPhase: String
+    var timerPhase: String
     /// Only while a rest runs; the system renders the countdown from it.
-    let timerTargetAt: Date?
+    var timerTargetAt: Date?
     let pausedRemainingSeconds: Int?
     /// Dauer der aktuellen Pause; Grundlage des Fortschrittsbalkens. Optional wie oben.
     let restDurationSeconds: Int?
-    let expired: Bool
-    let detail: Detail?
+    var expired: Bool
+    var detail: Detail?
+
+    /// Stand mit übernommener Anpassung aus dem gezeigten Stand `shown`.
+    func adoptingEntry(of shown: ContentState?) -> ContentState {
+      guard let entry = detail?.entry else { return self }
+      var next = self
+      next.detail?.entry = entry.adopting(shown?.detail?.entry)
+      return next
+    }
+
+    /// Eine inzwischen abgelaufene Pause als abgelaufen: Schreibt die Karte ihren Stand ohne
+    /// die App neu, liefe sonst ein Countdown mit vergangenem Ziel.
+    func expiringRest(at now: Date) -> ContentState {
+      guard let timerTargetAt, timerTargetAt <= now else { return self }
+      var next = self
+      next.timerPhase = "expired"
+      next.timerTargetAt = nil
+      next.expired = true
+      return next
+    }
   }
 
   /// Workout identifier (UUID), one activity per training. It contains no account data.

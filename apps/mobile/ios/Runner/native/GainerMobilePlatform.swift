@@ -43,7 +43,19 @@ final class GainerMobilePlatform: MobilePlatformApi {
     PlatformHealthCheck(available: true)
   }
 
+  /// Startet iOS die App bei gesperrtem Gerät, etwa für „Satz erledigt“ der Live-Aktivität
+  /// (#1188), ist der Schlüsselbund nicht lesbar. Ein Lesefehler gälte in Dart als verlorene
+  /// Sitzung, und der Nutzer landete nach dem Entsperren auf der Anmeldung. Deshalb warten.
+  private static func waitForUnlockedDevice() async {
+    guard !UIApplication.shared.isProtectedDataAvailable else { return }
+    let unlocked = NotificationCenter.default.notifications(
+      named: UIApplication.protectedDataDidBecomeAvailableNotification
+    ).map { _ in () }
+    for await _ in unlocked { return }
+  }
+
   func readSessionCheckpoint(apiOrigin: String) async throws -> FlutterStandardTypedData? {
+    await Self.waitForUnlockedDevice()
     guard let checkpoint = try sessionKeychain.readCheckpoint(apiOrigin: apiOrigin) else {
       return nil
     }
@@ -399,6 +411,15 @@ final class GainerMobilePlatform: MobilePlatformApi {
   func endAllLiveActivities() async throws {
     guard #available(iOS 17.0, *) else { return }
     await liveActivities.endAll()
+    GainerLiveSetActions.commands.cancelAll()
+  }
+
+  func takeLiveSetCommands() async throws -> [PlatformLiveSetCommand] {
+    GainerLiveSetActions.takeCommands()
+  }
+
+  func finishLiveSetCommand(id: String, confirmed: Bool) async throws {
+    GainerLiveSetActions.commands.finish(id, confirmed: confirmed)
   }
 
   func areLiveActivitiesEnabled() async throws -> Bool {

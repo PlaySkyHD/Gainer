@@ -79,6 +79,27 @@ void main() {
     await model.setRepetitions('bench', setId, 8);
   }
 
+  test('Satz nach einer Pause, die bei angehaltener App ablief, startet die '
+      'nächste Pause (#1188)', () async {
+    final model = await openModel(autoStart: true);
+    await record(model, 'set-0');
+    await active.lastRestUpdate;
+    final first = active.restTimer!.state.targetAtUtc!;
+
+    // iOS hielt die App an: Die Uhr läuft weiter, der Sekundentakt nicht.
+    fixture.clock.now = first.add(const Duration(minutes: 5));
+    expect(active.restTimer!.phase, RestTimerPhase.running);
+    await record(model, 'set-1');
+    await active.lastRestUpdate;
+
+    expect(active.restTimer!.phase, RestTimerPhase.running);
+    expect(
+      active.restTimer!.state.targetAtUtc!.isAfter(fixture.clock.now),
+      isTrue,
+    );
+    expect(fixture.notifications.scheduled, hasLength(2));
+  });
+
   test('ohne Auto-Start startet ein erfasster Satz keinen Timer', () async {
     final model = await openModel(autoStart: false);
 

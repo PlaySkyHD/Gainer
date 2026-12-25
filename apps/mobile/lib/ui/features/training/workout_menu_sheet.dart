@@ -171,8 +171,9 @@ class _WorkoutMenuSheet extends StatelessWidget {
     return GainerGroupedSection(
       header: 'Anzeige',
       footer:
-          'Die Live-Aktivität auf dem Sperrbildschirm zeigt '
-          'Training, Übung und Satz, nie Gewichte.',
+          'Die Live-Aktivität auf dem Sperrbildschirm zeigt Training, Übung, '
+          'Satz und Werte. Dort lässt sich der Satz auch ohne Entsperren '
+          'abhaken.',
       children: [
         GainerListRow(
           key: const ValueKey('workout-menu-rir'),

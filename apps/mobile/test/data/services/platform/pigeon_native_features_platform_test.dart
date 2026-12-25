@@ -1,15 +1,30 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
+import 'package:gainer_mobile/data/services/platform/live_set_platform.dart';
 import 'package:gainer_mobile/data/services/platform/pigeon_native_features_platform.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
+import 'package:gainer_mobile/data/services/platform/watch_platform.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_pause.dart';
 import 'package:gainer_mobile/domain/models/cardio/gps_track.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
 import 'package:gainer_mobile/domain/models/training/unit_energy.dart';
 import 'package:gainer_mobile/domain/models/training/workout_heart_rate.dart';
+import 'package:gainer_mobile/domain/models/training/workout_input.dart';
+import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/domain/models/widget/today_widget_snapshot.dart';
 
 class _FakeMobilePlatformApi extends MobilePlatformApi {
+  List<PlatformLiveSetCommand> liveSetCommands = const [];
+  final List<(String, bool)> finishedLiveSetCommands = [];
+
+  @override
+  Future<List<PlatformLiveSetCommand>> takeLiveSetCommands() async =>
+      liveSetCommands;
+
+  @override
+  Future<void> finishLiveSetCommand(String id, bool confirmed) async =>
+      finishedLiveSetCommands.add((id, confirmed));
+
   String? barcode;
   PlatformCapturedImage? pickerImage;
   PlatformCapturedImage? cameraImage;
@@ -809,6 +824,80 @@ void main() {
       expect(api.clearedSnapshots, 1);
     },
   );
+
+  test('Bedienzeile und Befehle der Live-Aktivität (#1188)', () async {
+    final api = _FakeMobilePlatformApi();
+    final platform = PigeonNativeFeaturesPlatform(api: api);
+    final changedAt = DateTime.utc(2026, 12, 25, 18);
+    LiveActivityState state(LiveSetControls controls) => LiveActivityState(
+      sessionId: '849da1bf-4326-4bfb-b06e-80f994f80044',
+      timerPhase: RestTimerPhase.ready,
+      startedAtUtc: changedAt,
+      staleAtUtc: changedAt.add(const Duration(hours: 1)),
+      detail: LiveActivityDetail(
+        title: 'Beine',
+        exerciseName: 'Farmer’s Walk',
+        setIndex: 2,
+        setCount: 3,
+        exercise: (index: 1, count: 4),
+        controls: controls,
+      ),
+    );
+
+    await platform.start(
+      state: state(
+        LiveSetEntry(
+          setId: 'set-2',
+          input: WatchSetInput(
+            exerciseKind: ExerciseKind.carry,
+            weightUnit: WeightUnit.lbs,
+            weightKg: 32,
+            measured: (durationSeconds: 30, distanceMeters: 40),
+            valuesChangedAtUtc: changedAt,
+          ),
+        ),
+      ),
+    );
+    await platform.update(state: state(const LiveSetsDone()));
+
+    final open = api.liveActivityCalls.first.$2.detail!;
+    expect((open.exerciseIndex, open.exerciseCount), (1, 4));
+    expect(open.setId, 'set-2');
+    expect(open.allSetsDone, isFalse);
+    expect(open.setInput!.exerciseKind, 'carry');
+    expect(open.setInput!.weightUnit, 'lbs');
+    expect(open.setInput!.weightKg, 32);
+    expect(open.setInput!.durationSeconds, 30);
+    expect(open.setInput!.distanceMeters, 40);
+    expect(
+      open.setInput!.valuesChangedAtUtcEpochMilliseconds,
+      changedAt.millisecondsSinceEpoch,
+    );
+    final done = api.liveActivityCalls.last.$2.detail!;
+    expect((done.setId, done.setInput, done.allSetsDone), (null, null, true));
+
+    api.liveSetCommands = [
+      PlatformLiveSetCommand(
+        id: 'c1',
+        sessionId: 'workout',
+        setId: 'set-2',
+        weightKg: 34.5,
+        distanceMeters: 45,
+        editedAtUtcEpochMilliseconds: changedAt.millisecondsSinceEpoch,
+      ),
+    ];
+    final command = (await platform.liveSets.takeCommands()).single;
+    expect(
+      (command.id, command.workoutId, command.setId),
+      ('c1', 'workout', 'set-2'),
+    );
+    expect(command.values.weightKg, 34.5);
+    expect(command.values.distanceMeters, 45);
+    expect(command.values.repetitions, isNull);
+    expect(command.values.editedAtUtc, changedAt);
+    await platform.liveSets.finishCommand('c1', confirmed: false);
+    expect(api.finishedLiveSetCommands, [('c1', false)]);
+  });
 
   test('Workout-Sicherung bildet Recht, Anfrage und Löschen ab', () async {
     final api = _FakeMobilePlatformApi();

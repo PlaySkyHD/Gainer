@@ -1142,3 +1142,61 @@ private final class FakeLocalNotificationCenter: LocalNotificationCenter {
     deliveredIdentifiers
   }
 }
+
+/// Zustand der Trainings-Live-Aktivität mit Bedienzeile (#1188).
+final class LiveActivityStateTests: XCTestCase {
+  private typealias State = GainerWorkoutActivityAttributes.ContentState
+
+  private static let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+  private static func state(
+    weightKg: Double = 80, changedAtMs: Int64? = nil, restEndsAt: Date? = nil
+  ) -> State {
+    State(
+      startedAt: now.addingTimeInterval(-600), timerPhase: restEndsAt == nil ? "ready" : "running",
+      timerTargetAt: restEndsAt, pausedRemainingSeconds: nil, restDurationSeconds: nil,
+      expired: false,
+      detail: State.Detail(
+        title: "Push", exerciseName: "Bankdrücken", setIndex: 2, setCount: 4, exerciseIndex: 1,
+        exerciseCount: 3, targetText: nil,
+        entry: GainerLiveSetEntry(
+          setId: "s2",
+          input: GainerWatchSetInput(
+            exerciseKind: "strength", weightUnit: "kg", weightKg: weightKg, repetitions: 8,
+            valuesChangedAtMs: changedAtMs))))
+  }
+
+  func testANewStateKeepsALaterAdjustment() throws {
+    var shown = Self.state()
+    var entry = try XCTUnwrap(shown.detail?.entry)
+    XCTAssertTrue(entry.step(.weight, up: true, at: Self.now))
+    shown.detail?.entry = entry
+    shown.detail?.unconfirmed = true
+
+    let kept = Self.state().adoptingEntry(of: shown)
+    XCTAssertEqual(kept.detail?.entry?.input.weightKg, 82.5)
+    XCTAssertNil(kept.detail?.unconfirmed, "ein Stand aus der App löscht den Hinweis")
+    let changedLater = Self.state(weightKg: 90, changedAtMs: 1_800_000_000_001)
+    XCTAssertEqual(changedLater.adoptingEntry(of: shown).detail?.entry?.input.weightKg, 90)
+  }
+
+  func testAReachedRestTargetCountsAsExpired() {
+    let running = Self.state(restEndsAt: Self.now.addingTimeInterval(30))
+    XCTAssertEqual(running.expiringRest(at: Self.now), running)
+    let over = running.expiringRest(at: Self.now.addingTimeInterval(31))
+    XCTAssertEqual(over.timerPhase, "expired")
+    XCTAssertTrue(over.expired)
+    XCTAssertNil(over.timerTargetAt)
+  }
+
+  /// Zustände einer früheren App-Version kennen die Bedienzeile nicht.
+  func testStatesWithoutTheSetRowStayReadable() throws {
+    let json = """
+      {"startedAt":0,"timerPhase":"ready","expired":false,
+       "detail":{"title":"Push","exerciseName":"Bankdrücken","setIndex":1,"setCount":3}}
+      """
+    let state = try JSONDecoder().decode(State.self, from: Data(json.utf8))
+    XCTAssertNil(state.detail?.entry)
+    XCTAssertNil(state.detail?.allSetsDone)
+  }
+}

@@ -140,7 +140,7 @@ struct GainerWatchState: Codable, Equatable {
 /// Startwerte und Rahmen der Kronen-Eingabe für den nächsten offenen Satz (#832). Übungsart und
 /// Einheit stehen als Text, damit eine künftige Art nicht die Dekodierung des ganzen Zustands
 /// bricht; eine unbekannte zeigt „Satz bereit“ ohne Krone.
-struct GainerWatchSetInput: Codable, Equatable {
+struct GainerWatchSetInput: Codable, Hashable {
   /// `strength`, `bodyweightLoaded`, `bodyweightOnly`, `assisted`, `duration`, `durationLoaded`
   /// oder `carry` wie am iPhone.
   var exerciseKind: String

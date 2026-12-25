@@ -143,6 +143,9 @@ class PlatformLiveActivityDetail {
     this.exerciseIndex,
     this.exerciseCount,
     this.targetText,
+    this.setId,
+    this.setInput,
+    required this.allSetsDone,
   });
 
   final String title;
@@ -156,6 +159,39 @@ class PlatformLiveActivityDetail {
 
   /// Zielwert des nächsten Satzes aus dem Vorwert, z. B. „Ziel 60 kg × 10“.
   final String? targetText;
+
+  /// Nächster offener Satz mit Startwerten für die Bedienzeile (#1188); beide
+  /// fehlen, wenn kein Satz offen ist.
+  final String? setId;
+  final PlatformWatchSetInput? setInput;
+
+  /// Es gibt Sätze, aber keinen offenen mehr.
+  final bool allSetsDone;
+}
+
+/// „Satz erledigt“ der Live-Aktivität mit den gezeigten Werten (#1188).
+class PlatformLiveSetCommand {
+  const PlatformLiveSetCommand({
+    required this.id,
+    required this.sessionId,
+    required this.setId,
+    this.weightKg,
+    this.repetitions,
+    this.durationSeconds,
+    this.distanceMeters,
+    this.editedAtUtcEpochMilliseconds,
+  });
+
+  final String id;
+  final String sessionId;
+  final String setId;
+  final double? weightKg;
+  final int? repetitions;
+  final int? durationSeconds;
+  final int? distanceMeters;
+
+  /// Letzte Anpassung auf der Karte; fehlt ohne Anpassung.
+  final int? editedAtUtcEpochMilliseconds;
 }
 
 /// Ein Tag des Widgets „Heute“ mit lokalem Datum (`JJJJ-MM-TT`).
@@ -795,6 +831,14 @@ abstract class MobilePlatformApi {
   @async
   void endAllLiveActivities();
 
+  /// Liefert und leert die wartenden Befehle der Live-Aktivität (#1188).
+  @async
+  List<PlatformLiveSetCommand> takeLiveSetCommands();
+
+  /// Ergebnis eines Befehls; ohne [confirmed] ist der Satz nicht gespeichert.
+  @async
+  void finishLiveSetCommand(String id, bool confirmed);
+
   /// Ob Live Activities für die App in den iOS-Einstellungen erlaubt sind.
   @async
   bool areLiveActivitiesEnabled();
@@ -1017,6 +1061,14 @@ abstract class MobilePlatformApi {
 abstract class MobileRouteFlutterApi {
   @async
   void dispatchRoute(PlatformRoute route);
+}
+
+/// Meldet neue Befehle der Live-Aktivität; Dart holt sie mit
+/// `takeLiveSetCommands`.
+@FlutterApi()
+abstract class MobileLiveSetFlutterApi {
+  @async
+  void liveSetCommandsAvailable();
 }
 
 /// Meldet neue Befehle der Uhr; Dart holt sie mit `takeWatchCommands`.

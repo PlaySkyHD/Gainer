@@ -24,6 +24,8 @@ readonly -a SOURCES=(
   "$SHARED_DIR/GainerWatchContracts.swift"
   "$SHARED_DIR/GainerWatchScreen.swift"
   "$SHARED_DIR/GainerWatchSetDraft.swift"
+  "$SHARED_DIR/GainerLiveSetEntry.swift"
+  "$SHARED_DIR/GainerLiveSetCommandCenter.swift"
   "$SHARED_DIR/GainerTodaySnapshot.swift"
   "$SHARED_DIR/GpsTrackFilter.swift"
   "$SHARED_DIR/GainerWatchRecording.swift"
@@ -32,6 +34,7 @@ readonly -a SOURCES=(
 readonly -a TESTS=(
   "$TESTS_DIR/WatchScreenTests.swift"
   "$TESTS_DIR/WatchSetDraftTests.swift"
+  "$TESTS_DIR/LiveSetTests.swift"
   "$TESTS_DIR/WatchRecordingTests.swift"
   "$TESTS_DIR/TodaySnapshotTests.swift"
 )

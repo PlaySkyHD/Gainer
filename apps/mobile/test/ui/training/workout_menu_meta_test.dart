@@ -30,6 +30,26 @@ void main() {
     await settle(tester);
   }
 
+  testWidgets('Menü nennt, was die Live-Aktivität zeigt und kann (#1188)', (
+    tester,
+  ) async {
+    final id = await startActiveWorkout(tester, harness, active);
+    await pumpWorkoutFromHost(tester, harness, active, id);
+    await openMenu(tester);
+
+    final footer = find.text(
+      'Die Live-Aktivität auf dem Sperrbildschirm zeigt Training, Übung, '
+      'Satz und Werte. Dort lässt sich der Satz auch ohne Entsperren '
+      'abhaken.',
+    );
+    await tester.scrollUntilVisible(
+      footer,
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(footer, findsOneWidget);
+  });
+
   testWidgets('laufendes Training ohne Meta-Chips: „Startzeit ändern“ im Menü '
       'öffnet den Zeitwähler, „Notiz“ bearbeitet die Trainingsnotiz', (
     tester,

@@ -166,6 +166,11 @@ class ActiveWorkoutController extends ChangeNotifier {
   /// Pausentimer des aktiven Trainings; null ohne aktives Training oder ohne Fabrik.
   RestTimerController? get restTimer => _restTimer;
 
+  /// Folge des zuletzt erfassten Satzes für den Pausentimer (Pausenart,
+  /// automatischer Start). „Satz erledigt“ der Live-Aktivität wartet darauf,
+  /// bevor iOS die App wieder anhalten darf (#1188).
+  Future<void> lastRestUpdate = Future<void>.value();
+
   /// Fehler des letzten Ladevorgangs; null, wenn er geklappt hat.
   Object? lastLoadError;
 

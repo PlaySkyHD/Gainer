@@ -7,6 +7,16 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F11880000000000000000011 /* GainerLiveSetEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11880000000000000000001 /* GainerLiveSetEntry.swift */; };
+		F11880000000000000000021 /* GainerLiveSetEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11880000000000000000001 /* GainerLiveSetEntry.swift */; };
+		F11880000000000000000012 /* GainerLiveSetCommandCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11880000000000000000002 /* GainerLiveSetCommandCenter.swift */; };
+		F11880000000000000000013 /* GainerLiveSetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11880000000000000000003 /* GainerLiveSetIntents.swift */; };
+		F11880000000000000000023 /* GainerLiveSetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11880000000000000000003 /* GainerLiveSetIntents.swift */; };
+		F11880000000000000000014 /* GainerLiveSetActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11880000000000000000004 /* GainerLiveSetActions.swift */; };
+		F11880000000000000000025 /* GainerLiveSetActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11880000000000000000005 /* GainerLiveSetActions.swift */; };
+		F11880000000000000000016 /* LiveSetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11880000000000000000006 /* LiveSetTests.swift */; };
+		F11880000000000000000031 /* GainerWatchContracts.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000001 /* GainerWatchContracts.swift */; };
+		F11880000000000000000032 /* GainerWatchSetDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000520 /* GainerWatchSetDraft.swift */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		F10000000000000000000001 /* MobilePlatformApi.g.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000004 /* MobilePlatformApi.g.swift */; };
 		A7C1EA000000000000000001 /* HealthActivityApi.g.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C1EA000000000000000003 /* HealthActivityApi.g.swift */; };
@@ -147,6 +157,12 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		F11880000000000000000001 /* GainerLiveSetEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GainerLiveSetEntry.swift; sourceTree = "<group>"; };
+		F11880000000000000000002 /* GainerLiveSetCommandCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GainerLiveSetCommandCenter.swift; sourceTree = "<group>"; };
+		F11880000000000000000003 /* GainerLiveSetIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GainerLiveSetIntents.swift; sourceTree = "<group>"; };
+		F11880000000000000000004 /* GainerLiveSetActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GainerLiveSetActions.swift; sourceTree = "<group>"; };
+		F11880000000000000000005 /* GainerLiveSetActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GainerLiveSetActions.swift; sourceTree = "<group>"; };
+		F11880000000000000000006 /* LiveSetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveSetTests.swift; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
@@ -260,6 +276,7 @@
 				F40000000000000000000005 /* WatchTests.swift */,
 				F40000000000000000000502 /* WatchScreenTests.swift */,
 				F40000000000000000000523 /* WatchSetDraftTests.swift */,
+				F11880000000000000000006 /* LiveSetTests.swift */,
 				F90000000000000000000003 /* WatchRecordingTests.swift */,
 				F11500000000000000000003 /* TodaySnapshotTests.swift */,
 			);
@@ -339,6 +356,7 @@
 				A7C1EA000000000000000004 /* NativeHealthActivity.swift */,
 				F10000000000000000000021 /* NativeExtensionSnapshotStore.swift */,
 				F10000000000000000000022 /* NativeLiveActivities.swift */,
+				F11880000000000000000004 /* GainerLiveSetActions.swift */,
 				F10000000000000000000023 /* NativeRouteDispatcher.swift */,
 				F10000000000000000000070 /* HeartRateMeasurementParser.swift */,
 				F10000000000000000000071 /* CardioZoneAlarm.swift */,
@@ -366,6 +384,9 @@
 				F40000000000000000000011 /* GainerHealthTypes.swift */,
 				F40000000000000000000501 /* GainerWatchScreen.swift */,
 				F40000000000000000000520 /* GainerWatchSetDraft.swift */,
+				F11880000000000000000001 /* GainerLiveSetEntry.swift */,
+				F11880000000000000000002 /* GainerLiveSetCommandCenter.swift */,
+				F11880000000000000000003 /* GainerLiveSetIntents.swift */,
 				F90000000000000000000002 /* GainerWatchRecording.swift */,
 				F90000000000000000000005 /* WatchRecordingStore.swift */,
 				F90000000000000000000001 /* GpsTrackFilter.swift */,
@@ -378,6 +399,7 @@
 			children = (
 				F30000000000000000000012 /* WidgetExtension PrivacyInfo.xcprivacy */,
 				F10000000000000000000026 /* GainerWidgets.swift */,
+				F11880000000000000000005 /* GainerLiveSetActions.swift */,
 				F10000000000000000000050 /* Assets.xcassets */,
 				F10000000000000000000028 /* WidgetExtension.entitlements */,
 				F10000000000000000000045 /* Info.plist */,
@@ -608,6 +630,7 @@
 				F40000000000000000000105 /* WatchTests.swift in Sources */,
 				F40000000000000000000513 /* WatchScreenTests.swift in Sources */,
 				F40000000000000000000524 /* WatchSetDraftTests.swift in Sources */,
+				F11880000000000000000016 /* LiveSetTests.swift in Sources */,
 				F90000000000000000000105 /* WatchRecordingTests.swift in Sources */,
 				F11500000000000000000105 /* TodaySnapshotTests.swift in Sources */,
 			);
@@ -650,6 +673,10 @@
 				F40000000000000000000111 /* GainerHealthTypes.swift in Sources */,
 				F40000000000000000000511 /* GainerWatchScreen.swift in Sources */,
 				F40000000000000000000521 /* GainerWatchSetDraft.swift in Sources */,
+				F11880000000000000000011 /* GainerLiveSetEntry.swift in Sources */,
+				F11880000000000000000012 /* GainerLiveSetCommandCenter.swift in Sources */,
+				F11880000000000000000013 /* GainerLiveSetIntents.swift in Sources */,
+				F11880000000000000000014 /* GainerLiveSetActions.swift in Sources */,
 				F90000000000000000000103 /* GainerWatchRecording.swift in Sources */,
 				F90000000000000000000109 /* WatchRecordingStore.swift in Sources */,
 				F90000000000000000000101 /* GpsTrackFilter.swift in Sources */,
@@ -668,6 +695,11 @@
 				F20000000000000000000020 /* GainerWidgets.swift in Sources */,
 				F20000000000000000000021 /* GainerWidgetContracts.swift in Sources */,
 				F11500000000000000000021 /* GainerTodaySnapshot.swift in Sources */,
+				F11880000000000000000021 /* GainerLiveSetEntry.swift in Sources */,
+				F11880000000000000000023 /* GainerLiveSetIntents.swift in Sources */,
+				F11880000000000000000025 /* GainerLiveSetActions.swift in Sources */,
+				F11880000000000000000031 /* GainerWatchContracts.swift in Sources */,
+				F11880000000000000000032 /* GainerWatchSetDraft.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

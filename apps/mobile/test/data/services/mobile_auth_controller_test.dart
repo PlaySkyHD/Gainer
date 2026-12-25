@@ -2661,6 +2661,33 @@ void _healthWeightTests() {
     }
   });
 
+  test(
+    'Uhr und Live-Aktivität des Kontos teilen die Befehle (#1188)',
+    () async {
+      final controller = controllerWith(_FakeApiFactory());
+      try {
+        await controller.initialize();
+        await controller.login('a@example.test', 'password');
+        final scope = controller.account!;
+        final commands = scope.liveSetCommands!.commands;
+
+        expect(commands.activeWorkout, same(scope.activeWorkout));
+        expect(commands.training, same(scope.training));
+        expect(scope.trainingLiveActivity.setCommands, same(commands));
+        expect(
+          scope.liveSetCommands!.liveActivity,
+          same(scope.trainingLiveActivity),
+        );
+        if (scope.watchSession case final watch?) {
+          expect(watch.setCommands, same(commands));
+        }
+      } finally {
+        await controller.logout();
+        controller.dispose();
+      }
+    },
+  );
+
   test('die Auslöser eines Kontos stellen zusammen genau eine Anfrage', () async {
     final controller = controllerWith(_FakeApiFactory());
     try {
