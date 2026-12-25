@@ -88,8 +88,8 @@ public sealed class GainerWorkoutWriteTools(
         IReadOnlyList<WorkoutExerciseValues> blocks = await ExercisesAsync(exercises, null, cancellationToken);
         MobilityWrite mobilityWrite = await WorkoutMobilityEntries.ResolveAsync(mobility, mobilityEntries, [], cancellationToken);
         IReadOnlyList<WorkoutCardioBlockValues> cardioBlocks = WorkoutCardioBlocks.FromPlan(plan?.Plan, completedCardioBlockIds);
-        IReadOnlyList<(string ActivityType, DateOnly Day)> cardioDays =
-            await GainerMcpTools.CardioDaysAsync(cardio, started, cardioBlocks.Count, cancellationToken);
+        IReadOnlyList<CardioBlockSession> cardioSessions =
+            await GainerMcpTools.CardioSessionsAsync(cardio, started, cardioBlocks, cancellationToken);
         var values = new WorkoutValues(
             Guid.NewGuid(),
             string.IsNullOrWhiteSpace(title) ? plan?.Plan.Name ?? DefaultTitle : title.Trim(),
@@ -115,8 +115,8 @@ public sealed class GainerWorkoutWriteTools(
                 return new WriteResult<WorkoutResult>(WriteStatus.Done,
                     $"Training „{saved.Title}“ am {McpWrites.Date(day)} um {startTime.Trim()} eingetragen: {Blocks(saved.Exercises)}" +
                     $"{WorkoutMobilityEntries.Summary(saved.MobilityEntries, mobilityWrite.Names)}" +
-                    $"{WorkoutCardioBlocks.Summary(saved, cardioDays)}.",
-                    Result: GainerMcpTools.Workout(saved, mobilityWrite.Names, cardioDays));
+                    $"{WorkoutCardioBlocks.Summary(saved, cardioSessions)}.",
+                    Result: GainerMcpTools.Workout(saved, mobilityWrite.Names, cardioSessions));
             }, cancellationToken), cancellationToken);
     }
 
@@ -128,7 +128,7 @@ public sealed class GainerWorkoutWriteTools(
         "values, and passed sets replace its sets. mobilityEntries works the same way (keep an entry by its " +
         "MobilityEntryId; an empty list removes the block). cardioBlocks ticks blocks off by hand or takes the tick " +
         "back; the blocks come from the plan and are added or removed only there (save_training_plan), and a block " +
-        "done by a cardio session of that day stays done. The recorded heart rate stays, and a set keeps its " +
+        "done by a cardio session stays done. The recorded heart rate stays, and a set keeps its " +
         "completion time by position; added sets have none. A workout the phone is recording cannot be changed." +
         TrainingWrites.ConfirmHint)]
     public async Task<WriteResult<WorkoutResult>> UpdateWorkout(
@@ -148,8 +148,8 @@ public sealed class GainerWorkoutWriteTools(
         MobilityWrite mobilityWrite = await WorkoutMobilityEntries.ResolveAsync(
             mobility, mobilityEntries, current.MobilityEntries, cancellationToken);
         // The day of the workout never changes here, so the cardio sessions of that day stay valid.
-        IReadOnlyList<(string ActivityType, DateOnly Day)> cardioDays =
-            await GainerMcpTools.CardioDaysAsync(cardio, current, cancellationToken);
+        IReadOnlyList<CardioBlockSession> cardioSessions =
+            await GainerMcpTools.CardioSessionsAsync(cardio, current, cancellationToken);
         IReadOnlyList<WorkoutExerciseValues> blocks = exercises is null
             ? current.Exercises
             : await ExercisesAsync(exercises, current, cancellationToken);
@@ -164,13 +164,13 @@ public sealed class GainerWorkoutWriteTools(
             current.SourceWorkoutId,
             blocks,
             mobilityWrite.Entries,
-            cardioBlocks is null ? null : WorkoutCardioBlocks.Tick(cardioBlocks, current, cardioDays));
+            cardioBlocks is null ? null : WorkoutCardioBlocks.Tick(cardioBlocks, current, cardioSessions));
         string after = State(values.Title, values.Notes, values.Exercises, values.MobilityEntries ?? current.MobilityEntries,
             values.CardioBlocks ?? current.CardioBlocks, current);
         if (after == State(current.Title, current.Notes, current.Exercises, current.MobilityEntries, current.CardioBlocks, current))
         {
             return new WriteResult<WorkoutResult>(WriteStatus.Unchanged, "Das Training hatte schon diese Werte.",
-                Result: GainerMcpTools.Workout(current, mobilityWrite.Names, cardioDays));
+                Result: GainerMcpTools.Workout(current, mobilityWrite.Names, cardioSessions));
         }
 
         string question = $"Training „{current.Title}“ vom {McpWrites.Date(LocalDay(current))} ändern: " +
@@ -190,7 +190,7 @@ public sealed class GainerWorkoutWriteTools(
             WorkoutSnapshot saved = await session.SaveWorkoutAsync(current.Version, values, token);
             return new WriteResult<WorkoutResult>(WriteStatus.Done,
                 $"Training „{saved.Title}“ vom {McpWrites.Date(LocalDay(saved))} korrigiert.",
-                Result: GainerMcpTools.Workout(saved, mobilityWrite.Names, cardioDays));
+                Result: GainerMcpTools.Workout(saved, mobilityWrite.Names, cardioSessions));
         }, cancellationToken);
     }
 

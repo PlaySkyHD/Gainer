@@ -22,7 +22,9 @@ public sealed record CardioSessionSummary(
     string? EnergyMethod = null,
     bool TrackRecorded = false,
     int? ElevationGainM = null,
-    decimal? InclinePercent = null);
+    decimal? InclinePercent = null,
+    Guid? CardioBlockId = null,
+    Guid? CompletedPlanId = null);
 
 /// <summary>
 /// Heart rate figures derived from a stored series; samples of 0 mean no signal and are skipped, as are samples whose
@@ -67,6 +69,22 @@ public interface ICardioSessionQueries
         DateOnly from,
         DateOnly through,
         TimeZoneInfo timeZone,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sessions that can complete cardio blocks of a workout on the local day <paramref name="day"/>: those that started
+    /// that day and those started from one of <paramref name="blockIds"/>.
+    /// </summary>
+    Task<IReadOnlyList<CardioBlockSession>> BlockSessionsAsync(
+        DateOnly day,
+        TimeZoneInfo timeZone,
+        IReadOnlyCollection<Guid> blockIds,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Sessions that overlap the period, for the active time of a strength workout.</summary>
+    Task<IReadOnlyList<CardioPeriod>> PeriodsAsync(
+        DateTime fromUtc,
+        DateTime toUtc,
         CancellationToken cancellationToken = default);
 
     /// <summary>One of the user's sessions with its full series; null for unknown or foreign IDs.</summary>

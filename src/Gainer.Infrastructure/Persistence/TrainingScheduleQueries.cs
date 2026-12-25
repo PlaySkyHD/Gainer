@@ -37,8 +37,37 @@ public sealed class TrainingScheduleQueries(AppDbContext context) : ITrainingSch
         {
             workouts = await WithSequenceWorkoutsAsync(workouts, schedule, today, timeZone, cancellationToken);
         }
+        List<ScheduleCardioCompletion> cardio = await CardioCompletionsAsync(schedule, fromUtc, beforeUtc, cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-        return new TrainingScheduleProjection(schedule, plans, workouts, today, timeZone);
+        return new TrainingScheduleProjection(schedule, plans, workouts, today, timeZone, cardio);
+    }
+
+    /// <summary>
+    /// Plans completed by cardio alone in the range; a sequence also needs the latest one of its list, however old.
+    /// </summary>
+    private async Task<List<ScheduleCardioCompletion>> CardioCompletionsAsync(
+        ScheduleProjectionInput? schedule,
+        DateTime fromUtc,
+        DateTime beforeUtc,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<CardioSession> completing = context.CardioSessions.AsNoTracking().Where(item => item.CompletedPlanId != null);
+        List<ScheduleCardioCompletion> completions = await completing
+            .Where(item => item.StartedAtUtc >= fromUtc && item.StartedAtUtc < beforeUtc)
+            .OrderBy(item => item.StartedAtUtc)
+            .ThenBy(item => item.Id)
+            .Select(item => new ScheduleCardioCompletion(item.Id, item.CompletedPlanId!.Value, item.StartedAtUtc, item.EndedAtUtc))
+            .ToListAsync(cancellationToken);
+        if (schedule is not { Mode: TrainingScheduleMode.Sequence }) return completions;
+        Guid[] listed = schedule.SlotPlanIds.OfType<Guid>().Distinct().ToArray();
+        ScheduleCardioCompletion? latest = await completing
+            .Where(item => listed.Contains(item.CompletedPlanId!.Value))
+            .OrderByDescending(item => item.EndedAtUtc)
+            .ThenByDescending(item => item.Id)
+            .Select(item => new ScheduleCardioCompletion(item.Id, item.CompletedPlanId!.Value, item.StartedAtUtc, item.EndedAtUtc))
+            .FirstOrDefaultAsync(cancellationToken);
+        if (latest is not null && !completions.Contains(latest)) completions.Add(latest);
+        return completions;
     }
 
     private Task<List<ScheduleWorkoutInput>> FinishedWorkoutsAsync(

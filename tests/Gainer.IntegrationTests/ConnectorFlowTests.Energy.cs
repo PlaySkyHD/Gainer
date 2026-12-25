@@ -102,6 +102,36 @@ public sealed partial class ConnectorFlowTests
         Assert.AreEqual(1, untouched.Version);
     }
 
+    /// <summary>Cardio inside a workout carries its own energy: the estimate of the workout leaves out its time (#1186).</summary>
+    [TestMethod]
+    public async Task EstimateOfAWorkoutLeavesOutOwnCardioInTheSamePeriod()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        Guid other = await CreateUserAsync(app, "other@example.test");
+        (Guid exerciseId, _) = await BaseStrengthExerciseAsync(owner);
+        DateOnly day = Today.AddDays(-1);
+        await SeedProfileAsync(owner, new UserProfileValues(day.AddYears(-35).AddDays(-30), 180m, ProfileSex.Male));
+        await SeedCheckInAsync(owner, day.AddDays(-3), 80m);
+        DateTime started = Gainer.Core.Insights.LocalDays.StartOfDayUtc(day, Gainer.Core.Insights.LocalDays.Default).AddHours(12);
+        TimeSpan localStart = TimeZoneInfo.ConvertTimeFromUtc(started, Gainer.Core.Insights.LocalDays.Default).TimeOfDay;
+        // 30 minutes before the end; the ride of the other user must not count.
+        await SeedCardioOnWorkoutDayAsync(owner, CardioActivityTypes.Elliptical, null, started.AddMinutes(58));
+        await SeedCardioOnWorkoutDayAsync(other, CardioActivityTypes.Elliptical, null, started);
+        await using McpClient mcp = await ConnectWriterAsync(app, SyncProtocol.CurrentVersion);
+
+        using JsonDocument saved = await WriteAsync(mcp, "log_workout", new()
+        {
+            ["date"] = Iso(day),
+            ["startTime"] = localStart.ToString(@"hh\:mm", System.Globalization.CultureInfo.InvariantCulture),
+            ["durationMinutes"] = 88,
+            ["exercises"] = Json(new[] { new { exerciseId, sets = new[] { new { weightKg = 60m, repetitions = 10 } } } }),
+        });
+
+        // 88 minutes without 30 of cardio count like the 58 minutes in the test above.
+        AssertEnergy(saved.RootElement.GetProperty("result"), 200m, UnitEnergyMethods.Met);
+    }
+
     private static void AssertEnergy(JsonElement item, decimal kcal, string method)
     {
         Assert.AreEqual(kcal, item.GetProperty("energyKcal").GetDecimal(), item.GetRawText());

@@ -15,7 +15,7 @@ public sealed class CardioBlockPersistenceTests
 {
     private static readonly DateTime Started = new(2026, 12, 9, 17, 0, 0, DateTimeKind.Utc);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private static readonly string[] PlanWireFields = ["activityType", "cardioBlockId", "intensity", "kind", "placement", "targetMinutes"];
+    private static readonly string[] PlanWireFields = ["activityType", "cardioBlockId", "intensity", "kind", "placement", "target", "targetMinutes"];
     private static readonly TimeZoneInfo Berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
 
     public TestContext TestContext { get; set; } = null!;
@@ -160,6 +160,65 @@ public sealed class CardioBlockPersistenceTests
             Assert.AreSequenceEqual(workoutBlocks,
                 snapshot.GetProperty("cardioBlocks").Deserialize<WorkoutCardioBlockValues[]>(JsonOptions)!);
         }
+    }
+
+    [TestMethod]
+    public async Task BlocksOfOlderAppsKeepTargetAndPlanBlockUntilNoneRemovesTheTarget()
+    {
+        (string connectionString, Guid userId, _) = await CreateDatabaseAsync();
+        Guid writer = Guid.NewGuid();
+        await RegisterClientAsync(connectionString, userId, writer);
+        Guid exerciseId = await CreateCustomExerciseAsync(connectionString, userId);
+        Guid planId = Guid.NewGuid();
+        Guid workoutId = Guid.NewGuid();
+        TrainingPlanCardioBlockValues planBlock =
+            PlanBlock("before", "warmup", "Elliptical", 5, null) with { Target = CardioBlockTarget.ForZone(2) };
+        WorkoutCardioBlockValues workoutBlock = WorkoutBlock("before", "warmup", "Elliptical", 5, completed: false) with
+        {
+            Target = CardioBlockTarget.ForBpm(110, 130),
+            PlanCardioBlockId = planBlock.CardioBlockId,
+        };
+        // The fields an app without targets knows; it sends neither target nor planCardioBlockId.
+        object oldPlanBlock = new { planBlock.CardioBlockId, planBlock.Placement, planBlock.Kind, planBlock.ActivityType, targetMinutes = 7 };
+        object oldWorkoutBlock = new
+        {
+            workoutBlock.CardioBlockId,
+            workoutBlock.Placement,
+            workoutBlock.Kind,
+            workoutBlock.ActivityType,
+            targetMinutes = 5,
+            completed = true,
+        };
+        Dictionary<string, object?> oldPlan = PlanPayload(planId, "Push", exerciseId, null);
+        oldPlan["cardioBlocks"] = new[] { oldPlanBlock };
+        Dictionary<string, object?> oldWorkout = WorkoutPayload(workoutId, exerciseId, []);
+        oldWorkout["cardioBlocks"] = new[] { oldWorkoutBlock };
+
+        await ProcessAsync(connectionString, userId, Command(writer, 1, "createTrainingPlan", "TrainingPlan", planId, 0,
+            new { plan = PlanPayload(planId, "Push", exerciseId, [planBlock]) }));
+        await ProcessAsync(connectionString, userId, Command(writer, 2, "createWorkout", "Workout", workoutId, 0,
+            new { workout = WorkoutPayload(workoutId, exerciseId, [workoutBlock]) }));
+        await ProcessAsync(connectionString, userId, Command(writer, 3, "updateTrainingPlan", "TrainingPlan", planId, 1,
+            new { baseVersion = 1, plan = oldPlan }));
+        await ProcessAsync(connectionString, userId, Command(writer, 4, "saveWorkout", "Workout", workoutId, 1,
+            new { baseVersion = 1, workout = oldWorkout }));
+
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId))
+        {
+            TrainingPlanCardioBlock plan = await context.TrainingPlanCardioBlocks.SingleAsync(TestContext.CancellationToken);
+            Assert.AreEqual(7, plan.TargetMinutes);
+            Assert.AreEqual(planBlock.Target, plan.Target);
+            WorkoutCardioBlock workout = await context.WorkoutCardioBlocks.SingleAsync(TestContext.CancellationToken);
+            Assert.IsTrue(workout.Completed);
+            Assert.AreEqual(workoutBlock.Target, workout.Target);
+            Assert.AreEqual(planBlock.CardioBlockId, workout.PlanCardioBlockId);
+        }
+
+        await ProcessAsync(connectionString, userId, Command(writer, 5, "updateTrainingPlan", "TrainingPlan", planId, 2,
+            new { baseVersion = 2, plan = PlanPayload(planId, "Push", exerciseId, [planBlock with { Target = CardioBlockTarget.None }]) }));
+
+        await using AppDbContext cleared = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        Assert.IsNull((await cleared.TrainingPlanCardioBlocks.SingleAsync(TestContext.CancellationToken)).Target);
     }
 
     [TestMethod]

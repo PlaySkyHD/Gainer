@@ -158,7 +158,8 @@ public sealed class GainerTrainingTools(
                 block.ActivityType,
                 CardioActivityTypes.Label(block.ActivityType),
                 block.TargetMinutes,
-                block.Intensity))
+                block.Intensity,
+                block.Target))
             .ToList());
 }
 
@@ -180,7 +181,8 @@ public sealed record TrainingPlanCardioBlockResult(
     string ActivityType,
     string ActivityName,
     int TargetMinutes,
-    string? Intensity);
+    string? Intensity,
+    CardioBlockTarget? Target = null);
 
 public sealed record TrainingPlanEntryResult(
     Guid ExerciseId,

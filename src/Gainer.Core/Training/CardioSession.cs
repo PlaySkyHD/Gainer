@@ -162,6 +162,18 @@ public sealed class CardioSession : UserOwnedEntity
 
     /// <summary>Fastest stretches of the standard distances of the activity type; stored as jsonb. Null without any.</summary>
     public IReadOnlyList<CardioBestEffortValues>? BestEfforts { get; set; }
+
+    /// <summary>
+    /// Cardio block of a workout or plan the session was started from (#1186); null for any other session. A weak
+    /// reference, fixed after the first save.
+    /// </summary>
+    public Guid? CardioBlockId { get; set; }
+
+    /// <summary>
+    /// Plan without exercises whose last open cardio block this session completed on its local day; the training
+    /// schedule counts the plan as done. Weak and fixed like <see cref="CardioBlockId"/>.
+    /// </summary>
+    public Guid? CompletedPlanId { get; set; }
     public DateTime CreatedAtUtc { get; init; }
     public DateTime UpdatedAtUtc { get; set; }
     public long Version { get; set; }

@@ -565,6 +565,42 @@ public sealed class CardioSessionSyncPersistenceTests
         }
     }
 
+    /// <summary>Both links are weak references: unknown IDs are kept, and neither an edit nor an older app changes them.</summary>
+    [TestMethod]
+    public async Task LinksToBlockAndPlanStayAsFirstSavedForTheOwnerOnly()
+    {
+        (string connectionString, Guid firstUser, Guid secondUser) = await CreateDatabaseAsync();
+        Guid client = Guid.NewGuid();
+        await RegisterAsync(connectionString, firstUser, client);
+        CardioSessionValues values = Session(Guid.NewGuid()) with { CardioBlockId = Guid.NewGuid(), CompletedPlanId = Guid.NewGuid() };
+        Guid createId = Guid.NewGuid();
+        Guid updateId = Guid.NewGuid();
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
+        {
+            await Processor(context, firstUser).ProcessAsync(Save(createId, client, 1, 0, values), TestContext.CancellationToken);
+        }
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
+        {
+            await Processor(context, firstUser).ProcessAsync(Save(updateId, client, 2, 1,
+                values with { Notes = "ohne Verweise", CardioBlockId = null, CompletedPlanId = null }, createId), TestContext.CancellationToken);
+        }
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, firstUser))
+        {
+            ProcessedSyncMutationResult applied = await Processor(context, firstUser).ProcessAsync(Save(Guid.NewGuid(), client, 3, 2,
+                values with { CardioBlockId = Guid.NewGuid(), CompletedPlanId = Guid.NewGuid() }, updateId), TestContext.CancellationToken);
+            var snapshot = (CardioSessionSnapshot)applied.Changes.Single().Snapshot!;
+            Assert.AreEqual(3, snapshot.Version);
+            Assert.AreEqual(values.CardioBlockId, snapshot.CardioBlockId);
+            Assert.AreEqual(values.CompletedPlanId, snapshot.CompletedPlanId);
+        }
+
+        await using AppDbContext foreign = PostgreSqlTestFixture.CreateContext(connectionString, secondUser);
+        var queries = new CardioSessionQueries(foreign);
+        Assert.IsEmpty(await queries.BlockSessionsAsync(
+            DateOnly.FromDateTime(Start), TimeZoneInfo.Utc, [values.CardioBlockId!.Value], TestContext.CancellationToken));
+        Assert.IsEmpty(await queries.PeriodsAsync(Start.AddDays(-1), Start.AddDays(1), TestContext.CancellationToken));
+    }
+
     private static CardioSessionValues Session(Guid id) => new(
         id,
         CardioActivityTypes.IndoorCycling,

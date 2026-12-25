@@ -44,6 +44,12 @@ public sealed record ScheduleWorkoutInput(
     DateTime? DeletedAtUtc,
     Guid? SourcePlanId);
 
+/// <summary>
+/// A plan without exercises completed by its cardio sessions alone (#1186), carried by the session that completed it; it
+/// counts for the local day of the session's start.
+/// </summary>
+public sealed record ScheduleCardioCompletion(Guid SessionId, Guid PlanId, DateTime StartedAtUtc, DateTime EndedAtUtc);
+
 /// <summary>What the rhythm itself plans for a day, before exceptions.</summary>
 public enum ScheduleBaseKind
 {
@@ -66,7 +72,7 @@ public enum ScheduledTrainingStatus
     /// <summary>Today or later and not done yet.</summary>
     Planned,
 
-    /// <summary>A finished workout from this plan was started that day.</summary>
+    /// <summary>A finished workout from this plan was started that day, or its cardio alone completed it.</summary>
     Done,
 
     /// <summary>In the past, no workout was finished that day.</summary>
@@ -87,6 +93,7 @@ public enum ScheduledTrainingStatus
 /// <param name="OriginDate">Day on which the rhythm plans it; differs from <paramref name="Date"/> for moved-in workouts.</param>
 /// <param name="MovedToDate">Target of a move for <see cref="ScheduledTrainingStatus.Moved"/>.</param>
 /// <param name="CompletedBy">Finished workouts from this plan started that day.</param>
+/// <param name="CompletedByCardio">Cardio sessions that completed this plan without exercises that day.</param>
 /// <param name="Instead">For <see cref="ScheduledTrainingStatus.InsteadOf"/>: the workouts finished instead.</param>
 public sealed record ScheduledTraining(
     Guid PlanId,
@@ -96,6 +103,7 @@ public sealed record ScheduledTraining(
     ScheduledTrainingStatus Status,
     DateOnly? MovedToDate,
     IReadOnlyList<Guid> CompletedBy,
+    IReadOnlyList<Guid> CompletedByCardio,
     IReadOnlyList<Guid> Instead)
 {
     /// <summary>Moved here from another day by an exception.</summary>
@@ -138,13 +146,15 @@ public sealed class TrainingScheduleProjection
     private readonly Dictionary<Guid, SchedulePlanInput> plans;
     private readonly Dictionary<DateOnly, List<ScheduleWorkoutInput>> finishedByDay;
     private readonly List<ScheduleWorkoutInput> allFinished;
+    private readonly ILookup<DateOnly, ScheduleCardioCompletion> cardioByDay;
 
     public TrainingScheduleProjection(
         ScheduleProjectionInput? schedule,
         IEnumerable<SchedulePlanInput> plans,
         IEnumerable<ScheduleWorkoutInput> workouts,
         DateOnly today,
-        TimeZoneInfo timeZone)
+        TimeZoneInfo timeZone,
+        IEnumerable<ScheduleCardioCompletion>? cardioCompletions = null)
     {
         ArgumentNullException.ThrowIfNull(plans);
         ArgumentNullException.ThrowIfNull(workouts);
@@ -153,6 +163,7 @@ public sealed class TrainingScheduleProjection
         Today = today;
         this.plans = [];
         foreach (SchedulePlanInput plan in plans) this.plans[plan.PlanId] = plan;
+        cardioByDay = (cardioCompletions ?? []).ToLookup(item => LocalDays.DateOf(item.StartedAtUtc, timeZone));
         finishedByDay = [];
         allFinished = [];
         foreach (ScheduleWorkoutInput workout in workouts)
@@ -297,14 +308,14 @@ public sealed class TrainingScheduleProjection
 
     /// <summary>
     /// Plan due next in a sequence; null for other modes or without an active plan in the list. After the last finished
-    /// workout <c>W</c> from a plan of the list comes the next active plan (cyclic); a chosen next plan applies while
+    /// workout or cardio completion <c>W</c> from a plan of the list comes the next active plan (cyclic); a chosen next plan applies while
     /// it is active and was chosen after <c>W</c>; without <c>W</c> the first active plan. Needs the workout <c>W</c>
     /// among the workouts, however old.
     /// </summary>
     public Guid? NextInSequence()
     {
         if (Schedule is not { Mode: TrainingScheduleMode.Sequence } active) return null;
-        ScheduleWorkoutInput? last = LastSequenceWorkout(active);
+        Completion? last = LastSequenceCompletion(active);
         if (active.NextPlanId is { } chosen && IsActivePlan(chosen) &&
             (last is null || active.NextSetAtUtc > last.EndedAtUtc))
         {
@@ -314,7 +325,7 @@ public sealed class TrainingScheduleProjection
         int start = 0;
         if (last is not null)
         {
-            start = IndexOfSlot(active, last.SourcePlanId) + 1;
+            start = IndexOfSlot(active, last.PlanId) + 1;
         }
         return FirstActiveFrom(active, start);
     }
@@ -335,25 +346,22 @@ public sealed class TrainingScheduleProjection
         return new ScheduleWeekProgress(done, goal, weekStart);
     }
 
-    /// <summary>Latest finished workout from a plan of the list (archived included); ties go to the larger ID.</summary>
-    private ScheduleWorkoutInput? LastSequenceWorkout(ScheduleProjectionInput active)
+    /// <summary>Latest completion of a plan of the list (archived included); ties go to the larger ID.</summary>
+    private Completion? LastSequenceCompletion(ScheduleProjectionInput active)
     {
         HashSet<Guid> listed = active.SlotPlanIds.OfType<Guid>().ToHashSet();
-        ScheduleWorkoutInput? last = null;
-        foreach (ScheduleWorkoutInput workout in allFinished)
-        {
-            if (workout.SourcePlanId is not { } planId || !listed.Contains(planId)) continue;
-            if (last is null || IsLater(workout, last)) last = workout;
-        }
-        return last;
-    }
-
-    /// <summary>Later end; on the same end the larger ID as lower-case text, as in the app.</summary>
-    private static bool IsLater(ScheduleWorkoutInput workout, ScheduleWorkoutInput other)
-    {
-        int byEnd = Nullable.Compare(workout.EndedAtUtc, other.EndedAtUtc);
-        return byEnd > 0 || (byEnd == 0 &&
-            string.CompareOrdinal(workout.WorkoutId.ToString(), other.WorkoutId.ToString()) > 0);
+        IEnumerable<Completion> workouts = allFinished
+            .Where(workout => workout.SourcePlanId is not null)
+            .Select(workout => new Completion(workout.WorkoutId, workout.SourcePlanId!.Value, workout.EndedAtUtc!.Value));
+        IEnumerable<Completion> cardio = cardioByDay
+            .SelectMany(day => day)
+            .Select(item => new Completion(item.SessionId, item.PlanId, item.EndedAtUtc));
+        // On the same end the larger ID as lower-case text, as in the app.
+        return workouts.Concat(cardio)
+            .Where(item => listed.Contains(item.PlanId))
+            .OrderBy(item => item.EndedAtUtc)
+            .ThenBy(item => item.Id.ToString(), StringComparer.Ordinal)
+            .LastOrDefault();
     }
 
     private static int IndexOfSlot(ScheduleProjectionInput active, Guid? planId)
@@ -394,12 +402,14 @@ public sealed class TrainingScheduleProjection
                 exception.IsSkip ? ScheduledTrainingStatus.Skipped : ScheduledTrainingStatus.Moved,
                 exception.MovedToDate,
                 [],
+                [],
                 []);
         }
 
         Guid[] completed = finished.Where(workout => workout.SourcePlanId == entry.PlanId).Select(workout => workout.WorkoutId).ToArray();
+        Guid[] completedByCardio = cardioByDay[date].Where(item => item.PlanId == entry.PlanId).Select(item => item.SessionId).ToArray();
         ScheduledTrainingStatus status;
-        if (completed.Length > 0) status = ScheduledTrainingStatus.Done;
+        if (completed.Length + completedByCardio.Length > 0) status = ScheduledTrainingStatus.Done;
         else if (date >= Today) status = ScheduledTrainingStatus.Planned;
         else if (others.Length > 0) status = ScheduledTrainingStatus.InsteadOf;
         else status = ScheduledTrainingStatus.Missed;
@@ -411,6 +421,7 @@ public sealed class TrainingScheduleProjection
             status,
             null,
             completed,
+            completedByCardio,
             status == ScheduledTrainingStatus.InsteadOf ? others.Select(workout => workout.WorkoutId).ToArray() : []);
     }
 
@@ -472,6 +483,9 @@ public sealed class TrainingScheduleProjection
     }
 
     private readonly record struct BaseSlot(ScheduleBaseKind Kind, int? SlotIndex, Guid? ArchivedPlanId, Guid? BasePlan);
+
+    /// <summary>Completion of a plan of a sequence by a workout or by its cardio alone.</summary>
+    private sealed record Completion(Guid Id, Guid PlanId, DateTime EndedAtUtc);
 
     private readonly record struct Entry(Guid PlanId, DateOnly Origin, ScheduleExceptionInput? Exception);
 }

@@ -20,7 +20,7 @@ public sealed class GainerScheduleTools(ITrainingScheduleQueries schedules, Time
         "calendar and \"Nächste 14 Tage\" list. The rhythm is a Cycle (ordered slots of plans and rest days repeating " +
         "from AnchorDate, shiftable), Weekly (seven slots, position 0 = Monday) or Sequence (\"Reihenfolge\": ordered " +
         "plans without dates; nothing is planned or missed on any day, NextPlan is the plan due next after the last " +
-        "finished workout from a plan of the list or the plan the user chose as next, WeeklyGoal the training days per " +
+        "finished workout (or cardio-only plan done) from the list or the plan the user chose as next, WeeklyGoal the training days per " +
         "week and WeekProgress the days Monday through today with a finished strength workout); nothing is planned before ValidFrom; " +
         "TodayCycleSlot is the cycle slot that counts for today. A slot without plan is a rest day; PlanArchived marks " +
         "a slot whose plan is archived or no longer found (then PlanName is omitted); such a slot also counts as rest day. " +
@@ -29,7 +29,8 @@ public sealed class GainerScheduleTools(ITrainingScheduleQueries schedules, Time
         "that day, the AutomaticDayKind that selects the rest-day nutrition target (Training when a strength workout " +
         "was finished or a workout of the rhythm is due, done, missed or moved in; otherwise Rest) and the workouts: " +
         "the one the rhythm plans there plus those moved in from another day (MovedInFrom). Status: Planned (today or " +
-        "later, not done), Done (a finished workout from this plan was started that day), Missed (past, no workout " +
+        "later, not done), Done (a finished workout from this plan was started that day, or, for a plan without exercises, all its cardio " +
+        "blocks were started from the plan and finished that day: then CompletedByCardioSessionIds names the session), Missed (past, no workout " +
         "finished), InsteadOf (past, a workout from another plan was finished instead), Moved (only this workout lies " +
         "on MovedToDate) or Skipped. The range is from and the days after it (days in total, not an end date); it " +
         "defaults to today and the next 14 days, covers at most 62 days, and from may lie in the past, at most 10 years " +
@@ -121,7 +122,8 @@ public sealed class GainerScheduleTools(ITrainingScheduleQueries schedules, Time
         training.IsMovedIn ? training.OriginDate : null,
         training.MovedToDate,
         training.CompletedBy,
-        training.Instead);
+        training.Instead,
+        training.CompletedByCardio);
 }
 
 public sealed record TrainingScheduleResult(
@@ -167,7 +169,8 @@ public sealed record ScheduledTrainingResult(
     DateOnly? MovedInFrom,
     DateOnly? MovedToDate,
     IReadOnlyList<Guid> CompletedByWorkoutIds,
-    IReadOnlyList<Guid> InsteadWorkoutIds);
+    IReadOnlyList<Guid> InsteadWorkoutIds,
+    IReadOnlyList<Guid> CompletedByCardioSessionIds);
 
 public sealed record TrainingTodayResult(
     DateOnly Today,

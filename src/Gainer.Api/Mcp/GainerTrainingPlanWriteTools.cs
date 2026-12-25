@@ -19,6 +19,7 @@ public sealed class GainerTrainingPlanWriteTools(
     ITrainingPlanQueries plans,
     ITrainingScheduleQueries schedules,
     IExerciseCatalogQueries catalog,
+    ICardioTemplateQueries templates,
     ConnectorConfirmations confirmations,
     ConnectorWriteDeduplicator deduplicator,
     IUserContext userContext)
@@ -36,7 +37,9 @@ public sealed class GainerTrainingPlanWriteTools(
         "list in the given order; keep an existing entry by its EntryId (from get_training_plan), then omitted fields " +
         "keep their values. Cardio such as 5 minutes easy on the cross trainer before and 10 minutes easy cardio after " +
         "the workout belongs in cardioBlocks, not in the notes: passing cardioBlocks replaces them in the given order " +
-        "(keep one by its CardioBlockId, then omitted fields keep their values); omitting it keeps them. Cardio blocks " +
+        "(keep one by its CardioBlockId, then omitted fields keep their values); omitting it keeps them. A block's target " +
+        "(heart rate zone, bpm range or interval template) prefills the start sheet when the user starts the block in the " +
+        "app. Cardio blocks " +
         "are no sets. Omitted plan fields keep their values. Archived exercises are only allowed in entries " +
         "that already used them. A repeated identical call creating a plan within 2 minutes returns the first result " +
         "marked AlreadyDone; pass again=true only when the user wants a second plan with the same content. Propose " +
@@ -67,13 +70,17 @@ public sealed class GainerTrainingPlanWriteTools(
             throw new McpException("A new plan needs a name.");
         }
 
+        IReadOnlyList<CardioTemplateSnapshot> own = await templates.ListAsync(cancellationToken);
+        IReadOnlyList<TrainingPlanCardioBlockValues> blocks = cardioBlocks is null
+            ? existing?.Plan.CardioBlocks ?? []
+            : PlanCardioBlocks.Resolve(cardioBlocks, existing?.Plan.CardioBlocks ?? [], own);
         (TrainingPlanValues values, IReadOnlyDictionary<Guid, string> names) =
-            await ValuesAsync(existing, (name, notes, previousValues), entries, cardioBlocks, cancellationToken);
+            await ValuesAsync(existing, (name, notes, previousValues), entries, blocks, cancellationToken);
         if (existing is null)
         {
             // A retried call must not create the plan twice; generated IDs are tokens in the key.
             return await deduplicator.RunOnceAsync(request.User, "save_training_plan", Describe(values, []), again,
-                () => SaveAsync(null, values, names, cancellationToken), cancellationToken);
+                () => SaveAsync(null, values, (names, own), cancellationToken), cancellationToken);
         }
 
         IReadOnlyList<Guid> stored = StoredIds(existing.Plan);
@@ -83,29 +90,29 @@ public sealed class GainerTrainingPlanWriteTools(
                 Result: GainerTrainingTools.Plan(existing));
         }
 
-        string question = Question(existing, values, names);
+        string question = Question(existing, values, (names, own));
         string operation = string.Join('|', existing.Plan.PlanId, existing.Plan.Version, Describe(values, stored));
         if (confirmations.Check<TrainingPlanResult>(request, UserId(), operation, question, confirmationToken) is { } pending)
         {
             return pending;
         }
 
-        return await SaveAsync(existing, values, names, cancellationToken);
+        return await SaveAsync(existing, values, (names, own), cancellationToken);
     }
 
     /// <summary>Creates the plan, or saves the confirmed change of <paramref name="existing"/>.</summary>
     private Task<WriteResult<TrainingPlanResult>> SaveAsync(
         TrainingPlanDetail? existing,
         TrainingPlanValues values,
-        IReadOnlyDictionary<Guid, string> names,
+        (IReadOnlyDictionary<Guid, string> Exercises, IReadOnlyList<CardioTemplateSnapshot> Templates) names,
         CancellationToken cancellationToken) =>
         TrainingWrites.RunAsync(writer, async (session, token) =>
         {
             TrainingPlanSnapshot saved = existing is null
                 ? await session.CreateTrainingPlanAsync(values, token)
                 : await UpdateAsync(session, existing, values, token);
-            TrainingPlanDetail detail = await plans.GetAsync(saved.PlanId, token) ?? new TrainingPlanDetail(saved, names);
-            string cardio = saved.CardioBlocks.Count == 0 ? string.Empty : $"; Cardio: {PlanCardioBlocks.Summary(saved.CardioBlocks)}";
+            TrainingPlanDetail detail = await plans.GetAsync(saved.PlanId, token) ?? new TrainingPlanDetail(saved, names.Exercises);
+            string cardio = saved.CardioBlocks.Count == 0 ? string.Empty : $"; Cardio: {PlanCardioBlocks.Summary(saved.CardioBlocks, names.Templates)}";
             string summary = $"Trainingsplan „{saved.Name}“ gespeichert ({Entries(saved.Entries, detail.ExerciseNames)}{cardio}).";
             return new WriteResult<TrainingPlanResult>(WriteStatus.Done, summary, Result: GainerTrainingTools.Plan(detail));
         }, cancellationToken);
@@ -205,7 +212,7 @@ public sealed class GainerTrainingPlanWriteTools(
         TrainingPlanDetail? existing,
         (string? Name, string? Notes, string? PreviousValues) fields,
         IReadOnlyList<PlanEntryInput>? entries,
-        IReadOnlyList<PlanCardioBlockInput>? cardioBlocks,
+        IReadOnlyList<TrainingPlanCardioBlockValues> cardioBlocks,
         CancellationToken cancellationToken)
     {
         (string? name, string? notes, string? previousValues) = fields;
@@ -220,9 +227,7 @@ public sealed class GainerTrainingPlanWriteTools(
             TrainingWrites.Text(notes, plan?.Notes),
             Source(previousValues, plan?.PreviousValueSource),
             values,
-            cardioBlocks is null
-                ? plan?.CardioBlocks ?? []
-                : PlanCardioBlocks.Resolve(cardioBlocks, plan?.CardioBlocks ?? [])), names);
+            cardioBlocks), names);
     }
 
     private async Task<IReadOnlyList<TrainingPlanEntryValues>> EntriesAsync(
@@ -307,7 +312,7 @@ public sealed class GainerTrainingPlanWriteTools(
     private static string Question(
         TrainingPlanDetail existing,
         TrainingPlanValues values,
-        IReadOnlyDictionary<Guid, string> names)
+        (IReadOnlyDictionary<Guid, string> Exercises, IReadOnlyList<CardioTemplateSnapshot> Templates) names)
     {
         TrainingPlanSnapshot plan = existing.Plan;
         var changes = new List<string>();
@@ -322,13 +327,13 @@ public sealed class GainerTrainingPlanWriteTools(
         IReadOnlyList<Guid> stored = StoredIds(plan);
         if (DescribeEntries(values.Entries, stored) != DescribeEntries(plan.Entries, stored))
         {
-            changes.Add($"Übungen: {Entries(values.Entries, names)}");
+            changes.Add($"Übungen: {Entries(values.Entries, names.Exercises)}");
         }
 
         if (PlanCardioBlocks.Describe(values.CardioBlocks ?? [], new StableIds(stored)) !=
             PlanCardioBlocks.Describe(plan.CardioBlocks, new StableIds(stored)))
         {
-            changes.Add($"Cardio: {PlanCardioBlocks.Summary(values.CardioBlocks ?? [])}");
+            changes.Add($"Cardio: {PlanCardioBlocks.Summary(values.CardioBlocks ?? [], names.Templates)}");
         }
 
         if (changes.Count == 0) changes.Add("Einträge und Supersets neu zuordnen");

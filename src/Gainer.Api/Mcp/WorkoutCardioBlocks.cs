@@ -37,19 +37,19 @@ internal static class WorkoutCardioBlocks
 
         return [.. plan.CardioBlocks.Select(block => new WorkoutCardioBlockValues(
             Guid.NewGuid(), block.Placement, block.Kind, block.ActivityType, block.TargetMinutes, block.Intensity,
-            ticked.Contains(block.CardioBlockId)))];
+            ticked.Contains(block.CardioBlockId), block.Target, block.CardioBlockId))];
     }
 
     /// <summary>
-    /// The stored blocks with the manual ticks of the call; blocks not named stay. A block done by a cardio session of
-    /// the workout's day stays done as in the app: taking its tick back is a tool error, ticking it off changes nothing.
+    /// The stored blocks with the manual ticks of the call; blocks not named stay. A block done by a cardio session
+    /// stays done as in the app: taking its tick back is a tool error, ticking it off changes nothing.
     /// </summary>
     internal static IReadOnlyList<WorkoutCardioBlockValues> Tick(
         IReadOnlyList<CardioBlockCheckInput> inputs,
         WorkoutSnapshot workout,
-        IReadOnlyList<(string ActivityType, DateOnly Day)> cardioDays)
+        IReadOnlyList<CardioBlockSession> cardioSessions)
     {
-        DateOnly day = LocalDays.DateOf(workout.StartedAtUtc, McpDates.TimeZone);
+        IReadOnlyDictionary<Guid, Guid> completed = Completed(workout, cardioSessions);
         Dictionary<Guid, WorkoutCardioBlockValues> stored = workout.CardioBlocks.ToDictionary(block => block.CardioBlockId);
         var ticks = new Dictionary<Guid, bool>();
         for (int index = 0; index < inputs.Count; index++)
@@ -62,9 +62,10 @@ internal static class WorkoutCardioBlocks
                     $"{at}: The workout has no cardio block with this ID, or it appears twice; get_workout shows them.");
             }
 
-            bool bySession = CardioBlockCompletion.DoneBy(block, day, cardioDays) == CardioBlockCompletion.CardioSession;
+            bool bySession = completed.TryGetValue(block.CardioBlockId, out Guid sessionId);
             if (bySession && !input.Completed)
             {
+                DateOnly day = cardioSessions.First(session => session.SessionId == sessionId).Day;
                 throw new McpException($"{Label(block)} ist erledigt durch die Cardio-Einheit vom {McpWrites.Date(day)}; " +
                     "der Haken lässt sich wie in der App nicht zurücknehmen. Nichts geändert.");
             }
@@ -73,20 +74,26 @@ internal static class WorkoutCardioBlocks
         }
 
         return [.. workout.CardioBlocks.Select(block =>
-            ticks.TryGetValue(block.CardioBlockId, out bool completed) ? block with { Completed = completed } : block)];
+            ticks.TryGetValue(block.CardioBlockId, out bool ticked) ? block with { Completed = ticked } : block)];
     }
+
+    /// <summary>The cardio session that completes each done block, by block ID.</summary>
+    internal static IReadOnlyDictionary<Guid, Guid> Completed(
+        WorkoutSnapshot workout, IReadOnlyList<CardioBlockSession> cardioSessions) =>
+        CardioBlockCompletion.SessionsByBlock(
+            workout.CardioBlocks, LocalDays.DateOf(workout.StartedAtUtc, McpDates.TimeZone), cardioSessions);
 
     /// <summary>The manual ticks by block, for the binding of a confirmation and the unchanged check.</summary>
     internal static string Describe(IReadOnlyList<WorkoutCardioBlockValues> blocks) =>
         JsonSerializer.Serialize(blocks.Select(block => new object[] { block.CardioBlockId, block.Completed }));
 
     /// <summary>Blocks in German for a result, e.g. „; Cardio: Crosstrainer 5 min vorher (Aufwärmen, erledigt)“; empty without blocks.</summary>
-    internal static string Summary(WorkoutSnapshot workout, IReadOnlyList<(string ActivityType, DateOnly Day)> cardioDays)
+    internal static string Summary(WorkoutSnapshot workout, IReadOnlyList<CardioBlockSession> cardioSessions)
     {
         if (workout.CardioBlocks.Count == 0) return string.Empty;
-        DateOnly day = LocalDays.DateOf(workout.StartedAtUtc, McpDates.TimeZone);
+        IReadOnlyDictionary<Guid, Guid> completed = Completed(workout, cardioSessions);
         return "; Cardio: " + string.Join(", ", workout.CardioBlocks.Select(block =>
-            Label(block, CardioBlockCompletion.DoneBy(block, day, cardioDays) is not null)));
+            Label(block, CardioBlockCompletion.DoneBy(block, completed) is not null)));
     }
 
     /// <summary>Changed ticks in German, e.g. „Cardio Rudergerät 10 min danach (Cool-down) abhaken“.</summary>

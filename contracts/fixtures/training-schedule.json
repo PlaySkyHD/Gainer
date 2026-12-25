@@ -6,13 +6,14 @@
     "Zyklus (cycle): ohne anchorDate none. Verschiebungen mit fromDate <= Tag: liegt der Tag in [fromDate, fromDate + days), ist er paused; sonst summieren sich ihre days. Slot = (Tage von anchorDate bis Tag − Summe) modulo Slotzahl, nie negativ (auch vor dem Anker).",
     "Slot mit aktivem (bekanntem, nicht archiviertem) Plan: baseKind training; sonst rest, archivedPlanId = Plan des Slots (auch unbekannt), null für echte Ruhetage. paused und none haben keinen slotIndex.",
     "Trainings eines Tages: zuerst der Plan des Slots mit der ersten Ausnahme gleichen Tags und Plans, danach je Ausnahme (in gespeicherter Reihenfolge) mit movedToDate = Tag, date != Tag, die wirksam ist (an ihrem date sieht der Rhythmus ohne Ausnahmen noch denselben aktiven Plan vor); diese haben originDate = date der Ausnahme.",
-    "Mit Ausnahme: status skipped (ohne movedToDate) oder moved (movedToDate gesetzt). Sonst: done, wenn an dem Tag ein Training aus diesem Plan beendet wurde (completedBy); sonst planned ab today; sonst insteadOf, wenn ein anderes Training beendet wurde (instead), sonst missed. Trainings aus Plänen, die an dem Tag ohne Ausnahme anstehen (auch hierher verschobene), zählen nicht als anders.",
+    "Mit Ausnahme: status skipped (ohne movedToDate) oder moved (movedToDate gesetzt). Sonst: done, wenn an dem Tag ein Training aus diesem Plan beendet wurde (completedBy) oder eine Cardio-Einheit den Plan an dem Tag erledigt hat (completedByCardio); sonst planned ab today; sonst insteadOf, wenn ein anderes Training beendet wurde (instead), sonst missed. Trainings aus Plänen, die an dem Tag ohne Ausnahme anstehen (auch hierher verschobene), zählen nicht als anders.",
     "isFree: keine Trainings außer moved und skipped. automaticDayKind: training, wenn an dem Tag ein Training beendet wurde oder nicht isFree; sonst rest (auch ohne Rhythmus).",
     "nextPlanned: erstes Training mit status planned an einem der 60 Tage nach today. effectiveCycleIndex: nur Zyklus; Slot von today, an einem pausierten Tag (Slot des nächsten nicht pausierten Tags − Abstand) modulo Slotzahl.",
     "Pläne heißen wie ihre planId; Plan-, Trainings- und Ausnahme-IDs sind lesbare Namen, die die Tests auf IDs abbilden.",
     "Reihenfolge (sequence): plant keinen Tag; jeder Tag ist wie ohne Rhythmus none ohne Trainings, nextPlanned und effectiveCycleIndex sind null, automaticDayKind folgt nur beendeten Trainings.",
     "nextInSequence (nur sequence, sonst null): W = beendetes, nicht gelöschtes Training mit dem spätesten endedAtUtc (bei Gleichstand die größte workoutId, verglichen als kleingeschriebene GUID-Zeichenkette), dessen sourcePlanId in den Slots steht (auch archiviert); vor validFrom zählt mit. Ist nextPlanId aktiv und (kein W oder nextSetAtUtc > W.endedAtUtc), gilt nextPlanId. Sonst ab dem Slot nach W zyklisch der erste aktive Plan; ohne W der erste aktive Slot; ohne aktiven Plan null.",
-    "weekProgress (nur sequence mit weeklyGoal, sonst null): weekStart = Montag der Woche von today; done = Anzahl lokaler Tage von weekStart bis today mit mindestens einem beendeten, nicht gelöschten Training (mit oder ohne Plan); goal = weeklyGoal."
+    "weekProgress (nur sequence mit weeklyGoal, sonst null): weekStart = Montag der Woche von today; done = Anzahl lokaler Tage von weekStart bis today mit mindestens einem beendeten, nicht gelöschten Training (mit oder ohne Plan); goal = weeklyGoal.",
+    "cardioCompletions (fehlt = keine): Einheiten, die einen Plan ohne Übungen allein erledigt haben (#1186), für den lokalen Tag ihres Starts. Ihre sessionId steht in completedByCardio (fehlt in expected = leer). Für die Reihenfolge zählen sie als W wie ein beendetes Training dieses Plans (sessionId statt workoutId). Sie ändern weder hasFinished noch automaticDayKind, weekProgress oder instead."
   ],
   "cases": [
     {
@@ -1804,6 +1805,396 @@
           }
         ],
         "nextInSequence": "Legs",
+        "weekProgress": null
+      }
+    },
+    {
+      "name": "zyklus-cardio-plan",
+      "description": "Zyklus Cardio, Push: Cardio allein erledigt den Cardio-Tag (nach Mitternacht lokal am Folgetag), nicht aber den Push-Tag; ohne Einheit bleibt er missed, mit anderem Training insteadOf.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-10-21",
+      "plans": [
+        {
+          "planId": "Cardio",
+          "name": "Cardio",
+          "isArchived": false
+        },
+        {
+          "planId": "Push",
+          "name": "Push",
+          "isArchived": false
+        }
+      ],
+      "schedule": {
+        "mode": "cycle",
+        "anchorDate": "2026-10-15",
+        "validFrom": "2026-10-15",
+        "slots": [
+          "Cardio",
+          "Push"
+        ],
+        "shifts": [],
+        "exceptions": []
+      },
+      "workouts": [
+        {
+          "workoutId": "push-17",
+          "startedAtUtc": "2026-10-17T15:00:00Z",
+          "endedAtUtc": "2026-10-17T16:00:00Z",
+          "deletedAtUtc": null,
+          "sourcePlanId": "Push"
+        }
+      ],
+      "cardioCompletions": [
+        {
+          "sessionId": "cardio-nacht",
+          "planId": "Cardio",
+          "startedAtUtc": "2026-10-18T22:30:00Z",
+          "endedAtUtc": "2026-10-18T23:00:00Z"
+        },
+        {
+          "sessionId": "cardio-20",
+          "planId": "Cardio",
+          "startedAtUtc": "2026-10-20T15:00:00Z",
+          "endedAtUtc": "2026-10-20T15:30:00Z"
+        },
+        {
+          "sessionId": "cardio-21",
+          "planId": "Cardio",
+          "startedAtUtc": "2026-10-21T15:00:00Z",
+          "endedAtUtc": "2026-10-21T15:30:00Z"
+        }
+      ],
+      "from": "2026-10-15",
+      "through": "2026-10-21",
+      "expected": {
+        "effectiveCycleIndex": 0,
+        "nextPlanned": {
+          "planId": "Push",
+          "date": "2026-10-22"
+        },
+        "days": [
+          {
+            "date": "2026-10-15",
+            "baseKind": "training",
+            "slotIndex": 0,
+            "archivedPlanId": null,
+            "isFree": false,
+            "hasFinished": false,
+            "automaticDayKind": "training",
+            "trainings": [
+              {
+                "planId": "Cardio",
+                "planName": "Cardio",
+                "date": "2026-10-15",
+                "originDate": "2026-10-15",
+                "status": "missed",
+                "movedToDate": null,
+                "completedBy": [],
+                "instead": []
+              }
+            ]
+          },
+          {
+            "date": "2026-10-16",
+            "baseKind": "training",
+            "slotIndex": 1,
+            "archivedPlanId": null,
+            "isFree": false,
+            "hasFinished": false,
+            "automaticDayKind": "training",
+            "trainings": [
+              {
+                "planId": "Push",
+                "planName": "Push",
+                "date": "2026-10-16",
+                "originDate": "2026-10-16",
+                "status": "missed",
+                "movedToDate": null,
+                "completedBy": [],
+                "instead": []
+              }
+            ]
+          },
+          {
+            "date": "2026-10-17",
+            "baseKind": "training",
+            "slotIndex": 0,
+            "archivedPlanId": null,
+            "isFree": false,
+            "hasFinished": true,
+            "automaticDayKind": "training",
+            "trainings": [
+              {
+                "planId": "Cardio",
+                "planName": "Cardio",
+                "date": "2026-10-17",
+                "originDate": "2026-10-17",
+                "status": "insteadOf",
+                "movedToDate": null,
+                "completedBy": [],
+                "instead": [
+                  "push-17"
+                ]
+              }
+            ]
+          },
+          {
+            "date": "2026-10-18",
+            "baseKind": "training",
+            "slotIndex": 1,
+            "archivedPlanId": null,
+            "isFree": false,
+            "hasFinished": false,
+            "automaticDayKind": "training",
+            "trainings": [
+              {
+                "planId": "Push",
+                "planName": "Push",
+                "date": "2026-10-18",
+                "originDate": "2026-10-18",
+                "status": "missed",
+                "movedToDate": null,
+                "completedBy": [],
+                "instead": []
+              }
+            ]
+          },
+          {
+            "date": "2026-10-19",
+            "baseKind": "training",
+            "slotIndex": 0,
+            "archivedPlanId": null,
+            "isFree": false,
+            "hasFinished": false,
+            "automaticDayKind": "training",
+            "trainings": [
+              {
+                "planId": "Cardio",
+                "planName": "Cardio",
+                "date": "2026-10-19",
+                "originDate": "2026-10-19",
+                "status": "done",
+                "movedToDate": null,
+                "completedBy": [],
+                "completedByCardio": [
+                  "cardio-nacht"
+                ],
+                "instead": []
+              }
+            ]
+          },
+          {
+            "date": "2026-10-20",
+            "baseKind": "training",
+            "slotIndex": 1,
+            "archivedPlanId": null,
+            "isFree": false,
+            "hasFinished": false,
+            "automaticDayKind": "training",
+            "trainings": [
+              {
+                "planId": "Push",
+                "planName": "Push",
+                "date": "2026-10-20",
+                "originDate": "2026-10-20",
+                "status": "missed",
+                "movedToDate": null,
+                "completedBy": [],
+                "instead": []
+              }
+            ]
+          },
+          {
+            "date": "2026-10-21",
+            "baseKind": "training",
+            "slotIndex": 0,
+            "archivedPlanId": null,
+            "isFree": false,
+            "hasFinished": false,
+            "automaticDayKind": "training",
+            "trainings": [
+              {
+                "planId": "Cardio",
+                "planName": "Cardio",
+                "date": "2026-10-21",
+                "originDate": "2026-10-21",
+                "status": "done",
+                "movedToDate": null,
+                "completedBy": [],
+                "completedByCardio": [
+                  "cardio-21"
+                ],
+                "instead": []
+              }
+            ]
+          }
+        ],
+        "nextInSequence": null,
+        "weekProgress": null
+      }
+    },
+    {
+      "name": "reihenfolge-cardio-plan",
+      "description": "Nach Push erledigt Cardio allein seinen Plan: Die Reihenfolge rückt auf Pull; Tagesart und Wochenziel zählen nur das Training.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-10-21",
+      "plans": [
+        {
+          "planId": "Push",
+          "name": "Push",
+          "isArchived": false
+        },
+        {
+          "planId": "Cardio",
+          "name": "Cardio",
+          "isArchived": false
+        },
+        {
+          "planId": "Pull",
+          "name": "Pull",
+          "isArchived": false
+        }
+      ],
+      "schedule": {
+        "mode": "sequence",
+        "anchorDate": null,
+        "validFrom": "2026-10-01",
+        "slots": [
+          "Push",
+          "Cardio",
+          "Pull"
+        ],
+        "shifts": [],
+        "exceptions": [],
+        "nextPlanId": null,
+        "nextSetAtUtc": null,
+        "weeklyGoal": 3
+      },
+      "workouts": [
+        {
+          "workoutId": "push-19",
+          "startedAtUtc": "2026-10-19T15:00:00Z",
+          "endedAtUtc": "2026-10-19T16:00:00Z",
+          "deletedAtUtc": null,
+          "sourcePlanId": "Push"
+        }
+      ],
+      "cardioCompletions": [
+        {
+          "sessionId": "cardio-20",
+          "planId": "Cardio",
+          "startedAtUtc": "2026-10-20T15:00:00Z",
+          "endedAtUtc": "2026-10-20T15:30:00Z"
+        }
+      ],
+      "from": "2026-10-19",
+      "through": "2026-10-20",
+      "expected": {
+        "effectiveCycleIndex": null,
+        "nextPlanned": null,
+        "days": [
+          {
+            "date": "2026-10-19",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": true,
+            "automaticDayKind": "training",
+            "trainings": []
+          },
+          {
+            "date": "2026-10-20",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": false,
+            "automaticDayKind": "rest",
+            "trainings": []
+          }
+        ],
+        "nextInSequence": "Pull",
+        "weekProgress": {
+          "done": 1,
+          "goal": 3,
+          "weekStart": "2026-10-19"
+        }
+      }
+    },
+    {
+      "name": "reihenfolge-cardio-gleichstand",
+      "description": "Training und Cardio-Einheit mit gleichem Ende: Die größere ID (hier die der Einheit) gilt.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-10-21",
+      "plans": [
+        {
+          "planId": "Push",
+          "name": "Push",
+          "isArchived": false
+        },
+        {
+          "planId": "Cardio",
+          "name": "Cardio",
+          "isArchived": false
+        },
+        {
+          "planId": "Pull",
+          "name": "Pull",
+          "isArchived": false
+        }
+      ],
+      "schedule": {
+        "mode": "sequence",
+        "anchorDate": null,
+        "validFrom": "2026-10-01",
+        "slots": [
+          "Push",
+          "Cardio",
+          "Pull"
+        ],
+        "shifts": [],
+        "exceptions": [],
+        "nextPlanId": null,
+        "nextSetAtUtc": null,
+        "weeklyGoal": null
+      },
+      "workouts": [
+        {
+          "workoutId": "00000000-0000-0000-0000-00000000000b",
+          "startedAtUtc": "2026-10-20T15:00:00Z",
+          "endedAtUtc": "2026-10-20T16:00:00Z",
+          "deletedAtUtc": null,
+          "sourcePlanId": "Push"
+        }
+      ],
+      "cardioCompletions": [
+        {
+          "sessionId": "f0000000-0000-0000-0000-000000000001",
+          "planId": "Cardio",
+          "startedAtUtc": "2026-10-20T15:30:00Z",
+          "endedAtUtc": "2026-10-20T16:00:00Z"
+        }
+      ],
+      "from": "2026-10-20",
+      "through": "2026-10-20",
+      "expected": {
+        "effectiveCycleIndex": null,
+        "nextPlanned": null,
+        "days": [
+          {
+            "date": "2026-10-20",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": true,
+            "automaticDayKind": "training",
+            "trainings": []
+          }
+        ],
+        "nextInSequence": "Pull",
         "weekProgress": null
       }
     }

@@ -22,20 +22,80 @@ public sealed class CardioBlockTests
         JsonElement workout = item.GetProperty("workout");
         DateOnly workoutDay = Date(workout.GetProperty("localDay"));
         Assert.AreEqual(workoutDay, LocalDays.DateOf(Utc(workout.GetProperty("startedAtUtc")), Berlin), "workout day");
-        var sessions = item.GetProperty("sessions").EnumerateArray().Select(session =>
+        CardioBlockSession[] sessions = [.. item.GetProperty("sessions").EnumerateArray().Select(session =>
         {
+            DateTime startedAtUtc = Utc(session.GetProperty("startedAtUtc"));
             DateOnly day = Date(session.GetProperty("localDay"));
-            Assert.AreEqual(day, LocalDays.DateOf(Utc(session.GetProperty("startedAtUtc")), Berlin), "session day");
-            return (session.GetProperty("activityType").GetString()!, day);
-        }).ToList();
-        JsonElement block = item.GetProperty("block");
-        var values = new WorkoutCardioBlockValues(Guid.NewGuid(), CardioBlockPlacements.Before, CardioBlockKinds.Warmup,
-            block.GetProperty("activityType").GetString()!, 5, null, block.GetProperty("completed").GetBoolean());
+            Assert.AreEqual(day, LocalDays.DateOf(startedAtUtc, Berlin), "session day");
+            return new CardioBlockSession(session.GetProperty("sessionId").GetGuid(),
+                session.GetProperty("activityType").GetString()!, startedAtUtc, day, OptionalGuid(session, "cardioBlockId"));
+        })];
+        WorkoutCardioBlockValues[] blocks = [.. item.GetProperty("blocks").EnumerateArray().Select(block =>
+            new WorkoutCardioBlockValues(block.GetProperty("cardioBlockId").GetGuid(), CardioBlockPlacements.Before,
+                CardioBlockKinds.Warmup, block.GetProperty("activityType").GetString()!, 5, null,
+                block.GetProperty("completed").GetBoolean(), null, OptionalGuid(block, "planCardioBlockId")))];
 
-        string? doneBy = CardioBlockCompletion.DoneBy(values, workoutDay, sessions);
+        IReadOnlyDictionary<Guid, Guid> completed = CardioBlockCompletion.SessionsByBlock(blocks, workoutDay, sessions);
 
-        JsonElement expected = item.GetProperty("expected");
-        Assert.AreEqual(expected.ValueKind == JsonValueKind.Null ? null : expected.GetString(), doneBy);
+        JsonElement[] expected = [.. item.GetProperty("expected").EnumerateArray()];
+        Assert.HasCount(blocks.Length, expected);
+        for (int index = 0; index < blocks.Length; index++)
+        {
+            Assert.AreEqual(expected[index].GetProperty("doneBy").GetString(), CardioBlockCompletion.DoneBy(blocks[index], completed), $"block {index}");
+            Guid? sessionId = completed.TryGetValue(blocks[index].CardioBlockId, out Guid found) ? found : null;
+            Assert.AreEqual(OptionalGuid(expected[index], "sessionId"), sessionId, $"session of block {index}");
+        }
+    }
+
+    private static Guid? OptionalGuid(JsonElement item, string name)
+    {
+        JsonElement value = item.GetProperty(name);
+        return value.ValueKind == JsonValueKind.Null ? null : value.GetGuid();
+    }
+
+    public static IEnumerable<object?[]> InvalidTargets =>
+    [
+        [new CardioBlockTarget("fast")],
+        [new CardioBlockTarget("none") { Zone = 2 }],
+        [CardioBlockTarget.ForZone(0)],
+        [CardioBlockTarget.ForZone(6)],
+        [CardioBlockTarget.ForZone(2) with { LowBpm = 100, HighBpm = 120 }],
+        [CardioBlockTarget.ForBpm(39, 120)],
+        [CardioBlockTarget.ForBpm(120, 120)],
+        [CardioBlockTarget.ForBpm(120, 231)],
+        [new CardioBlockTarget("bpm") { LowBpm = 100 }],
+        [CardioBlockTarget.ForTemplate("builtin-unknown")],
+        [CardioBlockTarget.ForTemplate(Guid.Empty.ToString())],
+        [CardioBlockTarget.ForTemplate(Guid.NewGuid().ToString()) with { Zone = 2 }],
+    ];
+
+    [TestMethod]
+    [DynamicData(nameof(InvalidTargets))]
+    public void PlanRejectsATargetOutsideTheBounds(CardioBlockTarget target)
+    {
+        TrainingPlanValidationException exception = Assert.ThrowsExactly<TrainingPlanValidationException>(
+            () => TrainingPlanValidation.Normalize(Plan([Block() with { Target = target }])));
+
+        Assert.IsTrue(exception.Errors.ContainsKey("CardioBlocks[0].Target"));
+    }
+
+    [TestMethod]
+    public void PlanAcceptsTargetsOnTheBounds()
+    {
+        CardioBlockTarget[] targets =
+        [
+            CardioBlockTarget.None,
+            CardioBlockTarget.ForZone(1),
+            CardioBlockTarget.ForZone(5),
+            CardioBlockTarget.ForBpm(40, 230),
+            CardioBlockTarget.ForTemplate("builtin-4x4"),
+            CardioBlockTarget.ForTemplate(Guid.NewGuid().ToString()),
+        ];
+
+        TrainingPlanValues normalized = TrainingPlanValidation.Normalize(
+            Plan([.. targets.Select(target => Block() with { Target = target })]));
+
+        Assert.AreSequenceEqual(targets, normalized.CardioBlocks!.Select(block => block.Target!).ToArray());
     }
 
     [TestMethod]

@@ -59,7 +59,8 @@ public static class WorkoutValidation
         }
         ValidateMobilityEntries(workout.MobilityEntries, errors);
         CardioBlockValidation.Validate(workout.CardioBlocks, block => new TrainingPlanCardioBlockValues(
-            block.CardioBlockId, block.Placement, block.Kind, block.ActivityType, block.TargetMinutes, block.Intensity),
+            block.CardioBlockId, block.Placement, block.Kind, block.ActivityType, block.TargetMinutes, block.Intensity,
+            block.Target),
             nameof(WorkoutValues.CardioBlocks), errors);
         WorkoutHeartRateValues? heartRate = WorkoutHeartRateSeries.Normalize(workout.HeartRate, errors);
         UnitEnergyValue energy = UnitEnergyValidation.Normalize(workout.Energy, UnitEnergyMethods.Manual, errors);

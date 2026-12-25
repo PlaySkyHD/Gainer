@@ -1898,6 +1898,12 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.Property<string>("BestEfforts")
                         .HasColumnType("jsonb");
 
+                    b.Property<Guid?>("CardioBlockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CompletedPlanId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1999,6 +2005,12 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UserId", "CardioBlockId")
+                        .HasFilter("\"CardioBlockId\" IS NOT NULL");
+
+                    b.HasIndex("UserId", "CompletedPlanId")
+                        .HasFilter("\"CompletedPlanId\" IS NOT NULL");
 
                     b.HasIndex("UserId", "StartedAtUtc")
                         .IsDescending(false, true);
@@ -24862,6 +24874,9 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.Property<int>("Position")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Target")
+                        .HasColumnType("jsonb");
+
                     b.Property<int>("TargetMinutes")
                         .HasColumnType("integer");
 
@@ -25295,8 +25310,14 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.Property<Guid?>("PlanCardioBlockId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Position")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Target")
+                        .HasColumnType("jsonb");
 
                     b.Property<int>("TargetMinutes")
                         .HasColumnType("integer");

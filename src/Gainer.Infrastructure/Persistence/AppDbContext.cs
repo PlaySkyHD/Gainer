@@ -760,6 +760,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
     private static CardioPauseValues[]? PausesSnapshot(IReadOnlyList<CardioPauseValues>? pauses) =>
         pauses?.ToArray();
 
+    /// <summary>Maps the target of a cardio block to a jsonb column; the record compares by value.</summary>
+    private static void MapCardioBlockTarget(PropertyBuilder<CardioBlockTarget?> property) =>
+        property
+            .HasColumnType(JsonbColumnType)
+            .HasConversion(
+                target => JsonSerializer.Serialize(target, PhaseJsonOptions),
+                json => JsonSerializer.Deserialize<CardioBlockTarget>(json, PhaseJsonOptions));
+
     /// <summary>Maps a list of records to a jsonb column compared by its items.</summary>
     private static void MapJsonbList<T>(PropertyBuilder<IReadOnlyList<T>?> property) =>
         property
@@ -1050,6 +1058,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             session.Property(item => item.DistanceKm).HasPrecision(8, 3);
             session.Property(item => item.AveragePowerWatts).HasPrecision(7, 2);
             session.Property(item => item.InclinePercent).HasPrecision(3, 1);
+            session.HasIndex(item => new { item.UserId, item.CardioBlockId }).HasFilter("\"CardioBlockId\" IS NOT NULL");
+            session.HasIndex(item => new { item.UserId, item.CompletedPlanId }).HasFilter("\"CompletedPlanId\" IS NOT NULL");
             session.Property(item => item.EnergyKcal).HasPrecision(8, 2);
             session.Property(item => item.EnergyMethod).HasMaxLength(UnitEnergyMethods.MaximumLength);
             session.Property(item => item.EnergyAlgorithm).HasMaxLength(UnitEnergy.MaximumAlgorithmLength);
@@ -1220,6 +1230,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             block.Property(item => item.Kind).HasMaxLength(16).IsRequired();
             block.Property(item => item.ActivityType).HasMaxLength(32).IsRequired();
             block.Property(item => item.Intensity).HasMaxLength(CardioBlockValidation.MaximumIntensityLength);
+            MapCardioBlockTarget(block.Property(item => item.Target));
             block.HasIndex(item => new { item.PlanId, item.Position }).IsUnique();
             block.HasIndex(item => new { item.UserId, item.PlanId });
             block.HasOne<TrainingPlan>()
@@ -1248,6 +1259,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             block.Property(item => item.Kind).HasMaxLength(16).IsRequired();
             block.Property(item => item.ActivityType).HasMaxLength(32).IsRequired();
             block.Property(item => item.Intensity).HasMaxLength(CardioBlockValidation.MaximumIntensityLength);
+            MapCardioBlockTarget(block.Property(item => item.Target));
             block.HasIndex(item => new { item.WorkoutId, item.Position }).IsUnique();
             block.HasIndex(item => new { item.UserId, item.WorkoutId });
             block.HasOne<Workout>()
