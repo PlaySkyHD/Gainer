@@ -164,8 +164,8 @@ void main() {
       expect(find.text('Als Nächstes festlegen'), findsOneWidget);
       expect(find.textContaining('Verschieben'), findsNothing);
       expect(find.textContaining('nachholen'), findsNothing);
-      // A, B, C im Untermenü, Haken nur bei B.
-      expect(find.byType(CupertinoMenuItem), findsNWidgets(4));
+      // A, B, C im Untermenü, Haken nur bei B; zuletzt die Pause.
+      expect(find.byType(CupertinoMenuItem), findsNWidgets(5));
       expect(find.byIcon(CupertinoIcons.checkmark), findsOneWidget);
       final bRow = find.ancestor(
         of: find.byIcon(CupertinoIcons.checkmark),
@@ -278,7 +278,7 @@ void main() {
                 onStart: (planId) => started = planId,
                 onSetup: () {},
                 onActions: (_, {choice}) {},
-                onSequenceAction: (_) {},
+                dayActions: (onSequence: (_) {}, onBreak: (_) {}),
               ),
             ],
           ),

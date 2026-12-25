@@ -14,6 +14,7 @@ import '../progress/progress_view_model.dart';
 import '../progress/today_overview.dart';
 import '../training/active_workout_controller.dart';
 import '../training/schedule_day_actions.dart';
+import '../training/training_break_actions.dart';
 import '../training/training_format.dart';
 import '../training/training_schedule_format.dart';
 import '../training/training_today_card.dart';
@@ -33,7 +34,7 @@ class CalendarDayView extends StatelessWidget {
     required this.onStart,
     required this.onSetup,
     required this.onActions,
-    this.onSequenceAction,
+    this.dayActions,
     required this.onOpenWorkout,
     required this.onOpenNutrition,
     required this.onOpenCheckIn,
@@ -72,8 +73,8 @@ class CalendarDayView extends StatelessWidget {
   /// „…“ der Karte „Heute“.
   final ScheduledTrainingActionsCallback onActions;
 
-  /// Tagesaktionen der Reihenfolge auf der Karte von heute.
-  final ValueChanged<SequenceAction>? onSequenceAction;
+  /// Tagesaktionen der Reihenfolge und Pause auf der Karte von heute.
+  final TodayCardActions? dayActions;
   final ValueChanged<Workout> onOpenWorkout;
   final ValueChanged<CardioSession>? onOpenCardio;
   final VoidCallback onOpenNutrition;
@@ -171,7 +172,7 @@ class CalendarDayView extends StatelessWidget {
       onStart: onStart,
       onSetup: onSetup,
       onActions: onActions,
-      onSequenceAction: onSequenceAction,
+      dayActions: dayActions,
       activeWorkout: running?.controller,
       onResume: running?.onResume,
       layout: TrainingTodayLayout.panel,
@@ -229,8 +230,18 @@ class CalendarDayView extends StatelessWidget {
 
   Widget? _planSection() {
     final schedule = day.schedule;
+    final pause = schedule.trainingBreak;
     final rows = <Widget>[
-      for (final training in schedule.trainings)
+      if (pause != null)
+        GainerListRow(
+          key: const ValueKey('calendar-break'),
+          title: 'Pause',
+          subtitle: trainingBreakUntil(pause, today),
+          leadingIcon: CupertinoIcons.pause_circle,
+        ),
+      for (final training in schedule.trainings.where(
+        (item) => item.status != ScheduledTrainingStatus.onBreak,
+      ))
         _PlanRow(
           training: training,
           today: today,
@@ -250,9 +261,8 @@ class CalendarDayView extends StatelessWidget {
         case ScheduleBaseKind.paused:
           rows.add(
             const GainerListRow(
-              title: 'Pausiert',
-              subtitle: 'Der Rhythmus wurde verschoben.',
-              leadingIcon: CupertinoIcons.pause_circle,
+              title: scheduleShiftedLabel,
+              leadingIcon: CupertinoIcons.calendar_badge_plus,
             ),
           );
         case ScheduleBaseKind.none:
@@ -464,7 +474,8 @@ class _PlanRow extends StatelessWidget {
         size: 20,
         color: colors.secondaryText,
       ),
-      ScheduledTrainingStatus.planned => null,
+      ScheduledTrainingStatus.planned ||
+      ScheduledTrainingStatus.onBreak => null,
     };
     return Semantics(
       hint: actionable ? 'Tippen für Tagesaktionen' : null,

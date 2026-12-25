@@ -115,6 +115,34 @@ public sealed class TrainingScheduleQueries(AppDbContext context) : ITrainingSch
         return merged;
     }
 
+    public async Task<WeekStreakResult> WeekStreakAsync(
+        ScheduleProjectionInput? schedule,
+        DateOnly week,
+        DateOnly today,
+        TimeZoneInfo timeZone,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(timeZone);
+        // Without any goal every week is neutral: no workouts needed.
+        if (schedule is null || (schedule.WeeklyGoal is null && schedule.GoalHistory.All(item => item.Goal is null)))
+        {
+            return new WeekStreakResult(0, null, false);
+        }
+
+        List<DateTime> starts = await context.Workouts.AsNoTracking()
+            .Where(item => item.EndedAtUtc != null && item.DeletedAtUtc == null)
+            .Select(item => item.StartedAtUtc)
+            .ToListAsync(cancellationToken);
+        return WeekStreak.Through(
+            new WeekStreakInput(
+                schedule.WeeklyGoal,
+                schedule.GoalHistory,
+                schedule.Breaks,
+                starts.Select(start => LocalDays.DateOf(start, timeZone)).ToHashSet(),
+                today),
+            week);
+    }
+
     public async Task<StoredTrainingSchedule?> GetStoredAsync(CancellationToken cancellationToken = default)
     {
         // The live rhythm first; a tombstone only when none lives.
@@ -152,7 +180,11 @@ public sealed class TrainingScheduleQueries(AppDbContext context) : ITrainingSch
                 schedule.NextSetAtUtc,
                 schedule.WeeklyGoal,
                 schedule.UpdatedAtUtc,
-                schedule.Version),
+                schedule.Version)
+            {
+                Breaks = await BreaksAsync(schedule.Id, cancellationToken),
+                GoalHistory = await GoalHistoryAsync(schedule.Id, cancellationToken),
+            },
             schedule.DeletedAtUtc is not null);
     }
 
@@ -187,6 +219,24 @@ public sealed class TrainingScheduleQueries(AppDbContext context) : ITrainingSch
             exceptions,
             schedule.NextPlanId,
             schedule.NextSetAtUtc,
-            schedule.WeeklyGoal);
+            schedule.WeeklyGoal)
+        {
+            Breaks = await BreaksAsync(schedule.Id, cancellationToken),
+            GoalHistory = await GoalHistoryAsync(schedule.Id, cancellationToken),
+        };
     }
+
+    private Task<TrainingScheduleBreakValues[]> BreaksAsync(Guid scheduleId, CancellationToken cancellationToken) =>
+        context.TrainingScheduleBreaks.AsNoTracking()
+            .Where(item => item.ScheduleId == scheduleId)
+            .OrderBy(item => item.FromDate)
+            .Select(item => new TrainingScheduleBreakValues(item.FromDate, item.ThroughDate))
+            .ToArrayAsync(cancellationToken);
+
+    private Task<TrainingScheduleGoalPeriodValues[]> GoalHistoryAsync(Guid scheduleId, CancellationToken cancellationToken) =>
+        context.TrainingScheduleGoalPeriods.AsNoTracking()
+            .Where(item => item.ScheduleId == scheduleId)
+            .OrderBy(item => item.ThroughWeek)
+            .Select(item => new TrainingScheduleGoalPeriodValues(item.ThroughWeek, item.Goal))
+            .ToArrayAsync(cancellationToken);
 }

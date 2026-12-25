@@ -10,6 +10,12 @@ public sealed record TrainingScheduleShiftValues(DateOnly FromDate, int Days);
 /// <summary>A null target date skips the planned workout.</summary>
 public sealed record TrainingScheduleExceptionValues(DateOnly Date, Guid PlanId, DateOnly? MovedToDate);
 
+/// <summary>A break from the first through the last day, both included.</summary>
+public sealed record TrainingScheduleBreakValues(DateOnly From, DateOnly Through);
+
+/// <summary>A weekly goal that applied up to the week starting on the Monday <paramref name="ThroughWeek"/>.</summary>
+public sealed record TrainingScheduleGoalPeriodValues(DateOnly ThroughWeek, int? Goal);
+
 /// <summary>
 /// Complete state of a training schedule; every mutation carries all of it. <paramref name="NextPlanId"/>,
 /// <paramref name="NextSetAtUtc"/> and <paramref name="WeeklyGoal"/> belong to a sequence and are null otherwise.
@@ -24,7 +30,14 @@ public sealed record TrainingScheduleValues(
     IReadOnlyList<TrainingScheduleExceptionValues> Exceptions,
     Guid? NextPlanId,
     DateTime? NextSetAtUtc,
-    int? WeeklyGoal);
+    int? WeeklyGoal)
+{
+    /// <summary>Breaks of any mode, ascending, neither overlapping nor touching (<see cref="TrainingBreaks"/>).</summary>
+    public IReadOnlyList<TrainingScheduleBreakValues> Breaks { get; init; } = [];
+
+    /// <summary>Earlier weekly goals, ascending (<see cref="WeekStreak"/>); kept in every mode.</summary>
+    public IReadOnlyList<TrainingScheduleGoalPeriodValues> GoalHistory { get; init; } = [];
+}
 
 public sealed record SaveTrainingScheduleMutation : ITypedMutation
 {
@@ -103,6 +116,8 @@ public sealed record TrainingScheduleSnapshot(
     DateTime UpdatedAtUtc,
     long Version) : IResourceSnapshot
 {
+    public IReadOnlyList<TrainingScheduleBreakValues> Breaks { get; init; } = [];
+    public IReadOnlyList<TrainingScheduleGoalPeriodValues> GoalHistory { get; init; } = [];
     public ResourceKey Resource => ResourceKey.Create(ResourceKind.TrainingSchedule, ScheduleId);
 }
 

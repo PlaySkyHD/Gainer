@@ -16,7 +16,14 @@ public sealed record ScheduleProjectionInput(
     IReadOnlyList<ScheduleExceptionInput> Exceptions,
     Guid? NextPlanId = null,
     DateTime? NextSetAtUtc = null,
-    int? WeeklyGoal = null);
+    int? WeeklyGoal = null)
+{
+    /// <summary>Breaks of any mode, ascending, neither overlapping nor touching (<see cref="TrainingBreaks"/>).</summary>
+    public IReadOnlyList<TrainingScheduleBreakValues> Breaks { get; init; } = [];
+
+    /// <summary>Earlier weekly goals, ascending (<see cref="WeekStreak"/>); kept in every mode.</summary>
+    public IReadOnlyList<TrainingScheduleGoalPeriodValues> GoalHistory { get; init; } = [];
+}
 
 /// <summary>Training days of the local week (Monday through today) against the weekly goal of a sequence.</summary>
 public sealed record ScheduleWeekProgress(int Done, int Goal, DateOnly WeekStart);
@@ -59,7 +66,7 @@ public enum ScheduleBaseKind
     /// <summary>Rest day, also for a slot whose plan is archived or unknown.</summary>
     Rest,
 
-    /// <summary>Freed by shifting the cycle.</summary>
+    /// <summary>Freed by shifting the cycle; not a break of the user (<see cref="ScheduleDay.IsBreak"/>).</summary>
     Paused,
 
     /// <summary>An active plan is planned.</summary>
@@ -86,6 +93,9 @@ public enum ScheduledTrainingStatus
 
     /// <summary>This workout is dropped.</summary>
     Skipped,
+
+    /// <summary>Would be planned or missed, but its day lies in a break ("Pause").</summary>
+    OnBreak,
 }
 
 /// <summary>A planned workout on a day.</summary>
@@ -123,13 +133,17 @@ public sealed record ScheduleDay(
     Guid? ArchivedPlanId,
     IReadOnlyList<ScheduledTraining> Trainings)
 {
-    /// <summary>Workouts that are actually due or done that day (not moved away or skipped).</summary>
+    /// <summary>The day lies in a break of the user; also without a planned workout and in a sequence.</summary>
+    public bool IsBreak { get; init; }
+
+    /// <summary>Workouts that are actually due or done that day (not moved away, skipped or dropped by a break).</summary>
     public ScheduledTraining[] EffectiveTrainings() => Trainings.Where(IsDue).ToArray();
 
     private static bool IsDue(ScheduledTraining training) =>
-        training.Status is not (ScheduledTrainingStatus.Moved or ScheduledTrainingStatus.Skipped);
+        training.Status is not
+            (ScheduledTrainingStatus.Moved or ScheduledTrainingStatus.Skipped or ScheduledTrainingStatus.OnBreak);
 
-    /// <summary>No workout is due: rest day, paused, or everything moved away.</summary>
+    /// <summary>No workout is due: rest day, paused, on a break, or everything moved away.</summary>
     public bool IsFree => !Trainings.Any(IsDue);
 }
 
@@ -240,6 +254,10 @@ public sealed class TrainingScheduleProjection
         return null;
     }
 
+    /// <summary>The break that contains <paramref name="date"/>; null outside every break or without a rhythm.</summary>
+    public TrainingScheduleBreakValues? BreakOn(DateOnly date) =>
+        Schedule is { } active ? TrainingBreaks.On(active.Breaks, date) : null;
+
     public ScheduleDay Day(DateOnly date)
     {
         if (Schedule is not { } active) return new ScheduleDay(date, ScheduleBaseKind.None, null, null, []);
@@ -270,7 +288,10 @@ public sealed class TrainingScheduleProjection
             slot.Kind,
             slot.SlotIndex,
             slot.ArchivedPlanId,
-            entries.Select(entry => Training(entry, date, finished, others)).ToList());
+            entries.Select(entry => Training(entry, date, finished, others)).ToList())
+        {
+            IsBreak = BreakOn(date) is not null,
+        };
     }
 
     /// <summary>Days from <paramref name="from"/> through <paramref name="through"/>, inclusive.</summary>
@@ -337,7 +358,7 @@ public sealed class TrainingScheduleProjection
     public ScheduleWeekProgress? WeekProgress()
     {
         if (Schedule is not { Mode: TrainingScheduleMode.Sequence, WeeklyGoal: { } goal }) return null;
-        DateOnly weekStart = Today.AddDays(-(((int)Today.DayOfWeek + 6) % 7));
+        DateOnly weekStart = WeekStreak.MondayOf(Today);
         int done = 0;
         for (DateOnly date = weekStart; date <= Today; date = date.AddDays(1))
         {
@@ -410,8 +431,9 @@ public sealed class TrainingScheduleProjection
         Guid[] completedByCardio = cardioByDay[date].Where(item => item.PlanId == entry.PlanId).Select(item => item.SessionId).ToArray();
         ScheduledTrainingStatus status;
         if (completed.Length + completedByCardio.Length > 0) status = ScheduledTrainingStatus.Done;
+        else if (date < Today && others.Length > 0) status = ScheduledTrainingStatus.InsteadOf;
+        else if (BreakOn(date) is not null) status = ScheduledTrainingStatus.OnBreak;
         else if (date >= Today) status = ScheduledTrainingStatus.Planned;
-        else if (others.Length > 0) status = ScheduledTrainingStatus.InsteadOf;
         else status = ScheduledTrainingStatus.Missed;
         return new ScheduledTraining(
             entry.PlanId,

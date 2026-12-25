@@ -56,12 +56,16 @@ public static class TrainingScheduleValidation
                 $"Shifts and exceptions together cannot exceed {MaximumShiftsAndExceptions} entries.";
         }
 
+        ValidateBreaks(schedule.Breaks, errors);
+        ValidateGoalHistory(schedule.GoalHistory, errors);
         if (errors.Count > 0)
         {
             throw new TrainingScheduleValidationException(errors);
         }
         return schedule with
         {
+            Breaks = schedule.Breaks.ToArray(),
+            GoalHistory = schedule.GoalHistory.ToArray(),
             Slots = slots.ToArray(),
             Shifts = shifts.ToArray(),
             Exceptions = exceptions.ToArray(),
@@ -165,6 +169,44 @@ public static class TrainingScheduleValidation
         if (schedule.WeeklyGoal is not null)
         {
             errors[nameof(TrainingScheduleValues.WeeklyGoal)] = "Only a sequence has a weekly goal.";
+        }
+    }
+
+    /// <summary>Clients join breaks before sending them; stored ones are ascending with at least a day between them.</summary>
+    private static void ValidateBreaks(IReadOnlyList<TrainingScheduleBreakValues> breaks, Dictionary<string, string> errors)
+    {
+        if (breaks.Count > TrainingBreaks.MaximumBreaks)
+        {
+            errors[nameof(TrainingScheduleValues.Breaks)] = $"At most {TrainingBreaks.MaximumBreaks} breaks can be stored.";
+        }
+        else if (breaks.Any(item => item is null || item.Through < item.From))
+        {
+            errors[nameof(TrainingScheduleValues.Breaks)] = "A break must not end before it starts.";
+        }
+        else if (breaks.Zip(breaks.Skip(1)).Any(pair => pair.Second.From.DayNumber <= pair.First.Through.DayNumber + 1))
+        {
+            errors[nameof(TrainingScheduleValues.Breaks)] = "Breaks must be ascending and must not overlap or touch.";
+        }
+    }
+
+    private static void ValidateGoalHistory(
+        IReadOnlyList<TrainingScheduleGoalPeriodValues> history,
+        Dictionary<string, string> errors)
+    {
+        if (history.Count > WeekStreak.MaximumGoalHistory)
+        {
+            errors[nameof(TrainingScheduleValues.GoalHistory)] =
+                $"At most {WeekStreak.MaximumGoalHistory} earlier weekly goals can be stored.";
+        }
+        else if (history.Any(item => item is null || item.ThroughWeek.DayOfWeek != DayOfWeek.Monday ||
+                     item.Goal is < MinimumWeeklyGoal or > MaximumWeeklyGoal))
+        {
+            errors[nameof(TrainingScheduleValues.GoalHistory)] =
+                $"An earlier weekly goal needs a Monday and {MinimumWeeklyGoal} to {MaximumWeeklyGoal} days or none.";
+        }
+        else if (history.Zip(history.Skip(1)).Any(pair => pair.Second.ThroughWeek <= pair.First.ThroughWeek))
+        {
+            errors[nameof(TrainingScheduleValues.GoalHistory)] = "Earlier weekly goals must be ascending, one per week.";
         }
     }
 

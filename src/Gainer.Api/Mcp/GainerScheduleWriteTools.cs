@@ -43,7 +43,8 @@ public sealed class GainerScheduleWriteTools(
         "sets the plan due next from now on (to skip a plan or choose another; omitted keeps the current choice while " +
         "its plan stays in the list, until the next finished workout from the list replaces it) and weeklyGoal the " +
         "training days per week, 1 to 7 (omitted keeps the current goal, 0 removes it). A new rhythm drops all shifts and moved or " +
-        "skipped workouts of the old one; the same rhythm again changes nothing." + TrainingWrites.ConfirmHint)]
+        "skipped workouts of the old one but keeps its breaks; a changed weekly goal applies from this week on, earlier weeks " +
+        "keep the goal they had; the same rhythm again changes nothing." + TrainingWrites.ConfirmHint)]
     public async Task<WriteResult<TrainingScheduleWriteResult>> SaveTrainingSchedule(
         RequestContext<CallToolRequestParams> request,
         [Description("Cycle, Weekly or Sequence.")] string mode,
@@ -78,7 +79,11 @@ public sealed class GainerScheduleWriteTools(
         }
 
         TrainingScheduleValues values = NewValues(
-            stored?.Schedule.ScheduleId ?? Guid.NewGuid(), parsed, planIds, start, startSlot, live, chosenNext, goal);
+            stored?.Schedule.ScheduleId ?? Guid.NewGuid(), parsed, planIds, start, startSlot, live, chosenNext, goal) with
+        {
+            Breaks = live?.Breaks ?? [],
+            GoalHistory = WeekStreak.AfterGoalChange(live?.GoalHistory ?? [], live?.WeeklyGoal, goal, today),
+        };
         if (live is not null && confirmations.Check<TrainingScheduleWriteResult>(request, UserId(),
                 ReplaceOperation(live, values, choosesNext), ReplaceQuestion(live, values, parsed, startSlot, all),
                 confirmationToken) is { } pending)
@@ -141,6 +146,7 @@ public sealed class GainerScheduleWriteTools(
             if (live.Mode == TrainingScheduleModes.Sequence) throw new McpException(SequenceHasNoDates);
             TrainingScheduleProjection projection = await schedules.ProjectionAsync(date, date, today, McpDates.TimeZone, token);
             ScheduledTraining training = Training(projection.Day(date), planId, planName);
+            EnsureOutsideBreak(projection, training, parsed, toDate);
             TrainingScheduleExceptionValues? exception = Rescheduled(training, parsed, toDate, today);
             bool Concerns(TrainingScheduleExceptionValues item) => item.Date == training.OriginDate && item.PlanId == training.PlanId;
             DateOnly first = Min(date, training.OriginDate, toDate);
@@ -153,7 +159,7 @@ public sealed class GainerScheduleWriteTools(
             // As in the app: the workout's exception is replaced and goes to the end.
             List<TrainingScheduleExceptionValues> exceptions = live.Exceptions.Where(item => !Concerns(item)).ToList();
             if (exception is not null) exceptions.Add(exception);
-            await session.SaveTrainingScheduleAsync(live.Version, Values(live) with { Exceptions = exceptions }, token);
+            await session.SaveTrainingScheduleAsync(live.Version, TrainingWrites.Values(live) with { Exceptions = exceptions }, token);
             string what = $"„{training.PlanName}“ vom {McpWrites.Date(training.OriginDate)}";
             string summary = exception switch
             {
@@ -168,7 +174,7 @@ public sealed class GainerScheduleWriteTools(
     [McpServerTool(Name = "shift_training_schedule", Title = "Rhythmus verschieben", ReadOnly = false,
         Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Shifts a cycle rhythm from a day on by 1 to 31 days, like \"Rhythmus verschieben\" in the app: the " +
-        "days in between become pause days and every later workout moves back. A second shift from the same day adds " +
+        "days in between become free (BaseKind Paused, not a break of the user) and every later workout moves back. A second shift from the same day adds " +
         "up (at most 31 days). Only a Cycle can be shifted. A repeated identical call within 2 minutes returns the first " +
         "result marked AlreadyDone; pass again=true only when the user wants to shift twice." + TrainingWrites.WriteHint)]
     public async Task<WriteResult<TrainingScheduleWriteResult>> ShiftTrainingSchedule(
@@ -209,7 +215,7 @@ public sealed class GainerScheduleWriteTools(
                     .Append(new TrainingScheduleShiftValues(fromDate, total))
                     .OrderBy(shift => shift.FromDate)
                     .ToArray();
-                await session.SaveTrainingScheduleAsync(live.Version, Values(live) with { Shifts = shifts }, token);
+                await session.SaveTrainingScheduleAsync(live.Version, TrainingWrites.Values(live) with { Shifts = shifts }, token);
                 string unit = days == 1 ? "Tag" : "Tage";
                 return await DoneAsync($"Rhythmus ab {McpWrites.Date(fromDate)} um {days} {unit} verschoben.",
                     fromDate, fromDate.AddDays(total), WriteStatus.Done, token);
@@ -218,7 +224,7 @@ public sealed class GainerScheduleWriteTools(
 
     [McpServerTool(Name = "delete_training_schedule", Title = "Trainingsrhythmus löschen", ReadOnly = false,
         Destructive = true, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Deletes the training rhythm, as in the app; plans and logged workouts stay." + TrainingWrites.ConfirmHint)]
+    [Description("Deletes the training rhythm with its breaks and weekly goal, as in the app; plans and logged workouts stay." + TrainingWrites.ConfirmHint)]
     public async Task<WriteResult<TrainingScheduleWriteResult>> DeleteTrainingSchedule(
         RequestContext<CallToolRequestParams> request,
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
@@ -231,7 +237,7 @@ public sealed class GainerScheduleWriteTools(
         }
 
         if (confirmations.Check<TrainingScheduleWriteResult>(request, UserId(), $"{live.ScheduleId}|{live.Version}",
-            "Trainingsrhythmus löschen? Pläne und Trainings bleiben erhalten.", confirmationToken) is { } pending)
+            "Trainingsrhythmus mit Pausen und Wochenziel löschen? Pläne und Trainings bleiben erhalten.", confirmationToken) is { } pending)
         {
             return pending;
         }
@@ -261,8 +267,10 @@ public sealed class GainerScheduleWriteTools(
         DateOnly today = McpDates.Today(timeProvider);
         TrainingScheduleProjection projection = await schedules.ProjectionAsync(
             from, through, today, McpDates.TimeZone, cancellationToken);
+        WeekStreakResult streak = await schedules.WeekStreakAsync(
+            projection.Schedule, WeekStreak.MondayOf(today), today, McpDates.TimeZone, cancellationToken);
         return new WriteResult<TrainingScheduleWriteResult>(status, summary, Result: new TrainingScheduleWriteResult(
-            projection.Schedule is { } schedule ? GainerScheduleTools.Rhythm(projection, schedule) : null,
+            projection.Schedule is { } schedule ? GainerScheduleTools.Rhythm(projection, schedule, streak) : null,
             projection.Days(from, through).Select(day => GainerScheduleTools.Day(projection, day)).ToList()));
     }
 
@@ -279,6 +287,16 @@ public sealed class GainerScheduleWriteTools(
         await schedules.GetStoredAsync(cancellationToken) is { IsDeleted: false } stored
             ? stored.Schedule
             : throw new McpException("The user has no training rhythm; save_training_schedule creates one.");
+
+    /// <summary>Nothing moves onto a day in a break, as in the app; going back to the planned day stays possible.</summary>
+    private static void EnsureOutsideBreak(
+        TrainingScheduleProjection projection, ScheduledTraining training, RescheduleAction action, DateOnly? toDate)
+    {
+        if (action == RescheduleAction.Move && toDate is { } day && day != training.OriginDate && projection.BreakOn(day) is not null)
+        {
+            throw new McpException("toDate lies in a break of the user (\"Pause\"); choose a day outside it or change the break.");
+        }
+    }
 
     /// <summary>
     /// The exception after the action, as the app's day actions set it; null removes the exception of the workout.
@@ -591,10 +609,6 @@ public sealed class GainerScheduleWriteTools(
         schedule.NextPlanId,
         schedule.NextSetAtUtc,
         schedule.WeeklyGoal);
-
-    private static TrainingScheduleValues Values(TrainingScheduleSnapshot schedule) => new(
-        schedule.ScheduleId, schedule.Mode, schedule.AnchorDate, schedule.ValidFrom, schedule.Slots, schedule.Shifts,
-        schedule.Exceptions, schedule.NextPlanId, schedule.NextSetAtUtc, schedule.WeeklyGoal);
 
     private static TrainingScheduleMode Mode(string? mode) => mode?.Trim().ToLowerInvariant() switch
     {

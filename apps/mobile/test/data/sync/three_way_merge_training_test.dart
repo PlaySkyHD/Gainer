@@ -121,6 +121,7 @@ Map<String, Object?> _schedule({
   List<Map<String, Object?>> exceptions = const [],
   String anchorDate = '2026-11-30',
   String validFrom = '2026-11-30',
+  List<Map<String, Object?>> breaks = const [],
 }) => {
   'scheduleId': 'schedule-1',
   'mode': 'cycle',
@@ -131,6 +132,7 @@ Map<String, Object?> _schedule({
   ],
   'shifts': shifts,
   'exceptions': exceptions,
+  'breaks': breaks,
   'updatedAtUtc': '2026-11-30T08:00:00Z',
 };
 
@@ -497,6 +499,32 @@ void main() {
 
       expect(merged!['shifts'], [shift]);
       expect(merged['exceptions'], [skip]);
+    });
+
+    test('Pause und neuer Rhythmus gehen zusammen, verschiedene Pausen '
+        'nicht', () {
+      const own = {'from': '2026-12-24', 'through': '2026-12-31'};
+      Map<String, Object?>? merge(Map<String, Object?> theirs) => threeWayMerge(
+        // Stand einer App vor den Pausen: Das Feld fehlt.
+        base: {..._schedule()}..remove('breaks'),
+        ours: _schedule(breaks: [own]),
+        theirs: theirs,
+        aggregateType: 'training-schedule',
+      );
+
+      final merged = merge(_schedule(slots: ['plan-2', null]))!;
+      expect(merged['breaks'], [own]);
+      expect((merged['slots']! as List).first, {'planId': 'plan-2'});
+      expect(
+        merge(
+          _schedule(
+            breaks: [
+              {'from': '2026-12-24', 'through': '2027-01-03'},
+            ],
+          ),
+        ),
+        isNull,
+      );
     });
 
     test('neuer Rhythmus gegen fremde Verschiebung ist ein Konflikt', () {

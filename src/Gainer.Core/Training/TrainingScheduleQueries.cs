@@ -24,6 +24,17 @@ public interface ITrainingScheduleQueries
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The streak of reached weekly goals up to and including the week starting on Monday <paramref name="week"/>, from
+    /// all finished strength workouts of the user and the goals and breaks of <paramref name="schedule"/>.
+    /// </summary>
+    Task<WeekStreakResult> WeekStreakAsync(
+        ScheduleProjectionInput? schedule,
+        DateOnly week,
+        DateOnly today,
+        TimeZoneInfo timeZone,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// The live rhythm with slots, shifts and exceptions; without one the most recent tombstone; null when the user never
     /// had a rhythm. Runs inside an ambient transaction, so a connector write reads the locked state.
     /// </summary>

@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
+import '../../../domain/models/training/training_break.dart';
 import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_schedule.dart';
+import '../../../domain/models/training/week_streak.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import 'training_break_sheet.dart';
 import 'training_plans_view_model.dart';
 import 'training_schedule_format.dart';
 
@@ -14,24 +19,36 @@ import 'training_schedule_format.dart';
 const _archivedHint = 'Plan archiviert';
 
 /// Öffnet den Rhythmus-Editor (D6). Liefert true, wenn der Rhythmus
-/// gespeichert oder gelöscht wurde.
+/// gespeichert oder gelöscht oder eine Pause geändert wurde.
 Future<bool> showTrainingScheduleSheet(
   BuildContext context, {
   required TrainingLogRepository repository,
 }) async {
+  // Pausen gelten sofort, auch wenn der Editor ohne „Sichern“ schließt.
+  var breaksChanged = false;
   final changed = await showGainerSheet<bool>(
     context: context,
     heightFactor: 0.92,
-    builder: (_) => TrainingScheduleEditor(repository: repository),
+    builder: (_) => TrainingScheduleEditor(
+      repository: repository,
+      onBreaksChanged: () => breaksChanged = true,
+    ),
   );
-  return changed ?? false;
+  return (changed ?? false) || breaksChanged;
 }
 
 /// Inhalt des Rhythmus-Editors; öffentlich für Tests und Vorschauen.
 class TrainingScheduleEditor extends StatefulWidget {
-  const TrainingScheduleEditor({required this.repository, super.key});
+  const TrainingScheduleEditor({
+    required this.repository,
+    this.onBreaksChanged,
+    super.key,
+  });
 
   final TrainingLogRepository repository;
+
+  /// Meldet jede im Sheet „Pausen“ gespeicherte Änderung.
+  final VoidCallback? onBreaksChanged;
 
   @override
   State<TrainingScheduleEditor> createState() => _TrainingScheduleEditorState();
@@ -251,7 +268,38 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
       slots: _draftSlots,
       today: _today,
       todaySlotIndex: _mode == TrainingScheduleMode.cycle ? _todayIndex : 0,
-    );
+    ).withContinuity(_existing?.continuity ?? ScheduleContinuity.empty);
+  }
+
+  /// Öffnet die Liste der Pausen; der ungesicherte Entwurf bleibt stehen.
+  Future<void> _openBreaks() => showTrainingBreaksSheet(
+    context,
+    repository: widget.repository,
+    onChanged: () {
+      widget.onBreaksChanged?.call();
+      unawaited(_refreshBreaks());
+    },
+  );
+
+  Future<void> _refreshBreaks() async {
+    try {
+      final schedule = await widget.repository.schedule.read();
+      if (mounted) setState(() => _existing = schedule);
+    } catch (_) {
+      // Die Zeile zeigt dann bis zum nächsten Öffnen den alten Stand.
+    }
+  }
+
+  /// „Bis So., 3. Jan.“ in einer Pause, sonst die nächste geplante, sonst die
+  /// Zahl der vergangenen.
+  String _breaksValue(List<TrainingBreak> breaks) {
+    for (final item in breaks) {
+      if (item.contains(_today)) return trainingBreakUntil(item, _today);
+      if (item.from.isAfter(_today)) {
+        return 'Ab ${scheduleDateLabel(item.from, today: _today)}';
+      }
+    }
+    return breaks.isEmpty ? 'Keine' : '${breaks.length} vergangen';
   }
 
   void _edit(VoidCallback change) {
@@ -392,7 +440,9 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
     final confirmed = await confirmGainerDelete(
       context,
       title: 'Rhythmus löschen?',
-      message: 'Geplante Trainings verschwinden. Deine beendeten Trainings bleiben erhalten.',
+      message:
+          'Geplante Trainings, Pausen und frühere Wochenziele verschwinden. '
+          'Deine beendeten Trainings bleiben erhalten.',
     );
     if (!confirmed || !mounted) return;
     try {
@@ -485,6 +535,17 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
             _preview(preview, colors),
           ],
         if (existing != null) ...[
+          const SizedBox(height: GainerSpacing.l),
+          GainerGroupedSection(
+            children: [
+              _valueRow(
+                const ValueKey('schedule-breaks'),
+                'Pausen',
+                _breaksValue(existing.continuity.breaks),
+                _openBreaks,
+              ),
+            ],
+          ),
           const SizedBox(height: GainerSpacing.l),
           _deleteSection(colors),
         ],
@@ -749,20 +810,11 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
     final days => '$days Trainingstage pro Woche',
   };
 
-  List<Widget> _sequenceEditor(GainerColors colors) {
-    final full = _sequence.length >= maxSequencePlans;
-    final addable = _addablePlans;
-    final next = _sequence.isEmpty
-        ? null
-        : _sequenceProjection().nextInSequence();
-    // Bei großer Schrift steht der Wert unter dem Titel statt daneben.
+  /// Zeile mit Wert; bei großer Schrift steht er unter dem Titel statt
+  /// daneben.
+  Widget _valueRow(Key key, String title, String value, VoidCallback onTap) {
     final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
-    GainerListRow valueRow(
-      Key key,
-      String title,
-      String value,
-      VoidCallback onTap,
-    ) => GainerListRow(
+    return GainerListRow(
       key: key,
       title: title,
       value: stacked ? null : value,
@@ -770,6 +822,14 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
       showChevron: true,
       onTap: onTap,
     );
+  }
+
+  List<Widget> _sequenceEditor(GainerColors colors) {
+    final full = _sequence.length >= maxSequencePlans;
+    final addable = _addablePlans;
+    final next = _sequence.isEmpty
+        ? null
+        : _sequenceProjection().nextInSequence();
     return [
       Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -811,13 +871,13 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
         const SizedBox(height: GainerSpacing.m),
         GainerGroupedSection(
           children: [
-            valueRow(
+            _valueRow(
               const ValueKey('schedule-sequence-next'),
               'Als Nächstes',
               next == null ? 'Kein aktiver Plan' : _slotName(next),
               _chooseNext,
             ),
-            valueRow(
+            _valueRow(
               const ValueKey('schedule-weekly-goal'),
               'Wochenziel',
               _weeklyGoalLabel(_weeklyGoal),
@@ -929,7 +989,8 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
   String _previewValue(ScheduleDay day) {
     final plans = day.effective;
     if (plans.isNotEmpty) return plans.map((t) => t.planName).join(' · ');
-    if (day.baseKind == ScheduleBaseKind.paused) return 'Pausiert';
+    if (day.isBreak) return 'Pause';
+    if (day.baseKind == ScheduleBaseKind.paused) return scheduleShiftedLabel;
     final away = day.trainings.firstOrNull;
     if (away != null) return scheduledStatusLabel(away, _today);
     return 'Ruhetag';

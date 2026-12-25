@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/training/training_break.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
+import 'package:gainer_mobile/domain/models/training/week_streak.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/domain/models/widget/today_widget_snapshot.dart';
 
@@ -115,11 +117,28 @@ void main() {
       expect(moved.take(2), ['Ruhetag', 'Beine']);
     });
 
-    test('ein verschobener Rhythmus ist pausiert', () {
+    test('durch Verschieben freie Tage sind Ruhetage', () {
       final texts = _texts(
         _snapshot(_cycle([_legs, null]).shiftRhythm(_today, 2)),
       );
-      expect(texts.take(3), ['Pausiert', 'Pausiert', 'Beine']);
+      expect(texts.take(3), ['Ruhetag', 'Ruhetag', 'Beine']);
+    });
+
+    test('Pause bis morgen in jedem Modus, außer nach einem Training', () {
+      final pause = ScheduleContinuity(
+        breaks: [TrainingBreak(from: _today, through: _today.addDays(1))],
+      );
+      final cycle = _cycle([_legs]).withContinuity(pause);
+      expect(_texts(_snapshot(cycle)).take(3), ['Pause', 'Pause', 'Beine']);
+      expect(_texts(_snapshot(_sequence().withContinuity(pause))).take(3), [
+        'Pause',
+        'Pause',
+        'Als Nächstes: Beine',
+      ]);
+      expect(
+        _texts(_snapshot(cycle, workouts: [_workout(planId: _legs)])).first,
+        'Beine · erledigt',
+      );
     });
 
     test('ohne Rhythmus gibt es keinen Plan', () {

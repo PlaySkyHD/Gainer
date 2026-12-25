@@ -4,6 +4,7 @@ import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.d
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
+import 'package:gainer_mobile/domain/models/training/training_break.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
@@ -177,6 +178,28 @@ void main() {
       'Freitag, 23. Oktober, Training geplant',
     );
     expect(dayLabel(tester, _oct(20)), 'Dienstag, 20. Oktober');
+  });
+
+  testWidgets('ein Pausentag zeigt die Pause statt des Trainings', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    final harness = await createCalendarHarness(tester);
+    await tester.runAsync(() async {
+      final legs = await harness.plan('Beine');
+      await harness.cycle([legs.planId, null], todayIndex: 1);
+      await harness.repository.schedule.saveBreak(
+        TrainingBreak(from: _oct(23), through: _oct(25)),
+      );
+    });
+    await pumpCalendar(tester, harness);
+    expect(dayLabel(tester, _oct(23)), 'Freitag, 23. Oktober');
+
+    await tapDay(tester, _oct(23));
+
+    expect(find.byKey(const ValueKey('calendar-break')), findsOneWidget);
+    expect(find.text('Bis So., 25. Okt.'), findsOneWidget);
+    expect(find.text('Beine'), findsNothing);
   });
 
   testWidgets('a future day shows only the plan card; skipping it updates '

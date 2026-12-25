@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/cardio/cardio_analysis.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
-import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
@@ -11,6 +10,7 @@ import '../cardio/cardio_format.dart';
 import 'repeat_workout_sheet.dart';
 import 'save_workout_as_plan.dart';
 import 'schedule_day_actions.dart';
+import 'training_break_actions.dart';
 import 'training_format.dart';
 import 'training_home_view_model.dart';
 import 'training_today_card.dart';
@@ -29,7 +29,7 @@ class TrainingDiarySection extends StatelessWidget {
     this.onOpenCardio,
     this.onStartPlan,
     this.onTodayActions,
-    this.onSequenceAction,
+    this.dayActions,
     super.key,
   });
 
@@ -50,8 +50,8 @@ class TrainingDiarySection extends StatelessWidget {
   /// Tagesaktionen (verschieben, auslassen) zur Karte „Heute“.
   final ScheduledTrainingActionsCallback? onTodayActions;
 
-  /// Tagesaktionen der Reihenfolge (überspringen, als Nächstes festlegen).
-  final ValueChanged<SequenceAction>? onSequenceAction;
+  /// Tagesaktionen der Reihenfolge und Pause zur Karte „Heute“.
+  final TodayCardActions? dayActions;
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +74,7 @@ class TrainingDiarySection extends StatelessWidget {
                 onSetup: () {},
                 onActions: onTodayActions ?? (_, {choice}) {},
                 exerciseNamesOf: viewModel.exerciseNamesOf,
-                onSequenceAction: onSequenceAction,
+                dayActions: dayActions,
               ),
               const SizedBox(height: GainerSpacing.l),
             ],

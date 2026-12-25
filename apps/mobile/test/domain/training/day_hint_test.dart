@@ -2,9 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/training/day_hint.dart';
 import 'package:gainer_mobile/domain/models/training/training_analysis.dart';
+import 'package:gainer_mobile/domain/models/training/training_break.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/domain/models/training/training_trends.dart';
+import 'package:gainer_mobile/domain/models/training/week_streak.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 
 /// Donnerstag.
@@ -109,6 +111,7 @@ TrainingScheduleProjection _cycle(
   required LocalDay first,
   List<TrainingScheduleException> exceptions = const [],
   List<Workout> workouts = const [],
+  List<TrainingBreak> breaks = const [],
 }) => TrainingScheduleProjection(
   schedule: TrainingSchedule(
     scheduleId: 's',
@@ -117,7 +120,7 @@ TrainingScheduleProjection _cycle(
     validFrom: first,
     slots: [for (final id in slots) TrainingScheduleSlot(planId: id)],
     exceptions: exceptions,
-  ),
+  ).withContinuity(ScheduleContinuity(breaks: breaks)),
   plans: _plans,
   workouts: workouts,
   today: _today,
@@ -147,6 +150,19 @@ DayHint? _hint(
 );
 
 void main() {
+  test('an einem Pausentag gibt es keinen Hinweis', () {
+    TrainingScheduleProjection pausedFrom(LocalDay from) => _cycle(
+      ['Push', 'Pull'],
+      first: _today.addDays(-1),
+      breaks: [TrainingBreak(from: from, through: _today.addDays(6))],
+    );
+    expect(_hint(pausedFrom(_today), const []), isNull);
+    expect(
+      _hint(pausedFrom(_today.addDays(1)), const []),
+      isA<MissedTrainingHint>(),
+    );
+  });
+
   group('Rangfolge', () {
     final all = [
       _exercise('Curls', _stagnation),

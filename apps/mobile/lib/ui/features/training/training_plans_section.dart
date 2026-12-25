@@ -12,6 +12,7 @@ import 'plan_editor_screen.dart';
 import 'plan_start.dart';
 import 'schedule_day_actions.dart';
 import 'starter_plans_screen.dart';
+import 'training_break_actions.dart';
 import 'training_plans_view_model.dart';
 import 'training_schedule_sheet.dart';
 import 'training_today_card.dart';
@@ -186,6 +187,18 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
       context,
       repository: widget.repository,
       action: action,
+    );
+    if (changed && mounted) await _viewModel.load();
+  }
+
+  Future<void> _applyBreakChoice(TrainingBreakChoice choice) async {
+    final projection = _viewModel.projection;
+    if (projection == null) return;
+    final changed = await applyTrainingBreakChoice(
+      context,
+      repository: widget.repository,
+      projection: projection,
+      choice: choice,
     );
     if (changed && mounted) await _viewModel.load();
   }
@@ -370,7 +383,10 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
           onStart: _start,
           onSetup: _openSchedule,
           onActions: _openDayActions,
-          onSequenceAction: _applySequenceAction,
+          dayActions: (
+            onSequence: _applySequenceAction,
+            onBreak: _applyBreakChoice,
+          ),
           activeWorkout: widget.activeWorkout,
           onResume: _resume,
           exerciseNamesOf: _viewModel.exerciseNamesOf,

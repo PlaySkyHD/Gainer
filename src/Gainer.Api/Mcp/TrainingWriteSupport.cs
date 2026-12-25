@@ -33,10 +33,19 @@ internal static class TrainingWrites
     internal const string Changed = "The data changed at the same moment, for example on the phone. Read it again and retry.";
 
     /// <summary>
-    /// An active writer below this protocol cannot read a training schedule (mode sequence, next plan, weekly goal);
-    /// every schedule write needs it, whatever the mode.
+    /// An active writer below this protocol cannot read a training schedule and would drop its breaks and earlier weekly
+    /// goals (#1192); every schedule write needs it, whatever the mode.
     /// </summary>
-    public const int ScheduleProtocol = SyncResourceProtocol.ProtocolEleven;
+    public const int ScheduleProtocol = SyncResourceProtocol.ProtocolTwentyThree;
+
+    /// <summary>The complete stored schedule as the values of the next write.</summary>
+    internal static TrainingScheduleValues Values(TrainingScheduleSnapshot schedule) => new(
+        schedule.ScheduleId, schedule.Mode, schedule.AnchorDate, schedule.ValidFrom, schedule.Slots, schedule.Shifts,
+        schedule.Exceptions, schedule.NextPlanId, schedule.NextSetAtUtc, schedule.WeeklyGoal)
+    {
+        Breaks = schedule.Breaks,
+        GoalHistory = schedule.GoalHistory,
+    };
 
     /// <summary>
     /// An active writer below this protocol cannot read exercises measured in time or carries and drops the duration and

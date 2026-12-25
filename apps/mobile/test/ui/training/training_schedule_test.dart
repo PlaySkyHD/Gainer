@@ -139,8 +139,9 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('training-today-actions')));
       await settle(tester);
       // Ein Menü am Knopf statt eines Sheets mit Titel.
-      expect(find.byType(CupertinoMenuItem), findsNWidgets(2));
+      expect(find.byType(CupertinoMenuItem), findsNWidgets(3));
       expect(find.text('Verschieben…'), findsOneWidget);
+      expect(find.text('Pause eintragen…'), findsOneWidget);
 
       await tester.tap(find.text('Überspringen'));
       await settle(tester);

@@ -4,6 +4,7 @@ import '../../../data/repositories/cardio/cardio_preferences.dart';
 import '../../../data/repositories/insights/week_review_source.dart';
 import '../../../domain/models/insights/week_review.dart';
 import '../../../domain/models/training/training_schedule.dart';
+import '../../../domain/models/training/week_streak.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../core/german_date_time.dart'
     show germanMonthName, germanMonthShort;
@@ -82,6 +83,10 @@ class WeekReviewViewModel extends ChangeNotifier {
     if (data == null) return WeekReview(weekStart: weekStart);
     return computeWeekReview(data.input.forWeek(weekStart));
   }
+
+  /// Wochenserie bis zum Ende der Woche ab [weekStart]; null ohne Rhythmus.
+  WeekStreak? streakOf(LocalDay weekStart) =>
+      _data?.input.projection?.weekStreak(weekStart);
 
   List<String> summaryOf(WeekReview review) =>
       weekReviewSummary(review, weightUnit);

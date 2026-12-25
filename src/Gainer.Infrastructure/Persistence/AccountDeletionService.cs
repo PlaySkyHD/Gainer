@@ -59,6 +59,8 @@ public sealed partial class AccountDeletionService(
         Owned<TrainingScheduleSlot>(),
         Owned<TrainingScheduleShift>(),
         Owned<TrainingScheduleDeviation>(),
+        Owned<TrainingScheduleBreak>(),
+        Owned<TrainingScheduleGoalPeriod>(),
         Owned<TrainingSchedule>(),
         Owned<TrainingPlanEntry>(),
         Owned<TrainingPlanCardioBlock>(),

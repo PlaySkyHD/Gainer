@@ -1,5 +1,7 @@
+import '../../../domain/models/training/training_break.dart';
 import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_schedule.dart';
+import '../../../domain/models/training/week_streak.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_validation.dart';
 import '../../models/local/local_aggregate.dart';
@@ -88,7 +90,8 @@ class TrainingScheduleRepository {
   );
 
   /// Legt den Rhythmus an oder ändert Modus bzw. Slots. Eine Änderung setzt
-  /// Gültig-ab auf heute und verwirft Verschiebungen und Ausnahmen. Ist der
+  /// Gültig-ab auf heute und verwirft Verschiebungen und Ausnahmen; Pausen und
+  /// frühere Wochenziele bleiben. Ist der
   /// Rhythmus effektiv gleich (gleiche Slots, heute derselbe Slot), bleibt
   /// alles unverändert, auch Verschiebungen und Ausnahmen.
   ///
@@ -147,7 +150,16 @@ class TrainingScheduleRepository {
       nextSetAtUtc: nextPlanId != null ? now : kept?.nextSetAtUtc,
       weeklyGoal: weeklyGoal,
     );
-    return _commit(schedule, row?.envelope);
+    return _commit(
+      schedule.withContinuity(
+        (live?.continuity ?? ScheduleContinuity.empty).withGoalChange(
+          live?.weeklyGoal,
+          schedule.weeklyGoal,
+          day,
+        ),
+      ),
+      row?.envelope,
+    );
   }
 
   /// Prüft Slots, Zusatzangaben der Reihenfolge und den heutigen Slot gegen
@@ -223,7 +235,15 @@ class TrainingScheduleRepository {
   }) async {
     var updated = live.weeklyGoal == weeklyGoal
         ? live
-        : live.copyWith(weeklyGoal: () => weeklyGoal);
+        : live
+              .copyWith(weeklyGoal: () => weeklyGoal)
+              .withContinuity(
+                live.continuity.withGoalChange(
+                  live.weeklyGoal,
+                  weeklyGoal,
+                  today(),
+                ),
+              );
     // Auch derselbe Plan wird neu festgelegt: Eine ältere Festlegung kann
     // durch ein späteres Training abgelöst sein.
     if (nextPlanId != null) {
@@ -231,6 +251,66 @@ class TrainingScheduleRepository {
     }
     if (identical(updated, live)) return live;
     return _commit(updated, row.envelope);
+  }
+
+  /// Trägt [value] als Pause ein oder ersetzt damit [replacing]. Überlappende
+  /// und direkt anschließende Pausen werden eine. Der Rhythmus selbst bleibt.
+  /// Wirft eine [WorkoutValidationException] mit Nutzertext.
+  Future<TrainingSchedule> saveBreak(
+    TrainingBreak value, {
+    TrainingBreak? replacing,
+  }) async {
+    final message = validateTrainingBreak(value, today());
+    if (message != null) throw WorkoutValidationException({'breaks': message});
+    return _changeBreaks(replacing, value);
+  }
+
+  /// Löscht die Pause [value]; ihre Tage folgen wieder dem Rhythmus.
+  Future<TrainingSchedule> deleteBreak(TrainingBreak value) =>
+      _changeBreaks(value, null);
+
+  /// Lässt die laufende Pause [value] gestern enden; eine heute begonnene
+  /// entfällt.
+  Future<TrainingSchedule> endBreak(TrainingBreak value) {
+    final yesterday = today().addDays(-1);
+    return _changeBreaks(
+      value,
+      yesterday.isBefore(value.from)
+          ? null
+          : TrainingBreak(from: value.from, through: yesterday),
+    );
+  }
+
+  Future<TrainingSchedule> _changeBreaks(
+    TrainingBreak? removed,
+    TrainingBreak? added,
+  ) async {
+    final row = await _row();
+    final live = row?.live;
+    if (row == null || live == null) {
+      throw const WorkoutValidationException({
+        'breaks': 'Es gibt keinen Rhythmus mehr.',
+      });
+    }
+    final stored = live.continuity.breaks;
+    if (removed != null && !stored.contains(removed)) {
+      throw const WorkoutValidationException({
+        'breaks': 'Diese Pause hat sich inzwischen geändert.',
+      });
+    }
+    final next = live.continuity.withBreaks([
+      for (final item in stored)
+        if (item != removed) item,
+      ?added,
+    ]);
+    if (next.breaks.length > maxTrainingBreaks) {
+      throw const WorkoutValidationException({
+        'breaks':
+            'Mehr als $maxTrainingBreaks Pausen gehen nicht. '
+            'Lösche zuerst alte.',
+      });
+    }
+    return _commit(live.withContinuity(next), row.envelope);
   }
 
   /// Tagesaktion der Reihenfolge. „Als Nächstes“ wird aus allen Trainings

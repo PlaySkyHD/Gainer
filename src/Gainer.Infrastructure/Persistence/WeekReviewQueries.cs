@@ -37,8 +37,11 @@ public sealed class WeekReviewQueries(AppDbContext context, IUserContext userCon
         // The activity adjustment of Monday reads the 29 days before it: active energy and day kinds.
         DateOnly historyStart = weekStart.AddDays(-ActivityAdjustmentRule.WindowDays - 1);
         NutritionInputs nutrition = await NutritionAsync(historyStart, weekEnd, cancellationToken);
-        TrainingScheduleProjection projection = await new TrainingScheduleQueries(context)
+        var schedules = new TrainingScheduleQueries(context);
+        TrainingScheduleProjection projection = await schedules
             .ProjectionAsync(historyStart, weekEnd, today, timeZone, cancellationToken);
+        WeekStreakResult streak = await schedules
+            .WeekStreakAsync(projection.Schedule, weekStart, today, timeZone, cancellationToken);
         // All check-ins up to Sunday: the body goal reads the weights since its start, records the bodyweight then.
         List<WeekReviewCheckIn> checkIns = await context.DailyCheckIns.AsNoTracking()
             .Where(item => item.LocalDate <= weekEnd)
@@ -69,7 +72,7 @@ public sealed class WeekReviewQueries(AppDbContext context, IUserContext userCon
             Workouts = training.Workouts,
             ExerciseFactors = training.Factors,
             ExerciseNames = training.Names,
-            WeeklyGoal = projection.Schedule is { Mode: TrainingScheduleMode.Sequence, WeeklyGoal: { } goal } ? goal : null,
+            WeeklyGoal = streak.Goal,
             NutritionDays = nutrition.Days,
             NutritionTargets = nutrition.Targets,
             AutomaticDayKind = projection.AutomaticDayKind,
@@ -80,7 +83,7 @@ public sealed class WeekReviewQueries(AppDbContext context, IUserContext userCon
             Water = water,
             ActiveEnergyKcal = activeEnergy,
         };
-        return new WeekReviewData(input, unit ?? ProfileWeightUnit.Kg);
+        return new WeekReviewData(input, unit ?? ProfileWeightUnit.Kg, streak);
     }
 
     /// <summary>

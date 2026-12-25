@@ -55,7 +55,7 @@ final class WeekReviewInput {
   /// Katalog für Faktoren und Namen; ohne Eintrag gilt der Name im Training.
   final List<CatalogExercise> catalog;
 
-  /// Wochenziel des aktuellen Rhythmus in Trainingstagen; null ohne Ziel.
+  /// Wochenziel dieser Woche in Trainingstagen; null ohne Ziel.
   final int? weeklyGoal;
 
   final List<NutritionDay> nutritionDays;
@@ -87,7 +87,9 @@ final class WeekReviewInput {
     weekStart: monday,
     workouts: workouts,
     catalog: catalog,
-    weeklyGoal: weeklyGoal,
+    weeklyGoal: projection?.schedule == null
+        ? weeklyGoal
+        : projection!.weeklyGoalOf(monday),
     nutritionDays: nutritionDays,
     nutritionTargets: nutritionTargets,
     projection: projection,

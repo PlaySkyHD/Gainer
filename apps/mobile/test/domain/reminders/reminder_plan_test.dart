@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/reminders/reminder_plan.dart';
 import 'package:gainer_mobile/domain/models/reminders/reminder_preferences.dart';
+import 'package:gainer_mobile/domain/models/training/training_break.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
+import 'package:gainer_mobile/domain/models/training/week_streak.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 
 // Mittwoch, 21. Oktober 2026; am Sonntag darauf endet die Sommerzeit.
@@ -29,6 +31,7 @@ TrainingScheduleProjection _daily(
   LocalDay? today,
   List<TrainingScheduleException> exceptions = const [],
   List<Workout> workouts = const [],
+  List<TrainingBreak> breaks = const [],
 }) => TrainingScheduleProjection(
   schedule: TrainingSchedule(
     scheduleId: 'schedule',
@@ -36,7 +39,7 @@ TrainingScheduleProjection _daily(
     validFrom: LocalDay(2026, 1, 1),
     slots: List.filled(7, TrainingScheduleSlot(planId: plan)),
     exceptions: exceptions,
-  ),
+  ).withContinuity(ScheduleContinuity(breaks: breaks)),
   plans: [_plan(plan)],
   workouts: workouts,
   today: today ?? _today,
@@ -151,6 +154,17 @@ void main() {
         ),
       );
       expect(_ids(skipped).first, 'training.2026-10-22');
+
+      final paused = _planned(
+        preferences,
+        facts: ReminderFacts(
+          projection: _daily(
+            'Beine',
+            breaks: [TrainingBreak(from: _today, through: _today.addDays(2))],
+          ),
+        ),
+      );
+      expect(_ids(paused).first, 'training.2026-10-24');
 
       final moved = _planned(
         preferences,

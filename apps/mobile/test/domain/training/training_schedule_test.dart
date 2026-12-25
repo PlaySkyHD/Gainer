@@ -143,6 +143,12 @@ void main() {
         'nextPlanId': null,
         'nextSetAtUtc': null,
         'weeklyGoal': null,
+        'breaks': [
+          {'from': '2026-10-24', 'through': '2026-10-26'},
+        ],
+        'goalHistory': [
+          {'throughWeek': '2026-10-12', 'goal': 3},
+        ],
         'updatedAtUtc': '2026-10-21T08:00:00.000Z',
       };
       final schedule = TrainingSchedule.fromJson(json);

@@ -1,3 +1,4 @@
+import '../../../domain/models/training/training_break.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../core/german_date_time.dart';
 
@@ -43,4 +44,25 @@ String scheduledStatusLabel(ScheduledTraining training, LocalDay today) =>
       ScheduledTrainingStatus.moved =>
         'Verschoben auf ${scheduleDayShort(training.movedToDate!, today)}',
       ScheduledTrainingStatus.skipped => 'Übersprungen',
+      ScheduledTrainingStatus.onBreak => 'Pause',
     };
+
+/// Tag, der durch „Rhythmus verschieben“ frei wurde; „Pause“ heißt nur eine
+/// eingetragene Pause.
+const scheduleShiftedLabel = 'Rhythmus verschoben';
+
+/// „Bis So., 3. Jan.“, am letzten Tag „Bis heute“.
+String trainingBreakUntil(TrainingBreak value, LocalDay today) =>
+    value.through == today
+    ? 'Bis heute'
+    : 'Bis ${scheduleDateLabel(value.through, today: today)}';
+
+/// „24. Dez. – 3. Jan.“, ein einzelner Tag „24. Dez.“.
+String trainingBreakRange(TrainingBreak value, LocalDay today) => [
+  for (final day in {value.from, value.through})
+    formatGermanDate(day.toDateTime(), today: today.toDateTime()),
+].join(' – ');
+
+/// „7 Tage“.
+String trainingBreakDays(TrainingBreak value) =>
+    value.days == 1 ? '1 Tag' : '${value.days} Tage';

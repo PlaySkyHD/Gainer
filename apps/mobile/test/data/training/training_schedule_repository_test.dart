@@ -11,8 +11,10 @@ import 'package:gainer_mobile/data/repositories/training/training_schedule_repos
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/training/cardio_block.dart';
+import 'package:gainer_mobile/domain/models/training/training_break.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
+import 'package:gainer_mobile/domain/models/training/week_streak.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/domain/models/training/workout_validation.dart';
 
@@ -774,6 +776,93 @@ void main() {
       expect(cycle.nextPlanId, isNull);
       expect(cycle.weeklyGoal, isNull);
       expect(cycle.toJson()['weeklyGoal'], isNull);
+    });
+  });
+
+  group('Pausen', () {
+    final today = LocalDay(2026, 10, 17);
+    TrainingBreak pause(int from, int through) => TrainingBreak(
+      from: today.addDays(from),
+      through: today.addDays(through),
+    );
+
+    Future<List<TrainingBreak>> stored() async =>
+        (await repository.read())!.continuity.breaks;
+
+    setUp(() async {
+      final push = await plan('Push');
+      await repository.saveRhythm(
+        mode: TrainingScheduleMode.cycle,
+        slots: [TrainingScheduleSlot(planId: push.planId)],
+      );
+    });
+
+    test(
+      'anschließende werden eine und stehen im gespeicherten Rhythmus',
+      () async {
+        await repository.saveBreak(pause(0, 6));
+        await repository.saveBreak(pause(7, 9));
+
+        expect(await stored(), [pause(0, 9)]);
+        expect((await repository.read())!.toJson()['breaks'], [
+          {'from': '2026-10-17', 'through': '2026-10-26'},
+        ]);
+      },
+    );
+
+    test('ändern ersetzt die Pause, beenden lässt sie gestern enden', () async {
+      await repository.saveBreak(pause(-2, 6));
+      await repository.saveBreak(pause(-1, 3), replacing: pause(-2, 6));
+      expect(await stored(), [pause(-1, 3)]);
+
+      await repository.endBreak(pause(-1, 3));
+      expect(await stored(), [pause(-1, -1)]);
+    });
+
+    test('eine heute begonnene Pause entfällt beim Beenden', () async {
+      await repository.saveBreak(pause(0, 6));
+      await repository.endBreak(pause(0, 6));
+      expect(await stored(), isEmpty);
+    });
+
+    test('unzulässige und inzwischen geänderte schreiben nichts', () async {
+      await repository.saveBreak(pause(0, 6));
+      for (final change in [
+        () => repository.saveBreak(pause(3, 2)),
+        () => repository.saveBreak(pause(0, 366)),
+        () => repository.saveBreak(pause(367, 368)),
+        () => repository.deleteBreak(pause(0, 5)),
+        () => repository.saveBreak(pause(0, 1), replacing: pause(0, 5)),
+      ]) {
+        await expectLater(change(), throwsA(isA<WorkoutValidationException>()));
+      }
+      expect(await stored(), [pause(0, 6)]);
+    });
+
+    test('Pause und frühere Ziele überstehen einen Moduswechsel und entfallen '
+        'mit dem Löschen', () async {
+      final slots = [TrainingScheduleSlot(planId: (await plan('A')).planId)];
+      Future<TrainingSchedule> save(TrainingScheduleMode mode, {int? goal}) =>
+          repository.saveRhythm(mode: mode, slots: slots, weeklyGoal: goal);
+      await repository.saveBreak(pause(0, 6));
+      await save(TrainingScheduleMode.sequence, goal: 2);
+      expect((await repository.read())!.continuity.goalHistory, isEmpty);
+
+      now = now.add(const Duration(days: 14));
+      await save(TrainingScheduleMode.sequence, goal: 4);
+      now = now.add(const Duration(days: 14));
+      final cycle = await save(TrainingScheduleMode.cycle);
+      expect(cycle.weeklyGoal, isNull);
+      expect(cycle.continuity.breaks, [pause(0, 6)]);
+      expect(cycle.continuity.goalHistory, [
+        WeeklyGoalPeriod(throughWeek: LocalDay(2026, 10, 19), goal: 2),
+        WeeklyGoalPeriod(throughWeek: LocalDay(2026, 11, 2), goal: 4),
+      ]);
+
+      await repository.delete();
+      final again = await save(TrainingScheduleMode.cycle);
+      expect(again.continuity.breaks, isEmpty);
+      expect(again.continuity.goalHistory, isEmpty);
     });
   });
 

@@ -45,7 +45,7 @@ Say it this way: "You will probably rebuild faster than the first time, especial
 
 No validated rule says how much load to drop after a given break length. Let RIR guide the first loads instead of the old logbook numbers. Tell beginners and returners that early size changes are partly swelling.
 
-In Gainer: `get_training_schedule` shows missed workouts. When the user wants it, `reschedule_workout` moves or skips single workouts and `shift_training_schedule` pushes a cycle rhythm back. After the restart, `get_training_analysis` needs at least 3 sessions per exercise before it reports a trend.
+In Gainer: `get_training_schedule` shows missed workouts and breaks. When the user wants it, `save_training_break` drops the planned workouts of the break, also afterwards and without a reason, `reschedule_workout` moves or skips single workouts and `shift_training_schedule` pushes a cycle rhythm back. After the restart, `get_training_analysis` needs at least 3 sessions per exercise before it reports a trend.
 
 ### Busy periods: maintenance dose
 

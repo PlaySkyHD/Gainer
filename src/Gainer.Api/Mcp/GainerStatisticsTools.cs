@@ -141,12 +141,14 @@ public sealed class GainerStatisticsTools(
         OpenWorld = false, UseStructuredContent = true)]
     [Description("The app's week review (week-review-v2) of one completed week, Monday to Sunday in local days " +
         "(Europe/Berlin), computed as in the app; default the last completed week. Each area is null without data in " +
-        "the week; missing days are missing, not zero. training: distinct training days, the weekly goal of the " +
-        "current rhythm (sequence only, null otherwise), completed workouts, sets and volume in kg × repetitions " +
+        "the week; missing days are missing, not zero. training: distinct training days, the weekly goal that " +
+        "applied at the end of the week (null without one), completed workouts, sets and volume in kg × repetitions " +
         "without warm-ups, the previous week's volume and the change in whole percent (null when the previous week has " +
         "no volume), and new records of the week (per exercise and kind the highest value that beat an earlier one: " +
         "maxWeight and estimatedOneRepMax in kg, volume in kg × repetitions, maxRepetitions, and for sets in time or distance maxLoad in kg, maxDuration in " +
-        "seconds, maxDistance in metres). nutrition: logged days " +
+        "seconds, maxDistance in metres). weekStreak: weeks in a row through this one that reached their weekly goal, and " +
+        "paused when this week missed it but has a day of a break of the user; null without a weekly goal in this week. " +
+        "nutrition: logged days " +
         "(days with entries), average kcal and protein in grams over logged days, days within ±10 % of the kcal target " +
         "and days with at least 90 % of the protein target, each out of the logged days with that target (rest-day " +
         "target when the day counts as rest day, kcal target with the activity adjustment when it is on, as in " +
@@ -178,6 +180,7 @@ public sealed class GainerStatisticsTools(
             WeekStart = review.WeekStart,
             WeekEnd = review.WeekEnd,
             HasData = review.HasData,
+            WeekStreak = data.Streak.Goal is null ? null : new WeekReviewStreakResult(data.Streak.Weeks, data.Streak.Paused),
             Training = review.Training is { } training ? TrainingResult(training) : null,
             Nutrition = review.Nutrition is { } nutrition
                 ? new WeekReviewNutritionResult(
@@ -318,6 +321,9 @@ public sealed class WeekReviewResult
 
     public required bool HasData { get; init; }
 
+    /// <summary>Reached weekly goals in a row through this week; null when no weekly goal applied in it.</summary>
+    public WeekReviewStreakResult? WeekStreak { get; init; }
+
     public WeekReviewTrainingResult? Training { get; init; }
 
     public WeekReviewNutritionResult? Nutrition { get; init; }
@@ -374,6 +380,9 @@ public sealed class WeekReviewTrainingResult
 
     public required IReadOnlyList<WeekReviewRecordResult> NewRecords { get; init; }
 }
+
+/// <summary>Weeks in a row with a reached goal; Paused when this week missed its goal and has a day of a break.</summary>
+public sealed record WeekReviewStreakResult(int Weeks, bool Paused);
 
 public sealed record WeekReviewRecordResult(Guid ExerciseId, string ExerciseName, RecordKind Kind, decimal Value);
 

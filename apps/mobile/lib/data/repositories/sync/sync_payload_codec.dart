@@ -428,6 +428,16 @@ class SyncPayloadCodec {
       'nextPlanId': mode == 'sequence' ? body['nextPlanId'] : null,
       'nextSetAtUtc': mode == 'sequence' ? body['nextSetAtUtc'] : null,
       'weeklyGoal': mode == 'sequence' ? body['weeklyGoal'] : null,
+      // Ab Protokoll 23, das der Rhythmus verlangt: Ein älterer lokaler Stand
+      // ohne die Felder kennt weder Pausen noch frühere Wochenziele.
+      'breaks': _mappedList(
+        body['breaks'] ?? const <Object?>[],
+        (item) => {'from': item['from'], 'through': item['through']},
+      ),
+      'goalHistory': _mappedList(
+        body['goalHistory'] ?? const <Object?>[],
+        (item) => {'throughWeek': item['throughWeek'], 'goal': item['goal']},
+      ),
     };
   }
 

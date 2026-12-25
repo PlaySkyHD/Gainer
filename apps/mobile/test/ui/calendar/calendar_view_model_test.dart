@@ -3,6 +3,7 @@ import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/nutrition/nutrition.dart';
+import 'package:gainer_mobile/domain/models/training/training_break.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/ui/features/calendar/calendar_view_model.dart';
 
@@ -107,6 +108,20 @@ void main() {
         ScheduledTrainingStatus.done,
       );
       expect(model.day(oct(21))!.markersFor(model.today), [
+        CalendarMarker.missed,
+      ]);
+      // In einer Pause ist weder etwas verpasst noch geplant.
+      final pause = TrainingBreak(from: oct(12), through: oct(26));
+      await harness.repository.schedule.saveBreak(pause);
+      await model.load();
+      expect(model.day(oct(12))!.markersFor(model.today), isEmpty);
+      expect(model.day(oct(19))!.markersFor(model.today), [
+        CalendarMarker.strength,
+      ]);
+      expect(model.day(oct(26))!.markersFor(model.today), isEmpty);
+      await harness.repository.schedule.deleteBreak(pause);
+      await model.load();
+      expect(model.day(oct(12))!.markersFor(model.today), [
         CalendarMarker.missed,
       ]);
       // Vor Gültig-ab gibt es nichts zu verpassen.

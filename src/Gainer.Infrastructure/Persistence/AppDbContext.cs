@@ -104,6 +104,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
 
     public DbSet<TrainingScheduleDeviation> TrainingScheduleExceptions => Set<TrainingScheduleDeviation>();
 
+    public DbSet<TrainingScheduleBreak> TrainingScheduleBreaks => Set<TrainingScheduleBreak>();
+
+    public DbSet<TrainingScheduleGoalPeriod> TrainingScheduleGoalPeriods => Set<TrainingScheduleGoalPeriod>();
+
     public DbSet<Workout> Workouts => Set<Workout>();
 
     public DbSet<CardioSession> CardioSessions => Set<CardioSession>();
@@ -963,6 +967,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
         });
 
         ConfigureTrainingSchedule(modelBuilder);
+        ConfigureTrainingBreaksAndGoals(modelBuilder);
 
         modelBuilder.Entity<Workout>(workout =>
         {
@@ -1843,6 +1848,46 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
             exception.HasOne<AppUser>()
                 .WithMany()
                 .HasForeignKey(item => item.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigureTrainingBreaksAndGoals(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<TrainingScheduleBreak>(item =>
+        {
+            item.ToTable("training_schedule_breaks", DatabaseSchemas.Training, table =>
+                table.HasCheckConstraint("CK_training_schedule_breaks_period", "\"ThroughDate\" >= \"FromDate\""));
+            item.HasKey(entity => entity.Id);
+            item.Property(entity => entity.UserId).ValueGeneratedNever();
+            item.HasIndex(entity => new { entity.ScheduleId, entity.FromDate }).IsUnique();
+            item.HasIndex(entity => new { entity.UserId, entity.ScheduleId });
+            item.HasOne<TrainingSchedule>()
+                .WithMany()
+                .HasForeignKey(entity => entity.ScheduleId)
+                .OnDelete(DeleteBehavior.Cascade);
+            item.HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(entity => entity.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TrainingScheduleGoalPeriod>(item =>
+        {
+            item.ToTable("training_schedule_goal_periods", DatabaseSchemas.Training, table =>
+                table.HasCheckConstraint(
+                    "CK_training_schedule_goal_periods_goal", "\"Goal\" IS NULL OR \"Goal\" BETWEEN 1 AND 7"));
+            item.HasKey(entity => entity.Id);
+            item.Property(entity => entity.UserId).ValueGeneratedNever();
+            item.HasIndex(entity => new { entity.ScheduleId, entity.ThroughWeek }).IsUnique();
+            item.HasIndex(entity => new { entity.UserId, entity.ScheduleId });
+            item.HasOne<TrainingSchedule>()
+                .WithMany()
+                .HasForeignKey(entity => entity.ScheduleId)
+                .OnDelete(DeleteBehavior.Cascade);
+            item.HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(entity => entity.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

@@ -178,15 +178,15 @@ public sealed partial class ConnectorFlowTests
     }
 
     [TestMethod]
-    public async Task ScheduleWritesWaitForAnAppThatKnowsSequences()
+    public async Task ScheduleWritesWaitForAnAppThatKnowsBreaks()
     {
         await using WebApplication app = await CreateApplicationAsync();
         Guid owner = await CreateUserAsync(app, "owner@example.test");
         (Guid baseExercise, _) = await BaseStrengthExerciseAsync(owner);
         StageTwoSeed own = await SeedStageTwoAsync(owner, "Eigen", baseExercise, 1500);
-        await using McpClient mcp = await ConnectWriterAsync(app, SyncProtocol.SequenceScheduleVersion - 1);
+        await using McpClient mcp = await ConnectWriterAsync(app, SyncProtocol.TrainingBreaksVersion - 1);
 
-        // Protocol 10 still merges plans, but no training schedule in any mode.
+        // The protocol before still merges plans, but no training schedule in any mode.
         (await WriteAsync(mcp, "save_training_plan", new() { ["name"] = "Ganzkörper" })).Dispose();
         foreach (string mode in new[] { "Cycle", "Sequence" })
         {

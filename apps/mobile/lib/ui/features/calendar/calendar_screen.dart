@@ -33,6 +33,7 @@ import '../training/plan_start.dart';
 import '../training/schedule_day_actions.dart';
 import '../training/starter_plans_screen.dart';
 import '../training/training_analysis_screen.dart';
+import '../training/training_break_actions.dart';
 import '../training/training_schedule_sheet.dart';
 import '../training/training_statistics_view_model.dart'
     show readStatisticsWeightUnit;
@@ -521,6 +522,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
     if (changed) await _reload();
   }
 
+  Future<void> _applyBreakChoice(TrainingBreakChoice choice) async {
+    final projection = _viewModel.projection;
+    if (projection == null) return;
+    final changed = await applyTrainingBreakChoice(
+      context,
+      repository: widget.training,
+      projection: projection,
+      choice: choice,
+    );
+    if (changed) await _reload();
+  }
+
   Future<void> _openWorkout(Workout workout) async {
     await openWorkoutScreen(
       context,
@@ -883,7 +896,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     dayHint: _dayHintCard(model, projection, unit),
     onSetup: _openSchedule,
     onActions: _openActions,
-    onSequenceAction: _applySequenceAction,
+    dayActions: (onSequence: _applySequenceAction, onBreak: _applyBreakChoice),
     onOpenWorkout: _openWorkout,
     onOpenCardio: widget.cardio == null ? null : _openCardio,
     onOpenNutrition: () =>

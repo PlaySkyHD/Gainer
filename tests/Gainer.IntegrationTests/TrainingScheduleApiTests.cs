@@ -342,6 +342,67 @@ public sealed class TrainingScheduleApiTests
     }
 
     [TestMethod]
+    public async Task BreaksAndEarlierGoalsAreKeptWithTheScheduleAndLeaveWithIt()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Device owner = await SignInDeviceAsync(app, OwnerEmail);
+        Device intruder = await SignInDeviceAsync(app, IntruderEmail);
+        Guid a = await CreatePlanAsync(owner, "A");
+        Guid scheduleId = Guid.NewGuid();
+        System.Text.Json.Nodes.JsonObject WithLists(object payload, string breaks, string goals) => Mutate(payload, node =>
+        {
+            node["breaks"] = System.Text.Json.Nodes.JsonNode.Parse(breaks);
+            node["goalHistory"] = System.Text.Json.Nodes.JsonNode.Parse(goals);
+        });
+        const string breaks = """[{"from":"2026-10-01","through":"2026-10-04"},{"from":"2026-12-24","through":"2027-01-03"}]""";
+        const string goals = """[{"goal":2,"throughWeek":"2026-09-07"},{"goal":null,"throughWeek":"2026-09-21"}]""";
+
+        await PushOkAsync(owner, Guid.NewGuid(), "saveTrainingSchedule", scheduleId, 0,
+            WithLists(Sequence(scheduleId, 0, [a], weeklyGoal: 3), breaks, goals));
+
+        SyncChangeResponse pulled = (await PullAsync(owner)).Batches.SelectMany(batch => batch.Changes)
+            .Single(change => change.ResourceType == "TrainingSchedule");
+        Assert.AreEqual(breaks, pulled.Snapshot!.Value.GetProperty("breaks").GetRawText());
+        Assert.AreEqual(goals, pulled.Snapshot!.Value.GetProperty("goalHistory").GetRawText());
+        Assert.AreEqual(0, (await PullAsync(intruder)).Batches.SelectMany(batch => batch.Changes)
+            .Count(change => change.ResourceType == "TrainingSchedule"));
+        using (var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/account/export"))
+        {
+            owner.Session.Apply(request);
+            using HttpResponseMessage export = await owner.Client.SendAsync(request, TestContext.CancellationToken);
+            Assert.Contains("\"through\":\"2027-01-03\"", await export.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        }
+
+        // Overlapping, touching or reversed breaks and goals off a Monday are rejected as a whole.
+        foreach ((string badBreaks, string badGoals, string field) in new[]
+                 {
+                     ("""[{"from":"2026-10-04","through":"2026-10-01"}]""", "[]", "Breaks"),
+                     ("""[{"from":"2026-10-01","through":"2026-10-04"},{"from":"2026-10-05","through":"2026-10-05"}]""", "[]", "Breaks"),
+                     ("[]", """[{"throughWeek":"2026-09-08","goal":2}]""", "GoalHistory"),
+                 })
+        {
+            using HttpResponseMessage rejected = await PushAsync(owner, Guid.NewGuid(), "saveTrainingSchedule", scheduleId, 1,
+                WithLists(Sequence(scheduleId, 1, [a]), badBreaks, badGoals));
+            Assert.AreEqual(HttpStatusCode.UnprocessableEntity, rejected.StatusCode, field);
+            using JsonDocument problem = JsonDocument.Parse(await rejected.Content.ReadAsStringAsync(TestContext.CancellationToken));
+            Assert.IsTrue(problem.RootElement.GetProperty("errors").TryGetProperty(field, out _), field);
+        }
+
+        // The lists are replaced as a whole and leave with the schedule; the same id starts without them.
+        await PushOkAsync(owner, Guid.NewGuid(), "saveTrainingSchedule", scheduleId, 1,
+            WithLists(Cycle(scheduleId, 1, a), """[{"from":"2026-10-01","through":"2026-10-02"}]""", goals));
+        await using (AppDbContext check = PostgreSqlTestFixture.CreateContext(connectionString, owner.UserId))
+        {
+            Assert.AreEqual(new DateOnly(2026, 10, 2), (await check.TrainingScheduleBreaks.SingleAsync(TestContext.CancellationToken)).ThroughDate);
+            Assert.AreEqual(2, await check.TrainingScheduleGoalPeriods.CountAsync(TestContext.CancellationToken));
+        }
+        await PushOkAsync(owner, Guid.NewGuid(), "deleteTrainingSchedule", scheduleId, 2, new { scheduleId, baseVersion = 2 });
+        PushMutationResponse recreated = await PushOkAsync(owner, Guid.NewGuid(), "saveTrainingSchedule", scheduleId, 3, Cycle(scheduleId, 3, a));
+        Assert.AreEqual(0, recreated.Resources.Single().Snapshot!.Value.GetProperty("breaks").GetArrayLength());
+        Assert.AreEqual(0, recreated.Resources.Single().Snapshot!.Value.GetProperty("goalHistory").GetArrayLength());
+    }
+
+    [TestMethod]
     public async Task InvalidSequencesAndForeignNextPlansAreRejectedAndNothingIsStored()
     {
         await using WebApplication app = await CreateApplicationAsync();
@@ -373,13 +434,13 @@ public sealed class TrainingScheduleApiTests
     }
 
     [TestMethod]
-    public async Task AppsBeforeProtocolElevenMustUpdateForTheSchedule()
+    public async Task AppsBeforeTrainingBreaksMustUpdateForTheSchedule()
     {
         await using WebApplication app = await CreateApplicationAsync();
         Device owner = await SignInDeviceAsync(app, OwnerEmail);
         Guid a = await CreatePlanAsync(owner, "A");
         Guid scheduleId = Guid.NewGuid();
-        const int oldProtocol = SyncProtocol.SequenceScheduleVersion - 1;
+        const int oldProtocol = SyncProtocol.TrainingBreaksVersion - 1;
 
         using (HttpResponseMessage old = await PushAsync(owner, Guid.NewGuid(), "saveTrainingSchedule", scheduleId, 0,
                    Cycle(scheduleId, 0, a), protocolVersion: oldProtocol))

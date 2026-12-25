@@ -1,5 +1,7 @@
+import 'training_break.dart';
 import 'training_plan_model.dart';
 import 'unknown_wire_value_exception.dart';
+import 'week_streak.dart';
 import 'workout_model.dart';
 
 /// Lokaler Kalendertag ohne Uhrzeit. Rechnet mit Kalendertagen statt mit
@@ -238,7 +240,22 @@ class TrainingSchedule {
            ? null
            : _roundToSecondUtc(nextSetAtUtc),
        shifts = List.unmodifiable(shifts),
-       exceptions = List.unmodifiable(exceptions);
+       exceptions = List.unmodifiable(exceptions),
+       continuity = ScheduleContinuity.empty;
+
+  TrainingSchedule._with(TrainingSchedule source, this.continuity)
+    : scheduleId = source.scheduleId,
+      mode = source.mode,
+      validFrom = source.validFrom,
+      slots = source.slots,
+      anchorDate = source.anchorDate,
+      shifts = source.shifts,
+      exceptions = source.exceptions,
+      updatedAtUtc = source.updatedAtUtc,
+      deletedAtUtc = source.deletedAtUtc,
+      nextPlanId = source.nextPlanId,
+      nextSetAtUtc = source.nextSetAtUtc,
+      weeklyGoal = source.weeklyGoal;
 
   factory TrainingSchedule.fromJson(Map<String, Object?> json) {
     final anchor = json['anchorDate'] as String?;
@@ -270,6 +287,16 @@ class TrainingSchedule {
       nextPlanId: json['nextPlanId'] as String?,
       nextSetAtUtc: nextSet == null ? null : DateTime.parse(nextSet),
       weeklyGoal: (json['weeklyGoal'] as num?)?.toInt(),
+    ).withContinuity(
+      ScheduleContinuity(
+        breaks: [
+          for (final item in list('breaks')) TrainingBreak.fromJson(item),
+        ],
+        goalHistory: [
+          for (final item in list('goalHistory'))
+            WeeklyGoalPeriod.fromJson(item),
+        ],
+      ),
     );
   }
 
@@ -329,6 +356,13 @@ class TrainingSchedule {
   /// null heißt aus.
   final int? weeklyGoal;
 
+  /// Pausen und frühere Wochenziele, in jedem Modus.
+  final ScheduleContinuity continuity;
+
+  /// Derselbe Rhythmus mit anderen Pausen oder früheren Wochenzielen.
+  TrainingSchedule withContinuity(ScheduleContinuity value) =>
+      TrainingSchedule._with(this, value);
+
   bool get isCycle => mode == TrainingScheduleMode.cycle;
 
   bool get isSequence => mode == TrainingScheduleMode.sequence;
@@ -344,6 +378,8 @@ class TrainingSchedule {
     'nextPlanId': isSequence ? nextPlanId : null,
     'nextSetAtUtc': isSequence ? nextSetAtUtc?.toIso8601String() : null,
     'weeklyGoal': isSequence ? weeklyGoal : null,
+    'breaks': [for (final item in continuity.breaks) item.toJson()],
+    'goalHistory': [for (final item in continuity.goalHistory) item.toJson()],
     if (updatedAtUtc case final updated?)
       'updatedAtUtc': updated.toUtc().toIso8601String(),
     if (deletedAtUtc case final deleted?)
@@ -373,14 +409,15 @@ class TrainingSchedule {
     nextPlanId: nextPlan == null ? nextPlanId : nextPlan.planId,
     nextSetAtUtc: nextPlan == null ? nextSetAtUtc : nextPlan.setAtUtc,
     weeklyGoal: weeklyGoal == null ? this.weeklyGoal : weeklyGoal(),
-  );
+  ).withContinuity(continuity);
 
   // Rhythmus ändern
 
   /// Neuer Modus bzw. neue Slots ab [today]. Verschiebungen und Ausnahmen
   /// beziehen sich auf den alten Rhythmus und entfallen. Plan „als Nächstes“
   /// und Wochenziel gelten nur in der Reihenfolge; ein Plan „als Nächstes“,
-  /// der nicht mehr in der Liste steht, entfällt.
+  /// der nicht mehr in der Liste steht, entfällt. Pausen bleiben, und ein
+  /// dadurch geändertes Wochenziel gilt ab dieser Woche.
   TrainingSchedule withRhythm({
     required TrainingScheduleMode mode,
     required List<TrainingScheduleSlot> slots,
@@ -402,6 +439,12 @@ class TrainingSchedule {
       nextPlanId: keepsPointer ? nextPlanId : null,
       nextSetAtUtc: keepsPointer ? nextSetAtUtc : null,
       weeklyGoal: sequence ? weeklyGoal : null,
+    ).withContinuity(
+      continuity.withGoalChange(
+        weeklyGoal,
+        sequence ? weeklyGoal : null,
+        today,
+      ),
     );
   }
 
@@ -515,7 +558,7 @@ class TrainingSchedule {
       nextPlanId: nextPlanId,
       nextSetAtUtc: nextSetAtUtc,
       weeklyGoal: weeklyGoal,
-    );
+    ).withContinuity(continuity);
   }
 
   // Tagesaktionen (reine Funktionen, liefern einen neuen Stand)
@@ -646,7 +689,8 @@ enum ScheduleBaseKind {
   /// Ruhetag, auch für einen Slot mit archiviertem Plan.
   rest,
 
-  /// Durch „Rhythmus verschieben“ frei gewordener Tag.
+  /// Durch „Rhythmus verschieben“ frei gewordener Tag; keine Pause des
+  /// Nutzers ([ScheduleDay.trainingBreak]).
   paused,
 
   /// Ein aktiver Plan ist vorgesehen.
@@ -673,6 +717,9 @@ enum ScheduledTrainingStatus {
 
   /// Dieses Training fällt weg.
   skipped,
+
+  /// Wäre geplant oder verpasst, aber sein Tag liegt in einer Pause.
+  onBreak,
 }
 
 /// Eine Cardio-Einheit, die einen Plan ohne Übungen allein erledigt hat
@@ -739,10 +786,17 @@ class ScheduleDay {
     required this.trainings,
     this.slotIndex,
     this.archivedPlanId,
+    this.trainingBreak,
   });
 
   final LocalDay date;
   final ScheduleBaseKind baseKind;
+
+  /// Pause des Nutzers, in der dieser Tag liegt, auch ohne geplantes Training
+  /// und in der Reihenfolge; sonst null.
+  final TrainingBreak? trainingBreak;
+
+  bool get isBreak => trainingBreak != null;
 
   /// Slot des Rhythmus an diesem Tag; null ohne Rhythmus und an pausierten Tagen.
   final int? slotIndex;
@@ -758,11 +812,12 @@ class ScheduleDay {
   List<ScheduledTraining> get effective => [
     for (final training in trainings)
       if (training.status != ScheduledTrainingStatus.moved &&
-          training.status != ScheduledTrainingStatus.skipped)
+          training.status != ScheduledTrainingStatus.skipped &&
+          training.status != ScheduledTrainingStatus.onBreak)
         training,
   ];
 
-  /// Kein Training steht an: Ruhetag, pausiert oder alles verschoben.
+  /// Kein Training steht an: Ruhetag, Pause oder alles verschoben.
   bool get isFree => effective.isEmpty;
 }
 
@@ -990,6 +1045,37 @@ class TrainingScheduleProjection {
     return WeekProgress(done: done, goal: goal, weekStart: weekStart);
   }
 
+  /// Wochenziel, das am Ende der Woche ab Montag [week] galt; null ohne Ziel.
+  int? weeklyGoalOf(LocalDay week) => switch (schedule) {
+    final active? => active.continuity.goalOf(
+      week,
+      active.isSequence ? active.weeklyGoal : null,
+    ),
+    null => null,
+  };
+
+  /// Wochenserie bis einschließlich der Woche ab Montag [week]. Null ohne
+  /// Rhythmus.
+  WeekStreak? weekStreak(LocalDay week) {
+    final active = schedule;
+    if (active == null) return null;
+    return computeWeekStreak(
+      week: week,
+      today: today,
+      weeklyGoal: active.isSequence ? active.weeklyGoal : null,
+      continuity: active.continuity,
+      trainingDays: _finishedByDay.keys.toSet(),
+    );
+  }
+
+  /// Zeile der Heute-Karte zur Serie bis heute (Spec „Wochenserie anzeigen“);
+  /// null ohne Wochenziel und unter zwei Wochen.
+  String? weekStreakLabel() =>
+      weekProgress() == null ? null : weekStreak(weekStartOf(today))?.label;
+
+  /// Pause des Nutzers, in der [date] liegt; null außerhalb und ohne Rhythmus.
+  TrainingBreak? breakOn(LocalDay date) => schedule?.continuity.breakOn(date);
+
   String planName(String planId) => _plans[planId]?.name ?? 'Plan';
 
   bool _isActivePlan(String? planId) {
@@ -1097,6 +1183,7 @@ class TrainingScheduleProjection {
       baseKind: kind,
       slotIndex: slotIndex,
       archivedPlanId: archived,
+      trainingBreak: breakOn(date),
       trainings: trainings,
     );
   }
@@ -1131,16 +1218,9 @@ class TrainingScheduleProjection {
           in _cardioByDay[date] ?? const <ScheduleCardioCompletion>[])
         if (completion.planId == planId) completion,
     ];
-    final ScheduledTrainingStatus status;
-    if (completed.isNotEmpty || completedByCardio.isNotEmpty) {
-      status = ScheduledTrainingStatus.done;
-    } else if (!date.isBefore(today)) {
-      status = ScheduledTrainingStatus.planned;
-    } else if (others.isNotEmpty) {
-      status = ScheduledTrainingStatus.insteadOf;
-    } else {
-      status = ScheduledTrainingStatus.missed;
-    }
+    final status = completed.isNotEmpty || completedByCardio.isNotEmpty
+        ? ScheduledTrainingStatus.done
+        : _undoneStatus(date, others);
     return ScheduledTraining(
       planId: planId,
       planName: name,
@@ -1150,6 +1230,17 @@ class TrainingScheduleProjection {
       completion: (workouts: completed, cardio: completedByCardio),
       instead: status == ScheduledTrainingStatus.insteadOf ? others : const [],
     );
+  }
+
+  /// Stand eines nicht erledigten Trainings an [date]; [others] sind an dem
+  /// Tag beendete Trainings ohne eigenen Platz im Rhythmus.
+  ScheduledTrainingStatus _undoneStatus(LocalDay date, List<Workout> others) {
+    final past = date.isBefore(today);
+    if (past && others.isNotEmpty) return ScheduledTrainingStatus.insteadOf;
+    if (breakOn(date) != null) return ScheduledTrainingStatus.onBreak;
+    return past
+        ? ScheduledTrainingStatus.missed
+        : ScheduledTrainingStatus.planned;
   }
 
   /// Tage von [from] bis einschließlich [to].
@@ -1187,6 +1278,7 @@ class TrainingScheduleProjection {
         }
       case ScheduledTrainingStatus.done:
       case ScheduledTrainingStatus.insteadOf:
+      case ScheduledTrainingStatus.onBreak:
         break;
     }
     return actions;
@@ -1204,10 +1296,13 @@ class TrainingScheduleProjection {
         ..add(const ScheduleAction.shiftRhythm(1))
         ..add(const ScheduleAction.shiftRhythm(2));
     }
-    actions
-      ..add(ScheduleAction.moveSingle(date.addDays(1)))
-      ..add(ScheduleAction.moveSingle(date.addDays(2)))
-      ..add(const ScheduleAction.skip());
+    // Auf einem Pausentag fiele das Training gleich wieder weg.
+    for (final target in [date.addDays(1), date.addDays(2)]) {
+      if (breakOn(target) == null) {
+        actions.add(ScheduleAction.moveSingle(target));
+      }
+    }
+    actions.add(const ScheduleAction.skip());
     if (training.isMovedIn) actions.add(const ScheduleAction.undo());
   }
 
@@ -1217,6 +1312,7 @@ class TrainingScheduleProjection {
     ScheduledTraining training,
   ) {
     if (training.date.daysUntil(today) > catchUpWindowDays) return;
+    if (breakOn(today) != null) return;
     actions.add(const ScheduleAction.catchUpToday());
     if (active.isCycle && !training.isMovedIn) {
       actions.add(const ScheduleAction.continueFromToday());

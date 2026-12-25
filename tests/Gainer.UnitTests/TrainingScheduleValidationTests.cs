@@ -50,6 +50,38 @@ public sealed class TrainingScheduleValidationTests
     }
 
     [TestMethod]
+    public void BreaksMustBeAscendingWithADayBetweenThem()
+    {
+        TrainingScheduleBreakValues first = new(Anchor, Anchor.AddDays(2));
+
+        AssertInvalid(Cycle([new(Push)]) with { Breaks = [new(Anchor, Anchor.AddDays(-1))] }, nameof(TrainingScheduleValues.Breaks));
+        AssertInvalid(Cycle([new(Push)]) with { Breaks = [first, new(Anchor.AddDays(3), Anchor.AddDays(3))] }, nameof(TrainingScheduleValues.Breaks));
+        AssertInvalid(Cycle([new(Push)]) with { Breaks = Many(TrainingBreaks.MaximumBreaks + 1) }, nameof(TrainingScheduleValues.Breaks));
+
+        _ = TrainingScheduleValidation.Normalize(Cycle([new(Push)]) with { Breaks = [first, new(Anchor.AddDays(4), Anchor.AddDays(4))] });
+        Assert.HasCount(
+            TrainingBreaks.MaximumBreaks,
+            TrainingScheduleValidation.Normalize(Cycle([new(Push)]) with { Breaks = Many(TrainingBreaks.MaximumBreaks) }).Breaks);
+
+        static TrainingScheduleBreakValues[] Many(int count) =>
+            [.. Enumerable.Range(0, count).Select(index => new TrainingScheduleBreakValues(Anchor.AddDays(2 * index), Anchor.AddDays(2 * index)))];
+    }
+
+    [TestMethod]
+    public void EarlierGoalsNeedAscendingMondaysAndOneToSevenDays()
+    {
+        DateOnly monday = WeekStreak.MondayOf(Anchor);
+
+        AssertInvalid(Cycle([new(Push)]) with { GoalHistory = [new(monday.AddDays(1), 3)] }, nameof(TrainingScheduleValues.GoalHistory));
+        AssertInvalid(Cycle([new(Push)]) with { GoalHistory = [new(monday, 0)] }, nameof(TrainingScheduleValues.GoalHistory));
+        AssertInvalid(Cycle([new(Push)]) with { GoalHistory = [new(monday, 8)] }, nameof(TrainingScheduleValues.GoalHistory));
+        AssertInvalid(Cycle([new(Push)]) with { GoalHistory = [new(monday, 3), new(monday, 4)] }, nameof(TrainingScheduleValues.GoalHistory));
+
+        _ = TrainingScheduleValidation.Normalize(
+            Cycle([new(Push)]) with { GoalHistory = [new(monday, 1), new(monday.AddDays(7), null), new(monday.AddDays(14), 7)] });
+    }
+
+    [TestMethod]
     public void AtLeastOneSlotMustBeAPlan()
     {
         AssertInvalid(Cycle([new(null), new(null)]), nameof(TrainingScheduleValues.Slots));

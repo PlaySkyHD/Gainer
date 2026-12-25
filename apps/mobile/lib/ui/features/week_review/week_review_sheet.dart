@@ -6,6 +6,7 @@ import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/insights/week_review.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/training_statistics.dart';
+import '../../../domain/models/training/week_streak.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart' show formatGermanSpan;
@@ -146,8 +147,12 @@ class _WeekReviewSheetState extends State<WeekReviewSheet> {
             child: _WeekContent(
               review: review,
               today: _model.today,
-              unit: _model.weightUnit,
-              cardioTargetMinutes: _model.cardioWeeklyTargetMinutes,
+              sections: weekReviewSections(
+                review,
+                unit: _model.weightUnit,
+                cardioTargetMinutes: _model.cardioWeeklyTargetMinutes,
+                streak: _model.streakOf(_week),
+              ),
               selectedDay: _selectedDay,
               onSelectDay: _selectDay,
               fillFromZero: !_paged,
@@ -225,8 +230,7 @@ class _WeekContent extends StatelessWidget {
   const _WeekContent({
     required this.review,
     required this.today,
-    required this.unit,
-    required this.cardioTargetMinutes,
+    required this.sections,
     required this.selectedDay,
     required this.onSelectDay,
     required this.fillFromZero,
@@ -235,8 +239,7 @@ class _WeekContent extends StatelessWidget {
 
   final WeekReview review;
   final LocalDay today;
-  final WeightUnit unit;
-  final int cardioTargetMinutes;
+  final List<WeekReviewSection> sections;
   final int? selectedDay;
   final ValueChanged<int> onSelectDay;
   final bool fillFromZero;
@@ -267,11 +270,7 @@ class _WeekContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ..._days(),
-        for (final section in weekReviewSections(
-          review,
-          unit: unit,
-          cardioTargetMinutes: cardioTargetMinutes,
-        )) ...[
+        for (final section in sections) ...[
           Padding(
             padding: _margin,
             child: _Section(section: section, fillFromZero: fillFromZero),
@@ -555,12 +554,13 @@ List<WeekReviewSection> weekReviewSections(
   WeekReview review, {
   required WeightUnit unit,
   required int cardioTargetMinutes,
+  WeekStreak? streak,
 }) => [
   (
     area: WeekReviewArea.training,
     title: 'Training',
     leads: _trainingLeads(review.training),
-    rows: _trainingRows(review.training, unit),
+    rows: [..._trainingRows(review.training, unit), ?_streakRow(streak)],
   ),
   (
     area: WeekReviewArea.nutrition,
@@ -623,6 +623,21 @@ List<WeekReviewRow> _trainingRows(WeekReviewTraining? t, WeightUnit unit) {
       (label: 'Volumen zur Vorwoche', value: _percent(change)),
     ..._recordRows(t.records, unit),
   ];
+}
+
+/// Letzte Zeile des Trainings (Spec „Wochenserie in der Rückschau“): ab zwei
+/// Wochen die Serie bis zu dieser Woche; eine pausierte Woche nennt die Pause.
+WeekReviewRow? _streakRow(WeekStreak? streak) {
+  // Eine Woche ohne Wochenziel nennt keine Serie, wie `get_week_review`.
+  if (streak == null || streak.goal == null) return null;
+  if (streak.weeks < minShownWeekStreak) {
+    return streak.paused ? (label: 'Wochenziel', value: 'Pause') : null;
+  }
+  final weeks = '${streak.weeks} Wochen';
+  return (
+    label: 'Wochenziel in Folge',
+    value: streak.paused ? 'Pause · $weeks' : weeks,
+  );
 }
 
 String _percent(int change) =>
