@@ -846,7 +846,14 @@ void main() {
           repository.saveRhythm(mode: mode, slots: slots, weeklyGoal: goal);
       await repository.saveBreak(pause(0, 6));
       await save(TrainingScheduleMode.sequence, goal: 2);
-      expect((await repository.read())!.continuity.goalHistory, isEmpty);
+      // Das erste Ziel, in derselben Woche korrigiert.
+      await save(TrainingScheduleMode.sequence, goal: 3);
+      await save(TrainingScheduleMode.sequence, goal: 2);
+      final first = WeeklyGoalPeriod(
+        throughWeek: LocalDay(2026, 10, 5),
+        goal: null,
+      );
+      expect((await repository.read())!.continuity.goalHistory, [first]);
 
       now = now.add(const Duration(days: 14));
       await save(TrainingScheduleMode.sequence, goal: 4);
@@ -855,6 +862,7 @@ void main() {
       expect(cycle.weeklyGoal, isNull);
       expect(cycle.continuity.breaks, [pause(0, 6)]);
       expect(cycle.continuity.goalHistory, [
+        first,
         WeeklyGoalPeriod(throughWeek: LocalDay(2026, 10, 19), goal: 2),
         WeeklyGoalPeriod(throughWeek: LocalDay(2026, 11, 2), goal: 4),
       ]);

@@ -28,11 +28,15 @@ public static class WeekStreak
 
     public static DateOnly MondayOf(DateOnly date) => date.AddDays(-(((int)date.DayOfWeek + 6) % DaysPerWeek));
 
-    /// <summary>The goal that applied at the end of the week starting on <paramref name="week"/>.</summary>
+    /// <summary>
+    /// The goal that applied at the end of the week starting on <paramref name="week"/>. The very first entry without a goal
+    /// marks when the first goal began; that goal also applies to the weeks before it.
+    /// </summary>
     public static int? GoalOf(DateOnly week, int? weeklyGoal, IReadOnlyList<TrainingScheduleGoalPeriodValues> history)
     {
         ArgumentNullException.ThrowIfNull(history);
-        TrainingScheduleGoalPeriodValues? period = history.FirstOrDefault(item => item.ThroughWeek >= week);
+        TrainingScheduleGoalPeriodValues? period = history.FirstOrDefault(
+            item => item.ThroughWeek >= week && (item.Goal is not null || item != history[0]));
         return period is null ? weeklyGoal : period.Goal;
     }
 
@@ -55,8 +59,6 @@ public static class WeekStreak
             return history[^1].Goal == next ? history.Take(history.Count - 1).ToArray() : history;
         }
 
-        // The first goal ever also applies to the weeks before it.
-        if (history.Count == 0 && previous is null) return history;
         return history.Append(new TrainingScheduleGoalPeriodValues(lastWeek, previous)).TakeLast(MaximumGoalHistory).ToArray();
     }
 

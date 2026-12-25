@@ -76,8 +76,6 @@ class ScheduleContinuity {
           ? _withHistory(goalHistory.sublist(0, goalHistory.length - 1))
           : this;
     }
-    // Das erste Ziel überhaupt gilt auch für die Wochen davor.
-    if (last == null && previous == null) return this;
     final history = [
       ...goalHistory,
       WeeklyGoalPeriod(throughWeek: lastWeek, goal: previous),
@@ -94,8 +92,11 @@ class ScheduleContinuity {
       breaks.where((item) => item.contains(date)).firstOrNull;
 
   /// Ziel, das am Ende der Woche ab [week] galt; [weeklyGoal] ist das heutige.
+  /// Der allererste Eintrag ohne Ziel hält nur fest, wann das erste Ziel
+  /// begann; es gilt auch für die Wochen davor.
   int? goalOf(LocalDay week, int? weeklyGoal) {
-    for (final period in goalHistory) {
+    for (final (index, period) in goalHistory.indexed) {
+      if (index == 0 && period.goal == null) continue;
       if (!period.throughWeek.isBefore(week)) return period.goal;
     }
     return weeklyGoal;

@@ -1,9 +1,9 @@
 {
   "rules": [
     "Alle Tage sind lokale Kalendertage, Wochen gehen von Montag bis Sonntag.",
-    "streak: Rückwärts ab week bis zur Woche des frühesten Trainingstags. Ziel einer Woche = goal des Eintrags mit dem kleinsten throughWeek >= Woche, sonst weeklyGoal. Ohne Ziel weiter; mindestens so viele Trainingstage wie das Ziel zählt +1; sonst weiter, wenn die Woche nicht vor der Woche von today liegt oder einen Pausentag hat; sonst Ende.",
+    "streak: Rückwärts ab week bis zur Woche des frühesten Trainingstags. Ziel einer Woche = goal des Eintrags mit dem kleinsten throughWeek >= Woche, sonst weeklyGoal; ist das goal des allerersten Eintrags null, gilt für seine Wochen das Ziel danach (nächster Eintrag, sonst weeklyGoal). Ohne Ziel weiter; mindestens so viele Trainingstage wie das Ziel zählt +1; sonst weiter, wenn die Woche nicht vor der Woche von today liegt oder einen Pausentag hat; sonst Ende.",
     "expected je week: weeks = Länge der Serie, goal = Ziel dieser Woche, paused = Ziel gesetzt, nicht erreicht und mindestens ein Pausentag.",
-    "goalChange: Wechsel von previous zu next in der Woche von today. Gleich: unverändert. Letzter Eintrag ab der Vorwoche: unverändert, ohne ihn, wenn er next entspricht. Leer und previous null: leer. Sonst neuer Eintrag Vorwoche mit previous; höchstens 520 Einträge, der älteste entfällt.",
+    "goalChange: Wechsel von previous zu next in der Woche von today. Gleich: unverändert. Letzter Eintrag ab der Vorwoche: unverändert, ohne ihn, wenn er next entspricht. Sonst neuer Eintrag Vorwoche mit previous; höchstens 520 Einträge, der älteste entfällt.",
     "breaks: aufsteigend nach from; überlappende und direkt anschließende Pausen werden eine."
   ],
   "cases": [
@@ -433,6 +433,94 @@
     },
     {
       "kind": "streak",
+      "name": "erstes-ziel-gilt-rueckwaerts",
+      "description": "Vor dem ersten Ziel überhaupt gab es keines: Es gilt auch für alle Wochen davor.",
+      "today": "2026-10-21",
+      "weeklyGoal": 2,
+      "goalHistory": [
+        {
+          "throughWeek": "2026-10-12",
+          "goal": null
+        }
+      ],
+      "breaks": [],
+      "trainingDays": [
+        "2026-09-28",
+        "2026-09-30",
+        "2026-10-05",
+        "2026-10-07",
+        "2026-10-12",
+        "2026-10-14"
+      ],
+      "expected": [
+        {
+          "week": "2026-10-19",
+          "weeks": 3,
+          "goal": 2,
+          "paused": false
+        },
+        {
+          "week": "2026-10-12",
+          "weeks": 3,
+          "goal": 2,
+          "paused": false
+        },
+        {
+          "week": "2026-09-28",
+          "weeks": 1,
+          "goal": 2,
+          "paused": false
+        }
+      ]
+    },
+    {
+      "kind": "streak",
+      "name": "erstes-ziel-spaeter-erhoeht",
+      "description": "Rückwärts gilt das erste Ziel, nicht das heutige.",
+      "today": "2026-10-21",
+      "weeklyGoal": 4,
+      "goalHistory": [
+        {
+          "throughWeek": "2026-09-28",
+          "goal": null
+        },
+        {
+          "throughWeek": "2026-10-12",
+          "goal": 2
+        }
+      ],
+      "breaks": [],
+      "trainingDays": [
+        "2026-09-28",
+        "2026-09-30",
+        "2026-10-05",
+        "2026-10-07",
+        "2026-10-12",
+        "2026-10-14"
+      ],
+      "expected": [
+        {
+          "week": "2026-10-19",
+          "weeks": 3,
+          "goal": 4,
+          "paused": false
+        },
+        {
+          "week": "2026-10-12",
+          "weeks": 3,
+          "goal": 2,
+          "paused": false
+        },
+        {
+          "week": "2026-09-28",
+          "weeks": 1,
+          "goal": 2,
+          "paused": false
+        }
+      ]
+    },
+    {
+      "kind": "streak",
       "name": "ohne-training",
       "description": "Ohne Trainingstag ist die Serie 0.",
       "today": "2026-10-21",
@@ -590,11 +678,51 @@
     {
       "kind": "goalChange",
       "name": "erstes-ziel",
-      "description": "Das erste Ziel gilt auch rückwärts.",
+      "description": "Das erste Ziel überhaupt merkt sich, dass es vorher keines gab; rückwärts gilt es trotzdem (erstes-ziel-gilt-rueckwaerts).",
       "today": "2026-10-21",
       "history": [],
       "previous": null,
       "next": 3,
+      "expected": [
+        {
+          "throughWeek": "2026-10-12",
+          "goal": null
+        }
+      ]
+    },
+    {
+      "kind": "goalChange",
+      "name": "erstes-ziel-korrigiert",
+      "description": "Das in derselben Woche korrigierte erste Ziel hat für keine frühere Woche gegolten.",
+      "today": "2026-10-21",
+      "history": [
+        {
+          "throughWeek": "2026-10-12",
+          "goal": null
+        }
+      ],
+      "previous": 5,
+      "next": 3,
+      "expected": [
+        {
+          "throughWeek": "2026-10-12",
+          "goal": null
+        }
+      ]
+    },
+    {
+      "kind": "goalChange",
+      "name": "erstes-ziel-zurueckgenommen",
+      "description": "In derselben Woche wieder ausgeschaltet: als hätte es nie eines gegeben.",
+      "today": "2026-10-21",
+      "history": [
+        {
+          "throughWeek": "2026-10-12",
+          "goal": null
+        }
+      ],
+      "previous": 5,
+      "next": null,
       "expected": []
     },
     {

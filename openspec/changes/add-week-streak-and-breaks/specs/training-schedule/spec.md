@@ -106,12 +106,17 @@ Ab 2 Wochen SHALL die Heute-Karte einer Reihenfolge mit Wochenziel „Wochenziel
 
 ### Requirement: Wochenziel vergangener Wochen
 
-Jede Woche MUST an dem Wochenziel gemessen werden, das an ihrem Ende galt; eine Änderung gilt ab der laufenden Woche. Wochen, in denen das Ziel aus war oder ein anderer Modus galt, haben kein Ziel. Vor der ersten gespeicherten Änderung MUST das damals gültige Ziel für alle früheren Wochen gelten. Pausen und frühere Ziele MUST eine Änderung des Rhythmus überstehen und mit seinem Löschen entfallen, worauf die Rückfrage hinweist.
+Jede Woche MUST an dem Wochenziel gemessen werden, das an ihrem Ende galt; eine Änderung gilt ab der laufenden Woche. Wochen, in denen das Ziel aus war oder ein anderer Modus galt, haben kein Ziel. Das erste Wochenziel überhaupt MUST auch für alle Wochen davor gelten, in der Fassung am Ende seiner ersten Woche. Pausen und frühere Ziele MUST eine Änderung des Rhythmus überstehen und mit seinem Löschen entfallen, worauf die Rückfrage hinweist.
 
 #### Scenario: Ziel erhöht
 - **GIVEN** das Wochenziel 2 und vier Vorwochen mit je 2 Trainingstagen
 - **WHEN** der Nutzer das Wochenziel auf 4 setzt
 - **THEN** bleibt die Serie 4, und erst diese Woche wird an 4 gemessen
+
+#### Scenario: Erstes Ziel korrigiert
+- **GIVEN** acht Vorwochen mit je 3 Trainingstagen und noch nie ein Wochenziel
+- **WHEN** der Nutzer das Wochenziel auf 5 und in derselben Woche auf 3 setzt
+- **THEN** ist die Serie 8, wie wenn er gleich 3 gesetzt hätte
 
 #### Scenario: Zwischenzeitlich feste Tage
 - **GIVEN** eine Serie von 5 Wochen in der Reihenfolge, danach drei Wochen mit festen Tagen

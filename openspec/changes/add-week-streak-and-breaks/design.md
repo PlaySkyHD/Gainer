@@ -20,14 +20,15 @@ Im Code heißt die Pause `break` bzw. `TrainingBreak`, weil `paused` schon die d
 
 1. `alt = neu`: nichts.
 2. Letzter Eintrag mit `throughWeek ≥ w − 1 Woche`: In dieser Woche wurde schon gewechselt. Der Verlauf bleibt; hat der Eintrag denselben Wert wie `neu`, entfällt er.
-3. Leerer Verlauf und `alt` null: kein Eintrag, das neue Ziel gilt auch rückwärts.
-4. Sonst Eintrag `{w − 1 Woche, alt}`; über 520 entfällt der älteste.
+3. Sonst Eintrag `{w − 1 Woche, alt}`; über 520 entfällt der älteste.
+
+Das erste Ziel überhaupt hinterlässt damit `{w − 1 Woche, null}`. Ohne diesen Eintrag sähe ein in derselben Woche korrigiertes erstes Ziel (5, dann 3) wie ein langjähriges Ziel 5 aus und gälte für alle früheren Wochen (Review Runde 1).
 
 Ein Wechsel des Modus ist ein Wechsel von oder zu null.
 
 ### D3 Serie
 
-Ziel einer Woche: Eintrag mit dem kleinsten `throughWeek ≥ Woche`, sonst `weeklyGoal`. Rückwärts ab der gefragten Woche bis zur Woche des ersten Trainingstags: Ziel null weiter, Trainingstage ≥ Ziel zählt, laufende Woche weiter, Pausentag weiter, sonst Ende. Trainingstage zählen wie beim Wochenziel.
+Ziel einer Woche: Eintrag mit dem kleinsten `throughWeek ≥ Woche`, sonst `weeklyGoal`. Hat der allererste Eintrag kein Ziel, gilt für seine Wochen das Ziel danach, damit das erste Ziel auch rückwärts gilt. Rückwärts ab der gefragten Woche bis zur Woche des ersten Trainingstags: Ziel null weiter, Trainingstage ≥ Ziel zählt, laufende Woche weiter, Pausentag weiter, sonst Ende. Trainingstage zählen wie beim Wochenziel.
 
 ### D4 Vorschau
 

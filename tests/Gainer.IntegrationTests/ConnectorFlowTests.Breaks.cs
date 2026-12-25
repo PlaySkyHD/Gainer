@@ -117,7 +117,15 @@ public sealed partial class ConnectorFlowTests
             Assert.IsTrue(streak.GetProperty("paused").GetBoolean());
         }
 
-        // A higher goal applies from this week on; the last week keeps the goal it had.
+        // The first goal began ten weeks ago; a higher one applies from this week on, the last week keeps the goal it had.
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner))
+        {
+            Assert.IsNull((await context.TrainingScheduleGoalPeriods.SingleAsync(TestContext.CancellationToken)).Goal);
+            DateOnly begin = week.AddDays(-70);
+            await context.TrainingScheduleGoalPeriods.ExecuteUpdateAsync(
+                set => set.SetProperty(item => item.ThroughWeek, begin), TestContext.CancellationToken);
+        }
+
         await SaveSequenceAsync(4);
         Assert.AreEqual(4, await StreakTodayAsync());
         using (JsonDocument review = await JsonAsync(mcp, "get_week_review", []))
