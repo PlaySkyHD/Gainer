@@ -884,6 +884,7 @@ void main() {
         weightKg: 34.5,
         distanceMeters: 45,
         editedAtUtcEpochMilliseconds: changedAt.millisecondsSinceEpoch,
+        expiresAtUtcEpochMilliseconds: changedAt.millisecondsSinceEpoch + 8000,
       ),
     ];
     final command = (await platform.liveSets.takeCommands()).single;
@@ -895,6 +896,7 @@ void main() {
     expect(command.values.distanceMeters, 45);
     expect(command.values.repetitions, isNull);
     expect(command.values.editedAtUtc, changedAt);
+    expect(command.expiresAtUtc, changedAt.add(const Duration(seconds: 8)));
     await platform.liveSets.finishCommand('c1', confirmed: false);
     expect(api.finishedLiveSetCommands, [('c1', false)]);
   });

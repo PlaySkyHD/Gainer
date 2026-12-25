@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/training/api_exercise_catalog_provider.dart';
 import 'package:gainer_mobile/data/repositories/training/training_preferences.dart';
 import 'package:gainer_mobile/data/services/native/live_set_command_runner.dart';
 import 'package:gainer_mobile/data/services/native/training_live_activity_coordinator.dart';
@@ -74,6 +75,19 @@ class _FakePlatform implements LiveActivityPlatform, LiveSetCommandPlatform {
   Future<void> openSettings() async {}
 }
 
+/// Katalog, dessen Abruf mit [hang] nie endet, wie ohne Netz bis zum Timeout.
+class _Catalog implements ExerciseCatalogProvider {
+  bool hang = false;
+
+  @override
+  bool get lastLoadWasStale => false;
+
+  @override
+  Future<BaseCatalog> loadBaseCatalog() => hang
+      ? Completer<BaseCatalog>().future
+      : Future.value(const BaseCatalog(exercises: []));
+}
+
 WorkoutBlock _bench(List<LoggedSet> sets) => WorkoutBlock(
   workoutExerciseId: 'bench',
   sourceExerciseId: 'source-bench',
@@ -85,6 +99,7 @@ WorkoutBlock _bench(List<LoggedSet> sets) => WorkoutBlock(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late TrainingHarness harness;
+  late _Catalog catalog;
   late RestTimerFixture fixture;
   late ActiveWorkoutController active;
   late _FakePlatform platform;
@@ -96,7 +111,8 @@ void main() {
 
   setUp(() async {
     sessionActive = true;
-    harness = await TrainingHarness.create(now: _now);
+    catalog = _Catalog();
+    harness = await TrainingHarness.create(now: _now, catalog: catalog);
     fixture = RestTimerFixture(start: _now);
     active = activeWorkoutWithTimers(harness, fixture);
     platform = _FakePlatform();
@@ -156,6 +172,7 @@ void main() {
     double weightKg = 80,
     int repetitions = 8,
     DateTime? editedAt,
+    DateTime? expiresAt,
   }) => LiveSetCommand(
     id: id,
     workoutId: workoutId ?? workout.workoutId,
@@ -165,6 +182,7 @@ void main() {
       repetitions: repetitions,
       editedAtUtc: editedAt,
     ),
+    expiresAtUtc: expiresAt,
   );
 
   Future<void> send(LiveSetCommand command) async {
@@ -313,6 +331,45 @@ void main() {
     expect(shownSet(), 's2');
   });
 
+  test('ohne Netz erfasst der Befehl den Satz trotzdem', () async {
+    catalog.hang = true;
+    await activate();
+
+    await send(command());
+
+    expect((await sets())[1].weightKg, 80);
+    expect(platform.finished, [('c1', true)]);
+  });
+
+  test('nach Ablauf der Wartezeit ändert ein abgeholter Befehl '
+      'nichts', () async {
+    await activate();
+    final expiresAt = _now.add(const Duration(seconds: 8));
+    // Ein früherer Befehl läuft noch, während iOS schon aufgibt.
+    final earlier = Completer<void>();
+    final running = commands.run(workout.workoutId, () => earlier.future);
+
+    await send(command(expiresAt: expiresAt));
+    fixture.clock.now = expiresAt;
+    earlier.complete();
+    await running;
+    for (var i = 0; i < 5; i++) {
+      await pumpEventQueue();
+    }
+
+    expect((await sets())[1].weightKg, isNull);
+    expect(platform.finished, [('c1', false)]);
+
+    await send(
+      command(
+        id: 'c2',
+        expiresAt: expiresAt.add(const Duration(milliseconds: 1)),
+      ),
+    );
+    expect((await sets())[1].weightKg, 80);
+    expect(platform.finished.last, ('c2', true));
+  });
+
   test('ohne Detailfreigabe wird der Befehl verworfen', () async {
     await harness.repository.preferences.write(
       const TrainingPreferenceValues(liveActivityDetails: false),
@@ -396,29 +453,37 @@ void main() {
     expect(all.map((set) => set.weightKg), [80, 82.5, 82.5]);
   });
 
-  group('Trainingsscreen öffnet währenddessen', () {
+  group('Trainingsscreen öffnet oder schließt währenddessen', () {
     late WorkoutViewModel screen;
+    late WorkoutScreenLink link;
+    var closed = false;
 
     setUp(() {
+      closed = false;
       screen = WorkoutViewModel(
         repository: harness.repository,
         activeWorkout: active,
         workoutId: workout.workoutId,
       );
-      addTearDown(screen.dispose);
-    });
-
-    Future<void> open() => active.openScreen(workout.workoutId, () async {
-      await screen.load();
-      active.attachScreen(
-        WorkoutScreenLink(
-          workoutId: workout.workoutId,
-          applyPreviousValues: screen.applyPreviousValues,
-          applySetValues: screen.applySetValues,
-          finish: () async {},
-        ),
+      link = WorkoutScreenLink(
+        workoutId: workout.workoutId,
+        applyPreviousValues: screen.applyPreviousValues,
+        applySetValues: screen.applySetValues,
+        finish: () async {},
       );
     });
+
+    void close() {
+      if (closed) return;
+      closed = true;
+      active.detachScreen(link);
+      screen.dispose();
+    }
+
+    Future<void> open() async {
+      addTearDown(close);
+      await screen.loadForScreen(() => active.attachScreen(link));
+    }
 
     /// Nächste Eingabe im Screen; er speichert dabei das ganze Training.
     Future<void> editFirstSet() async {
@@ -453,6 +518,73 @@ void main() {
       }
 
       await editFirstSet();
+    });
+
+    test('Screen lädt sichtbar, solange der Befehl läuft', () async {
+      await activate();
+      final edit = Completer<void>();
+      final running = active.editWithoutScreen(
+        workout.workoutId,
+        () => edit.future,
+      );
+
+      final opening = open();
+      await pumpEventQueue();
+      expect((screen.isLoading, screen.workout), (true, null));
+
+      edit.complete();
+      await running;
+      await opening;
+      expect(screen.isLoading, isFalse);
+      expect(active.screenFor(workout.workoutId), same(link));
+    });
+
+    test('Screen übernimmt Befehle, bevor der Katalog da ist', () async {
+      catalog.hang = true;
+      await activate();
+
+      unawaited(open());
+      await send(command());
+
+      expect(active.screenFor(workout.workoutId), same(link));
+      await editFirstSet();
+    });
+
+    test('Eingabe kurz vor dem Schließen bleibt erhalten', () async {
+      await activate();
+      await open();
+
+      // Der Screen schließt, bevor seine letzte Eingabe gespeichert ist.
+      unawaited(screen.setWeight('bench', 's1', 85));
+      close();
+      await send(command());
+
+      final all = await sets();
+      expect(all[0].weightKg, 85);
+      expect((all[1].weightKg, all[1].repetitions), (80, 8));
+      expect(platform.finished, [('c1', true)]);
+      expect(active.active!.exercises.single.sets, all);
+    });
+
+    test('erfasst der Screen den Satz beim Schließen, ändert der Befehl '
+        'ihn nicht', () async {
+      await activate();
+      await open();
+
+      unawaited(
+        screen.applySetValues('bench', 's2', (
+          weightKg: 90,
+          repetitions: 5,
+          durationSeconds: null,
+          distanceMeters: null,
+        )),
+      );
+      close();
+      await send(command());
+
+      final second = (await sets())[1];
+      expect((second.weightKg, second.repetitions), (90, 5));
+      expect(platform.finished, [('c1', true)]);
     });
 
     test('scheitert das Laden, läuft der Befehl ohne Screen', () async {

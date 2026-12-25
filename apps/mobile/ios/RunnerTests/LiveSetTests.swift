@@ -150,6 +150,7 @@ final class LiveSetCommandTests: XCTestCase {
     XCTAssertEqual(taken.map(\.setId), ["s2"])
     XCTAssertEqual(taken.first?.sessionId, "w1")
     XCTAssertEqual(taken.first?.values, Self.values)
+    XCTAssertEqual(taken.first?.expiresAt, now.addingTimeInterval(5))
     XCTAssertTrue(center.take().isEmpty)
   }
 

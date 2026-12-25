@@ -693,6 +693,8 @@ struct PlatformLiveSetCommand: Hashable, CustomStringConvertible {
   var distanceMeters: Int64? = nil
   /// Letzte Anpassung auf der Karte; fehlt ohne Anpassung.
   var editedAtUtcEpochMilliseconds: Int64? = nil
+  /// Danach gilt der Befehl als nicht bestätigt und darf nichts mehr ändern.
+  var expiresAtUtcEpochMilliseconds: Int64
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -705,6 +707,7 @@ struct PlatformLiveSetCommand: Hashable, CustomStringConvertible {
     let durationSeconds: Int64? = nilOrValue(pigeonVar_list[5])
     let distanceMeters: Int64? = nilOrValue(pigeonVar_list[6])
     let editedAtUtcEpochMilliseconds: Int64? = nilOrValue(pigeonVar_list[7])
+    let expiresAtUtcEpochMilliseconds = pigeonVar_list[8] as! Int64
 
     return PlatformLiveSetCommand(
       id: id,
@@ -714,7 +717,8 @@ struct PlatformLiveSetCommand: Hashable, CustomStringConvertible {
       repetitions: repetitions,
       durationSeconds: durationSeconds,
       distanceMeters: distanceMeters,
-      editedAtUtcEpochMilliseconds: editedAtUtcEpochMilliseconds
+      editedAtUtcEpochMilliseconds: editedAtUtcEpochMilliseconds,
+      expiresAtUtcEpochMilliseconds: expiresAtUtcEpochMilliseconds
     )
   }
   func toList() -> [Any?] {
@@ -727,13 +731,14 @@ struct PlatformLiveSetCommand: Hashable, CustomStringConvertible {
       durationSeconds,
       distanceMeters,
       editedAtUtcEpochMilliseconds,
+      expiresAtUtcEpochMilliseconds,
     ]
   }
   static func == (lhs: PlatformLiveSetCommand, rhs: PlatformLiveSetCommand) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MobilePlatformApiPigeonInternal.deepEquals(lhs.id, rhs.id) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setId, rhs.setId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.weightKg, rhs.weightKg) && MobilePlatformApiPigeonInternal.deepEquals(lhs.repetitions, rhs.repetitions) && MobilePlatformApiPigeonInternal.deepEquals(lhs.durationSeconds, rhs.durationSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.distanceMeters, rhs.distanceMeters) && MobilePlatformApiPigeonInternal.deepEquals(lhs.editedAtUtcEpochMilliseconds, rhs.editedAtUtcEpochMilliseconds)
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.id, rhs.id) && MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.setId, rhs.setId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.weightKg, rhs.weightKg) && MobilePlatformApiPigeonInternal.deepEquals(lhs.repetitions, rhs.repetitions) && MobilePlatformApiPigeonInternal.deepEquals(lhs.durationSeconds, rhs.durationSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.distanceMeters, rhs.distanceMeters) && MobilePlatformApiPigeonInternal.deepEquals(lhs.editedAtUtcEpochMilliseconds, rhs.editedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.expiresAtUtcEpochMilliseconds, rhs.expiresAtUtcEpochMilliseconds)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -746,10 +751,11 @@ struct PlatformLiveSetCommand: Hashable, CustomStringConvertible {
     MobilePlatformApiPigeonInternal.deepHash(value: durationSeconds, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: distanceMeters, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: editedAtUtcEpochMilliseconds, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: expiresAtUtcEpochMilliseconds, hasher: &hasher)
   }
 
   public var description: String {
-    return "PlatformLiveSetCommand(id: \(String(describing: id)), sessionId: \(String(describing: sessionId)), setId: \(String(describing: setId)), weightKg: \(String(describing: weightKg)), repetitions: \(String(describing: repetitions)), durationSeconds: \(String(describing: durationSeconds)), distanceMeters: \(String(describing: distanceMeters)), editedAtUtcEpochMilliseconds: \(String(describing: editedAtUtcEpochMilliseconds)))"
+    return "PlatformLiveSetCommand(id: \(String(describing: id)), sessionId: \(String(describing: sessionId)), setId: \(String(describing: setId)), weightKg: \(String(describing: weightKg)), repetitions: \(String(describing: repetitions)), durationSeconds: \(String(describing: durationSeconds)), distanceMeters: \(String(describing: distanceMeters)), editedAtUtcEpochMilliseconds: \(String(describing: editedAtUtcEpochMilliseconds)), expiresAtUtcEpochMilliseconds: \(String(describing: expiresAtUtcEpochMilliseconds)))"
   }
 }
 

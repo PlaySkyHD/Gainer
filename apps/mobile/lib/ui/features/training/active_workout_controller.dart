@@ -134,54 +134,79 @@ class ActiveWorkoutController extends ChangeNotifier {
       _screen?.workoutId == workoutId ? _screen : null;
 
   /// Öffnende Trainingsscreens, deren Stand noch lädt.
-  final List<({String workoutId, Completer<void> loaded})> _openingScreens = [];
+  final List<({String workoutId, Future<void> done})> _openingScreens = [];
 
-  /// Laufende Änderung ohne Screen ([editWithoutScreen]).
-  Future<void>? _editWithoutScreen;
+  /// Laufende Änderungen außerhalb eines offenen Screens: Befehle ohne Screen
+  /// ([editWithoutScreen]) und das letzte Speichern eines schon geschlossenen
+  /// ([holdUntilSaved]).
+  final List<({String workoutId, Future<void> done})> _detachedEdits = [];
 
-  /// Lädt einen öffnenden Trainingsscreen mit [load] (samt [attachScreen]).
-  ///
-  /// Screen und kurzlebiges ViewModel speichern je das ganze Training. Läse
-  /// der Screen während einer Änderung von Uhr oder Live-Aktivität, überschriebe
-  /// seine nächste Eingabe den gerade erfassten Satz (#1188). Deshalb wartet er
-  /// eine solche Änderung ab, und Befehle warten auf ihn ([screenLoaded]).
-  Future<void> openScreen(
+  static Future<void>? _pendingIn(
+    List<({String workoutId, Future<void> done})> entries,
     String workoutId,
-    Future<void> Function() load,
-  ) async {
-    final opening = (workoutId: workoutId, loaded: Completer<void>());
-    _openingScreens.add(opening);
-    try {
-      final edit = _editWithoutScreen;
-      if (edit != null) await edit;
-      await load();
-    } finally {
-      _openingScreens.remove(opening);
-      opening.loaded.complete();
-    }
-  }
-
-  /// Ende des Ladens, solange ein Screen von [workoutId] öffnet; sonst null.
-  Future<void>? screenLoaded(String workoutId) {
-    for (final opening in _openingScreens) {
-      if (opening.workoutId == workoutId) return opening.loaded.future;
+  ) {
+    for (final entry in entries) {
+      if (entry.workoutId == workoutId) return entry.done;
     }
     return null;
   }
 
-  /// Führt [edit] mit einem eigenen ViewModel aus; ein Screen, der dabei
-  /// öffnet, liest erst danach. Vorher muss [screenLoaded] null sein.
-  Future<void> editWithoutScreen(Future<void> Function() edit) {
-    final running = edit();
-    final done = running.then<void>((_) {}, onError: (Object _) {});
-    _editWithoutScreen = done;
-    unawaited(
-      done.whenComplete(() {
-        if (identical(_editWithoutScreen, done)) _editWithoutScreen = null;
-      }),
+  /// Hält [work] in [entries], bis es endet; ein Fehler gilt als Ende.
+  static void _track(
+    List<({String workoutId, Future<void> done})> entries,
+    String workoutId,
+    Future<Object?> work,
+  ) {
+    late final ({String workoutId, Future<void> done}) entry;
+    void remove() => entries.remove(entry);
+    entry = (
+      workoutId: workoutId,
+      done: work.then<void>((_) => remove(), onError: (Object _) => remove()),
     );
+    entries.add(entry);
+  }
+
+  /// Lädt einen Trainingsscreen mit [load] (samt [attachScreen]).
+  ///
+  /// Screen und kurzlebiges ViewModel speichern je das ganze Training. Läse
+  /// der Screen während einer Änderung von Uhr oder Live-Aktivität, überschriebe
+  /// seine nächste Eingabe den gerade erfassten Satz (#1188). Deshalb wartet er
+  /// solche Änderungen ab, und Befehle warten auf ihn ([readyForCommand]).
+  Future<void> openScreen(String workoutId, Future<void> Function() load) {
+    Future<void> run() async {
+      while (true) {
+        final edit = _pendingIn(_detachedEdits, workoutId);
+        if (edit == null) return load();
+        await edit;
+      }
+    }
+
+    final opening = run();
+    _track(_openingScreens, workoutId, opening);
+    return opening;
+  }
+
+  /// Worauf ein Befehl für [workoutId] noch warten muss: einen ladenden
+  /// Screen oder eine Änderung ohne Screen; null, wenn er laufen darf.
+  Future<void>? readyForCommand(String workoutId) =>
+      _pendingIn(_openingScreens, workoutId) ??
+      _pendingIn(_detachedEdits, workoutId);
+
+  /// Führt [edit] mit einem eigenen ViewModel aus; ein Screen, der dabei
+  /// öffnet, liest erst danach. Vorher muss [readyForCommand] null sein.
+  Future<void> editWithoutScreen(
+    String workoutId,
+    Future<void> Function() edit,
+  ) {
+    final running = edit();
+    _track(_detachedEdits, workoutId, running);
     return running;
   }
+
+  /// Der Screen von [workoutId] ist zu, aber [saved] schreibt noch seine
+  /// letzten Eingaben.
+  void holdUntilSaved(String workoutId, Future<void> saved) =>
+      _track(_detachedEdits, workoutId, saved);
 
   /// Merkt „Beenden“ für das Training, bis sein Screen es übernimmt.
   void requestFinish(String workoutId) {

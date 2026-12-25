@@ -708,6 +708,7 @@ class PlatformLiveSetCommand {
     this.durationSeconds,
     this.distanceMeters,
     this.editedAtUtcEpochMilliseconds,
+    required this.expiresAtUtcEpochMilliseconds,
   });
 
   String id;
@@ -727,6 +728,9 @@ class PlatformLiveSetCommand {
   /// Letzte Anpassung auf der Karte; fehlt ohne Anpassung.
   int? editedAtUtcEpochMilliseconds;
 
+  /// Danach gilt der Befehl als nicht bestätigt und darf nichts mehr ändern.
+  int expiresAtUtcEpochMilliseconds;
+
   List<Object?> _toList() {
     return <Object?>[
       id,
@@ -737,6 +741,7 @@ class PlatformLiveSetCommand {
       durationSeconds,
       distanceMeters,
       editedAtUtcEpochMilliseconds,
+      expiresAtUtcEpochMilliseconds,
     ];
   }
 
@@ -755,6 +760,7 @@ class PlatformLiveSetCommand {
       durationSeconds: result[5] as int?,
       distanceMeters: result[6] as int?,
       editedAtUtcEpochMilliseconds: result[7] as int?,
+      expiresAtUtcEpochMilliseconds: result[8]! as int,
     );
   }
 
@@ -777,6 +783,10 @@ class PlatformLiveSetCommand {
         _deepEquals(
           editedAtUtcEpochMilliseconds,
           other.editedAtUtcEpochMilliseconds,
+        ) &&
+        _deepEquals(
+          expiresAtUtcEpochMilliseconds,
+          other.expiresAtUtcEpochMilliseconds,
         );
   }
 
@@ -786,7 +796,7 @@ class PlatformLiveSetCommand {
 
   @override
   String toString() {
-    return 'PlatformLiveSetCommand(id: $id, sessionId: $sessionId, setId: $setId, weightKg: $weightKg, repetitions: $repetitions, durationSeconds: $durationSeconds, distanceMeters: $distanceMeters, editedAtUtcEpochMilliseconds: $editedAtUtcEpochMilliseconds)';
+    return 'PlatformLiveSetCommand(id: $id, sessionId: $sessionId, setId: $setId, weightKg: $weightKg, repetitions: $repetitions, durationSeconds: $durationSeconds, distanceMeters: $distanceMeters, editedAtUtcEpochMilliseconds: $editedAtUtcEpochMilliseconds, expiresAtUtcEpochMilliseconds: $expiresAtUtcEpochMilliseconds)';
   }
 }
 

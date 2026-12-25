@@ -43,6 +43,7 @@ class LiveSetCommand {
     required this.workoutId,
     required this.setId,
     required this.values,
+    this.expiresAtUtc,
   });
 
   /// Kennung für [LiveSetCommandPlatform.finishCommand].
@@ -52,6 +53,10 @@ class LiveSetCommand {
 
   /// Die gezeigten Werte und die Zeit der letzten Anpassung auf der Karte.
   final WatchSetValues values;
+
+  /// Ende der Wartezeit von iOS: Danach steht auf der Karte „Nicht bestätigt“,
+  /// und der Befehl darf nichts mehr ändern.
+  final DateTime? expiresAtUtc;
 }
 
 /// Befehle der Live-Aktivität. iOS wartet auf [finishCommand] und zeigt ohne

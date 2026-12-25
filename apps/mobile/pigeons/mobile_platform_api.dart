@@ -180,6 +180,7 @@ class PlatformLiveSetCommand {
     this.durationSeconds,
     this.distanceMeters,
     this.editedAtUtcEpochMilliseconds,
+    required this.expiresAtUtcEpochMilliseconds,
   });
 
   final String id;
@@ -192,6 +193,9 @@ class PlatformLiveSetCommand {
 
   /// Letzte Anpassung auf der Karte; fehlt ohne Anpassung.
   final int? editedAtUtcEpochMilliseconds;
+
+  /// Danach gilt der Befehl als nicht bestätigt und darf nichts mehr ändern.
+  final int expiresAtUtcEpochMilliseconds;
 }
 
 /// Ein Tag des Widgets „Heute“ mit lokalem Datum (`JJJJ-MM-TT`).

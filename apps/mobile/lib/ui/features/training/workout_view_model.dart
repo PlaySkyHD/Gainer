@@ -120,6 +120,9 @@ class WorkoutViewModel extends ChangeNotifier {
   /// Serialisiert Speichervorgänge, damit sich Schreibzugriffe nicht überholen.
   Future<void> _queue = Future.value();
 
+  /// Zahl der Speichervorgänge, die in [_queue] warten oder laufen.
+  int _openSaves = 0;
+
   Workout? get workout => _workout;
 
   Workout? _analyzed;
@@ -572,6 +575,28 @@ class WorkoutViewModel extends ChangeNotifier {
   }
 
   Future<void> load() async {
+    await loadLocal();
+    await _loadSupportData();
+  }
+
+  /// Lädt für einen Trainingsscreen. [onWorkoutLoaded] meldet ihn an, sobald
+  /// das Training gelesen ist, ohne auf Katalog und Netz zu warten. Bis dahin
+  /// schließen sich Screen und Befehle von außen aus
+  /// ([ActiveWorkoutController.openScreen]).
+  Future<void> loadForScreen(void Function() onWorkoutLoaded) async {
+    if (_disposed) return;
+    isLoading = true;
+    _notify();
+    await activeWorkout.openScreen(workoutId, () async {
+      await loadLocal();
+      if (!_disposed) onWorkoutLoaded();
+    });
+    await _loadSupportData();
+  }
+
+  /// Training und Verlauf aus der lokalen Datenbank. Mehr braucht ein Befehl
+  /// von Uhr oder Live-Aktivität nicht; er darf nicht auf das Netz warten.
+  Future<void> loadLocal() async {
     if (_disposed) return;
     isLoading = true;
     _notify();
@@ -592,21 +617,21 @@ class WorkoutViewModel extends ChangeNotifier {
         _notify();
       }
     }
-    await _loadSupportData();
+    await _tryLoad(() async {
+      final diary = await repository.readDiary();
+      if (!_disposed) _diary = diary;
+    });
+    _notify();
   }
 
-  /// Verlauf, Stammnotizen und Einstellungen. Fehler lassen das Training
-  /// bedienbar, nur die jeweilige Zusatzinformation fehlt: ohne Check-ins
+  /// Stammnotizen, Einstellungen und Eingaben der Analyse. Fehler lassen das
+  /// Training bedienbar, nur die jeweilige Zusatzinformation fehlt: ohne Check-ins
   /// rechnet der Vorschlag ohne Körpergewicht und Schlaf, ohne Körperziele
   /// wie im Aufbau, ohne gespeicherte
   /// Trainingsvorgaben gelten die Standardwerte, ohne Mobility-Katalog zeigen
   /// die Einträge einen neutralen Namen, ohne Cardio-Einheiten zählt nur der
   /// Haken von Hand.
   Future<void> _loadSupportData() async {
-    await _tryLoad(() async {
-      final diary = await repository.readDiary();
-      if (!_disposed) _diary = diary;
-    });
     await _tryLoad(() async {
       final checkIns = await repository.readCheckIns();
       if (!_disposed) _checkIns = checkIns;
@@ -1353,7 +1378,10 @@ class WorkoutViewModel extends ChangeNotifier {
 
   /// Liefert true, sobald der Stand gespeichert ist; false bei einem Fehler.
   Future<bool> _enqueueSave() {
-    final saved = _queue.then((_) => _saveIfChanged());
+    _openSaves++;
+    final saved = _queue
+        .then((_) => _saveIfChanged())
+        .whenComplete(() => _openSaves--);
     _queue = saved;
     return saved;
   }
@@ -1366,8 +1394,7 @@ class WorkoutViewModel extends ChangeNotifier {
     var saved = true;
     try {
       await repository.saveWorkout(snapshot);
-      if (_disposed) return true;
-      errorMessage = null;
+      if (!_disposed) errorMessage = null;
     } catch (error) {
       saved = false;
       _hasUnsavedChanges = true;
@@ -1375,6 +1402,8 @@ class WorkoutViewModel extends ChangeNotifier {
         errorMessage = _saveErrorMessage(error);
       }
     }
+    // Auch nach dem Schließen des Screens: Befehle von außen prüfen gegen
+    // diesen Stand.
     await activeWorkout.load();
     _notify();
     return saved;
@@ -1401,6 +1430,7 @@ class WorkoutViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    if (_openSaves > 0) activeWorkout.holdUntilSaved(workoutId, _queue);
     // Schließt der Screen mit laufender Eingabe, gilt sie als abgeschlossen.
     // Erst nach dem Abbau: Pausentimer und Controller benachrichtigen ihre
     // Zuhörer, und der Baum ist währenddessen gesperrt.

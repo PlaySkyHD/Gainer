@@ -29,10 +29,12 @@ class WorkoutSetCommands {
     required this.training,
     required this.activeWorkout,
     DateTime Function()? clock,
-  }) : changes = WatchSetChangeTracker(clock ?? DateTime.now);
+  }) : _clock = clock ?? DateTime.now,
+       changes = WatchSetChangeTracker(clock ?? DateTime.now);
 
   final TrainingLogRepository training;
   final ActiveWorkoutController activeWorkout;
+  final DateTime Function() _clock;
 
   /// Änderungszeiten der Sätze am iPhone für „Letzte Änderung gilt“ (#832).
   final WatchSetChangeTracker changes;
@@ -43,16 +45,17 @@ class WorkoutSetCommands {
   Future<void>? _tail;
 
   /// Führt [action] für das Training [workoutId] nach allen früheren Befehlen
-  /// aus und erst, wenn kein Trainingsscreen mehr lädt. [action] wählt ohne
-  /// eigenes Warten davor zwischen offenem Screen und [withViewModel]; ein
-  /// inzwischen öffnender Screen läse sonst einen überholten Stand.
+  /// aus und erst, wenn kein Trainingsscreen mehr lädt und kein geschlossener
+  /// mehr speichert. [action] wählt ohne eigenes Warten davor zwischen offenem
+  /// Screen und [withViewModel]; ein inzwischen öffnender Screen läse sonst
+  /// einen überholten Stand.
   Future<T> run<T>(String workoutId, Future<T> Function() action) {
     // Ohne laufenden Befehl sofort in der Zone des Aufrufers starten, wie
     // `TrainingLogRepository._serialStart`.
     final previous = _tail;
     final result = previous == null
-        ? _whenLoaded(workoutId, action)
-        : previous.then((_) => _whenLoaded(workoutId, action));
+        ? _whenReady(workoutId, action)
+        : previous.then((_) => _whenReady(workoutId, action));
     final tail = result.then<void>((_) {}, onError: (Object _) {});
     _tail = tail;
     unawaited(
@@ -63,14 +66,11 @@ class WorkoutSetCommands {
     return result;
   }
 
-  Future<T> _whenLoaded<T>(
-    String workoutId,
-    Future<T> Function() action,
-  ) async {
+  Future<T> _whenReady<T>(String workoutId, Future<T> Function() action) async {
     while (true) {
-      final loading = activeWorkout.screenLoaded(workoutId);
-      if (loading == null) return action();
-      await loading;
+      final busy = activeWorkout.readyForCommand(workoutId);
+      if (busy == null) return action();
+      await busy;
     }
   }
 
@@ -79,19 +79,18 @@ class WorkoutSetCommands {
   /// Werte des Befehls, ersetzen sie beide Felder, sonst füllen sie nur leere.
   /// Schon erfasster Satz: Nur eine Eingabe nach der letzten iPhone-Änderung
   /// ersetzt die Werte, mit [onlyOpen] gar keine. Jeder andere Satz wird
-  /// verworfen.
+  /// verworfen. Nach [expiresAt] ändert der Befehl nichts mehr und gilt als
+  /// gescheitert.
   Future<SetCommandOutcome> complete(
     String workoutId,
     String? setId,
     WatchSetValues values, {
     bool onlyOpen = false,
+    DateTime? expiresAt,
   }) async {
-    final workout = activeWorkout.active;
-    if (workout == null ||
-        !workout.isActive ||
-        workout.workoutId != workoutId) {
-      return SetCommandOutcome.rejected;
-    }
+    if (_expired(expiresAt)) return SetCommandOutcome.failed;
+    final workout = _activeWorkout(workoutId);
+    if (workout == null) return SetCommandOutcome.rejected;
     final valid = validWatchValues(values);
     if (valid == null || setId == null) return SetCommandOutcome.rejected;
     final target = _target(workout, setId);
@@ -111,30 +110,40 @@ class WorkoutSetCommands {
     if (screen != null) {
       await screen.applySetValues(blockId, setId, valid, onlyEmpty: !wins);
     } else {
-      await withViewModel(
-        workoutId,
-        (model) =>
-            model.applySetValues(blockId, setId, valid, onlyEmpty: !wins),
-      );
+      await withViewModel(workoutId, (model) async {
+        // Das Lesen kann hinter anderer Datenbankarbeit gewartet haben.
+        if (_expired(expiresAt)) return false;
+        return model.applySetValues(blockId, setId, valid, onlyEmpty: !wins);
+      });
     }
     // Das Speichern liest das aktive Training neu; nur dieser Stand zählt.
-    return _isRecorded(workoutId, setId)
-        ? SetCommandOutcome.recorded
-        : SetCommandOutcome.failed;
+    return _outcome(workoutId, setId);
   }
 
-  /// Kurzlebiges ViewModel, wenn der Trainingsscreen nicht offen ist.
+  bool _expired(DateTime? expiresAt) =>
+      expiresAt != null && !_clock().isBefore(expiresAt);
+
+  /// Das laufende Training, wenn es [workoutId] ist; sonst null.
+  Workout? _activeWorkout(String workoutId) {
+    final workout = activeWorkout.active;
+    return workout != null && workout.isActive && workout.workoutId == workoutId
+        ? workout
+        : null;
+  }
+
+  /// Kurzlebiges ViewModel, wenn der Trainingsscreen nicht offen ist. Es liest
+  /// nur lokale Daten.
   Future<void> withViewModel(
     String workoutId,
     Future<Object?> Function(WorkoutViewModel model) action,
-  ) => activeWorkout.editWithoutScreen(() async {
+  ) => activeWorkout.editWithoutScreen(workoutId, () async {
     final model = WorkoutViewModel(
       repository: training,
       activeWorkout: activeWorkout,
       workoutId: workoutId,
     );
     try {
-      await model.load();
+      await model.loadLocal();
       if (model.workout?.isActive ?? false) await action(model);
     } finally {
       model.dispose();
@@ -154,11 +163,13 @@ class WorkoutSetCommands {
         : (blockId: block.workoutExerciseId, recorded: true);
   }
 
-  bool _isRecorded(String workoutId, String setId) {
+  SetCommandOutcome _outcome(String workoutId, String setId) {
     final workout = activeWorkout.active;
-    return workout != null &&
+    final recorded =
+        workout != null &&
         workout.workoutId == workoutId &&
         _recordedBlock(workout, setId) != null;
+    return recorded ? SetCommandOutcome.recorded : SetCommandOutcome.failed;
   }
 
   /// Übung, in der der Satz [setId] erfasst ist; sonst null.

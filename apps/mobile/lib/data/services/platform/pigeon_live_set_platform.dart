@@ -28,6 +28,7 @@ class PigeonLiveSetPlatform
         id: command.id,
         workoutId: command.sessionId,
         setId: command.setId,
+        expiresAtUtc: _utc(command.expiresAtUtcEpochMilliseconds),
         values: WatchSetValues(
           weightKg: command.weightKg,
           repetitions: command.repetitions,

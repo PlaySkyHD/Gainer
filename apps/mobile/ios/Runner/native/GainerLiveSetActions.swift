@@ -37,7 +37,8 @@ enum GainerLiveSetActions {
         repetitions: command.values.repetitions.map { Int64($0) },
         durationSeconds: command.values.durationSeconds.map { Int64($0) },
         distanceMeters: command.values.distanceMeters.map { Int64($0) },
-        editedAtUtcEpochMilliseconds: command.values.editedAtMs
+        editedAtUtcEpochMilliseconds: command.values.editedAtMs,
+        expiresAtUtcEpochMilliseconds: Int64(command.expiresAt.timeIntervalSince1970 * 1000)
       )
     }
   }

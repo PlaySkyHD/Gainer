@@ -6,6 +6,8 @@ struct GainerLiveSetCommand: Equatable {
   let sessionId: String
   let setId: String
   let values: GainerWatchSetValues
+  /// Danach meldet die Karte „Nicht bestätigt“; Dart darf dann nichts mehr ändern.
+  let expiresAt: Date
 }
 
 /// Hält „Satz erledigt“, bis Dart es abholt, und wartet begrenzt auf das Ergebnis. Reine Logik
@@ -45,7 +47,7 @@ final class GainerLiveSetCommandCenter {
   }
 
   /// Reiht den Befehl ein und wartet auf `finish`. Holt Dart ihn nicht rechtzeitig ab, ist er
-  /// danach entfernt und kann nie mehr wirken.
+  /// danach entfernt; einen schon abgeholten verwirft Dart nach `expiresAt`.
   func submit(sessionId: String, setId: String, values: GainerWatchSetValues) async -> Outcome {
     if isBusy { return .ignored }
     if let last = lastConfirmedAt, now().timeIntervalSince(last) < Self.repeatGuard {
@@ -54,7 +56,8 @@ final class GainerLiveSetCommandCenter {
     isBusy = true
     defer { isBusy = false }
     let command = GainerLiveSetCommand(
-      id: UUID().uuidString.lowercased(), sessionId: sessionId, setId: setId, values: values)
+      id: UUID().uuidString.lowercased(), sessionId: sessionId, setId: setId, values: values,
+      expiresAt: now().addingTimeInterval(timeout))
     waiting.append(command)
     let limit = UInt64(timeout * 1_000_000_000)
     let expiry = Task { [weak self] in

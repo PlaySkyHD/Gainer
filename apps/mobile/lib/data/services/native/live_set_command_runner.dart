@@ -91,6 +91,7 @@ class LiveSetCommandRunner {
       command.setId,
       command.values,
       onlyOpen: true,
+      expiresAt: command.expiresAtUtc,
     );
   }
 

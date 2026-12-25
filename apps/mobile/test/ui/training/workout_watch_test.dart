@@ -57,6 +57,11 @@ void main() {
         final started = await account.training.startEmpty(title: 'Push B');
         final saved = await account.training.saveWorkout(
           started.copyWith(
+            // Zeiten zählen in ganzen Sekunden: Endete das Training in der
+            // Sekunde des Starts, lehnte die Prüfung das Beenden ab.
+            startedAtUtc: started.startedAtUtc.subtract(
+              const Duration(minutes: 5),
+            ),
             exercises: [
               _bench(const [
                 LoggedSet(setId: 's1', weightKg: 80, repetitions: 8),
