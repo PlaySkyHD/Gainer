@@ -1,3 +1,4 @@
+import '../cardio/cardio_session.dart' show CardioTargetZone;
 import 'cardio_block.dart';
 import 'exercise_catalog_model.dart';
 import 'muscles.dart';
@@ -51,6 +52,7 @@ void validateWorkout(Workout workout) {
         id: block.cardioBlockId,
         minutes: block.targetMinutes,
         intensity: block.intensity,
+        target: block.target,
       ),
   ], fields);
 
@@ -59,7 +61,8 @@ void validateWorkout(Workout workout) {
 
 /// Grenzen der Cardio-Blöcke in Plan und Training (wie der Server).
 void _checkCardioBlocks(
-  List<({String id, int minutes, String? intensity})> blocks,
+  List<({String id, int minutes, String? intensity, CardioBlockTarget? target})>
+  blocks,
   Map<String, String> fields,
 ) {
   if (blocks.length > CardioBlockLimits.maxBlocks) {
@@ -84,6 +87,11 @@ void _checkCardioBlocks(
       fields['$prefix.intensity'] =
           'Der Hinweis darf höchstens '
           '${CardioBlockLimits.maxIntensityLength} Zeichen haben.';
+    }
+    if (!(block.target?.isValid ?? true)) {
+      fields['$prefix.target'] =
+          'Das Ziel braucht Zone 1 bis 5 oder einen Bereich von '
+          '${CardioTargetZone.minBpm} bis ${CardioTargetZone.maxBpm} bpm.';
     }
   }
 }
@@ -188,6 +196,7 @@ void validateTrainingPlan(TrainingPlanModel plan) {
         id: block.cardioBlockId,
         minutes: block.targetMinutes,
         intensity: block.intensity,
+        target: block.target,
       ),
   ], fields);
 

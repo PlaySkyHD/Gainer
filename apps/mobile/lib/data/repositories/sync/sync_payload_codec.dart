@@ -374,6 +374,10 @@ class SyncPayloadCodec {
     'activityType': block['activityType'],
     'targetMinutes': block['targetMinutes'],
     'intensity': block['intensity'],
+    // `null` ließe das gespeicherte Ziel stehen; „kein Ziel“ entfernt es.
+    // Bodies einer älteren App-Version kennen das Feld nicht.
+    if (block.containsKey('target'))
+      'target': block['target'] ?? const {'type': 'none'},
   };
 
   /// Vollständiger Stand des Rhythmus (D3a). Kinder werden bei jeder
@@ -492,6 +496,8 @@ class SyncPayloadCodec {
             (block) => {
               ..._cardioBlock(block),
               'completed': block['completed'],
+              if (block['planCardioBlockId'] != null)
+                'planCardioBlockId': block['planCardioBlockId'],
             },
           ),
       });
@@ -591,6 +597,10 @@ class SyncPayloadCodec {
         'elevationLossM': body['elevationLossM'],
         'splits': body['splits'],
         'bestEfforts': body['bestEfforts'],
+        // Block und dadurch erledigter Plan (#1186); der Server speichert
+        // sie nur beim Anlegen.
+        'cardioBlockId': body['cardioBlockId'],
+        'completedPlanId': body['completedPlanId'],
       }),
     };
   }

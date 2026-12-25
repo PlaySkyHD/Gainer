@@ -40,7 +40,7 @@ void main() {
           rrIntervalsMs: const [],
           averagePowerWatts: powerWatts,
           energyKcal: energyKcal,
-          source: source,
+          origin: CardioSessionOrigin(source: source),
           createdAtUtc: end,
           updatedAtUtc: end,
         ),

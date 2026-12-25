@@ -43,8 +43,10 @@ void main() {
           rrIntervalsMs: const [],
           distanceKm: 5,
           averageHeartRateBpm: averageBpm,
-          source: source,
-          sourceName: source == null ? null : 'Claude',
+          origin: CardioSessionOrigin(
+            source: source,
+            sourceName: source == null ? null : 'Claude',
+          ),
           createdAtUtc: end,
           updatedAtUtc: end,
         ),

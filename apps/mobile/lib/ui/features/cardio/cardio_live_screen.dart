@@ -52,6 +52,10 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
   /// Gespeicherte Einheit, solange die Erholung noch läuft.
   String? _savedId;
 
+  /// Aus einem Cardio-Block gestartet (#1186): Nach dem Ende geht es dorthin
+  /// zurück, statt die Einheit zu öffnen.
+  bool _fromBlock = false;
+
   @override
   void initState() {
     super.initState();
@@ -202,6 +206,7 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
     }
     final saved = await session.finish();
     if (!mounted) return;
+    _fromBlock = saved.cardioBlockId != null;
     // Aufzeichnung beendet und gespeichert: Erfolgs-Haptik und Ansage.
     unawaited(GainerHaptics.success());
     unawaited(gainerAnnounce(context, 'Einheit gespeichert'));
@@ -213,7 +218,7 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
       });
       return;
     }
-    await _openDetail(saved.sessionId);
+    await _showResult(saved.sessionId);
   }
 
   /// Die Einheit war schon gespeichert und ist inzwischen gelöscht; der
@@ -232,8 +237,14 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
     if (mounted) Navigator.of(context).pop();
   }
 
-  Future<void> _openDetail(String sessionId) async {
+  /// Nach dem Ende: zurück zu Training, Plan oder Zusammenfassung, wenn die
+  /// Einheit dort gestartet wurde, sonst zur Einheit.
+  Future<void> _showResult(String sessionId) async {
     _closing = true;
+    if (_fromBlock) {
+      Navigator.of(context).pop();
+      return;
+    }
     await Navigator.of(context).pushReplacement<void, void>(
       CupertinoPageRoute<void>(
         builder: (_) =>
@@ -252,6 +263,7 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
         recovery != null &&
         !_finishing) {
       _savedId = recovery.sessionId;
+      _fromBlock = recovery.fromBlock;
     }
     if (session.takeFinishRequest() && !_finishing) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -267,7 +279,7 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
       // Erholung beendet oder übersprungen: weiter zur Einheit.
       _closing = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _openDetail(savedId);
+        if (mounted) _showResult(savedId);
       });
     }
     if (!session.isRunning &&
@@ -519,8 +531,22 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
           showChevron: !session.hasTemplate,
           onTap: session.hasTemplate ? null : _editZone,
         ),
+        if (session.targetRemaining case final remaining?)
+          GainerListRow(
+            key: const ValueKey('cardio-live-target'),
+            title: 'Zieldauer',
+            value: _targetText(session.active!.targetSeconds!, remaining),
+          ),
       ],
     );
+  }
+
+  /// „5 min · noch 1:48“, nach dem Erreichen „5 min · erreicht“.
+  static String _targetText(int targetSeconds, Duration remaining) {
+    final rest = remaining == Duration.zero
+        ? 'erreicht'
+        : 'noch ${formatCountdown(remaining)}';
+    return '${targetSeconds ~/ 60} min · $rest';
   }
 
   Widget _sensorSection(CardioSessionController session) {

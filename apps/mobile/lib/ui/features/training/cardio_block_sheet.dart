@@ -1,9 +1,12 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/cardio/cardio_session.dart';
+import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/training/cardio_block.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import '../cardio/cardio_format.dart';
+import '../cardio/cardio_zone_fields.dart';
 
 /// Ergebnis des Cardio-Block-Editors. [block] null bedeutet „Entfernen“.
 final class CardioBlockEdit {
@@ -20,12 +23,14 @@ String cardioBlockTitle({
   required int targetMinutes,
 }) => '${activityType.label} · $targetMinutes min';
 
-/// Lage, Zweck und Intensität, z. B. „Vorher · Aufwärmen · locker“.
+/// Lage, Zweck, Ziel und Intensität, z. B. „Vorher · Aufwärmen · Zone 2 ·
+/// locker“.
 String cardioBlockSubtitle({
   required CardioBlockPlacement placement,
   required CardioBlockKind kind,
+  String? target,
   String? intensity,
-}) => [placement.label, kind.label, ?intensity].join(' · ');
+}) => [placement.label, kind.label, ?target, ?intensity].join(' · ');
 
 /// Neuer Block mit sinnvollen Vorgaben: 5 min Crosstrainer zum Aufwärmen.
 PlanCardioBlock newPlanCardioBlock(String id) => PlanCardioBlock(
@@ -37,28 +42,51 @@ PlanCardioBlock newPlanCardioBlock(String id) => PlanCardioBlock(
 );
 
 /// Zeigt den Editor eines Cardio-Blocks. [isNew] blendet „Entfernen“ aus.
-/// Liefert null, wenn ohne Änderung geschlossen wird.
+/// [templates] sind die wählbaren Intervall-Vorlagen. Liefert null, wenn ohne
+/// Änderung geschlossen wird.
 Future<CardioBlockEdit?> showCardioBlockEditor(
   BuildContext context, {
   required PlanCardioBlock block,
   required bool isNew,
+  required List<CardioTemplate> templates,
 }) {
   return showCupertinoModalPopup<CardioBlockEdit>(
     context: context,
     builder: (_) => GainerKeyboardInset(
-      child: _CardioBlockSheet(block: block, isNew: isNew),
+      child: _CardioBlockSheet(
+        block: block,
+        isNew: isNew,
+        templates: templates,
+      ),
     ),
   );
 }
 
 class _CardioBlockSheet extends StatefulWidget {
-  const _CardioBlockSheet({required this.block, required this.isNew});
+  const _CardioBlockSheet({
+    required this.block,
+    required this.isNew,
+    required this.templates,
+  });
 
   final PlanCardioBlock block;
   final bool isNew;
+  final List<CardioTemplate> templates;
 
   @override
   State<_CardioBlockSheet> createState() => _CardioBlockSheetState();
+}
+
+/// Auswahl im Abschnitt „Ziel“.
+enum _TargetKind {
+  none('Ohne'),
+  zone('Zone'),
+  range('Bereich'),
+  template('Vorlage');
+
+  const _TargetKind(this.label);
+
+  final String label;
 }
 
 class _CardioBlockSheetState extends State<_CardioBlockSheet> {
@@ -69,6 +97,80 @@ class _CardioBlockSheetState extends State<_CardioBlockSheet> {
   late final _intensityController = TextEditingController(
     text: widget.block.intensity ?? '',
   );
+
+  _TargetKind _targetKind = _TargetKind.none;
+  int _zoneNumber = 2;
+
+  /// Eingegebener Bereich; null, solange er ungültig ist.
+  CardioTargetZone? _range = const CardioTargetZone(lowBpm: 120, highBpm: 140);
+  late CardioTargetZone _initialRange = _range!;
+  String? _templateId;
+
+  /// Stand beim Öffnen, gegen den „ungesichert“ zählt.
+  late final PlanCardioBlock _opened;
+
+  @override
+  void initState() {
+    super.initState();
+    _applyTarget(widget.block.target);
+    _opened = _edited();
+  }
+
+  void _applyTarget(CardioBlockTarget? target) {
+    switch (target) {
+      case CardioBlockRange(target: CardioZoneTarget(:final number)):
+        _targetKind = _TargetKind.zone;
+        _zoneNumber = number;
+      case CardioBlockRange(target: CardioBpmTarget(:final low, :final high)):
+        _targetKind = _TargetKind.range;
+        _range = _initialRange = CardioTargetZone(lowBpm: low, highBpm: high);
+      case CardioBlockTemplate(:final templateId):
+        _targetKind = _TargetKind.template;
+        _templateId = templateId;
+      case CardioBlockRange() || null:
+        break;
+    }
+  }
+
+  /// Gewählte Vorlage; null ohne Vorlage oder wenn es sie nicht mehr gibt.
+  CardioTemplate? get _template => _targetKind == _TargetKind.template
+      ? widget.templates
+            .where((template) => template.id == _templateId)
+            .firstOrNull
+      : null;
+
+  /// Mit Vorlage bestimmt sie die Dauer.
+  int get _effectiveMinutes => switch (_template) {
+    final template? => CardioBlockTemplate.minutesOf(template),
+    null => _minutes,
+  };
+
+  CardioBlockTarget? get _target => switch (_targetKind) {
+    _TargetKind.none => null,
+    _TargetKind.zone => CardioBlockRange(CardioZoneTarget(_zoneNumber)),
+    _TargetKind.range => switch (_range) {
+      final range? => CardioBlockRange(
+        CardioBpmTarget(range.lowBpm, range.highBpm),
+      ),
+      null => null,
+    },
+    _TargetKind.template => switch (_templateId) {
+      final id? => CardioBlockTemplate(id),
+      null => null,
+    },
+  };
+
+  bool get _targetValid => _targetKind != _TargetKind.range || _range != null;
+
+  void _selectTargetKind(_TargetKind kind) => setState(() {
+    _targetKind = kind;
+    // Das Feld wird neu aufgebaut; es beginnt mit dem letzten gültigen Wert.
+    if (_range case final range?) _initialRange = range;
+    _range = _initialRange;
+    if (kind == _TargetKind.template) {
+      _templateId ??= widget.templates.first.id;
+    }
+  });
 
   @override
   void dispose() {
@@ -82,8 +184,9 @@ class _CardioBlockSheetState extends State<_CardioBlockSheet> {
       placement: _placement,
       kind: _kind,
       activityType: _activity,
-      targetMinutes: _minutes,
+      targetMinutes: _effectiveMinutes,
       intensity: () => intensity.isEmpty ? null : intensity,
+      target: () => _target,
     );
   }
 
@@ -111,7 +214,7 @@ class _CardioBlockSheetState extends State<_CardioBlockSheet> {
     final colors = GainerDesign.colorsOf(context);
     return GainerSheetDiscardGuard(
       listenable: _intensityController,
-      isDirty: () => widget.isNew || _edited() != widget.block,
+      isDirty: () => widget.isNew || !_targetValid || _edited() != _opened,
       child: SafeArea(
         top: false,
         child: Container(
@@ -156,6 +259,8 @@ class _CardioBlockSheetState extends State<_CardioBlockSheet> {
                 const SizedBox(height: GainerSpacing.m),
                 _buildMinutes(colors),
                 const SizedBox(height: GainerSpacing.m),
+                ..._buildTarget(),
+                const SizedBox(height: GainerSpacing.m),
                 _buildActivities(),
                 const SizedBox(height: GainerSpacing.m),
                 _buildIntensity(colors),
@@ -180,7 +285,7 @@ class _CardioBlockSheetState extends State<_CardioBlockSheet> {
                           key: const ValueKey('cardio-block-done'),
                           label: 'Fertig',
                           expand: true,
-                          onPressed: tooLong
+                          onPressed: tooLong || !_targetValid
                               ? null
                               : () =>
                                     Navigator.of(context)
@@ -232,6 +337,8 @@ class _CardioBlockSheetState extends State<_CardioBlockSheet> {
   Widget _buildMinutes(GainerColors colors) {
     const min = CardioBlockLimits.minTargetMinutes;
     const max = CardioBlockLimits.maxTargetMinutes;
+    final fixed = _template != null;
+    final minutes = _effectiveMinutes;
     return GainerCard(
       padding: const EdgeInsets.symmetric(
         horizontal: GainerSpacing.m,
@@ -250,7 +357,7 @@ class _CardioBlockSheetState extends State<_CardioBlockSheet> {
                   ),
                 ),
                 Text(
-                  '$min–$max min',
+                  fixed ? 'Dauer der Vorlage' : '$min–$max min',
                   style: GainerTypography.caption.copyWith(
                     color: colors.secondaryText,
                   ),
@@ -262,13 +369,15 @@ class _CardioBlockSheetState extends State<_CardioBlockSheet> {
             key: const ValueKey('cardio-block-minutes-minus'),
             icon: CupertinoIcons.minus,
             semanticLabel: 'Zieldauer verringern',
-            onStep: _minutes > min ? () => setState(() => _minutes--) : null,
+            onStep: !fixed && minutes > min
+                ? () => setState(() => _minutes--)
+                : null,
           ),
           Flexible(
             child: ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 64),
               child: Text(
-                '$_minutes min',
+                '$minutes min',
                 key: const ValueKey('cardio-block-minutes'),
                 textAlign: TextAlign.center,
                 style: GainerTypography.value.copyWith(
@@ -281,12 +390,87 @@ class _CardioBlockSheetState extends State<_CardioBlockSheet> {
             key: const ValueKey('cardio-block-minutes-plus'),
             icon: CupertinoIcons.plus,
             semanticLabel: 'Zieldauer erhöhen',
-            onStep: _minutes < max ? () => setState(() => _minutes++) : null,
+            onStep: !fixed && minutes < max
+                ? () => setState(() => _minutes++)
+                : null,
           ),
         ],
       ),
     );
   }
+
+  /// Abschnitt „Ziel“: Ohne, Zone, Bereich oder Intervall-Vorlage.
+  List<Widget> _buildTarget() => [
+    // Bündig mit „Gerät“ darunter.
+    const Padding(
+      padding: EdgeInsets.only(
+        left: GainerSpacing.m - GainerSpacing.xxs,
+        bottom: GainerSpacing.xs,
+      ),
+      child: GainerSectionHeader(title: 'Ziel'),
+    ),
+    GainerSegmentedControl<_TargetKind>(
+      key: const ValueKey('cardio-block-target'),
+      semanticsGroupLabel: 'Ziel',
+      options: {for (final kind in _TargetKind.values) kind: kind.label},
+      value: _targetKind,
+      onChanged: _selectTargetKind,
+    ),
+    ...switch (_targetKind) {
+      _TargetKind.none => const [],
+      _TargetKind.zone => _buildZone(),
+      _TargetKind.range => [
+        const SizedBox(height: GainerSpacing.s),
+        CardioZoneFields(
+          key: const ValueKey('cardio-block-range'),
+          initial: _initialRange,
+          suggestZones: false,
+          onChanged: (zone) => setState(() => _range = zone),
+        ),
+      ],
+      _TargetKind.template => [
+        const SizedBox(height: GainerSpacing.s),
+        _buildTemplates(),
+      ],
+    },
+  ];
+
+  List<Widget> _buildZone() => [
+    const SizedBox(height: GainerSpacing.xs),
+    GainerSegmentedControl<int>(
+      key: const ValueKey('cardio-block-zone'),
+      semanticsGroupLabel: 'Pulszone',
+      options: {for (var zone = 1; zone <= 5; zone++) zone: 'Zone $zone'},
+      value: _zoneNumber,
+      onChanged: (zone) => setState(() => _zoneNumber = zone),
+    ),
+    const SizedBox(height: GainerSpacing.xs),
+    Padding(
+      padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.m),
+      child: Text(
+        'Beim Start gelten die bpm deiner Zone an diesem Tag.',
+        style: GainerTypography.footnote.copyWith(
+          color: GainerDesign.colorsOf(context).secondaryText,
+        ),
+      ),
+    ),
+  ];
+
+  Widget _buildTemplates() => GainerGroupedSection(
+    footer: _template == null
+        ? 'Die Vorlage aus dem Plan gibt es nicht mehr.'
+        : null,
+    children: [
+      for (final template in widget.templates)
+        GainerListRow(
+          key: ValueKey('cardio-block-template-${template.id}'),
+          title: template.name,
+          subtitle: formatTemplateTotal(template.totalSeconds),
+          selected: template.id == _templateId,
+          onTap: () => setState(() => _templateId = template.id),
+        ),
+    ],
+  );
 
   /// Gerät oder Sportart als Auswahlzeilen mit Haken, wie bei Cardio-Einheiten.
   Widget _buildActivities() => GainerGroupedSection(

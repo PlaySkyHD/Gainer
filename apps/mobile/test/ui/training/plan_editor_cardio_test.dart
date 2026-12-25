@@ -183,6 +183,71 @@ void main() {
     expect((await stored(tester, plan.planId)).cardioBlocks, isEmpty);
   });
 
+  testWidgets('Ziel: Zone, ungültiger Bereich und Vorlage mit ihrer Dauer', (
+    tester,
+  ) async {
+    const block = PlanCardioBlock(
+      cardioBlockId: 'cb-1',
+      placement: CardioBlockPlacement.before,
+      kind: CardioBlockKind.warmup,
+      activityType: CardioActivityType.elliptical,
+      targetMinutes: 5,
+    );
+    final plan = await seedPlanWith(tester, cardio: const [block]);
+    await pumpEditor(tester, plan.planId);
+    const doneKey = ValueKey('cardio-block-done');
+    Future<void> open(String title) async {
+      await reveal(tester, find.text(title));
+      await tester.tap(find.text(title));
+      await settle(tester);
+    }
+
+    await open('Crosstrainer · 5 min');
+    await tapInSheet(tester, find.text('Zone'));
+    await tapInSheet(tester, find.text('Zone 3'));
+    await tapInSheet(tester, find.byKey(doneKey));
+    expect(find.text('Vorher · Aufwärmen · Zone 3'), findsOneWidget);
+
+    await open('Crosstrainer · 5 min');
+    await tapInSheet(tester, find.text('Bereich'));
+    await tester.enterText(
+      find.byKey(const ValueKey('cardio-zone-low')),
+      '150',
+    );
+    await settle(tester);
+    expect(find.byKey(const ValueKey('cardio-zone-error')), findsOneWidget);
+    expect(
+      tester.widget<GainerPillButton>(find.byKey(doneKey)).onPressed,
+      isNull,
+    );
+
+    await tapInSheet(tester, find.text('Vorlage'));
+    await tapInSheet(
+      tester,
+      find.byKey(const ValueKey('cardio-block-template-builtin-4x4')),
+    );
+    // Die Dauer kommt aus der Vorlage und ist nicht einstellbar.
+    expect(find.text('40 min'), findsWidgets);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('cardio-block-minutes-plus')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('cardio-block-minutes-plus')),
+      warnIfMissed: false,
+    );
+    await tapInSheet(tester, find.byKey(doneKey));
+    expect(find.text('Crosstrainer · 40 min'), findsOneWidget);
+    await save(tester);
+
+    expect(
+      (await stored(tester, plan.planId)).cardioBlocks.single,
+      block.copyWith(
+        targetMinutes: 40,
+        target: () => const CardioBlockTemplate('builtin-4x4'),
+      ),
+    );
+  });
+
   testWidgets('ein gestarteter Plan bringt seine Blöcke ins Training', (
     tester,
   ) async {

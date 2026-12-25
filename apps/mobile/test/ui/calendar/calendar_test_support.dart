@@ -237,8 +237,10 @@ class CalendarHarness {
               ],
         rrIntervalsMs: const [],
         averageHeartRateBpm: loggedAverageBpm,
-        source: logged ? CardioSessionSource.manual : null,
-        sourceName: logged ? 'Claude' : null,
+        origin: CardioSessionOrigin(
+          source: logged ? CardioSessionSource.manual : null,
+          sourceName: logged ? 'Claude' : null,
+        ),
         createdAtUtc: start.add(length),
         updatedAtUtc: start.add(length),
       ),

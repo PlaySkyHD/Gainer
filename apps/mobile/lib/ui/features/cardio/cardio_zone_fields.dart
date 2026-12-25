@@ -18,6 +18,7 @@ class CardioZoneFields extends StatefulWidget {
     required this.onChanged,
     this.zones = const [],
     this.onOpenSettings,
+    this.suggestZones = true,
     super.key,
   });
 
@@ -27,6 +28,9 @@ class CardioZoneFields extends StatefulWidget {
 
   /// Öffnet die Cardio-Einstellungen; erscheint im Hinweis ohne Zonen.
   final VoidCallback? onOpenSettings;
+
+  /// false: nur die Felder, ohne Zonen-Chips und Hinweis.
+  final bool suggestZones;
 
   @override
   State<CardioZoneFields> createState() => CardioZoneFieldsState();
@@ -116,23 +120,27 @@ class CardioZoneFieldsState extends State<CardioZoneFields> {
               0,
             ),
           ),
-        const SizedBox(height: GainerSpacing.s),
-        if (widget.zones.isNotEmpty)
-          _ZoneChips(
-            zones: widget.zones,
-            selected: zone,
-            onSelect: (entry) {
-              GainerHaptics.selection();
-              setZone(
-                CardioTargetZone(lowBpm: entry.lowBpm, highBpm: entry.highBpm),
-              );
-            },
-          )
-        else
-          _ZoneHint(onOpenSettings: widget.onOpenSettings),
+        if (widget.suggestZones) ..._suggestions(zone),
       ],
     );
   }
+
+  List<Widget> _suggestions(CardioTargetZone? zone) => [
+    const SizedBox(height: GainerSpacing.s),
+    if (widget.zones.isNotEmpty)
+      _ZoneChips(
+        zones: widget.zones,
+        selected: zone,
+        onSelect: (entry) {
+          GainerHaptics.selection();
+          setZone(
+            CardioTargetZone(lowBpm: entry.lowBpm, highBpm: entry.highBpm),
+          );
+        },
+      )
+    else
+      _ZoneHint(onOpenSettings: widget.onOpenSettings),
+  ];
 }
 
 /// Hinweis ohne Zonen: Erklärung in Sekundärtext und, falls möglich, der

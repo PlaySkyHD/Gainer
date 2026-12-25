@@ -1118,6 +1118,9 @@ struct PlatformCardioMonitoringConfig: Hashable, CustomStringConvertible {
   /// Beginn der offenen Pause; null, solange die Einheit läuft. In der Pause
   /// schweigen Alarm und Ansagen, Aufwärmen und Phasen stehen still.
   var pausedAtUtcEpochMilliseconds: Int64? = nil
+  /// Zieldauer in aktiven Sekunden: Ist sie erreicht, kommt einmal „Zieldauer
+  /// erreicht“, auch wenn die App ruht. Null ohne Zieldauer.
+  var targetDurationSeconds: Int64? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -1138,6 +1141,7 @@ struct PlatformCardioMonitoringConfig: Hashable, CustomStringConvertible {
     let voiceIntervalMinutes: Int64? = nilOrValue(pigeonVar_list[13])
     let pausedSeconds: Int64? = nilOrValue(pigeonVar_list[14])
     let pausedAtUtcEpochMilliseconds: Int64? = nilOrValue(pigeonVar_list[15])
+    let targetDurationSeconds: Int64? = nilOrValue(pigeonVar_list[16])
 
     return PlatformCardioMonitoringConfig(
       sessionId: sessionId,
@@ -1155,7 +1159,8 @@ struct PlatformCardioMonitoringConfig: Hashable, CustomStringConvertible {
       voiceEnabled: voiceEnabled,
       voiceIntervalMinutes: voiceIntervalMinutes,
       pausedSeconds: pausedSeconds,
-      pausedAtUtcEpochMilliseconds: pausedAtUtcEpochMilliseconds
+      pausedAtUtcEpochMilliseconds: pausedAtUtcEpochMilliseconds,
+      targetDurationSeconds: targetDurationSeconds
     )
   }
   func toList() -> [Any?] {
@@ -1176,13 +1181,14 @@ struct PlatformCardioMonitoringConfig: Hashable, CustomStringConvertible {
       voiceIntervalMinutes,
       pausedSeconds,
       pausedAtUtcEpochMilliseconds,
+      targetDurationSeconds,
     ]
   }
   static func == (lhs: PlatformCardioMonitoringConfig, rhs: PlatformCardioMonitoringConfig) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.title, rhs.title) && MobilePlatformApiPigeonInternal.deepEquals(lhs.startedAtUtcEpochMilliseconds, rhs.startedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.graceSeconds, rhs.graceSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.repeatSeconds, rhs.repeatSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.warmupSeconds, rhs.warmupSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.soundId, rhs.soundId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.alertsEnabled, rhs.alertsEnabled) && MobilePlatformApiPigeonInternal.deepEquals(lhs.liveActivityEnabled, rhs.liveActivityEnabled) && MobilePlatformApiPigeonInternal.deepEquals(lhs.zoneLowBpm, rhs.zoneLowBpm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.zoneHighBpm, rhs.zoneHighBpm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.phases, rhs.phases) && MobilePlatformApiPigeonInternal.deepEquals(lhs.voiceEnabled, rhs.voiceEnabled) && MobilePlatformApiPigeonInternal.deepEquals(lhs.voiceIntervalMinutes, rhs.voiceIntervalMinutes) && MobilePlatformApiPigeonInternal.deepEquals(lhs.pausedSeconds, rhs.pausedSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.pausedAtUtcEpochMilliseconds, rhs.pausedAtUtcEpochMilliseconds)
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.sessionId, rhs.sessionId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.title, rhs.title) && MobilePlatformApiPigeonInternal.deepEquals(lhs.startedAtUtcEpochMilliseconds, rhs.startedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.graceSeconds, rhs.graceSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.repeatSeconds, rhs.repeatSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.warmupSeconds, rhs.warmupSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.soundId, rhs.soundId) && MobilePlatformApiPigeonInternal.deepEquals(lhs.alertsEnabled, rhs.alertsEnabled) && MobilePlatformApiPigeonInternal.deepEquals(lhs.liveActivityEnabled, rhs.liveActivityEnabled) && MobilePlatformApiPigeonInternal.deepEquals(lhs.zoneLowBpm, rhs.zoneLowBpm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.zoneHighBpm, rhs.zoneHighBpm) && MobilePlatformApiPigeonInternal.deepEquals(lhs.phases, rhs.phases) && MobilePlatformApiPigeonInternal.deepEquals(lhs.voiceEnabled, rhs.voiceEnabled) && MobilePlatformApiPigeonInternal.deepEquals(lhs.voiceIntervalMinutes, rhs.voiceIntervalMinutes) && MobilePlatformApiPigeonInternal.deepEquals(lhs.pausedSeconds, rhs.pausedSeconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.pausedAtUtcEpochMilliseconds, rhs.pausedAtUtcEpochMilliseconds) && MobilePlatformApiPigeonInternal.deepEquals(lhs.targetDurationSeconds, rhs.targetDurationSeconds)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -1203,10 +1209,11 @@ struct PlatformCardioMonitoringConfig: Hashable, CustomStringConvertible {
     MobilePlatformApiPigeonInternal.deepHash(value: voiceIntervalMinutes, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: pausedSeconds, hasher: &hasher)
     MobilePlatformApiPigeonInternal.deepHash(value: pausedAtUtcEpochMilliseconds, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: targetDurationSeconds, hasher: &hasher)
   }
 
   public var description: String {
-    return "PlatformCardioMonitoringConfig(sessionId: \(String(describing: sessionId)), title: \(String(describing: title)), startedAtUtcEpochMilliseconds: \(String(describing: startedAtUtcEpochMilliseconds)), graceSeconds: \(String(describing: graceSeconds)), repeatSeconds: \(String(describing: repeatSeconds)), warmupSeconds: \(String(describing: warmupSeconds)), soundId: \(String(describing: soundId)), alertsEnabled: \(String(describing: alertsEnabled)), liveActivityEnabled: \(String(describing: liveActivityEnabled)), zoneLowBpm: \(String(describing: zoneLowBpm)), zoneHighBpm: \(String(describing: zoneHighBpm)), phases: \(String(describing: phases)), voiceEnabled: \(String(describing: voiceEnabled)), voiceIntervalMinutes: \(String(describing: voiceIntervalMinutes)), pausedSeconds: \(String(describing: pausedSeconds)), pausedAtUtcEpochMilliseconds: \(String(describing: pausedAtUtcEpochMilliseconds)))"
+    return "PlatformCardioMonitoringConfig(sessionId: \(String(describing: sessionId)), title: \(String(describing: title)), startedAtUtcEpochMilliseconds: \(String(describing: startedAtUtcEpochMilliseconds)), graceSeconds: \(String(describing: graceSeconds)), repeatSeconds: \(String(describing: repeatSeconds)), warmupSeconds: \(String(describing: warmupSeconds)), soundId: \(String(describing: soundId)), alertsEnabled: \(String(describing: alertsEnabled)), liveActivityEnabled: \(String(describing: liveActivityEnabled)), zoneLowBpm: \(String(describing: zoneLowBpm)), zoneHighBpm: \(String(describing: zoneHighBpm)), phases: \(String(describing: phases)), voiceEnabled: \(String(describing: voiceEnabled)), voiceIntervalMinutes: \(String(describing: voiceIntervalMinutes)), pausedSeconds: \(String(describing: pausedSeconds)), pausedAtUtcEpochMilliseconds: \(String(describing: pausedAtUtcEpochMilliseconds)), targetDurationSeconds: \(String(describing: targetDurationSeconds)))"
   }
 }
 

@@ -70,6 +70,8 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
     _viewModel.addListener(_reportEditable);
     _activeWorkoutId = widget.activeWorkout.active?.workoutId;
     widget.activeWorkout.addListener(_onActiveWorkoutChanged);
+    _cardioChanges = widget.repository.cardio?.changes
+      ?..addListener(_onCardioChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _viewModel.load());
   }
 
@@ -81,6 +83,11 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
     widget.activeWorkout.addListener(_onActiveWorkoutChanged);
     _activeWorkoutId = widget.activeWorkout.active?.workoutId;
   }
+
+  /// Cardio-Einheiten können einen Cardio-Plan im Rhythmus erledigen (#1186).
+  Listenable? _cardioChanges;
+
+  void _onCardioChanged() => _viewModel.load();
 
   void _onActiveWorkoutChanged() {
     final workoutId = widget.activeWorkout.active?.workoutId;
@@ -100,6 +107,7 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
   @override
   void dispose() {
     _viewModel.removeListener(_reportEditable);
+    _cardioChanges?.removeListener(_onCardioChanged);
     widget.activeWorkout.removeListener(_onActiveWorkoutChanged);
     _viewModel.dispose();
     super.dispose();

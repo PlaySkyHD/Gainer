@@ -41,6 +41,13 @@ struct CardioAlertMessage: Equatable {
     }
   }
 
+  /// Meldung beim Erreichen der Zieldauer, z. B. „5 min Crosstrainer“.
+  static func targetReached(targetSeconds: Int, title: String) -> CardioAlertMessage {
+    CardioAlertMessage(
+      kind: "target", title: "Zieldauer erreicht",
+      body: "\(targetSeconds / 60) min \(title). Du kannst beenden oder weitermachen.", playsSound: true)
+  }
+
   /// Dauer als Minuten und Sekunden, z. B. 240 -> „4:00“.
   static func clockText(seconds: Int) -> String {
     let clamped = max(seconds, 0)
@@ -60,6 +67,8 @@ final class NativeCardioAlerts {
 
   private let notificationCenter: LocalNotificationCenter
   private let sounds: NativeTimerSounds
+  /// Letzte Planung der Zieldauer; Planungen laufen nacheinander, die letzte gilt.
+  private var targetPlanning: Task<Void, Never>?
 
   init(
     notificationCenter: LocalNotificationCenter? = nil,
@@ -92,6 +101,28 @@ final class NativeCardioAlerts {
     notificationCenter.removeDeliveredNotifications(withIdentifiers: [identifier])
     let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
     try? await notificationCenter.add(request)
+  }
+
+  /// Plant die Meldung zur Zieldauer für `fireAt` und ersetzt die geplante; nil entfernt sie.
+  /// iOS stellt sie zu, auch wenn die App ruht oder beendet ist. Eine schon gelieferte bleibt.
+  func scheduleTarget(_ message: CardioAlertMessage?, at fireAt: Date?, soundId: String) async {
+    let previous = targetPlanning
+    let planning = Task {
+      await previous?.value
+      let identifier = Self.identifier(forKind: "target")
+      notificationCenter.removePendingNotificationRequests(withIdentifiers: [identifier])
+      guard let message, let fireAt else { return }
+      let content = UNMutableNotificationContent()
+      content.title = message.title
+      content.body = message.body
+      content.sound = sounds.notificationSound(forSoundId: soundId)
+      let trigger = UNTimeIntervalNotificationTrigger(
+        timeInterval: max(fireAt.timeIntervalSinceNow, 1), repeats: false)
+      try? await notificationCenter.add(
+        UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
+    }
+    targetPlanning = planning
+    await planning.value
   }
 
   /// Entfernt alle gelieferten Cardio-Meldungen, etwa nach dem Ende der Einheit.

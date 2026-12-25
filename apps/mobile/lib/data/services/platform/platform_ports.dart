@@ -525,8 +525,6 @@ class HeartRateMonitoringConfig {
     required this.soundId,
     this.zoneLowBpm,
     this.zoneHighBpm,
-    this.graceSeconds = 15,
-    this.repeatSeconds = 60,
     this.warmupSeconds = 180,
     this.alertsEnabled = true,
     this.liveActivityEnabled = true,
@@ -535,6 +533,7 @@ class HeartRateMonitoringConfig {
     this.voiceIntervalMinutes = 0,
     this.pausedSeconds = 0,
     this.pausedAtUtc,
+    this.targetDurationSeconds,
   });
 
   final String sessionId;
@@ -548,11 +547,17 @@ class HeartRateMonitoringConfig {
   /// Beginn der offenen Pause; null, solange die Einheit läuft. In der Pause
   /// schweigen Alarm und Ansagen, Phasen und Aufwärmen stehen still.
   final DateTime? pausedAtUtc;
+
+  /// Zieldauer in aktiven Sekunden (#1186): Ist sie erreicht, meldet es die
+  /// native Seite einmal, auch wenn die App ruht. Null ohne Zieldauer.
+  final int? targetDurationSeconds;
   final String soundId;
   final int? zoneLowBpm;
   final int? zoneHighBpm;
-  final int graceSeconds;
-  final int repeatSeconds;
+
+  /// Alarmverzögerung und Wiederholung der nativen Zonenlogik.
+  static const graceSeconds = 15;
+  static const repeatSeconds = 60;
   final int warmupSeconds;
   final bool alertsEnabled;
   final bool liveActivityEnabled;
@@ -573,8 +578,6 @@ class HeartRateMonitoringConfig {
       other.soundId == soundId &&
       other.zoneLowBpm == zoneLowBpm &&
       other.zoneHighBpm == zoneHighBpm &&
-      other.graceSeconds == graceSeconds &&
-      other.repeatSeconds == repeatSeconds &&
       other.warmupSeconds == warmupSeconds &&
       other.alertsEnabled == alertsEnabled &&
       other.liveActivityEnabled == liveActivityEnabled &&
@@ -582,7 +585,8 @@ class HeartRateMonitoringConfig {
       other.voiceEnabled == voiceEnabled &&
       other.voiceIntervalMinutes == voiceIntervalMinutes &&
       other.pausedSeconds == pausedSeconds &&
-      other.pausedAtUtc == pausedAtUtc;
+      other.pausedAtUtc == pausedAtUtc &&
+      other.targetDurationSeconds == targetDurationSeconds;
 
   @override
   int get hashCode => Object.hash(
@@ -592,8 +596,6 @@ class HeartRateMonitoringConfig {
     soundId,
     zoneLowBpm,
     zoneHighBpm,
-    graceSeconds,
-    repeatSeconds,
     warmupSeconds,
     alertsEnabled,
     liveActivityEnabled,
@@ -602,6 +604,7 @@ class HeartRateMonitoringConfig {
     voiceIntervalMinutes,
     pausedSeconds,
     pausedAtUtc,
+    targetDurationSeconds,
   );
 }
 

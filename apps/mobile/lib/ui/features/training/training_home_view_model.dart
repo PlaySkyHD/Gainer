@@ -62,7 +62,7 @@ class TrainingHomeViewModel extends ChangeNotifier {
     if (schedule.isSequence) {
       final open =
           current.nextInSequence() != null &&
-          current.finishedOn(current.today).isEmpty;
+          current.lastCompletedOn(current.today) == null;
       return open ? current : null;
     }
     final today = current.day(current.today).trainings;

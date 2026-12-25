@@ -167,6 +167,32 @@ abstract final class CardioSessionSource {
   static const maxNameLength = 100;
 }
 
+/// Woher eine Einheit kommt: Quelle und der Cardio-Block, aus dem sie
+/// gestartet wurde (#1186).
+class CardioSessionOrigin {
+  const CardioSessionOrigin({
+    this.source,
+    this.sourceName,
+    this.cardioBlockId,
+    this.completedPlanId,
+  });
+
+  /// In Gainer aufgezeichnet, ohne Block.
+  static const recorded = CardioSessionOrigin();
+
+  /// Siehe [CardioSession.source].
+  final String? source;
+
+  /// Siehe [CardioSession.sourceName].
+  final String? sourceName;
+
+  /// Siehe [CardioSession.cardioBlockId].
+  final String? cardioBlockId;
+
+  /// Siehe [CardioSession.completedPlanId].
+  final String? completedPlanId;
+}
+
 /// Beendete Cardio-Einheit. Pulsreihe und RR-Intervalle sind Rohdaten; alle
 /// Kennzahlen berechnet `CardioAnalysis` daraus.
 class CardioSession {
@@ -192,8 +218,7 @@ class CardioSession {
     this.templateName,
     List<CardioPhase> phases = const [],
     List<CardioPause> pauses = const [],
-    this.source,
-    this.sourceName,
+    this.origin = CardioSessionOrigin.recorded,
     this.trackStats,
     required this.createdAtUtc,
     required this.updatedAtUtc,
@@ -262,8 +287,12 @@ class CardioSession {
         for (final pause in (json['pauses'] as List?) ?? const [])
           CardioPause.fromJson(pause as Map<String, dynamic>),
       ],
-      source: json['source'] as String?,
-      sourceName: json['sourceName'] as String?,
+      origin: CardioSessionOrigin(
+        source: json['source'] as String?,
+        sourceName: json['sourceName'] as String?,
+        cardioBlockId: json['cardioBlockId'] as String?,
+        completedPlanId: json['completedPlanId'] as String?,
+      ),
       // Ein Stand vor #823 hat kein `trackRecorded`: ohne Strecke.
       trackStats: json['trackRecorded'] == true
           ? CardioTrackStats.fromJson(json)
@@ -320,19 +349,30 @@ class CardioSession {
   /// aktiver Zeit. Leer ohne Pause.
   final List<CardioPause> pauses;
 
-  /// Herkunft: null = in Gainer aufgezeichnet, [CardioSessionSource.healthKit]
+  /// Herkunft mit Quelle und Block.
+  final CardioSessionOrigin origin;
+
+  /// Quelle: null = in Gainer aufgezeichnet, [CardioSessionSource.healthKit]
   /// = aus Apple Health importiert, [CardioSessionSource.manual] = von einem
   /// Assistenten nachgetragen. Unbekannte Werte bleiben erhalten.
-  final String? source;
+  String? get source => origin.source;
 
   /// Name der Quelle in Apple Health (z. B. die Uhr oder App) bzw. der
   /// verbundenen App, die nachgetragen hat; höchstens
   /// [CardioSessionSource.maxNameLength] Zeichen.
-  final String? sourceName;
+  String? get sourceName => origin.sourceName;
 
   /// Höhe, Splits und Bestzeiten aus der Strecke (#823); null ohne Strecke.
   /// Nach dem ersten Speichern unveränderlich, deshalb nicht in [copyWith].
   final CardioTrackStats? trackStats;
+
+  /// Block eines Trainings oder Plans, aus dem die Einheit gestartet wurde
+  /// (#1186); wie [completedPlanId] fest nach dem ersten Speichern.
+  String? get cardioBlockId => origin.cardioBlockId;
+
+  /// Plan ohne Übungen, den diese Einheit erledigt hat; der Rhythmus zählt ihn
+  /// am Tag des Starts als erledigt.
+  String? get completedPlanId => origin.completedPlanId;
   final DateTime createdAtUtc;
   final DateTime updatedAtUtc;
 
@@ -449,8 +489,7 @@ class CardioSession {
     templateName: templateName == null ? this.templateName : templateName(),
     phases: phases ?? this.phases,
     pauses: pauses ?? this.pauses,
-    source: source,
-    sourceName: sourceName,
+    origin: origin,
     trackStats: trackStats,
     createdAtUtc: createdAtUtc,
     updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
@@ -489,6 +528,8 @@ class CardioSession {
       'trackRecorded': true,
       ...stats.toJson(),
     },
+    'cardioBlockId': ?cardioBlockId,
+    'completedPlanId': ?completedPlanId,
     'createdAtUtc': createdAtUtc.toUtc().toIso8601String(),
     'updatedAtUtc': updatedAtUtc.toUtc().toIso8601String(),
     if (deletedAtUtc != null)

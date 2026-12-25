@@ -2,21 +2,23 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/body/body_tracking.dart';
+import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/timer/training_rest_settings.dart';
+import '../../../domain/models/training/cardio_block.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/mobility_exercise.dart';
 import '../../../domain/models/training/training_analysis.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/training_statistics.dart';
 import '../../../domain/models/training/training_trends.dart';
-import '../../../domain/models/training/unit_energy.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
 import '../../core/navigation/single_instance_route.dart';
 import '../../core/theme.dart';
+import '../cardio/cardio_block_preset.dart';
 import '../cardio/cardio_feature.dart';
 import '../cardio/cardio_offer_card.dart';
 import 'training_format.dart';
@@ -117,6 +119,9 @@ class _SummaryData {
 
 class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
   _SummaryData? _data;
+
+  /// Erster offener Cardio-Block „danach“; null ohne einen.
+  WorkoutCardioBlock? _openCardio;
   bool _failed = false;
   bool _resuming = false;
   String? _resumeError;
@@ -161,8 +166,12 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
         ),
         outlook: await _outlook(workout, diary, checkIns, catalog),
       );
+      final openCardio = await _readOpenCardio(workout);
       if (!mounted) return;
-      setState(() => _data = data);
+      setState(() {
+        _data = data;
+        _openCardio = openCardio;
+      });
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     }
@@ -209,6 +218,31 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
     } catch (_) {
       return const [];
     }
+  }
+
+  /// Erster offener Cardio-Block „danach“ für „Cardio anhängen“; ohne lesbare
+  /// Einheiten zählt nur der Haken von Hand.
+  Future<WorkoutCardioBlock?> _readOpenCardio(Workout workout) async {
+    final cardio = widget.cardio;
+    if (cardio == null || workout.cardioBlocks.isEmpty) return null;
+    var sessions = const <CardioSession>[];
+    try {
+      sessions = await cardio.repository.readSessions();
+    } on Object {
+      // Siehe oben.
+    }
+    final done = cardioSessionsByBlock(
+      workout.cardioBlocks,
+      localDayOf(workout.startedAtUtc),
+      sessions.map(cardioBlockSessionOf),
+    );
+    return workout.cardioBlocks
+        .where(
+          (block) =>
+              block.placement == CardioBlockPlacement.after &&
+              cardioBlockDoneBy(block, done) == null,
+        )
+        .firstOrNull;
   }
 
   /// Fehlt die Energie, weil am Tag kein Körpergewicht bekannt ist? Ohne
@@ -476,7 +510,14 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
             ],
           ),
         ),
-        if (widget.cardio case final cardio?) CardioOfferCard(feature: cardio),
+        if (widget.cardio case final cardio?)
+          CardioOfferCard(
+            feature: cardio,
+            block: switch (_openCardio) {
+              final block? => CardioBlockPreset.workout(block, workout.title),
+              null => null,
+            },
+          ),
         if (summary.comparisons.isNotEmpty) ...[
           const SizedBox(height: GainerSpacing.m),
           SummaryComparisonCard(

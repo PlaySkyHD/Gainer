@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/cardio/cardio_preferences.dart';
+import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import 'cardio_block_preset.dart';
 import 'cardio_feature.dart';
 import 'cardio_format.dart';
 import 'cardio_live_screen.dart';
@@ -20,10 +22,14 @@ import 'cardio_start_sheet.dart';
 /// Die Karte fehlt, wenn die Einstellung aus ist oder schon eine Cardio-Einheit
 /// oder Erholung läuft. Nach einem Start bleibt sie für diese Zusammenfassung
 /// verborgen.
+///
+/// Mit [block] schlägt sie den offenen Block „danach“ aus dem Plan vor (#1186);
+/// „Starten“ öffnet dann dessen vorbelegtes Start-Sheet.
 class CardioOfferCard extends StatefulWidget {
-  const CardioOfferCard({required this.feature, super.key});
+  const CardioOfferCard({required this.feature, this.block, super.key});
 
   final CardioFeature feature;
+  final CardioBlockPreset? block;
 
   @override
   State<CardioOfferCard> createState() => _CardioOfferCardState();
@@ -87,11 +93,71 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
       context,
       widget.feature,
       locationAuthorization: locationAuthorization,
+      block: widget.block,
     );
     if (started != true || !mounted) return;
     setState(() => _started = true);
     await openCardioLive(context, widget.feature);
   }
+
+  /// Womit „Starten“ beginnt: der Block aus dem Plan, sonst die zuletzt
+  /// genutzten Werte. [missingZones]: Die Vorlage braucht unbekannte Zonen.
+  ({CardioActivityType activityType, String target, bool missingZones}) _offer(
+    CardioPreferenceValues values,
+  ) {
+    if (widget.block case final block?) {
+      return (
+        activityType: block.activityType,
+        target: _blockText(block),
+        missingZones: false,
+      );
+    }
+    final template = _preferences.templates.templateById(values.lastTemplateId);
+    // Sportart zuerst, damit klar ist, womit „Starten“ beginnt.
+    return (
+      activityType: values.lastActivityType,
+      target:
+          '${values.lastActivityType.label} · '
+          '${template?.name ?? 'Zielbereich ${values.lastZone} bpm'}',
+      missingZones:
+          template != null && template.needsZones && values.zones.isEmpty,
+    );
+  }
+
+  /// Erklärung als Text, der Weg dorthin als Verweis mit Chevron: kein
+  /// tippbarer Text ohne Form (Spec 3.4).
+  List<Widget> _missingZonesHint(GainerColors colors) => [
+    const SizedBox(height: GainerSpacing.xs),
+    Text(
+      'Diese Vorlage braucht Pulszonen. Trage unter „Persönliche Daten“ '
+      'Geburtsdatum oder maximale Herzfrequenz ein.',
+      style: GainerTypography.footnote.copyWith(color: colors.secondaryText),
+    ),
+    GainerTextAction(
+      key: const ValueKey('cardio-offer-missing-zones'),
+      label: 'Persönliche Daten',
+      chevron: true,
+      onPressed: () => openHeartData(
+        context,
+        preferences: _preferences,
+        feature: widget.feature,
+      ),
+    ),
+  ];
+
+  /// Ein Block öffnet sein Start-Sheet; sonst startet die Karte sofort mit den
+  /// zuletzt genutzten Werten.
+  VoidCallback? _startAction({required bool missingZones}) {
+    if (widget.block != null) return _adjust;
+    return missingZones ? null : _start;
+  }
+
+  /// „Crosstrainer · 10 min · Zone 2“.
+  String _blockText(CardioBlockPreset block) => [
+    block.activityType.label,
+    '${block.minutes} min',
+    ?cardioBlockTargetLabel(block.target, _preferences.templates.allTemplates),
+  ].join(' · ');
 
   String _strapText(CardioSessionController session) {
     if (session.sensorId == null) {
@@ -119,15 +185,8 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
           return const SizedBox.shrink();
         }
         final colors = GainerDesign.colorsOf(context);
-        final template = _preferences.templates.templateById(
-          values.lastTemplateId,
-        );
-        final missingZones =
-            template != null && template.needsZones && values.zones.isEmpty;
-        // Sportart zuerst, damit klar ist, womit „Starten“ beginnt.
-        final target =
-            '${values.lastActivityType.label} · '
-            '${template?.name ?? 'Zielbereich ${values.lastZone} bpm'}';
+        final (:activityType, :target, :missingZones) = _offer(values);
+        final block = widget.block;
         final strap = _strapText(session);
         return Padding(
           padding: const EdgeInsets.only(top: GainerSpacing.m),
@@ -139,7 +198,7 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
                 Row(
                   children: [
                     Icon(
-                      cardioActivityIcon(values.lastActivityType),
+                      cardioActivityIcon(activityType),
                       size: 22,
                       color: colors.accent,
                     ),
@@ -162,6 +221,14 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
                     color: colors.primaryText,
                   ),
                 ),
+                if (block != null)
+                  Text(
+                    'Aus deinem Plan · ${block.kind.label}',
+                    key: const ValueKey('cardio-offer-origin'),
+                    style: GainerTypography.label.copyWith(
+                      color: colors.secondaryText,
+                    ),
+                  ),
                 Text(
                   strap,
                   key: const ValueKey('cardio-offer-strap'),
@@ -169,29 +236,7 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
                     color: colors.secondaryText,
                   ),
                 ),
-                if (missingZones) ...[
-                  const SizedBox(height: GainerSpacing.xs),
-                  // Erklärung als Text, der Weg dorthin als Verweis mit
-                  // Chevron: kein tippbarer Text ohne Form (Spec 3.4).
-                  Text(
-                    'Diese Vorlage braucht Pulszonen. Trage unter '
-                    '„Persönliche Daten“ Geburtsdatum oder maximale '
-                    'Herzfrequenz ein.',
-                    style: GainerTypography.footnote.copyWith(
-                      color: colors.secondaryText,
-                    ),
-                  ),
-                  GainerTextAction(
-                    key: const ValueKey('cardio-offer-missing-zones'),
-                    label: 'Persönliche Daten',
-                    chevron: true,
-                    onPressed: () => openHeartData(
-                      context,
-                      preferences: _preferences,
-                      feature: widget.feature,
-                    ),
-                  ),
-                ],
+                if (missingZones) ..._missingZonesHint(colors),
                 if (_error case final error?) ...[
                   const SizedBox(height: GainerSpacing.xs),
                   GainerErrorText(error),
@@ -206,16 +251,18 @@ class _CardioOfferCardState extends State<CardioOfferCard> {
                   expand: true,
                   variant: GainerPillVariant.tonal,
                   isLoading: _starting,
-                  onPressed: missingZones ? null : _start,
+                  onPressed: _startAction(missingZones: missingZones),
                 ),
-                const SizedBox(height: GainerSpacing.xxs),
-                // Nebenweg als Verweis: öffnet das Start-Sheet.
-                GainerTextAction(
-                  key: const ValueKey('cardio-offer-adjust'),
-                  label: 'Anpassen',
-                  chevron: true,
-                  onPressed: _starting ? null : _adjust,
-                ),
+                if (block == null) ...[
+                  const SizedBox(height: GainerSpacing.xxs),
+                  // Nebenweg als Verweis: öffnet das Start-Sheet.
+                  GainerTextAction(
+                    key: const ValueKey('cardio-offer-adjust'),
+                    label: 'Anpassen',
+                    chevron: true,
+                    onPressed: _starting ? null : _adjust,
+                  ),
+                ],
               ],
             ),
           ),

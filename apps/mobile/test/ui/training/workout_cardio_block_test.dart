@@ -14,20 +14,24 @@ import 'workout_flow_test_support.dart';
 // eine Cardio-Einheit derselben Sportart am selben Tag.
 
 const _warmup = WorkoutCardioBlock(
-  cardioBlockId: 'cb-warmup',
-  placement: CardioBlockPlacement.before,
-  kind: CardioBlockKind.warmup,
-  activityType: CardioActivityType.elliptical,
-  targetMinutes: 5,
-  intensity: 'locker, leichtes Anschwitzen',
+  content: PlanCardioBlock(
+    cardioBlockId: 'cb-warmup',
+    placement: CardioBlockPlacement.before,
+    kind: CardioBlockKind.warmup,
+    activityType: CardioActivityType.elliptical,
+    targetMinutes: 5,
+    intensity: 'locker, leichtes Anschwitzen',
+  ),
 );
 
 const _cooldown = WorkoutCardioBlock(
-  cardioBlockId: 'cb-cooldown',
-  placement: CardioBlockPlacement.after,
-  kind: CardioBlockKind.cooldown,
-  activityType: CardioActivityType.indoorCycling,
-  targetMinutes: 10,
+  content: PlanCardioBlock(
+    cardioBlockId: 'cb-cooldown',
+    placement: CardioBlockPlacement.after,
+    kind: CardioBlockKind.cooldown,
+    activityType: CardioActivityType.indoorCycling,
+    targetMinutes: 10,
+  ),
 );
 
 /// Einheit kurz nach dem Start des Trainings (08:00 UTC), damit sie in jeder
@@ -41,7 +45,7 @@ CardioSession _session(String id, CardioActivityType type, {DateTime? start}) {
     endedAtUtc: startedAt.add(const Duration(minutes: 6)),
     heartRateBpm: List.filled(12, 120),
     rrIntervalsMs: const [],
-    source: 'healthKit',
+    origin: const CardioSessionOrigin(source: 'healthKit'),
     createdAtUtc: startedAt,
     updatedAtUtc: startedAt,
   );
@@ -206,9 +210,7 @@ void main() {
       CupertinoIcons.checkmark_circle_fill,
     );
     expect(
-      find.text(
-        'Aufwärmen · locker, leichtes Anschwitzen · Cardio-Einheit erfasst',
-      ),
+      find.text('Cardio-Einheit erfasst · 6:00 · Ø 120 bpm'),
       findsOneWidget,
     );
 

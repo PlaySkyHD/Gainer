@@ -63,6 +63,7 @@ class CardioRecovery {
     required this.endedAtUtc,
     required this.startBpm,
     required this.config,
+    this.fromBlock = false,
   });
 
   /// Dauer der angezeigten Erholung.
@@ -81,6 +82,9 @@ class CardioRecovery {
   /// Mittel der Rohwerte der letzten 10 s vor dem Beenden.
   final int startBpm;
   final HeartRateMonitoringConfig config;
+
+  /// Die Einheit wurde aus einem Cardio-Block gestartet (#1186).
+  final bool fromBlock;
   int lastSequence = 0;
   final List<CardioSample> samples = [];
 }
@@ -114,10 +118,6 @@ class CardioSessionController extends ChangeNotifier {
     _foreground = state == null || state == AppLifecycleState.resumed;
     _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
   }
-
-  /// Alarmverzögerung und Wiederholung der nativen Zonenlogik.
-  static const graceSeconds = 15;
-  static const repeatSeconds = 60;
 
   /// Unter dieser Dauer fragt die App, ob die Einheit verworfen werden soll.
   static const minimumSaveDuration = Duration(seconds: 60);
@@ -305,6 +305,15 @@ class CardioSessionController extends ChangeNotifier {
     final phase = currentPhase;
     if (phase == null) return null;
     final left = Duration(seconds: phase.endOffsetSeconds) - elapsed;
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  /// Aktive Zeit bis zur Zieldauer (#1186), nach dem Erreichen null Sekunden;
+  /// null ohne Zieldauer.
+  Duration? get targetRemaining {
+    final seconds = _active?.targetSeconds;
+    if (seconds == null) return null;
+    final left = Duration(seconds: seconds) - elapsed;
     return left.isNegative ? Duration.zero : left;
   }
 
@@ -680,20 +689,23 @@ class CardioSessionController extends ChangeNotifier {
   /// [CardioTemplateResolutionException], ohne etwas zu starten.
   ///
   /// [recordTrack] zeichnet bei GPS-fähigen Sportarten die Strecke auf
-  /// (#823) und merkt die Wahl je Sportart, außer [rememberTrackChoice] ist
-  /// false (Start ohne Strecke, weil die Freigabe fehlt: Das ist keine Wahl
-  /// des Nutzers). Vorher fragt der Aufruf die
+  /// (#823) und merkt die Wahl je Sportart; null startet ohne Strecke, weil
+  /// die Freigabe fehlt, und merkt nichts: Das ist keine Wahl des Nutzers. Vorher fragt der Aufruf die
   /// Standortfreigabe an (Dialog nur, solange sie nicht entschieden ist).
   /// Fehlt sie oder „Genauer Standort“, wirft er
   /// [CardioLocationPermissionException], ohne etwas zu starten.
+  ///
+  /// [block] ist der Cardio-Block, aus dem die Einheit startet (#1186): Er
+  /// gibt die Zieldauer vor und gilt mit dem Speichern als erledigt. Die
+  /// Vorbelegung von „Cardio starten“ bleibt dabei, wie sie war.
   Future<CardioDraft> start({
     CardioActivityType activityType = CardioActivityType.indoorCycling,
     CardioTemplate? template,
     CardioTargetZone? zone,
     int warmupSeconds = 180,
     HeartRateSensor? sensor,
-    bool recordTrack = false,
-    bool rememberTrackChoice = true,
+    bool? recordTrack = false,
+    CardioBlockLink? block,
   }) {
     final running = _active;
     if (running != null) return Future.value(running);
@@ -705,7 +717,8 @@ class CardioSessionController extends ChangeNotifier {
       zone: zone,
       warmupSeconds: warmupSeconds,
       sensor: sensor,
-      track: (record: recordTrack, remember: rememberTrackChoice),
+      track: (record: recordTrack ?? false, remember: recordTrack != null),
+      block: block,
     ).whenComplete(() => _starting = null);
   }
 
@@ -718,6 +731,7 @@ class CardioSessionController extends ChangeNotifier {
     required int warmupSeconds,
     HeartRateSensor? sensor,
     required ({bool record, bool remember}) track,
+    CardioBlockLink? block,
   }) async {
     if (zone != null && !zone.isValid) {
       throw ArgumentError.value(zone, 'zone', 'Ungültiger Zielbereich.');
@@ -741,6 +755,7 @@ class CardioSessionController extends ChangeNotifier {
       track: withTrack
           ? const CardioDraftTrack(recording: true)
           : CardioDraftTrack.none,
+      block: block,
     );
     await repository.writeDraft(draft);
     _active = draft;
@@ -763,14 +778,7 @@ class CardioSessionController extends ChangeNotifier {
     }
     if (sensor != null) await _connectQuietly(sensor.id);
     await _startTrack(draft);
-    unawaited(
-      _rememberStart(
-        activityType: activityType,
-        zone: template == null ? zone : null,
-        templateId: template?.id,
-        warmupSeconds: draft.warmupSeconds,
-      ),
-    );
+    unawaited(_rememberDraft(draft, templateId: template?.id));
     if (track.remember && canRecordTrack(activityType)) {
       unawaited(_rememberTrackChoice(activityType, track.record));
     }
@@ -909,7 +917,9 @@ class CardioSessionController extends ChangeNotifier {
     } on BluetoothUnavailableException catch (error) {
       _bluetoothException = error.problem;
     }
-    unawaited(_rememberStart(zone: zone, warmupSeconds: next.warmupSeconds));
+    if (next.block == null) {
+      unawaited(_rememberStart(zone: zone, warmupSeconds: next.warmupSeconds));
+    }
   }
 
   /// Beendet die Einheit und speichert sie. Gibt die gespeicherte Einheit
@@ -996,6 +1006,7 @@ class CardioSessionController extends ChangeNotifier {
         sessionId: current.sessionId,
         endedAtUtc: stored.endedAtUtc,
         startBpm: startBpm,
+        fromBlock: current.block != null,
         config: HeartRateMonitoringConfig(
           sessionId: current.sessionId,
           title: current.activityType.label,
@@ -1561,8 +1572,6 @@ class CardioSessionController extends ChangeNotifier {
       // Bei einer Vorlage gelten die Phasen; der feste Bereich entfällt.
       zoneLowBpm: draft.targetZone?.lowBpm,
       zoneHighBpm: draft.targetZone?.highBpm,
-      graceSeconds: graceSeconds,
-      repeatSeconds: repeatSeconds,
       warmupSeconds: draft.warmupSeconds,
       // Ohne Gurt gibt es keinen Puls und damit auch keinen Signalverlust-Alarm.
       alertsEnabled: prefs.alertsEnabled && draft.sensorId != null,
@@ -1572,6 +1581,7 @@ class CardioSessionController extends ChangeNotifier {
       voiceIntervalMinutes: prefs.voiceEnabled ? prefs.voiceIntervalMinutes : 0,
       pausedSeconds: draft.pausedSeconds,
       pausedAtUtc: draft.pausedAtUtc,
+      targetDurationSeconds: draft.targetSeconds,
     );
   }
 
@@ -1579,6 +1589,18 @@ class CardioSessionController extends ChangeNotifier {
   /// (#837) nach dem Öffnen des Start-Sheets, trägt sie eine neue ID.
   String? _currentTemplateId(String? id) =>
       id == null ? null : repository.preferences.templates.currentId(id);
+
+  /// Merkt die Werte einer frei gestarteten Einheit. Ein Start aus einem
+  /// Cardio-Block (#1186) lässt die Vorbelegung unverändert.
+  Future<void> _rememberDraft(CardioDraft draft, {String? templateId}) async {
+    if (draft.block != null) return;
+    await _rememberStart(
+      activityType: draft.activityType,
+      zone: draft.targetZone,
+      templateId: templateId,
+      warmupSeconds: draft.warmupSeconds,
+    );
+  }
 
   /// Merkt Vorlage bzw. Zielbereich und Aufwärmzeit für den nächsten Start.
   /// Eine freie Einheit löscht die gemerkte Vorlage, eine Vorlage lässt den

@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
+import 'package:gainer_mobile/domain/models/cardio/cardio_template.dart';
 import 'package:gainer_mobile/domain/models/training/cardio_block.dart';
+import 'package:gainer_mobile/domain/models/training/cardio_plan_completion.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/domain/models/training/workout_rules.dart';
@@ -64,35 +66,175 @@ void main() {
       final testCase = item! as Map<String, Object?>;
       test('Fall ${testCase['name']}', () {
         final workout = testCase['workout']! as Map<String, Object?>;
-        final block = testCase['block']! as Map<String, Object?>;
-        final subject = WorkoutCardioBlock(
-          cardioBlockId: 'b',
-          placement: CardioBlockPlacement.before,
-          kind: CardioBlockKind.warmup,
-          activityType: CardioActivityType.fromWireName(block['activityType']),
-          targetMinutes: 5,
-          completed: block['completed']! as bool,
-        );
+        final blocks = [
+          for (final raw in testCase['blocks']! as List<Object?>)
+            if (raw case final Map<String, Object?> block)
+              WorkoutCardioBlock(
+                content: PlanCardioBlock(
+                  cardioBlockId: block['cardioBlockId']! as String,
+                  placement: CardioBlockPlacement.before,
+                  kind: CardioBlockKind.warmup,
+                  activityType: CardioActivityType.fromWireName(
+                    block['activityType'],
+                  ),
+                  targetMinutes: 5,
+                ),
+                completed: block['completed']! as bool,
+                planCardioBlockId: block['planCardioBlockId'] as String?,
+              ),
+        ];
         final sessions = [
           for (final raw in testCase['sessions']! as List<Object?>)
             if (raw case final Map<String, Object?> session)
               (
+                sessionId: session['sessionId']! as String,
                 activityType: CardioActivityType.fromWireName(
                   session['activityType'],
                 ),
+                startedAtUtc: DateTime.parse(
+                  session['startedAtUtc']! as String,
+                ),
                 day: _day(session['localDay']! as String),
+                cardioBlockId: session['cardioBlockId'] as String?,
               ),
         ];
 
-        final doneBy = cardioBlockDoneBy(
-          subject,
+        final byBlock = cardioSessionsByBlock(
+          blocks,
           _day(workout['localDay']! as String),
           sessions,
         );
 
-        expect(doneBy?.wireName, testCase['expected']);
+        expect([
+          for (final block in blocks)
+            {
+              'doneBy': cardioBlockDoneBy(block, byBlock)?.wireName,
+              'sessionId': byBlock[block.cardioBlockId],
+            },
+        ], testCase['expected']);
       });
     }
+  });
+
+  group('Ziel', () {
+    test('Zone, Bereich und Vorlage überstehen Kopie und Sync-Format', () {
+      const targets = <CardioBlockTarget>[
+        CardioBlockRange(CardioZoneTarget(2)),
+        CardioBlockRange(CardioBpmTarget(125, 140)),
+        CardioBlockTemplate(CardioTemplate.norwegianId),
+      ];
+      for (final target in targets) {
+        final block = _warmup.copyWith(target: () => target);
+        final started = WorkoutCardioBlock.fromPlan(
+          PlanCardioBlock.fromJson(
+            jsonDecode(jsonEncode(block.toJson())) as Map<String, Object?>,
+          ),
+          'w1',
+        );
+
+        expect(started.target, target);
+        expect(started.planCardioBlockId, block.cardioBlockId);
+        expect(WorkoutCardioBlock.fromJson(started.toJson()), started);
+        expect(started.toPlan('p1').target, target);
+      }
+    });
+
+    test('„none“ und ein fehlendes Feld heißen kein Ziel', () {
+      expect(CardioBlockTarget.fromJson(const {'type': 'none'}), isNull);
+      expect(CardioBlockTarget.fromJson(null), isNull);
+    });
+
+    test('Dauer einer Vorlage: auf Minuten aufgerundet, 1 bis 180', () {
+      CardioTemplate template(List<int> seconds) => CardioTemplate(
+        id: 't',
+        name: 'T',
+        phases: [
+          for (final value in seconds)
+            CardioTemplatePhase(name: 'P', durationSeconds: value),
+        ],
+      );
+
+      expect(CardioBlockTemplate.minutesOf(CardioTemplate.norwegian), 40);
+      expect(CardioBlockTemplate.minutesOf(template([30])), 1);
+      expect(CardioBlockTemplate.minutesOf(template([60, 30])), 2);
+      expect(CardioBlockTemplate.minutesOf(template([3600, 3600, 3600])), 180);
+      expect(
+        CardioBlockTemplate.minutesOf(template([3600, 3600, 3600, 60])),
+        180,
+      );
+    });
+  });
+
+  group('Cardio-Plan erledigt', () {
+    final start = DateTime(2026, 12, 9, 18).toUtc();
+    TrainingPlanModel cardioPlan({List<PlanEntry> entries = const []}) =>
+        TrainingPlanModel(
+          planId: 'plan-cardio',
+          name: 'Ausdauer',
+          previousValueSource: PreviousValueSource.exercise,
+          entries: entries,
+          cardioBlocks: const [_warmup, _cooldown],
+        );
+    CardioSession session(String? blockId, DateTime startedAtUtc) =>
+        CardioSession(
+          sessionId: 's-$blockId-$startedAtUtc',
+          startedAtUtc: startedAtUtc,
+          endedAtUtc: startedAtUtc.add(const Duration(minutes: 10)),
+          heartRateBpm: const [],
+          rrIntervalsMs: const [],
+          origin: CardioSessionOrigin(cardioBlockId: blockId),
+          createdAtUtc: startedAtUtc,
+          updatedAtUtc: startedAtUtc,
+        );
+    String? completed(
+      CardioSession finished, {
+      List<CardioSession> before = const [],
+      TrainingPlanModel? plan,
+    }) => planCompletedByCardio(
+      finished,
+      plans: [plan ?? cardioPlan()],
+      sessions: before,
+    );
+
+    test('erst mit dem letzten Block am selben Tag', () {
+      final first = session('c1', start);
+      final second = session('c2', start.add(const Duration(minutes: 20)));
+
+      expect(completed(first), isNull);
+      expect(completed(second, before: [first]), 'plan-cardio');
+      expect(
+        completed(
+          second,
+          before: [session('c1', start.subtract(const Duration(days: 1)))],
+        ),
+        isNull,
+      );
+    });
+
+    test('nicht ohne Bezug zum Plan und nicht mit Übungen', () {
+      final first = session('c1', start);
+      final second = session('c2', start);
+
+      expect(completed(session(null, start), before: [first]), isNull);
+      expect(completed(second, before: [session(null, start)]), isNull);
+      expect(
+        completed(
+          second,
+          before: [first],
+          plan: cardioPlan(
+            entries: const [
+              PlanEntry(
+                entryId: 'e1',
+                exerciseId: 'base-bench',
+                warmupSets: 0,
+                workingSets: 3,
+              ),
+            ],
+          ),
+        ),
+        isNull,
+      );
+    });
   });
 
   test('lokaler Tag ist der Kalendertag in der Gerätezeitzone', () {
@@ -120,6 +262,7 @@ void main() {
           'activityType': 'Elliptical',
           'targetMinutes': 5,
           'intensity': 'locker, leichtes Anschwitzen',
+          'target': null,
         },
         {
           'cardioBlockId': 'c2',
@@ -128,6 +271,7 @@ void main() {
           'activityType': 'IndoorCycling',
           'targetMinutes': 10,
           'intensity': null,
+          'target': null,
         },
       ]);
       expect(

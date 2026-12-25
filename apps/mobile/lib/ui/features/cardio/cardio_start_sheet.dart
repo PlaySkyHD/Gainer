@@ -5,10 +5,14 @@ import 'package:flutter/cupertino.dart';
 import '../../../data/repositories/cardio/cardio_preferences.dart';
 import '../../../data/repositories/cardio/cardio_template_repository.dart';
 import '../../../data/services/platform/platform_ports.dart';
+import '../../../domain/models/cardio/cardio_draft.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
+import '../../../domain/models/cardio/cardio_zones.dart';
+import '../../../domain/models/training/cardio_block.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import 'cardio_block_preset.dart';
 import 'cardio_feature.dart';
 import 'cardio_format.dart';
 import 'cardio_live_screen.dart';
@@ -19,16 +23,18 @@ import 'cardio_warmup_picker.dart';
 import 'cardio_zone_fields.dart';
 
 /// Startet Cardio: läuft schon eine Einheit, öffnet sich die Live-Ansicht,
-/// sonst das Start-Sheet und nach „Starten“ die Live-Ansicht.
+/// sonst das Start-Sheet und nach „Starten“ die Live-Ansicht. [block] belegt
+/// das Sheet aus einem Cardio-Block vor (#1186).
 Future<void> startOrOpenCardio(
   BuildContext context,
-  CardioFeature feature,
-) async {
+  CardioFeature feature, {
+  CardioBlockPreset? block,
+}) async {
   if (feature.session.isRunning) {
     await openCardioLive(context, feature);
     return;
   }
-  final started = await showCardioStartSheet(context, feature);
+  final started = await showCardioStartSheet(context, feature, block: block);
   if (started == true && context.mounted) {
     await openCardioLive(context, feature);
   }
@@ -41,12 +47,14 @@ Future<bool?> showCardioStartSheet(
   BuildContext context,
   CardioFeature feature, {
   LocationAuthorization? locationAuthorization,
+  CardioBlockPreset? block,
 }) {
   return showGainerSheet<bool>(
     context: context,
     builder: (_) => CardioStartSheet(
       feature: feature,
       locationAuthorization: locationAuthorization,
+      block: block,
     ),
   );
 }
@@ -55,6 +63,7 @@ class CardioStartSheet extends StatefulWidget {
   const CardioStartSheet({
     required this.feature,
     this.locationAuthorization,
+    this.block,
     super.key,
   });
 
@@ -62,6 +71,10 @@ class CardioStartSheet extends StatefulWidget {
 
   /// Schon bekannte Standortfreigabe; sonst liest das Sheet sie selbst.
   final LocationAuthorization? locationAuthorization;
+
+  /// Cardio-Block, aus dem gestartet wird; er belegt Gerät, Zieldauer und Ziel
+  /// vor. Ohne ihn gelten die zuletzt genutzten Werte.
+  final CardioBlockPreset? block;
 
   @override
   State<CardioStartSheet> createState() => _CardioStartSheetState();
@@ -82,6 +95,12 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
 
   /// Gewähltes Gerät, vorbelegt mit der zuletzt genutzten Sportart.
   CardioActivityType _activityType = CardioActivityType.indoorCycling;
+
+  /// Zieldauer in Minuten; nur beim Start aus einem Block, nicht mit Vorlage.
+  late int _targetMinutes = widget.block?.minutes ?? 0;
+
+  /// Die Vorlage des Blocks gibt es nicht mehr.
+  bool _templateMissing = false;
   bool _starting = false;
   HeartRateSensor? _selected;
   String? _error;
@@ -103,23 +122,60 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
     _initTrack();
     final preferences = widget.feature.repository.preferences;
     final values = preferences.values.value;
-    _initialZone = values.lastZone;
-    _zone = _initialZone;
-    _warmupSeconds = values.warmupSeconds;
-    _template = _templates.templateById(values.lastTemplateId);
-    _activityType = values.lastActivityType;
+    _applyDefaults(values);
+    _initialZone = _zone!;
     _session.watch();
     Future.wait([preferences.read(), _templates.load()]).then((_) {
       if (!mounted || _touched) return;
       final loaded = preferences.values.value;
       setState(() {
-        _warmupSeconds = loaded.warmupSeconds;
-        _zone = loaded.lastZone;
-        _template = _templates.templateById(loaded.lastTemplateId);
-        _activityType = loaded.lastActivityType;
+        _applyDefaults(loaded);
+        // Erst mit geladenen Vorlagen steht fest, dass eine fehlt.
+        _templateMissing =
+            widget.block?.target is CardioBlockTemplate && _template == null;
       });
-      _zoneKey.currentState?.setZone(loaded.lastZone);
+      _zoneKey.currentState?.setZone(_zone!);
     });
+  }
+
+  /// Vorbelegung: aus dem Block (#1186), sonst die zuletzt genutzten Werte.
+  /// Ein Block ohne Ziel, eine Zone ohne bekannte Pulszonen und eine fehlende
+  /// Vorlage nehmen den letzten Zielbereich.
+  void _applyDefaults(CardioPreferenceValues values) {
+    final block = widget.block;
+    _warmupSeconds = values.warmupSeconds;
+    _activityType = block?.activityType ?? values.lastActivityType;
+    _template = _templates.templateById(
+      block == null
+          ? values.lastTemplateId
+          : switch (block.target) {
+              CardioBlockTemplate(:final templateId) => templateId,
+              _ => null,
+            },
+    );
+    _zone = _blockZone(block?.target, values.zones) ?? values.lastZone;
+  }
+
+  static CardioTargetZone? _blockZone(
+    CardioBlockTarget? target,
+    List<CardioZone> zones,
+  ) {
+    if (target is! CardioBlockRange) return null;
+    return switch (target.target) {
+      CardioBpmTarget(:final low, :final high) => CardioTargetZone(
+        lowBpm: low,
+        highBpm: high,
+      ),
+      CardioZoneTarget(:final number) =>
+        zones
+            .where((zone) => zone.number == number)
+            .map(
+              (zone) =>
+                  CardioTargetZone(lowBpm: zone.lowBpm, highBpm: zone.highBpm),
+            )
+            .firstOrNull,
+      CardioNoTarget() => null,
+    };
   }
 
   /// Liest gemerkte Wahl und Standortfreigabe; nach der Rückkehr aus den
@@ -236,10 +292,23 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
     setState(() {
       _touched = true;
       _error = null;
+      _templateMissing = false;
       _template = _templates.templateById(picked);
       // Das Zielfeld wird neu aufgebaut; es behält den zuletzt gültigen Wert.
       if (_zone != null) _initialZone = _zone!;
     });
+  }
+
+  /// Bezug zum Block mit der gewählten Zieldauer; null ohne Block.
+  CardioBlockLink? _blockLink(CardioTemplate? template) {
+    final block = widget.block;
+    if (block == null) return null;
+    return CardioBlockLink(
+      cardioBlockId: block.cardioBlockId,
+      minutes: template == null
+          ? _targetMinutes
+          : CardioBlockTemplate.minutesOf(template),
+    );
   }
 
   Future<void> _start() async {
@@ -257,9 +326,9 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
         zone: template == null ? zone : null,
         warmupSeconds: _warmupSeconds,
         sensor: _selected,
-        recordTrack: _recordTrack,
         // Ohne Freigabe ist „aus“ keine Wahl; der Schalter bleibt gemerkt.
-        rememberTrackChoice: !_locationBlocked,
+        recordTrack: _locationBlocked ? null : _recordTrack,
+        block: _blockLink(template),
       );
       if (!mounted) return;
       // Die Aufzeichnung läuft: spürbar bestätigen.
@@ -379,6 +448,18 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const GainerSheetHeader(title: 'Cardio starten'),
+          if (widget.block case final block?)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: GainerSpacing.m),
+              child: Text(
+                block.origin,
+                key: const ValueKey('cardio-start-origin'),
+                textAlign: TextAlign.center,
+                style: GainerTypography.footnote.copyWith(
+                  color: GainerDesign.colorsOf(context).secondaryText,
+                ),
+              ),
+            ),
           Flexible(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(
@@ -402,6 +483,9 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
                     ),
                     const SizedBox(height: GainerSpacing.l),
                     GainerGroupedSection(
+                      footer: _templateMissing
+                          ? 'Die Vorlage aus dem Plan gibt es nicht mehr.'
+                          : null,
                       children: [
                         GainerListRow(
                           key: const ValueKey('cardio-start-activity'),
@@ -419,6 +503,14 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
                           showChevron: true,
                           onTap: _pickTemplate,
                         ),
+                        if (widget.block != null && template == null)
+                          _TargetRow(
+                            minutes: _targetMinutes,
+                            onChanged: (minutes) => setState(() {
+                              _touched = true;
+                              _targetMinutes = minutes;
+                            }),
+                          ),
                         _WarmupRow(
                           seconds: _warmupSeconds,
                           onChanged: (seconds) => setState(() {
@@ -487,14 +579,92 @@ class _CardioStartSheetState extends State<CardioStartSheet> {
   }
 }
 
-/// „Aufwärmen“ als Zeile der Einstellungsgruppe: Minuten ohne Alarm direkt
-/// daneben mit −/+ wählbar; bei großer Schrift oder schmalem Gerät steht
-/// die Auswahl darunter.
+/// „Zieldauer“ beim Start aus einem Block: Ist sie erreicht, kommt ein Hinweis
+/// mit Ton.
+class _TargetRow extends StatelessWidget {
+  const _TargetRow({required this.minutes, required this.onChanged});
+
+  final int minutes;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) => _PickerRow(
+    key: const ValueKey('cardio-start-target'),
+    title: 'Zieldauer',
+    hint: 'Hinweis mit Ton',
+    picker: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GainerStepperButton(
+          key: const ValueKey('cardio-target-less'),
+          icon: CupertinoIcons.minus,
+          semanticLabel: 'Zieldauer verringern',
+          onStep: minutes > CardioBlockLimits.minTargetMinutes
+              ? () => onChanged(minutes - 1)
+              : null,
+        ),
+        Flexible(
+          child: Semantics(
+            label: 'Zieldauer $minutes min',
+            excludeSemantics: true,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 64),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: GainerReadout(
+                  key: const ValueKey('cardio-target-value'),
+                  value: '$minutes',
+                  unit: 'min',
+                  size: GainerReadoutSize.s,
+                  semanticsLabel: '$minutes min',
+                  align: TextAlign.center,
+                ),
+              ),
+            ),
+          ),
+        ),
+        GainerStepperButton(
+          key: const ValueKey('cardio-target-more'),
+          icon: CupertinoIcons.plus,
+          semanticLabel: 'Zieldauer erhöhen',
+          onStep: minutes < CardioBlockLimits.maxTargetMinutes
+              ? () => onChanged(minutes + 1)
+              : null,
+        ),
+      ],
+    ),
+  );
+}
+
+/// „Aufwärmen“ als Zeile der Einstellungsgruppe: Minuten ohne Alarm.
 class _WarmupRow extends StatelessWidget {
   const _WarmupRow({required this.seconds, required this.onChanged});
 
   final int seconds;
   final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) => _PickerRow(
+    key: const ValueKey('cardio-start-warmup'),
+    title: 'Aufwärmen',
+    hint: 'Minuten ohne Alarm',
+    picker: CardioWarmupPicker(seconds: seconds, onChanged: onChanged),
+  );
+}
+
+/// Zeile mit −/+ direkt daneben; bei großer Schrift oder schmalem Gerät steht
+/// die Auswahl darunter.
+class _PickerRow extends StatelessWidget {
+  const _PickerRow({
+    required this.title,
+    required this.hint,
+    required this.picker,
+    super.key,
+  });
+
+  final String title;
+  final String hint;
+  final Widget picker;
 
   @override
   Widget build(BuildContext context) {
@@ -506,18 +676,16 @@ class _WarmupRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Aufwärmen',
+          title,
           style: GainerTypography.body.copyWith(color: colors.primaryText),
         ),
         Text(
-          'Minuten ohne Alarm',
+          hint,
           style: GainerTypography.label.copyWith(color: colors.secondaryText),
         ),
       ],
     );
-    final picker = CardioWarmupPicker(seconds: seconds, onChanged: onChanged);
     return Padding(
-      key: const ValueKey('cardio-start-warmup'),
       padding: const EdgeInsets.symmetric(
         horizontal: GainerSpacing.m,
         vertical: GainerSpacing.s,

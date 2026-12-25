@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
+import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/training/cardio_block.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/muscle_volume.dart';
@@ -12,7 +13,10 @@ import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_validation.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import '../cardio/cardio_block_preset.dart';
+import '../cardio/cardio_start_sheet.dart';
 import 'active_workout_controller.dart';
+import 'cardio_block_row.dart';
 import 'cardio_block_sheet.dart';
 import 'exercise_picker_sheet.dart';
 import 'muscle_map_widgets.dart';
@@ -62,6 +66,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(_loadTemplates());
     if (widget.planId == null) {
       _loading = false;
     } else {
@@ -101,6 +106,23 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
         _loading = false;
       });
     }
+  }
+
+  /// Intervall-Vorlagen für das Ziel eines Cardio-Blocks: mitgelieferte und,
+  /// sobald geladen, eigene.
+  List<CardioTemplate> _templates = CardioTemplate.builtIns;
+
+  Future<void> _loadTemplates() async {
+    final templates =
+        widget.activeWorkout.cardio?.repository.preferences.templates;
+    if (templates == null) return;
+    try {
+      await templates.load();
+    } on Object {
+      // Ohne eigene Vorlagen bleiben die mitgelieferten.
+      return;
+    }
+    if (mounted) setState(() => _templates = templates.allTemplates);
   }
 
   void _applyPlan(TrainingPlanModel plan) {
@@ -499,7 +521,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
         onPressed: _addExercise,
       ),
       const SizedBox(height: GainerSpacing.l),
-      _buildCardioSection(),
+      _buildCardioSection(canStart),
       const SizedBox(height: GainerSpacing.l),
       _buildDetailsCard(),
       const SizedBox(height: GainerSpacing.l),
@@ -582,23 +604,21 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
   }
 
   /// Cardio-Blöcke vor oder nach dem Kraftteil; sie zählen nicht in Sätze,
-  /// Volumen oder Rekorde. Tippen bearbeitet, Wischen entfernt.
-  Widget _buildCardioSection() {
+  /// Volumen oder Rekorde. Tippen bearbeitet, Wischen entfernt. „Starten“
+  /// beginnt einen Block als Cardio-Einheit, sobald der Plan gesichert ist.
+  Widget _buildCardioSection(bool canStart) {
     final canAdd = _cardioBlocks.length < CardioBlockLimits.maxBlocks;
     final error = [
       _errors['cardioBlocks'],
       for (var index = 0; index < _cardioBlocks.length; index++) ...[
         _errors['cardioBlocks[$index].targetMinutes'],
         _errors['cardioBlocks[$index].intensity'],
+        _errors['cardioBlocks[$index].target'],
       ],
     ].whereType<String>().firstOrNull;
     return GainerGroupedSection(
       header: 'Cardio',
-      footer:
-          error ??
-          (canAdd
-              ? 'Zählt nicht in Sätze, Volumen oder Rekorde.'
-              : 'Höchstens ${CardioBlockLimits.maxBlocks} Cardio-Blöcke.'),
+      footer: error ?? _cardioFooter(canStart: canStart, canAdd: canAdd),
       children: [
         for (final block in _cardioBlocks)
           GainerSwipeToDelete(
@@ -607,7 +627,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
             label: 'Entfernen',
             confirm: () async => true,
             onDeleted: () => _removeCardioBlock(block.cardioBlockId),
-            child: GainerListRow(
+            child: CardioBlockRow(
               title: cardioBlockTitle(
                 activityType: block.activityType,
                 targetMinutes: block.targetMinutes,
@@ -615,10 +635,12 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
               subtitle: cardioBlockSubtitle(
                 placement: block.placement,
                 kind: block.kind,
+                target: cardioBlockTargetLabel(block.target, _templates),
                 intensity: block.intensity,
               ),
-              showChevron: true,
+              showChevron: widget.activeWorkout.cardio == null,
               onTap: () => _editCardioBlock(block),
+              action: _cardioStart(block, canStart: canStart),
             ),
           ),
         GainerListRow(
@@ -633,11 +655,44 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
     );
   }
 
+  String _cardioFooter({required bool canStart, required bool canAdd}) {
+    if (!canStart &&
+        _cardioBlocks.isNotEmpty &&
+        widget.activeWorkout.cardio != null) {
+      return 'Speichere den Plan, um Cardio zu starten.';
+    }
+    return canAdd
+        ? 'Zählt nicht in Sätze, Volumen oder Rekorde.'
+        : 'Höchstens ${CardioBlockLimits.maxBlocks} Cardio-Blöcke.';
+  }
+
+  /// „Starten“ eines Blocks, ohne ein Krafttraining zu beginnen; null ohne
+  /// Cardio.
+  CardioBlockAction? _cardioStart(
+    PlanCardioBlock block, {
+    required bool canStart,
+  }) {
+    final cardio = widget.activeWorkout.cardio;
+    if (cardio == null) return null;
+    return cardioBlockStartAction(
+      activityType: block.activityType,
+      minutes: block.targetMinutes,
+      onPressed: canStart
+          ? () => startOrOpenCardio(
+              context,
+              cardio,
+              block: CardioBlockPreset.plan(block, _persisted!.name),
+            )
+          : null,
+    );
+  }
+
   Future<void> _addCardioBlock() async {
     final edit = await showCardioBlockEditor(
       context,
       block: newPlanCardioBlock(widget.repository.newId()),
       isNew: true,
+      templates: _templates,
     );
     final block = edit?.block;
     if (!mounted || block == null) return;
@@ -649,6 +704,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
       context,
       block: block,
       isNew: false,
+      templates: _templates,
     );
     if (!mounted || edit == null) return;
     final edited = edit.block;

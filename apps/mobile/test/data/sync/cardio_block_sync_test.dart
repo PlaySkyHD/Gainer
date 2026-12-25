@@ -140,6 +140,41 @@ void main() {
       expect(_sentWorkout(_workout()).containsKey('cardioBlocks'), isFalse);
     });
 
+    test('Ziel: „keins“ geht ausdrücklich, ohne Feld bleibt es', () {
+      Map<String, dynamic> sent(Map<String, Object?> block) =>
+          ((_sentPlan(_plan(cardio: [block]))['cardioBlocks'] as List).single
+              as Map<String, dynamic>);
+      const zone = {'type': 'zone', 'zone': 2};
+
+      expect(sent({..._block('a'), 'target': zone})['target'], zone);
+      expect(sent({..._block('a'), 'target': null})['target'], {
+        'type': 'none',
+      });
+      // Body einer älteren App-Version.
+      expect(sent(_block('a')).containsKey('target'), isFalse);
+    });
+
+    test('Training sendet den Planblock nur, wenn er bekannt ist', () {
+      Map<String, dynamic> sent(Object? planBlockId) =>
+          (_sentWorkout(
+                        _workout(
+                          cardio: [
+                            {
+                              ..._block('a'),
+                              'completed': false,
+                              'planCardioBlockId': planBlockId,
+                            },
+                          ],
+                        ),
+                      )['cardioBlocks']
+                      as List)
+                  .single
+              as Map<String, dynamic>;
+
+      expect(sent('p')['planCardioBlockId'], 'p');
+      expect(sent(null).containsKey('planCardioBlockId'), isFalse);
+    });
+
     test('Snapshots mit und ohne Blöcke bestehen die Prüfung', () {
       SyncPayloadCodec.verifyTrainingSnapshot(
         'TrainingPlan',
@@ -186,7 +221,10 @@ void main() {
         _plan(cardio: [_block('a')]),
       );
 
-      expect(merged!['cardioBlocks'], [_block('a')]);
+      // Das Modell schreibt „kein Ziel“ ausdrücklich.
+      expect(merged!['cardioBlocks'], [
+        {..._block('a'), 'target': null},
+      ]);
       expect(merged['name'], 'Push B');
     });
 
@@ -198,7 +236,10 @@ void main() {
         _plan(cardio: [_block('a')]),
       );
 
-      expect(merged!['cardioBlocks'], [_block('a')]);
+      // Das Modell schreibt „kein Ziel“ ausdrücklich.
+      expect(merged!['cardioBlocks'], [
+        {..._block('a'), 'target': null},
+      ]);
       expect(merged['name'], 'Push B');
     });
 
@@ -246,7 +287,12 @@ void main() {
       );
 
       expect(merged!['cardioBlocks'], [
-        {..._block('a'), 'completed': true},
+        {
+          ..._block('a'),
+          'completed': true,
+          'target': null,
+          'planCardioBlockId': null,
+        },
       ]);
       expect(merged['title'], 'Push am Abend');
     });

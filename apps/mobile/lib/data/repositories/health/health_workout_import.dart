@@ -192,8 +192,10 @@ abstract final class HealthWorkoutImport {
       energyMethod: _validEnergy(energy) == null
           ? null
           : UnitEnergyMethod.imported,
-      source: CardioSessionSource.healthKit,
-      sourceName: _sourceName(workout.sourceName),
+      origin: CardioSessionOrigin(
+        source: CardioSessionSource.healthKit,
+        sourceName: _sourceName(workout.sourceName),
+      ),
       createdAtUtc: now.toUtc(),
       updatedAtUtc: now.toUtc(),
     );

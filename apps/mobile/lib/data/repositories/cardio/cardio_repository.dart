@@ -6,6 +6,9 @@ import '../../../domain/models/cardio/cardio_draft.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/cardio/gps_track.dart';
+import '../../../domain/models/training/cardio_plan_completion.dart';
+import '../../../domain/models/training/strength_active_time.dart';
+import '../../../domain/models/training/training_plan_model.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
 import '../profile/personal_data.dart';
@@ -113,6 +116,32 @@ class CardioRepository {
     return List.unmodifiable(sessions);
   }
 
+  /// Zeiträume der Einheiten zwischen [fromUtc] und [toUtc] samt der laufenden,
+  /// damit das Krafttraining ihre Zeit nicht doppelt zählt (#1186).
+  Future<List<CardioPeriod>> readPeriods(
+    DateTime fromUtc,
+    DateTime toUtc,
+  ) async {
+    final draft = await readDraft();
+    return [
+      for (final session in await readSessions())
+        if (session.startedAtUtc.isBefore(toUtc) &&
+            session.endedAtUtc.isAfter(fromUtc))
+          (
+            startedAtUtc: session.startedAtUtc,
+            endedAtUtc: session.endedAtUtc,
+            pauses: session.pauses,
+          ),
+      if (draft != null && draft.startedAtUtc.isBefore(toUtc))
+        (
+          startedAtUtc: draft.startedAtUtc,
+          // Eine offene Pause zählt nicht als Cardio.
+          endedAtUtc: draft.pausedAtUtc ?? toUtc,
+          pauses: draft.pauses,
+        ),
+    ];
+  }
+
   Future<CardioSession?> readSession(String id) async {
     final row = await store.readAggregate(cardioSessionAggregateType, id);
     if (row == null) return null;
@@ -148,10 +177,16 @@ class CardioRepository {
       );
     }
     final now = _roundToSecond(clock());
-    final saved = await _withEnergy(sanitize(session, now: now));
-    if (await hasSession(saved.sessionId)) {
-      throw CardioSessionExistsException(saved.sessionId);
+    if (await hasSession(session.sessionId)) {
+      throw CardioSessionExistsException(session.sessionId);
     }
+    final saved = await _withEnergy(
+      sanitize(
+        session,
+        now: now,
+        completedPlanId: await _completedPlan(session),
+      ),
+    );
     final body = saved.toJson();
     await store.commitMutation(
       alsoInTransaction: track == null
@@ -175,6 +210,19 @@ class CardioRepository {
     return saved;
   }
 
+  /// Plan ohne Übungen, den die Einheit erledigt ([planCompletedByCardio]).
+  Future<String?> _completedPlan(CardioSession session) async {
+    if (session.cardioBlockId == null) return null;
+    return planCompletedByCardio(
+      session,
+      plans: [
+        for (final row in await store.readAggregates('training-plan'))
+          TrainingPlanModel.fromJson(_map(row.workingCopy)),
+      ],
+      sessions: await readSessions(),
+    );
+  }
+
   /// Macht eine Einheit serverkonform, weil der Server sonst die ganze Einheit
   /// mit `validation_failed` ablehnt: Pulswerte außerhalb 25–250 werden 0, RR-
   /// Werte außerhalb 200–3000 ms entfallen (höchstens 40 000), die Pulsreihe
@@ -185,7 +233,12 @@ class CardioRepository {
   /// Gurtname, Vorlagenname, Quellname und Notiz werden gekürzt; ungültige Phasenlisten
   /// (mehr als 30, überlappend, Dauer, Zone, über 4 h) entfallen ganz, ebenso
   /// ungültige Pausenlisten (siehe [CardioPause.isValidList]).
-  static CardioSession sanitize(CardioSession session, {DateTime? now}) {
+  /// [completedPlanId] ist der Plan, den die Einheit erledigt.
+  static CardioSession sanitize(
+    CardioSession session, {
+    DateTime? now,
+    String? completedPlanId,
+  }) {
     final stamp = now ?? session.updatedAtUtc;
     final started = session.startedAtUtc.toUtc();
     final ended = _clampedEnd(started, session.endedAtUtc.toUtc());
@@ -241,10 +294,14 @@ class CardioRepository {
           )
           ? session.pauses
           : const [],
-      source: _trimmedOrNull(session.source, 50),
-      sourceName: _trimmedOrNull(
-        session.sourceName,
-        CardioSessionSource.maxNameLength,
+      origin: CardioSessionOrigin(
+        source: _trimmedOrNull(session.source, 50),
+        sourceName: _trimmedOrNull(
+          session.sourceName,
+          CardioSessionSource.maxNameLength,
+        ),
+        cardioBlockId: session.cardioBlockId,
+        completedPlanId: completedPlanId ?? session.completedPlanId,
       ),
       trackStats: session.trackStats,
       createdAtUtc: stamp,

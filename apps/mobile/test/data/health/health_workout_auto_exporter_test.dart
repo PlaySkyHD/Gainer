@@ -254,8 +254,10 @@ void main() {
     endedAtUtc: DateTime.utc(2026, 10, 12, 7, 30),
     heartRateBpm: const [130, 132],
     rrIntervalsMs: const [],
-    source: source,
-    sourceName: source == null ? null : 'Apple Watch',
+    origin: CardioSessionOrigin(
+      source: source,
+      sourceName: source == null ? null : 'Apple Watch',
+    ),
     createdAtUtc: now,
     updatedAtUtc: now,
   );

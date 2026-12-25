@@ -106,8 +106,10 @@ void main() {
           heartRateBpm: const [],
           rrIntervalsMs: const [],
           averageHeartRateBpm: 140,
-          source: CardioSessionSource.manual,
-          sourceName: 'Claude',
+          origin: const CardioSessionOrigin(
+            source: CardioSessionSource.manual,
+            sourceName: 'Claude',
+          ),
           createdAtUtc: end,
           updatedAtUtc: end,
         ),

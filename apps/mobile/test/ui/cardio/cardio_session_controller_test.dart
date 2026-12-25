@@ -101,8 +101,6 @@ void main() {
     final config = platform.started.single;
     expect(config.sessionId, draft.sessionId);
     expect(config.title, 'Rad-Ergometer');
-    expect(config.graceSeconds, 15);
-    expect(config.repeatSeconds, 60);
     expect(config.warmupSeconds, 60);
     expect(config.zoneLowBpm, 120);
     // Ohne Gurt keine Alarme, sonst käme nach 30 s „Kein Pulssignal“.
@@ -230,6 +228,75 @@ void main() {
     );
     final session = await controller.finish();
     expect(session.targetZone!.lowBpm, 130);
+  });
+
+  group('Start aus einem Cardio-Block (#1186)', () {
+    const link = CardioBlockLink(cardioBlockId: 'block-1', minutes: 5);
+
+    test('Zieldauer geht mit jeder Änderung an die native Seite, nicht an die '
+        'Erholung', () async {
+      final controller = newController();
+      await controller.start(block: link);
+      expect(platform.started.single.targetDurationSeconds, 300);
+
+      now = t0.add(const Duration(minutes: 2));
+      expect(controller.targetRemaining, const Duration(minutes: 3));
+      await controller.pause();
+      expect(platform.updated.last.targetDurationSeconds, 300);
+      expect(platform.updated.last.pausedAtUtc, now);
+      now = t0.add(const Duration(minutes: 4));
+      await controller.resume();
+      expect(platform.updated.last.pausedSeconds, 120);
+      // Die Pause verschiebt die Zieldauer.
+      now = t0.add(const Duration(minutes: 7));
+      expect(controller.targetRemaining, Duration.zero);
+
+      platform.samples.add(sample(1, 419, 150));
+      final saved = await controller.finish();
+      expect(saved.cardioBlockId, 'block-1');
+      expect(controller.recovery!.fromBlock, isTrue);
+      expect(platform.updated.last.targetDurationSeconds, isNull);
+    });
+
+    test('ein Neustart der App behält Block und Zieldauer', () async {
+      final first = newController();
+      await first.start(block: link);
+      platform.monitoring = null;
+
+      final second = newController();
+      await second.load();
+
+      expect(second.active!.block, link);
+      expect(platform.started.last.targetDurationSeconds, 300);
+    });
+
+    test('die Vorbelegung von „Cardio starten“ bleibt', () async {
+      const before = CardioPreferenceValues(
+        lastZoneLow: 125,
+        lastZoneHigh: 145,
+        warmupSeconds: 60,
+        lastTemplateId: CardioTemplate.zone2Id,
+        lastActivityType: CardioActivityType.rowing,
+      );
+      await repository.preferences.write(before);
+      final controller = newController();
+      await controller.start(
+        activityType: CardioActivityType.elliptical,
+        zone: const CardioTargetZone(lowBpm: 100, highBpm: 120),
+        warmupSeconds: 0,
+        block: link,
+      );
+      await controller.updateZone(
+        const CardioTargetZone(lowBpm: 105, highBpm: 120),
+      );
+      await controller.finish();
+
+      final after = await repository.preferences.read();
+      expect(after.lastZoneLow, 125);
+      expect(after.warmupSeconds, 60);
+      expect(after.lastTemplateId, CardioTemplate.zone2Id);
+      expect(after.lastActivityType, CardioActivityType.rowing);
+    });
   });
 
   test('discard drops the draft without saving', () async {
