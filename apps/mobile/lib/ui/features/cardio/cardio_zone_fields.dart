@@ -18,6 +18,8 @@ class CardioZoneFields extends StatefulWidget {
     required this.onChanged,
     this.zones = const [],
     this.onOpenSettings,
+    this.suggestZones = true,
+    this.explainEmpty = false,
     super.key,
   });
 
@@ -27,6 +29,13 @@ class CardioZoneFields extends StatefulWidget {
 
   /// Öffnet die Cardio-Einstellungen; erscheint im Hinweis ohne Zonen.
   final VoidCallback? onOpenSettings;
+
+  /// false: nur die Felder, ohne Zonen-Chips und Hinweis.
+  final bool suggestZones;
+
+  /// true: Auch ein leeres Feld zeigt den erlaubten Bereich, weil es das
+  /// Sichern sperrt.
+  final bool explainEmpty;
 
   @override
   State<CardioZoneFields> createState() => CardioZoneFieldsState();
@@ -104,7 +113,7 @@ class CardioZoneFieldsState extends State<CardioZoneFields> {
         ),
         // Fehler mit Achteck unter den Feldern (Spec 3.4); er wechselt beim
         // Tippen, deshalb ohne Haptik, nur angesagt.
-        if (zone == null && typed)
+        if (zone == null && (typed || widget.explainEmpty))
           const GainerErrorText(
             zoneRangeError,
             key: ValueKey('cardio-zone-error'),
@@ -116,23 +125,27 @@ class CardioZoneFieldsState extends State<CardioZoneFields> {
               0,
             ),
           ),
-        const SizedBox(height: GainerSpacing.s),
-        if (widget.zones.isNotEmpty)
-          _ZoneChips(
-            zones: widget.zones,
-            selected: zone,
-            onSelect: (entry) {
-              GainerHaptics.selection();
-              setZone(
-                CardioTargetZone(lowBpm: entry.lowBpm, highBpm: entry.highBpm),
-              );
-            },
-          )
-        else
-          _ZoneHint(onOpenSettings: widget.onOpenSettings),
+        if (widget.suggestZones) ..._suggestions(zone),
       ],
     );
   }
+
+  List<Widget> _suggestions(CardioTargetZone? zone) => [
+    const SizedBox(height: GainerSpacing.s),
+    if (widget.zones.isNotEmpty)
+      _ZoneChips(
+        zones: widget.zones,
+        selected: zone,
+        onSelect: (entry) {
+          GainerHaptics.selection();
+          setZone(
+            CardioTargetZone(lowBpm: entry.lowBpm, highBpm: entry.highBpm),
+          );
+        },
+      )
+    else
+      _ZoneHint(onOpenSettings: widget.onOpenSettings),
+  ];
 }
 
 /// Hinweis ohne Zonen: Erklärung in Sekundärtext und, falls möglich, der

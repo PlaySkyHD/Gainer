@@ -58,5 +58,7 @@ internal static class TrainingSnapshots
         session.ElevationLossM,
         session.Splits?.ToArray(),
         session.BestEfforts?.ToArray(),
-        session.InclinePercent);
+        session.InclinePercent,
+        session.CardioBlockId,
+        session.CompletedPlanId);
 }

@@ -23,11 +23,11 @@ public static class GainerMcpGuidance
         the app (on the iPhone, or outdoors on the Apple Watch) or imported from Apple Health (watch workouts, source
         healthKit); log one afterwards (source manual) only when it did not reach Gainer that way, and correct an
         overlapping session with update_cardio_session instead.
-        Cardio blocks of a training plan are set through save_training_plan and ticked off with log_workout or
-        update_workout. Apple Health also supplies daily steps, active energy and body weight (a check-in with only the
-        weight on days without one), which reach Gainer when the app opens. Outdoor sessions recorded with GPS carry
-        splits, elevation and best efforts; request coordinates with includeTrack only when the user asks about the
-        route.
+        Cardio blocks of a training plan (with an optional target: zone, bpm range or interval template) are set through
+        save_training_plan, started by the user in the app and ticked off with log_workout or update_workout. Apple
+        Health also supplies daily steps, active energy and body weight (a check-in with only the weight on days without
+        one), which reach Gainer when the app opens. Outdoor sessions recorded with GPS carry splits, elevation and best
+        efforts; request coordinates with includeTrack only when the user asks about the route.
         - Write only when the user asks for it, and say first what you will log (food, amount, meal, day; workout,
           exercises, sets). Never claim a change that no tool result with status Done confirms.
         - Do not invent training plans or targets the user did not ask for; when proposing training changes, start from

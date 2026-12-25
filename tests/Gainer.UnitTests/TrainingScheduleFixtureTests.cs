@@ -38,7 +38,14 @@ public sealed class TrainingScheduleFixtureTests
                     OptionalName(workout.GetProperty("sourcePlanId"), names)))
                 .ToArray(),
             today,
-            TimeZoneInfo.FindSystemTimeZoneById(item.GetProperty("timeZone").GetString()!));
+            TimeZoneInfo.FindSystemTimeZoneById(item.GetProperty("timeZone").GetString()!),
+            Items(item, "cardioCompletions")
+                .Select(cardio => new ScheduleCardioCompletion(
+                    names.Of(cardio.GetProperty("sessionId")),
+                    names.Of(cardio.GetProperty("planId")),
+                    Utc(cardio.GetProperty("startedAtUtc")),
+                    Utc(cardio.GetProperty("endedAtUtc"))))
+                .ToArray());
 
         JsonElement expected = item.GetProperty("expected");
         AssertOptionalInt("effectiveCycleIndex", expected.GetProperty("effectiveCycleIndex"), projection.EffectiveCycleIndex(today));
@@ -213,6 +220,7 @@ public sealed class TrainingScheduleFixtureTests
             training.GetProperty("status").GetString(),
             Text(training.GetProperty("movedToDate")),
             string.Join("+", training.GetProperty("completedBy").EnumerateArray().Select(id => id.GetString())),
+            string.Join("+", Items(training, "completedByCardio").Select(id => id.GetString())),
             string.Join("+", training.GetProperty("instead").EnumerateArray().Select(id => id.GetString()))))));
 
     /// <summary>The same line from the projection, in the fixture's names and casing.</summary>
@@ -232,7 +240,12 @@ public sealed class TrainingScheduleFixtureTests
             Camel(training.Status.ToString()),
             training.MovedToDate is { } moved ? Iso(moved) : "-",
             string.Join("+", training.CompletedBy.Select(names.NameOf)),
+            string.Join("+", training.CompletedByCardio.Select(names.NameOf)),
             string.Join("+", training.Instead.Select(names.NameOf))))));
+
+    /// <summary>An optional list of the fixture; missing means empty.</summary>
+    private static IEnumerable<JsonElement> Items(JsonElement item, string name) =>
+        item.TryGetProperty(name, out JsonElement value) ? value.EnumerateArray() : Enumerable.Empty<JsonElement>();
 
     private static string Text(JsonElement value) => value.ValueKind switch
     {

@@ -658,7 +658,8 @@ enum ScheduledTrainingStatus {
   /// Heute oder künftig, noch nicht erledigt.
   planned,
 
-  /// Ein beendetes Training aus diesem Plan wurde an dem Tag gestartet.
+  /// Ein beendetes Training aus diesem Plan wurde an dem Tag gestartet, oder
+  /// Cardio allein hat den Plan erledigt.
   done,
 
   /// Vergangen, an dem Tag wurde kein Training beendet.
@@ -674,6 +675,15 @@ enum ScheduledTrainingStatus {
   skipped,
 }
 
+/// Eine Cardio-Einheit, die einen Plan ohne Übungen allein erledigt hat
+/// (#1186); sie zählt für den lokalen Tag ihres Starts.
+typedef ScheduleCardioCompletion = ({
+  String sessionId,
+  String planId,
+  DateTime startedAtUtc,
+  DateTime endedAtUtc,
+});
+
 /// Ein geplantes Training an einem Tag.
 class ScheduledTraining {
   const ScheduledTraining({
@@ -683,7 +693,7 @@ class ScheduledTraining {
     required this.originDate,
     required this.status,
     this.movedToDate,
-    this.completedBy = const [],
+    this.completion = const (workouts: [], cardio: []),
     this.instead = const [],
   });
 
@@ -702,7 +712,14 @@ class ScheduledTraining {
   final LocalDay? movedToDate;
 
   /// Beendete Trainings aus diesem Plan an diesem Tag.
-  final List<Workout> completedBy;
+  List<Workout> get completedBy => completion.workouts;
+
+  /// Cardio-Einheiten, die diesen Plan ohne Übungen an diesem Tag erledigt haben.
+  List<ScheduleCardioCompletion> get completedByCardio => completion.cardio;
+
+  /// Was diesen Plan an diesem Tag erledigt hat.
+  final ({List<Workout> workouts, List<ScheduleCardioCompletion> cardio})
+  completion;
 
   /// Bei [ScheduledTrainingStatus.insteadOf]: die stattdessen beendeten Trainings.
   final List<Workout> instead;
@@ -749,6 +766,9 @@ class ScheduleDay {
   bool get isFree => effective.isEmpty;
 }
 
+/// Abschluss eines Plans der Reihenfolge durch ein Training oder nur Cardio.
+typedef _Completion = ({String id, String? planId, DateTime endedAtUtc});
+
 /// Berechnet die Vorschau eines Rhythmus. Rein und deterministisch: Pläne,
 /// Trainings und der heutige Tag werden übergeben.
 class TrainingScheduleProjection {
@@ -757,15 +777,31 @@ class TrainingScheduleProjection {
     required List<TrainingPlanModel> plans,
     required List<Workout> workouts,
     required this.today,
+    List<ScheduleCardioCompletion> cardioCompletions = const [],
     LocalDay Function(DateTime utc) localDayOf = localDayOfUtc,
   }) : _plans = {for (final plan in plans) plan.planId: plan},
-       _finishedByDay = _groupFinished(workouts, localDayOf);
+       _finishedByDay = _groupFinished(workouts, localDayOf),
+       _cardioByDay = _groupCardio(cardioCompletions, localDayOf);
 
   /// Null ohne Rhythmus; dann ist jeder Tag [ScheduleBaseKind.none].
   final TrainingSchedule? schedule;
   final LocalDay today;
   final Map<String, TrainingPlanModel> _plans;
   final Map<LocalDay, List<Workout>> _finishedByDay;
+  final Map<LocalDay, List<ScheduleCardioCompletion>> _cardioByDay;
+
+  static Map<LocalDay, List<ScheduleCardioCompletion>> _groupCardio(
+    List<ScheduleCardioCompletion> completions,
+    LocalDay Function(DateTime utc) localDayOf,
+  ) {
+    final byDay = <LocalDay, List<ScheduleCardioCompletion>>{};
+    for (final completion in completions) {
+      byDay
+          .putIfAbsent(localDayOf(completion.startedAtUtc), () => [])
+          .add(completion);
+    }
+    return byDay;
+  }
 
   static Map<LocalDay, List<Workout>> _groupFinished(
     List<Workout> workouts,
@@ -792,6 +828,31 @@ class TrainingScheduleProjection {
   List<Workout> finishedOn(LocalDay date) =>
       _finishedByDay[date] ?? const <Workout>[];
 
+  /// Name dessen, was an [date] zuletzt abgeschlossen wurde: der Plan eines
+  /// Trainings bzw. sein Titel oder ein allein durch Cardio erledigter Plan
+  /// (#1186). Null, wenn an dem Tag nichts abgeschlossen wurde.
+  String? lastCompletedOn(LocalDay date) {
+    String? name;
+    DateTime? end;
+    void consider(String candidate, DateTime endedAtUtc) {
+      if (end != null && !endedAtUtc.isAfter(end!)) return;
+      name = candidate;
+      end = endedAtUtc;
+    }
+
+    for (final workout in finishedOn(date)) {
+      consider(
+        _plans[workout.sourcePlanId]?.name ?? workout.title,
+        workout.endedAtUtc!,
+      );
+    }
+    for (final completion
+        in _cardioByDay[date] ?? const <ScheduleCardioCompletion>[]) {
+      consider(planName(completion.planId), completion.endedAtUtc);
+    }
+    return name;
+  }
+
   // Reihenfolge
 
   /// Aktive Pläne der Reihenfolge in gespeicherter Ordnung; leer außerhalb
@@ -805,28 +866,48 @@ class TrainingScheduleProjection {
     ];
   }
 
-  /// Das maßgebliche Training W: beendet, nicht gelöscht, aus einem Plan der
-  /// Liste (auch archiviert), mit dem spätesten Ende; bei Gleichstand die
+  /// Der maßgebliche Abschluss W: ein beendetes, nicht gelöschtes Training aus
+  /// einem Plan der Liste (auch archiviert) oder ein allein durch Cardio
+  /// erledigter Plan der Liste, mit dem spätesten Ende; bei Gleichstand die
   /// größte ID. `validFrom` begrenzt nicht.
-  Workout? _lastSequenceWorkout(TrainingSchedule active) {
+  _Completion? _lastSequenceCompletion(TrainingSchedule active) {
     final listed = {
       for (final slot in active.slots)
         if (slot.planId != null) slot.planId!,
     };
-    Workout? last;
-    for (final workouts in _finishedByDay.values) {
-      for (final workout in workouts) {
-        if (!listed.contains(workout.sourcePlanId)) continue;
-        if (last == null || _endsLater(workout, last)) last = workout;
-      }
+    _Completion? last;
+    for (final candidate in _completions()) {
+      if (!listed.contains(candidate.planId)) continue;
+      if (last == null || _endsLater(candidate, last)) last = candidate;
     }
     return last;
   }
 
-  static bool _endsLater(Workout candidate, Workout current) {
-    final order = candidate.endedAtUtc!.compareTo(current.endedAtUtc!);
+  Iterable<_Completion> _completions() sync* {
+    for (final workouts in _finishedByDay.values) {
+      for (final workout in workouts) {
+        yield (
+          id: workout.workoutId,
+          planId: workout.sourcePlanId,
+          endedAtUtc: workout.endedAtUtc!,
+        );
+      }
+    }
+    for (final completions in _cardioByDay.values) {
+      for (final completion in completions) {
+        yield (
+          id: completion.sessionId,
+          planId: completion.planId,
+          endedAtUtc: completion.endedAtUtc,
+        );
+      }
+    }
+  }
+
+  static bool _endsLater(_Completion candidate, _Completion current) {
+    final order = candidate.endedAtUtc.compareTo(current.endedAtUtc);
     if (order != 0) return order > 0;
-    return candidate.workoutId.compareTo(current.workoutId) > 0;
+    return candidate.id.compareTo(current.id) > 0;
   }
 
   /// Plan, der in der Reihenfolge als Nächstes dran ist (Regeln 1–5 in
@@ -836,19 +917,19 @@ class TrainingScheduleProjection {
     final active = schedule;
     if (active == null || !active.isSequence) return null;
     if (sequencePlans.isEmpty) return null;
-    final last = _lastSequenceWorkout(active);
+    final last = _lastSequenceCompletion(active);
     final pointer = active.nextPlanId;
     final setAt = active.nextSetAtUtc;
     if (_isActivePlan(pointer) &&
         active.slots.any((slot) => slot.planId == pointer) &&
         (last == null ||
-            (setAt != null && setAt.isAfter(last.endedAtUtc!.toUtc())))) {
+            (setAt != null && setAt.isAfter(last.endedAtUtc.toUtc())))) {
       return pointer;
     }
     if (last == null) return sequencePlans.first;
     return _activeAfterSlot(
       active,
-      active.slots.indexWhere((slot) => slot.planId == last.sourcePlanId),
+      active.slots.indexWhere((slot) => slot.planId == last.planId),
     );
   }
 
@@ -1045,8 +1126,13 @@ class TrainingScheduleProjection {
       for (final workout in finished)
         if (workout.sourcePlanId == planId) workout,
     ];
+    final completedByCardio = [
+      for (final completion
+          in _cardioByDay[date] ?? const <ScheduleCardioCompletion>[])
+        if (completion.planId == planId) completion,
+    ];
     final ScheduledTrainingStatus status;
-    if (completed.isNotEmpty) {
+    if (completed.isNotEmpty || completedByCardio.isNotEmpty) {
       status = ScheduledTrainingStatus.done;
     } else if (!date.isBefore(today)) {
       status = ScheduledTrainingStatus.planned;
@@ -1061,7 +1147,7 @@ class TrainingScheduleProjection {
       date: date,
       originDate: origin,
       status: status,
-      completedBy: completed,
+      completion: (workouts: completed, cardio: completedByCardio),
       instead: status == ScheduledTrainingStatus.insteadOf ? others : const [],
     );
   }
@@ -1198,7 +1284,8 @@ class TrainingScheduleProjection {
     TrainingScheduleProjection source,
   ) : today = source.today,
       _plans = source._plans,
-      _finishedByDay = source._finishedByDay;
+      _finishedByDay = source._finishedByDay,
+      _cardioByDay = source._cardioByDay;
 }
 
 /// Tagesaktion der Reihenfolge („Überspringen“, „Als Nächstes festlegen“).

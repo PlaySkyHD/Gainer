@@ -4,6 +4,7 @@ import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/training/cardio_block.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/workout_screen.dart';
+import 'package:gainer_mobile/ui/features/training/workout_view_model.dart';
 
 import 'training_plans_test_support.dart';
 import 'training_test_support.dart';
@@ -14,20 +15,24 @@ import 'workout_flow_test_support.dart';
 // eine Cardio-Einheit derselben Sportart am selben Tag.
 
 const _warmup = WorkoutCardioBlock(
-  cardioBlockId: 'cb-warmup',
-  placement: CardioBlockPlacement.before,
-  kind: CardioBlockKind.warmup,
-  activityType: CardioActivityType.elliptical,
-  targetMinutes: 5,
-  intensity: 'locker, leichtes Anschwitzen',
+  content: PlanCardioBlock(
+    cardioBlockId: 'cb-warmup',
+    placement: CardioBlockPlacement.before,
+    kind: CardioBlockKind.warmup,
+    activityType: CardioActivityType.elliptical,
+    targetMinutes: 5,
+    intensity: 'locker, leichtes Anschwitzen',
+  ),
 );
 
 const _cooldown = WorkoutCardioBlock(
-  cardioBlockId: 'cb-cooldown',
-  placement: CardioBlockPlacement.after,
-  kind: CardioBlockKind.cooldown,
-  activityType: CardioActivityType.indoorCycling,
-  targetMinutes: 10,
+  content: PlanCardioBlock(
+    cardioBlockId: 'cb-cooldown',
+    placement: CardioBlockPlacement.after,
+    kind: CardioBlockKind.cooldown,
+    activityType: CardioActivityType.indoorCycling,
+    targetMinutes: 10,
+  ),
 );
 
 /// Einheit kurz nach dem Start des Trainings (08:00 UTC), damit sie in jeder
@@ -41,7 +46,7 @@ CardioSession _session(String id, CardioActivityType type, {DateTime? start}) {
     endedAtUtc: startedAt.add(const Duration(minutes: 6)),
     heartRateBpm: List.filled(12, 120),
     rrIntervalsMs: const [],
-    source: 'healthKit',
+    origin: const CardioSessionOrigin(source: 'healthKit'),
     createdAtUtc: startedAt,
     updatedAtUtc: startedAt,
   );
@@ -182,6 +187,37 @@ void main() {
     expect(stored!.cardioBlocks.first.completed, isFalse);
   });
 
+  test(
+    'nach einer Änderung des Starts zählen die Einheiten des neuen Tags',
+    () async {
+      final started = await harness.repository.startEmpty(title: 'Push');
+      await harness.repository.saveWorkout(
+        started.copyWith(cardioBlocks: const [_warmup]),
+      );
+      final dayBefore = started.startedAtUtc.subtract(const Duration(days: 1));
+      await harness.repository.cardio!.saveFinished(
+        _session(
+          '11111111-0000-4000-8000-000000000001',
+          CardioActivityType.elliptical,
+          start: dayBefore,
+        ),
+      );
+      await active.load();
+      final model = WorkoutViewModel(
+        repository: harness.repository,
+        activeWorkout: active,
+        workoutId: started.workoutId,
+      );
+      addTearDown(model.dispose);
+      await model.load();
+      expect(model.cardioDoneBy(_warmup), isNull);
+
+      await model.setStartedAt(dayBefore);
+
+      expect(model.cardioDoneBy(_warmup), CardioBlockDoneBy.cardioSession);
+    },
+  );
+
   testWidgets('Einheit derselben Sportart am selben Tag erledigt den Block', (
     tester,
   ) async {
@@ -206,9 +242,7 @@ void main() {
       CupertinoIcons.checkmark_circle_fill,
     );
     expect(
-      find.text(
-        'Aufwärmen · locker, leichtes Anschwitzen · Cardio-Einheit erfasst',
-      ),
+      find.text('Cardio-Einheit erfasst · 6:00 · Ø 120 bpm'),
       findsOneWidget,
     );
 

@@ -680,6 +680,25 @@ class RunnerTests: XCTestCase {
     XCTAssertTrue(center.pending.isEmpty, "A late schedule from the canceled timer generation must stay canceled.")
   }
 
+  @MainActor
+  func testCardioTargetNotificationIsReplacedAndRemoved() async throws {
+    let center = FakeLocalNotificationCenter()
+    let alerts = NativeCardioAlerts(notificationCenter: center)
+    let message = CardioAlertMessage.targetReached(targetSeconds: 300, title: "Crosstrainer")
+
+    await alerts.scheduleTarget(message, at: Date().addingTimeInterval(120), soundId: "digital_alarm")
+    await alerts.scheduleTarget(message, at: Date().addingTimeInterval(600), soundId: "digital_alarm")
+    XCTAssertEqual(center.pending.count, 1)
+    let request = try XCTUnwrap(center.pending["com.gainer.mobile.cardio.target"])
+    let trigger = try XCTUnwrap(request.trigger as? UNTimeIntervalNotificationTrigger)
+    XCTAssertEqual(trigger.timeInterval, 600, accuracy: 5)
+    XCTAssertNotNil(request.content.sound)
+
+    // Pause oder Ende: keine geplante Meldung mehr.
+    await alerts.scheduleTarget(message, at: nil, soundId: "digital_alarm")
+    XCTAssertTrue(center.pending.isEmpty)
+  }
+
   func testTimerNotificationShowsBannerWithoutSoundWhileAppIsOpen() {
     // Die geöffnete App spielt den gewählten Ton selbst; ein zweiter Ton entfällt.
     XCTAssertEqual(

@@ -516,8 +516,8 @@ class PigeonNativeFeaturesPlatform
     startedAtUtcEpochMilliseconds: config.startedAtUtc
         .toUtc()
         .millisecondsSinceEpoch,
-    graceSeconds: config.graceSeconds,
-    repeatSeconds: config.repeatSeconds,
+    graceSeconds: HeartRateMonitoringConfig.graceSeconds,
+    repeatSeconds: HeartRateMonitoringConfig.repeatSeconds,
     warmupSeconds: config.warmupSeconds,
     soundId: config.soundId,
     alertsEnabled: config.alertsEnabled,
@@ -525,6 +525,7 @@ class PigeonNativeFeaturesPlatform
     zoneLowBpm: config.zoneLowBpm,
     zoneHighBpm: config.zoneHighBpm,
     pausedSeconds: config.pausedSeconds,
+    targetDurationSeconds: config.targetDurationSeconds,
     pausedAtUtcEpochMilliseconds: config.pausedAtUtc
         ?.toUtc()
         .millisecondsSinceEpoch,

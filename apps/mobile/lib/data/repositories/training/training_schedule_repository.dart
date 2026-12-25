@@ -49,6 +49,7 @@ class TrainingScheduleRepository {
     required this._clock,
     required this._readAllPlans,
     required this._readWorkouts,
+    required this._readCardioCompletions,
   });
 
   final LocalSyncStore store;
@@ -61,6 +62,10 @@ class TrainingScheduleRepository {
   final Future<List<Workout>> Function({LocalDay? from, LocalDay? to})
   _readWorkouts;
 
+  /// Pläne ohne Übungen, die Cardio-Einheiten erledigt haben (#1186).
+  final Future<List<ScheduleCardioCompletion>> Function()
+  _readCardioCompletions;
+
   /// Heutiger lokaler Kalendertag nach der Repository-Uhr.
   LocalDay today() => LocalDay.of(_clock().toLocal());
 
@@ -68,15 +73,19 @@ class TrainingScheduleRepository {
   Future<TrainingSchedule?> read() async => (await _row())?.live;
 
   /// Vorschau mit allen Plänen (auch archivierten) und Trainings für heute.
-  Future<TrainingScheduleProjection> readProjection() async {
-    final schedule = await read();
-    return TrainingScheduleProjection(
-      schedule: schedule,
-      plans: await _readAllPlans(),
-      workouts: await _readWorkouts(),
-      today: today(),
-    );
-  }
+  Future<TrainingScheduleProjection> readProjection() async =>
+      _projectionOf(await read(), await _readWorkouts());
+
+  Future<TrainingScheduleProjection> _projectionOf(
+    TrainingSchedule? schedule,
+    List<Workout> workouts,
+  ) async => TrainingScheduleProjection(
+    schedule: schedule,
+    plans: await _readAllPlans(),
+    workouts: workouts,
+    cardioCompletions: await _readCardioCompletions(),
+    today: today(),
+  );
 
   /// Legt den Rhythmus an oder ändert Modus bzw. Slots. Eine Änderung setzt
   /// Gültig-ab auf heute und verwirft Verschiebungen und Ausnahmen. Ist der
@@ -235,12 +244,7 @@ class TrainingScheduleRepository {
     if (row == null || schedule == null || !schedule.isSequence) {
       return const ScheduleActionResult.notPossible();
     }
-    final projection = TrainingScheduleProjection(
-      schedule: schedule,
-      plans: await _readAllPlans(),
-      workouts: await _readWorkouts(),
-      today: today(),
-    );
+    final projection = await _projectionOf(schedule, await _readWorkouts());
     final now = _clock().toUtc();
     final TrainingSchedule next;
     if (action.expectedNext case final expected?) {
@@ -275,11 +279,9 @@ class TrainingScheduleRepository {
       return const ScheduleActionResult.notPossible();
     }
     // Status und Aktionen hängen nur von den Trainings dieses Tages ab.
-    final projection = TrainingScheduleProjection(
-      schedule: schedule,
-      plans: await _readAllPlans(),
-      workouts: await _readWorkouts(from: training.date, to: training.date),
-      today: today(),
+    final projection = await _projectionOf(
+      schedule,
+      await _readWorkouts(from: training.date, to: training.date),
     );
     final current = projection
         .day(training.date)

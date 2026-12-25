@@ -63,6 +63,39 @@ class CardioDraftTrack {
   int get hashCode => Object.hash(recording, autoPaused, announcedKilometers);
 }
 
+/// Bezug einer Einheit zu dem Cardio-Block, aus dem sie gestartet wurde.
+class CardioBlockLink {
+  const CardioBlockLink({required this.cardioBlockId, required this.minutes});
+
+  static CardioBlockLink? fromJson(Object? json) => json is Map<String, dynamic>
+      ? CardioBlockLink(
+          cardioBlockId: json['cardioBlockId'] as String,
+          minutes: (json['minutes'] as num).toInt(),
+        )
+      : null;
+
+  final String cardioBlockId;
+
+  /// Zieldauer beim Start in Minuten.
+  final int minutes;
+
+  int get targetSeconds => minutes * 60;
+
+  Map<String, Object?> toJson() => {
+    'cardioBlockId': cardioBlockId,
+    'minutes': minutes,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is CardioBlockLink &&
+      other.cardioBlockId == cardioBlockId &&
+      other.minutes == minutes;
+
+  @override
+  int get hashCode => Object.hash(cardioBlockId, minutes);
+}
+
 /// Laufende Cardio-Einheit, nur lokal als Sync-Metadatum gesichert. Enthält die
 /// schon zu Intervall-Werten verdichteten Pulswerte, die RR-Werte, die letzte
 /// gelesene Sequenz und den Zwischenstand des noch offenen Intervalls.
@@ -81,12 +114,12 @@ class CardioDraft {
     List<int> buckets = const [],
     List<int> rrIntervalsMs = const [],
     this.lastSequence = 0,
-    this.openSum = 0,
-    this.openCount = 0,
+    this.open = (sum: 0, count: 0),
     List<CardioPause> pauses = const [],
     this.pausedAtUtc,
     this.watchMetrics,
     this.track = CardioDraftTrack.none,
+    this.block,
   }) : buckets = List.unmodifiable(buckets),
        rrIntervalsMs = List.unmodifiable(rrIntervalsMs),
        phases = List.unmodifiable(phases),
@@ -113,8 +146,10 @@ class CardioDraft {
       for (final v in json['rrIntervalsMs'] as List) (v as num).toInt(),
     ],
     lastSequence: (json['lastSequence'] as num).toInt(),
-    openSum: (json['openSum'] as num).toInt(),
-    openCount: (json['openCount'] as num).toInt(),
+    open: (
+      sum: (json['openSum'] as num).toInt(),
+      count: (json['openCount'] as num).toInt(),
+    ),
     pauses: [
       for (final pause in (json['pauses'] as List?) ?? const [])
         CardioPause.fromJson(pause as Map<String, dynamic>),
@@ -132,6 +167,7 @@ class CardioDraft {
                 (json['announcedKilometers'] as num?)?.toInt() ?? 0,
           )
         : CardioDraftTrack.none,
+    block: CardioBlockLink.fromJson(json['cardioBlock']),
   );
 
   final String sessionId;
@@ -155,8 +191,9 @@ class CardioDraft {
   final int lastSequence;
 
   /// Summe und Anzahl der Messwerte im offenen Intervall `buckets.length`.
-  final int openSum;
-  final int openCount;
+  final ({int sum, int count}) open;
+  int get openSum => open.sum;
+  int get openCount => open.count;
 
   /// Abgeschlossene Pausen in Sekunden ab Start.
   final List<CardioPause> pauses;
@@ -169,6 +206,14 @@ class CardioDraft {
 
   /// Strecke, Auto-Pause und Kilometeransage (#823).
   final CardioDraftTrack track;
+
+  /// Block eines Trainings oder Plans, aus dem die Einheit gestartet wurde
+  /// (#1186); null bei einer freien Einheit.
+  final CardioBlockLink? block;
+
+  /// Zieldauer in aktiven Sekunden; null ohne Block und mit Vorlage, dort
+  /// zählt das Ende der Vorlage.
+  int? get targetSeconds => phases.isEmpty ? block?.targetSeconds : null;
 
   bool get isPaused => pausedAtUtc != null;
 
@@ -263,12 +308,12 @@ class CardioDraft {
     buckets: buckets ?? this.buckets,
     rrIntervalsMs: rrIntervalsMs ?? this.rrIntervalsMs,
     lastSequence: lastSequence ?? this.lastSequence,
-    openSum: openSum ?? this.openSum,
-    openCount: openCount ?? this.openCount,
+    open: (sum: openSum ?? this.openSum, count: openCount ?? this.openCount),
     pauses: pauses ?? this.pauses,
     pausedAtUtc: pausedAtUtc == null ? this.pausedAtUtc : pausedAtUtc(),
     watchMetrics: watchMetrics ?? this.watchMetrics,
     track: track ?? this.track,
+    block: block,
   );
 
   Map<String, Object?> toJson() => {
@@ -296,6 +341,7 @@ class CardioDraft {
       if (track.autoPaused) 'autoPaused': true,
       'announcedKilometers': track.announcedKilometers,
     },
+    'cardioBlock': ?block?.toJson(),
   };
 }
 

@@ -7,6 +7,7 @@ import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/nutrition/day_target.dart';
 import '../../../domain/models/nutrition/nutrition.dart';
+import '../../../domain/models/training/cardio_plan_completion.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_schedule.dart';
@@ -436,6 +437,7 @@ class CalendarViewModel extends ChangeNotifier {
       schedule: history.schedule,
       plans: history.plans,
       workouts: history.workouts,
+      cardioCompletions: cardioCompletionsOf(history.sessions),
       today: today,
     );
     _projection = projection;

@@ -54,7 +54,7 @@ const parameterBaseline = <String, int>{
   'lib/data/services/platform/platform_ports.dart CompletedWorkoutHealthExport':
       8,
   'lib/data/services/platform/platform_ports.dart HeartRateMonitoringConfig':
-      16,
+      15,
   'lib/data/services/platform/platform_ports.dart HeartRateStatus': 13,
   'lib/data/services/platform/platform_ports.dart LiveActivityState': 8,
   'lib/data/services/platform/watch_platform.dart WatchSetState': 11,
@@ -63,7 +63,7 @@ const parameterBaseline = <String, int>{
   'lib/domain/models/body/body_tracking.dart DailyCheckInInput': 14,
   'lib/domain/models/cardio/cardio_draft.dart CardioDraft': 19,
   'lib/domain/models/cardio/cardio_draft.dart CardioDraft.copyWith': 12,
-  'lib/domain/models/cardio/cardio_session.dart CardioSession': 27,
+  'lib/domain/models/cardio/cardio_session.dart CardioSession': 26,
   'lib/domain/models/cardio/cardio_session.dart CardioSession.copyWith': 18,
   'lib/domain/models/insights/week_review.dart WeekReview': 8,
   'lib/domain/models/insights/week_review.dart WeekReviewInput': 14,

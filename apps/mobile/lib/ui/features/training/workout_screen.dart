@@ -1086,6 +1086,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
           viewModel: _viewModel,
           workout: workout,
           placement: CardioBlockPlacement.before,
+          cardio: widget.activeWorkout.cardio,
         ),
         SizedBox(height: compact ? GainerSpacing.xs : GainerSpacing.m),
       ],
@@ -1114,6 +1115,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
           viewModel: _viewModel,
           workout: workout,
           placement: CardioBlockPlacement.after,
+          cardio: widget.activeWorkout.cardio,
         ),
       ],
       if (showsMobilityBlock(_viewModel, workout)) ...[

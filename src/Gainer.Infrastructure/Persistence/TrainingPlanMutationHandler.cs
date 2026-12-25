@@ -43,7 +43,7 @@ public sealed class TrainingPlanMutationHandler(
         Apply(plan, values);
         context.TrainingPlans.Add(plan);
         AddEntries(plan.Id, values.Entries);
-        IReadOnlyList<TrainingPlanCardioBlockValues> cardio = values.CardioBlocks ?? [];
+        IReadOnlyList<TrainingPlanCardioBlockValues> cardio = CardioBlockRows.Merge(values.CardioBlocks ?? [], []);
         context.TrainingPlanCardioBlocks.AddRange(CardioBlockRows.PlanRows(plan.Id, cardio));
         await SaveOrConflictAsync(cancellationToken);
         return Capture(plan, values.Entries, cardio);
@@ -73,8 +73,9 @@ public sealed class TrainingPlanMutationHandler(
         // Removals are flushed before the stable entry IDs are reused by the replacement rows.
         context.TrainingPlanEntries.RemoveRange(existing);
         // Without a list (older apps) the stored cardio blocks stay as they are.
-        IReadOnlyList<TrainingPlanCardioBlockValues> cardio = values.CardioBlocks
-            ?? CardioBlockRows.ToPlanValues(existingCardio);
+        IReadOnlyList<TrainingPlanCardioBlockValues> cardio = values.CardioBlocks is { } blocks
+            ? CardioBlockRows.Merge(blocks, existingCardio)
+            : CardioBlockRows.ToPlanValues(existingCardio);
         if (values.CardioBlocks is not null) context.TrainingPlanCardioBlocks.RemoveRange(existingCardio);
         await SaveOrConflictAsync(cancellationToken);
         Apply(plan, values);
@@ -83,7 +84,7 @@ public sealed class TrainingPlanMutationHandler(
         AddEntries(plan.Id, values.Entries);
         if (values.CardioBlocks is not null)
         {
-            context.TrainingPlanCardioBlocks.AddRange(CardioBlockRows.PlanRows(plan.Id, values.CardioBlocks));
+            context.TrainingPlanCardioBlocks.AddRange(CardioBlockRows.PlanRows(plan.Id, cardio));
         }
         await SaveOrConflictAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);

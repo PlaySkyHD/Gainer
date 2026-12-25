@@ -19,7 +19,9 @@ public sealed class GainerTrainingTools(
         "(exercise ID and name, warm-up sets, working sets, superset ID shared by entries trained together, notes, " +
         "and the entry ID that save_training_plan keeps) and the cardio blocks in order, separate from the entries " +
         "(placement before or after the strength part, kind warmup, cooldown or standalone, activity type with its " +
-        "German name, target minutes, optional intensity note, and the cardio block ID that save_training_plan keeps). " +
+        "German name, target minutes, optional intensity note, optional target, and the cardio block ID that save_training_plan " +
+        "keeps). A target is a heart rate zone 1 to 5, a bpm range or an interval template by templateId from " +
+        "list_cardio_templates; null without one. " +
         "Cardio blocks are no sets and never count in sets, volume or records.")]
     public async Task<TrainingPlansResult> ListTrainingPlans(
         [Description("Include archived plans.")] bool includeArchived = false,
@@ -158,7 +160,8 @@ public sealed class GainerTrainingTools(
                 block.ActivityType,
                 CardioActivityTypes.Label(block.ActivityType),
                 block.TargetMinutes,
-                block.Intensity))
+                block.Intensity,
+                block.Target))
             .ToList());
 }
 
@@ -180,7 +183,8 @@ public sealed record TrainingPlanCardioBlockResult(
     string ActivityType,
     string ActivityName,
     int TargetMinutes,
-    string? Intensity);
+    string? Intensity,
+    CardioBlockTarget? Target = null);
 
 public sealed record TrainingPlanEntryResult(
     Guid ExerciseId,

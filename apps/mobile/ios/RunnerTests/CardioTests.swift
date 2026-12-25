@@ -375,6 +375,51 @@ final class CardioTests: XCTestCase {
     XCTAssertNil(NativeHeartRateMonitor.pauseAnnouncement(from: paused, to: paused))
   }
 
+  // MARK: - Zieldauer
+
+  func testTargetFireDateCountsActiveTime() {
+    var config = CardioZoneAlarmConfig(
+      zoneLowBpm: nil, zoneHighBpm: nil, graceSeconds: 15, repeatSeconds: 60, warmupSeconds: 0,
+      startedAt: start, alertsEnabled: true)
+    func fireDate(_ target: Int?, _ now: TimeInterval) -> Date? {
+      CardioTargetDuration.fireDate(targetSeconds: target, config: config, now: at(now))
+    }
+    XCTAssertEqual(fireDate(300, 100), at(300))
+    XCTAssertNil(fireDate(nil, 100))
+    // Erreicht oder vorbei: nichts mehr planen.
+    XCTAssertNil(fireDate(300, 300))
+    XCTAssertNil(fireDate(300, 900))
+    // In der Pause keine Mitteilung, danach um die Pause verschoben.
+    config.pausedAt = at(120)
+    XCTAssertNil(fireDate(300, 180))
+    config.pausedAt = nil
+    config.pausedSeconds = 60
+    XCTAssertEqual(fireDate(300, 180), at(360))
+  }
+
+  func testTargetIsAnnouncedOnceAndNotAfterALateStart() {
+    var target = CardioTargetDuration(targetSeconds: 300, activeSeconds: 0)
+    XCTAssertFalse(target.due(activeSeconds: 299))
+    XCTAssertTrue(target.due(activeSeconds: 300))
+    XCTAssertFalse(target.due(activeSeconds: 301))
+
+    var late = CardioTargetDuration(targetSeconds: 300, activeSeconds: 300)
+    XCTAssertFalse(late.due(activeSeconds: 301))
+    // iOS hatte die App angehalten: Die Mitteilung kam schon, keine Ansage danach.
+    var suspended = CardioTargetDuration(targetSeconds: 300, activeSeconds: 0)
+    XCTAssertFalse(suspended.due(activeSeconds: 420))
+    XCTAssertFalse(suspended.due(activeSeconds: 421))
+    var none = CardioTargetDuration(targetSeconds: nil, activeSeconds: 0)
+    XCTAssertFalse(none.due(activeSeconds: 10_000))
+  }
+
+  func testTargetNotificationText() {
+    let message = CardioAlertMessage.targetReached(targetSeconds: 300, title: "Crosstrainer")
+    XCTAssertEqual(message.title, "Zieldauer erreicht")
+    XCTAssertEqual(message.body, "5 min Crosstrainer. Du kannst beenden oder weitermachen.")
+    XCTAssertEqual(NativeCardioAlerts.identifier(forKind: message.kind), "com.gainer.mobile.cardio.target")
+  }
+
   // MARK: - Benachrichtigungen
 
   func testCardioNotificationsArePresentedWhileTheAppIsOpen() {
@@ -555,7 +600,7 @@ final class CardioTests: XCTestCase {
   private func config(
     low: Int64?, high: Int64?, grace: Int64 = 15, repeatEvery: Int64 = 60, warmup: Int64 = 180,
     phases: [PlatformCardioPhase]? = nil, voiceIntervalMinutes: Int64? = nil,
-    pausedSeconds: Int64? = nil, pausedAt: Int64? = nil
+    pausedSeconds: Int64? = nil, pausedAt: Int64? = nil, target: Int64? = nil
   ) -> PlatformCardioMonitoringConfig {
     PlatformCardioMonitoringConfig(
       sessionId: "22222222-2222-4222-8222-222222222222",
@@ -573,7 +618,8 @@ final class CardioTests: XCTestCase {
       voiceEnabled: voiceIntervalMinutes == nil ? nil : true,
       voiceIntervalMinutes: voiceIntervalMinutes,
       pausedSeconds: pausedSeconds,
-      pausedAtUtcEpochMilliseconds: pausedAt
+      pausedAtUtcEpochMilliseconds: pausedAt,
+      targetDurationSeconds: target
     )
   }
 
@@ -599,6 +645,17 @@ final class CardioTests: XCTestCase {
     XCTAssertThrowsError(try GainerMobilePlatform.validate(cardioConfig: config(low: 120, high: 140, pausedSeconds: -1)))
     XCTAssertThrowsError(
       try GainerMobilePlatform.validate(cardioConfig: config(low: 120, high: 140, pausedAt: 1_799_999_999_000)))
+  }
+
+  func testCardioTargetValidation() {
+    for target: Int64 in [60, 300, 10_800] {
+      XCTAssertNoThrow(
+        try GainerMobilePlatform.validate(cardioConfig: config(low: nil, high: nil, target: target)))
+    }
+    for target: Int64 in [0, 59, 10_801] {
+      XCTAssertThrowsError(
+        try GainerMobilePlatform.validate(cardioConfig: config(low: nil, high: nil, target: target)))
+    }
   }
 
   func testCardioPhaseValidation() {

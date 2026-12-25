@@ -102,6 +102,7 @@ final class NativeHeartRateMonitor {
     var config: PlatformCardioMonitoringConfig
     var alarm: CardioZoneAlarm
     var voiceSchedule: CardioVoiceSchedule
+    var targetDuration: CardioTargetDuration
     var samples: [PlatformHeartRateSample] = []
     var sequence: Int64 = 0
   }
@@ -267,7 +268,10 @@ final class NativeHeartRateMonitor {
     monitoring = ActiveMonitoring(
       config: config,
       alarm: CardioZoneAlarm(config: Self.alarmConfig(from: config), now: now),
-      voiceSchedule: Self.voiceSchedule(from: config, now: now)
+      voiceSchedule: Self.voiceSchedule(from: config, now: now),
+      targetDuration: CardioTargetDuration(
+        targetSeconds: config.targetDurationSeconds.map { Int(clamping: $0) },
+        activeSeconds: Self.alarmConfig(from: config).activeSeconds(now: now))
     )
     if config.voiceEnabled != true { voice.stop() }
     startTimer()
@@ -276,6 +280,7 @@ final class NativeHeartRateMonitor {
     } else {
       reconnectStoredSensor()
     }
+    await planTarget(config, now: now)
 
     if config.liveActivityEnabled {
       await liveActivity.start(
@@ -305,6 +310,7 @@ final class NativeHeartRateMonitor {
       voice.speak(text)
     }
     handle(events)
+    await planTarget(config, now: now)
 
     if config.liveActivityEnabled {
       // Fehlt die Activity (beim Start aus oder vom System beendet), erneut starten.
@@ -338,13 +344,17 @@ final class NativeHeartRateMonitor {
     tickTimer?.invalidate()
     tickTimer = nil
     voice.stop()
+    await alerts.scheduleTarget(nil, at: nil, soundId: current.config.soundId)
     await liveActivity.end()
     await alerts.clearDelivered()
   }
 
-  /// Beendet Activities, die ein früherer Prozess hinterlassen hat. Die Überwachung ist
-  /// nach einem Neustart weg; Dart startet sie bei Bedarf neu.
+  /// Beendet Activities und die geplante Meldung zur Zieldauer, die ein früherer Prozess
+  /// hinterlassen hat. Die Überwachung ist nach einem Neustart weg; Dart startet sie bei
+  /// Bedarf neu und plant die Meldung dabei wieder.
   func endOrphanedLiveActivities() async {
+    guard monitoring == nil else { return }
+    await alerts.scheduleTarget(nil, at: nil, soundId: "")
     guard monitoring == nil else { return }
     await liveActivity.end()
   }
@@ -644,6 +654,7 @@ final class NativeHeartRateMonitor {
     let now = Date()
     evaluateAlarm(now: now)
     announceInterval(now: now)
+    announceTarget(now: now)
     pushLiveActivity(now: now)
   }
 
@@ -666,6 +677,27 @@ final class NativeHeartRateMonitor {
       bpm = nil
     }
     voice.speak(CardioVoiceText.intervalText(minutes: minutes, bpm: bpm))
+  }
+
+  /// Sagt die erreichte Zieldauer einmal an; die Mitteilung dazu ist schon geplant.
+  private func announceTarget(now: Date) {
+    guard let config = monitoring?.config,
+      monitoring?.targetDuration.due(
+        activeSeconds: Self.alarmConfig(from: config).activeSeconds(now: now)) == true,
+      config.voiceEnabled == true
+    else { return }
+    voice.speak(CardioVoiceText.targetReached)
+  }
+
+  /// Plant die Mitteilung zur Zieldauer neu: nach Start, Fortsetzen und jeder Änderung; in
+  /// der Pause, in der Erholung und nach dem Erreichen entfällt sie.
+  private func planTarget(_ config: PlatformCardioMonitoringConfig, now: Date) async {
+    let target = config.targetDurationSeconds.map { Int(clamping: $0) }
+    await alerts.scheduleTarget(
+      target.map { CardioAlertMessage.targetReached(targetSeconds: $0, title: config.title) },
+      at: CardioTargetDuration.fireDate(
+        targetSeconds: target, config: Self.alarmConfig(from: config), now: now),
+      soundId: config.soundId)
   }
 
   private func handle(_ events: [CardioZoneEvent]) {

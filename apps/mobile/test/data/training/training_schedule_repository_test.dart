@@ -2,12 +2,15 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
 import 'package:gainer_mobile/data/models/local/local_mutation.dart';
+import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_payload_codec.dart';
 import 'package:gainer_mobile/data/repositories/training/api_exercise_catalog_provider.dart';
 import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
 import 'package:gainer_mobile/data/repositories/training/training_schedule_repository.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
+import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
+import 'package:gainer_mobile/domain/models/training/cardio_block.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
@@ -772,5 +775,80 @@ void main() {
       expect(cycle.weeklyGoal, isNull);
       expect(cycle.toJson()['weeklyGoal'], isNull);
     });
+  });
+
+  test('nur Cardio erledigt einen Plan ohne Übungen und rückt die Reihenfolge '
+      'weiter (#1186)', () async {
+    final cardio = CardioRepository(
+      store: store,
+      ids: () => _testId(id++),
+      clock: () => now,
+    );
+    training = TrainingLogRepository(
+      store: store,
+      catalog: _NoCatalog(),
+      ids: () => _testId(id++),
+      clock: () => now,
+      cardio: cardio,
+    );
+    final endurance = await training.createPlan(
+      TrainingPlanModel(
+        planId: training.newId(),
+        name: 'Ausdauer',
+        previousValueSource: PreviousValueSource.exercise,
+        cardioBlocks: const [
+          PlanCardioBlock(
+            cardioBlockId: 'block-1',
+            placement: CardioBlockPlacement.before,
+            kind: CardioBlockKind.standalone,
+            activityType: CardioActivityType.rowing,
+            targetMinutes: 20,
+          ),
+        ],
+      ),
+    );
+    final push = await plan('Push');
+    await training.schedule.saveRhythm(
+      mode: TrainingScheduleMode.sequence,
+      slots: [
+        TrainingScheduleSlot(planId: endurance.planId),
+        TrainingScheduleSlot(planId: push.planId),
+      ],
+    );
+    Future<String?> next() async =>
+        (await training.schedule.readProjection()).nextInSequence();
+    Future<void> row(String sessionId, String? blockId) => cardio.saveFinished(
+      CardioSession(
+        sessionId: sessionId,
+        activityType: CardioActivityType.rowing,
+        startedAtUtc: now.subtract(const Duration(minutes: 20)),
+        endedAtUtc: now,
+        heartRateBpm: const [],
+        rrIntervalsMs: const [],
+        origin: CardioSessionOrigin(cardioBlockId: blockId),
+        createdAtUtc: now,
+        updatedAtUtc: now,
+      ),
+    );
+
+    // Eine freie Einheit derselben Sportart erledigt den Plan nicht.
+    await row('11111111-0000-4000-8000-000000000001', null);
+    expect(await next(), endurance.planId);
+
+    await row('11111111-0000-4000-8000-000000000002', 'block-1');
+    expect(await next(), push.planId);
+    final projection = await training.schedule.readProjection();
+    expect(projection.hasFinishedOn(projection.today), isFalse);
+    expect(projection.lastCompletedOn(projection.today), 'Ausdauer');
+
+    // Noch einmal aus dem Plan: Der Abschluss bleibt bei der ersten Einheit.
+    await row('11111111-0000-4000-8000-000000000003', 'block-1');
+    expect(
+      {
+        for (final session in await cardio.readSessions())
+          session.sessionId.substring(35): session.completedPlanId,
+      },
+      {'1': null, '2': endurance.planId, '3': null},
+    );
   });
 }

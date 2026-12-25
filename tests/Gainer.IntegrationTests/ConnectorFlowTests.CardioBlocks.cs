@@ -121,6 +121,159 @@ public sealed partial class ConnectorFlowTests
     }
 
     [TestMethod]
+    public async Task AssistantSetsKeepsAndClearsTargetsWithOwnTemplatesOnly()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        Guid other = await CreateUserAsync(app, "other@example.test");
+        Guid ownTemplate = await SeedTemplateAsync(owner, "Hügel", 90);
+        Guid foreignTemplate = await SeedTemplateAsync(other, "Fremd", 90);
+        await using McpClient mcp = await ConnectWriterAsync(app, SyncProtocol.CurrentVersion);
+
+        Guid planId;
+        Guid[] ids;
+        using (JsonDocument saved = await WriteAsync(mcp, "save_training_plan", new()
+        {
+            ["name"] = "Ausdauer",
+            ["cardioBlocks"] = Json(new object[]
+            {
+                new { activity = "Crosstrainer", targetMinutes = 5, target = new { type = "zone", zone = 2 } },
+                new { activity = "Rowing", targetMinutes = 10, target = new { type = "bpm", lowBpm = 120, highBpm = 140 } },
+                new { activity = "IndoorCycling", targetMinutes = 10, target = new { type = "template", templateId = "builtin-4x4" } },
+                new { activity = "Treadmill", targetMinutes = 10, target = new { type = "template", templateId = ownTemplate } },
+            }),
+        }))
+        {
+            JsonElement plan = saved.RootElement.GetProperty("result");
+            planId = plan.GetProperty("planId").GetGuid();
+            JsonElement[] blocks = [.. plan.GetProperty("cardioBlocks").EnumerateArray()];
+            ids = [.. blocks.Select(block => block.GetProperty("cardioBlockId").GetGuid())];
+            Assert.AreEqual(2, blocks[0].GetProperty("target").GetProperty("zone").GetInt32());
+            Assert.AreEqual(140, blocks[1].GetProperty("target").GetProperty("highBpm").GetInt32());
+            // The template sets the duration, rounded up to full minutes.
+            Assert.AreEqual(40, blocks[2].GetProperty("targetMinutes").GetInt32());
+            Assert.AreEqual(2, blocks[3].GetProperty("targetMinutes").GetInt32());
+        }
+
+        // Omitted targets stay, none clears; a template keeps setting the duration.
+        await ConfirmAndWriteAsync(mcp, "save_training_plan", new()
+        {
+            ["planId"] = planId,
+            ["cardioBlocks"] = Json(new object[]
+            {
+                new { cardioBlockId = ids[0], targetMinutes = 8 },
+                new { cardioBlockId = ids[1], target = new { type = "none" } },
+                new { cardioBlockId = ids[2], targetMinutes = 15 },
+            }),
+        });
+        using (JsonDocument plan = await JsonAsync(mcp, "get_training_plan", new() { ["planId"] = planId }))
+        {
+            JsonElement[] blocks = [.. plan.RootElement.GetProperty("cardioBlocks").EnumerateArray()];
+            Assert.HasCount(3, blocks);
+            Assert.AreEqual(8, blocks[0].GetProperty("targetMinutes").GetInt32());
+            Assert.AreEqual("zone", blocks[0].GetProperty("target").GetProperty("type").GetString());
+            Assert.IsTrue(IsEmpty(blocks[1], "target"));
+            Assert.AreEqual("builtin-4x4", blocks[2].GetProperty("target").GetProperty("templateId").GetString());
+            Assert.AreEqual(40, blocks[2].GetProperty("targetMinutes").GetInt32());
+        }
+
+        await AssertRefusedAsync(mcp, "save_training_plan", "no cardio template with this ID", new()
+        {
+            ["planId"] = planId,
+            ["cardioBlocks"] = Json(new[] { new { cardioBlockId = ids[0], target = new { type = "template", templateId = foreignTemplate } } }),
+        });
+        await AssertRefusedAsync(mcp, "save_training_plan", "target must be", new()
+        {
+            ["planId"] = planId,
+            ["cardioBlocks"] = Json(new[] { new { cardioBlockId = ids[0], target = new { type = "zone", zone = 6 } } }),
+        });
+    }
+
+    /// <summary>A plan of cardio only: its sessions complete the day of the rhythm and move a sequence on (#1186).</summary>
+    [TestMethod]
+    public async Task CardioAloneCompletesAPlanWithoutExercisesForItsOwnerOnly()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        Guid owner = await CreateUserAsync(app, "owner@example.test");
+        Guid other = await CreateUserAsync(app, "other@example.test");
+        StageFourSeed plans = await SeedStageFourAsync(owner, "Eigen");
+        DateTime today = Gainer.Core.Insights.LocalDays.StartOfDayUtc(Today, Gainer.Core.Insights.LocalDays.Default);
+        await using McpClient mcp = await ConnectWriterAsync(app, SyncProtocol.CurrentVersion);
+        Dictionary<string, object?> weekly = new()
+        {
+            ["mode"] = "Weekly",
+            ["slots"] = Json(Enumerable.Repeat(new { planId = plans.PushPlanId }, 7).ToArray()),
+        };
+        await ConfirmAndWriteAsync(mcp, "save_training_schedule", weekly);
+        Guid block = Guid.NewGuid();
+        await SeedCompletingCardioAsync(other, today.AddHours(1), block, plans.PushPlanId);
+
+        using (JsonDocument open = await JsonAsync(mcp, "get_training_today", []))
+        {
+            Assert.AreEqual("Planned", open.RootElement.GetProperty("day").GetProperty("trainings")[0].GetProperty("status").GetString());
+        }
+
+        Guid session = await SeedCompletingCardioAsync(owner, today.AddHours(2), block, plans.PushPlanId);
+        using (JsonDocument done = await JsonAsync(mcp, "get_training_today", []))
+        {
+            JsonElement training = done.RootElement.GetProperty("day").GetProperty("trainings")[0];
+            Assert.AreEqual("Done", training.GetProperty("status").GetString());
+            Assert.AreEqual(session, training.GetProperty("completedByCardioSessionIds")[0].GetGuid());
+            Assert.IsEmpty(training.GetProperty("completedByWorkoutIds").EnumerateArray().ToArray());
+        }
+        using (JsonDocument read = await JsonAsync(mcp, "get_cardio_session", new() { ["sessionId"] = session }))
+        {
+            Assert.AreEqual(block, read.RootElement.GetProperty("cardioBlockId").GetGuid());
+            Assert.AreEqual(plans.PushPlanId, read.RootElement.GetProperty("completedPlanId").GetGuid());
+        }
+
+        // The sequence finds its last completion however old it is.
+        await using (AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, owner))
+        {
+            CardioSession stored = await context.CardioSessions.SingleAsync(item => item.Id == session, TestContext.CancellationToken);
+            stored.StartedAtUtc = stored.StartedAtUtc.AddDays(-90);
+            stored.EndedAtUtc = stored.EndedAtUtc.AddDays(-90);
+            await context.SaveChangesAsync(TestContext.CancellationToken);
+        }
+        await ConfirmAndWriteAsync(mcp, "save_training_schedule", new()
+        {
+            ["mode"] = "Sequence",
+            ["slots"] = Json(new[] { new { planId = plans.PushPlanId }, new { planId = plans.PullPlanId } }),
+        });
+        using JsonDocument sequence = await JsonAsync(mcp, "get_training_schedule", []);
+        Assert.AreEqual(plans.PullPlanId,
+            sequence.RootElement.GetProperty("rhythm").GetProperty("nextPlan").GetProperty("planId").GetGuid());
+    }
+
+    private async Task<Guid> SeedCompletingCardioAsync(Guid userId, DateTime start, Guid cardioBlockId, Guid planId)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        CardioSession session = Cardio(Guid.NewGuid(), start, null, DateTime.UtcNow);
+        session.CardioBlockId = cardioBlockId;
+        session.CompletedPlanId = planId;
+        context.CardioSessions.Add(session);
+        await context.SaveChangesAsync(TestContext.CancellationToken);
+        return session.Id;
+    }
+
+    private async Task<Guid> SeedTemplateAsync(Guid userId, string name, int seconds)
+    {
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        var template = new CardioTemplate
+        {
+            Id = Guid.NewGuid(),
+            Name = name,
+            Phases = [new CardioTemplatePhase("Belastung", seconds, CardioTemplateTarget.ForZone(4))],
+            CreatedAtUtc = DateTime.UtcNow,
+            UpdatedAtUtc = DateTime.UtcNow,
+            Version = 1,
+        };
+        context.CardioTemplates.Add(template);
+        await context.SaveChangesAsync(TestContext.CancellationToken);
+        return template.Id;
+    }
+
+    [TestMethod]
     public async Task GetWorkoutShowsCardioBlocksDoneByOwnSessionOrByHand()
     {
         await using WebApplication app = await CreateApplicationAsync();

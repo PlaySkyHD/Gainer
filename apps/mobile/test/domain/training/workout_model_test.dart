@@ -70,6 +70,7 @@ const Map<String, Object?> contractWorkoutJson = {
       'targetMinutes': 5,
       'intensity': 'locker',
       'completed': true,
+      'target': null,
     },
   ],
   'deletedAtUtc': null,

@@ -33,6 +33,8 @@ public sealed class CardioSessionMutationHandler(
                 CreatedAtUtc = utcNow,
                 UpdatedAtUtc = utcNow,
                 Version = 1,
+                CardioBlockId = values.CardioBlockId,
+                CompletedPlanId = values.CompletedPlanId,
             };
             Apply(session, values);
             context.CardioSessions.Add(session);

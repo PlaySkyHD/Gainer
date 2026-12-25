@@ -9,11 +9,13 @@ import 'package:gainer_mobile/data/repositories/training/unit_energy_people.dart
 import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
+import 'package:gainer_mobile/domain/models/cardio/cardio_draft.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/training/unit_energy.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 
 import '../../support/personal_data_support.dart';
+import '../../support/unit_energy_support.dart';
 
 const _account = '00000000-0000-4000-8000-000000000001';
 String _testId(int value) =>
@@ -68,7 +70,7 @@ CardioSession _session(
   averagePowerWatts: powerWatts,
   energyKcal: energyKcal,
   energyMethod: method,
-  source: source,
+  origin: CardioSessionOrigin(source: source),
   createdAtUtc: _start,
   updatedAtUtc: _start,
 );
@@ -289,6 +291,49 @@ void main() {
       );
       expect(measured.energy, watch);
     });
+  });
+
+  test('die Schätzung lässt Cardio im Training weg, auch die laufende Einheit '
+      '(#1186)', () async {
+    final cardio = CardioRepository(
+      store: store,
+      ids: () => _testId(nextId++),
+      clock: () => now,
+    );
+    final training = TrainingLogRepository(
+      store: store,
+      catalog: _NoCatalog(),
+      ids: () => _testId(nextId++),
+      clock: () => now,
+      cardio: cardio,
+      energyPeople: FixedEnergyPeople.man(),
+    );
+    now = _start;
+    final workout = await training.startEmpty();
+    now = _start.add(const Duration(minutes: 90));
+    // 17:00 bis 17:30 gespeichert, ab 18:00 läuft noch eine Einheit.
+    await cardio.saveFinished(_session('11111111-0000-4000-8000-000000000001'));
+    await cardio.writeDraft(
+      CardioDraft(
+        sessionId: '11111111-0000-4000-8000-000000000002',
+        startedAtUtc: _start.add(const Duration(minutes: 60)),
+        targetZone: null,
+        warmupSeconds: 0,
+      ),
+    );
+
+    final finished = await training.finishWorkout(workout.workoutId);
+
+    // 90 min ohne 60 min Cardio: 30 min Krafttraining.
+    expect(finished.energy.method, UnitEnergyMethod.met);
+    expect(
+      finished.energy.energyKcal,
+      UnitEnergy.resolve(
+        kind: UnitEnergy.strengthKind,
+        activeSeconds: 1800,
+        person: FixedEnergyPeople.man().person,
+      ).energyKcal,
+    );
   });
 }
 

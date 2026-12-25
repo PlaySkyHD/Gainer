@@ -38,7 +38,8 @@ public static class CardioBlockKinds
 
 /// <summary>
 /// One cardio block of a training plan, e.g. 5 minutes easy on the cross trainer before the strength part. The
-/// position is the order of the list. Cardio blocks are no plan entries and never become sets.
+/// position is the order of the list. Cardio blocks are no plan entries and never become sets. A save without
+/// <paramref name="Target"/> (null, older apps) keeps the stored target.
 /// </summary>
 public sealed record TrainingPlanCardioBlockValues(
     Guid CardioBlockId,
@@ -46,11 +47,14 @@ public sealed record TrainingPlanCardioBlockValues(
     string Kind,
     string ActivityType,
     int TargetMinutes,
-    string? Intensity);
+    string? Intensity,
+    CardioBlockTarget? Target = null);
 
 /// <summary>
-/// A cardio block copied into a workout. <paramref name="Completed"/> is the manual mark; a matching cardio session
-/// on the workout's day also completes it (<see cref="CardioBlockCompletion"/>) without being stored.
+/// A cardio block copied into a workout. <paramref name="Completed"/> is the manual mark; a cardio session can also
+/// complete it (<see cref="CardioBlockCompletion"/>) without being stored. <paramref name="PlanCardioBlockId"/> is the
+/// plan block it was copied from. A save without <paramref name="Target"/> or <paramref name="PlanCardioBlockId"/>
+/// (null, older apps) keeps the stored value.
 /// </summary>
 public sealed record WorkoutCardioBlockValues(
     Guid CardioBlockId,
@@ -59,7 +63,9 @@ public sealed record WorkoutCardioBlockValues(
     string ActivityType,
     int TargetMinutes,
     string? Intensity,
-    bool Completed);
+    bool Completed,
+    CardioBlockTarget? Target = null,
+    Guid? PlanCardioBlockId = null);
 
 /// <summary>Bounds of cardio blocks, shared by plans and workouts.</summary>
 public static class CardioBlockValidation
@@ -121,13 +127,27 @@ public static class CardioBlockValidation
         {
             errors[$"{prefix}.Intensity"] = "The intensity note cannot exceed 200 characters.";
         }
+        if (block.Target?.IsValid() == false)
+        {
+            errors[$"{prefix}.Target"] = "The target must be none, a zone 1 to 5, a range within 40 to 230 bpm or a template.";
+        }
     }
 }
 
+/// <summary>A cardio session as the completion rule needs it; <paramref name="Day"/> is the local day of its start.</summary>
+/// <param name="CardioBlockId">Block of a workout or plan the session was started from; null for any other session.</param>
+public sealed record CardioBlockSession(
+    Guid SessionId,
+    string ActivityType,
+    DateTime StartedAtUtc,
+    DateOnly Day,
+    Guid? CardioBlockId = null);
+
 /// <summary>
-/// Decides whether a workout's cardio block is done. A cardio session of the same activity that starts on the local
-/// day the workout started completes it, whether recorded in Gainer or imported from Apple Health; otherwise the
-/// manual mark does. Shared with the app through <c>contracts/fixtures/cardio-block-completion.v1.json</c>.
+/// Decides which cardio blocks of a workout are done. Each session completes at most one block: a session started from
+/// a block exactly this one (or its copy when started from the plan on the workout's day), any other session of the
+/// same activity on the local day the workout started the first free block. Shared with the app through
+/// <c>contracts/fixtures/cardio-block-completion.v1.json</c>.
 /// </summary>
 public static class CardioBlockCompletion
 {
@@ -135,21 +155,50 @@ public static class CardioBlockCompletion
     public const string CardioSession = "cardioSession";
 
     /// <summary>
-    /// <see cref="CardioSession"/> when a matching session exists, else <see cref="Manual"/> when marked by hand,
-    /// else null (open).
+    /// The completing session by block ID, sessions in the order of start and ID. Unlinked sessions take blocks in list
+    /// order, first those without a manual mark.
     /// </summary>
-    public static string? DoneBy(
-        WorkoutCardioBlockValues block,
+    public static IReadOnlyDictionary<Guid, Guid> SessionsByBlock(
+        IReadOnlyList<WorkoutCardioBlockValues> blocks,
         DateOnly workoutDay,
-        IEnumerable<(string ActivityType, DateOnly Day)> sessions)
+        IEnumerable<CardioBlockSession> sessions)
+    {
+        ArgumentNullException.ThrowIfNull(blocks);
+        ArgumentNullException.ThrowIfNull(sessions);
+        var assigned = new Dictionary<Guid, Guid>();
+        CardioBlockSession[] ordered = [.. sessions
+            .OrderBy(session => session.StartedAtUtc)
+            .ThenBy(session => session.SessionId.ToString(), StringComparer.Ordinal)];
+        foreach (CardioBlockSession session in ordered)
+        {
+            if (session.CardioBlockId is not { } blockId) continue;
+            WorkoutCardioBlockValues? linked = blocks.FirstOrDefault(block => block.CardioBlockId == blockId)
+                ?? (session.Day == workoutDay ? blocks.FirstOrDefault(block => block.PlanCardioBlockId == blockId) : null);
+            if (linked is not null) assigned.TryAdd(linked.CardioBlockId, session.SessionId);
+        }
+
+        foreach (CardioBlockSession session in ordered)
+        {
+            if (session.CardioBlockId is not null || session.Day != workoutDay) continue;
+            WorkoutCardioBlockValues? free = blocks
+                .Where(block => !assigned.ContainsKey(block.CardioBlockId) &&
+                    string.Equals(block.ActivityType, session.ActivityType, StringComparison.Ordinal))
+                .OrderBy(block => block.Completed)
+                .FirstOrDefault();
+            if (free is not null) assigned.Add(free.CardioBlockId, session.SessionId);
+        }
+        return assigned;
+    }
+
+    /// <summary>
+    /// <see cref="CardioSession"/> when a session completes the block, else <see cref="Manual"/> when marked by hand, else
+    /// null (open).
+    /// </summary>
+    public static string? DoneBy(WorkoutCardioBlockValues block, IReadOnlyDictionary<Guid, Guid> sessionsByBlock)
     {
         ArgumentNullException.ThrowIfNull(block);
-        ArgumentNullException.ThrowIfNull(sessions);
-        if (sessions.Any(session => session.Day == workoutDay &&
-            string.Equals(session.ActivityType, block.ActivityType, StringComparison.Ordinal)))
-        {
-            return CardioSession;
-        }
+        ArgumentNullException.ThrowIfNull(sessionsByBlock);
+        if (sessionsByBlock.ContainsKey(block.CardioBlockId)) return CardioSession;
         return block.Completed ? Manual : null;
     }
 }
@@ -165,6 +214,9 @@ public sealed class TrainingPlanCardioBlock : UserOwnedEntity
     public string ActivityType { get; set; } = CardioActivityTypes.Elliptical;
     public int TargetMinutes { get; set; }
     public string? Intensity { get; set; }
+
+    /// <summary>Stored as jsonb; null without target.</summary>
+    public CardioBlockTarget? Target { get; set; }
 }
 
 /// <summary>
@@ -184,4 +236,10 @@ public sealed class WorkoutCardioBlock : UserOwnedEntity
 
     /// <summary>Marked done by hand.</summary>
     public bool Completed { get; set; }
+
+    /// <summary>Stored as jsonb; null without target.</summary>
+    public CardioBlockTarget? Target { get; set; }
+
+    /// <summary>Plan block this one was copied from; a weak reference, the plan may have changed since.</summary>
+    public Guid? PlanCardioBlockId { get; set; }
 }

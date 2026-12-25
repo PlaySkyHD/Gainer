@@ -112,7 +112,7 @@ class TrainingTodayCard extends StatelessWidget {
     if (schedule == null) return false;
     if (schedule.isSequence) {
       return projection.nextInSequence() != null &&
-          projection.finishedOn(projection.today).isEmpty;
+          projection.lastCompletedOn(projection.today) == null;
     }
     return projection.day(projection.today).trainings.any((t) => t.isOpen);
   }
@@ -850,17 +850,6 @@ class _SequenceToday extends StatelessWidget {
   final ValueChanged<SequenceAction>? onAction;
   final String? Function(String planId) exerciseLine;
 
-  /// Name des heute zuletzt beendeten Trainings: der Plan, sonst der Titel.
-  String? _doneToday() {
-    final finished = projection.finishedOn(projection.today);
-    if (finished.isEmpty) return null;
-    final last = finished.reduce(
-      (a, b) => b.endedAtUtc!.isAfter(a.endedAtUtc!) ? b : a,
-    );
-    final planId = last.sourcePlanId;
-    return planId == null ? last.title : projection.planName(planId);
-  }
-
   Widget? _menu() {
     final handler = onAction;
     if (handler == null) return null;
@@ -883,7 +872,7 @@ class _SequenceToday extends StatelessWidget {
     final Widget body;
     if (next == null) {
       body = _SequenceNoPlan(onEdit: onEdit, progress: progress);
-    } else if (_doneToday() case final done?) {
+    } else if (projection.lastCompletedOn(projection.today) case final done?) {
       body = _SequenceDone(
         title:
             'Heute erledigt: $done · '

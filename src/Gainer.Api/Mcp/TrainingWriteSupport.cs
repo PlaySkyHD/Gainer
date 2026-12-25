@@ -299,7 +299,17 @@ public sealed record PlanCardioBlockInput(
         "(Ski-Ergometer), StairStepper (Stepper) or Treadmill (Laufband); the German name works too. Required for a new block.")] string? Activity = null,
     [property: Description("Target duration in minutes, 1 to 180. Required for a new block.")] int? TargetMinutes = null,
     [property: Description("Optional intensity note, e.g. \"locker, leichtes Anschwitzen\" (at most 200 characters); " +
-        "an empty string clears it.")] string? Intensity = null);
+        "an empty string clears it.")] string? Intensity = null,
+    [property: Description("What the block aims at; a new block defaults to none. With a template TargetMinutes comes " +
+        "from the template (rounded up, 1 to 180).")] CardioBlockTargetInput? Target = null);
+
+/// <summary>The target of a cardio block for save_training_plan.</summary>
+public sealed record CardioBlockTargetInput(
+    [property: Description("none (clears it), zone, bpm or template.")] string Type,
+    [property: Description("zone: heart rate zone 1 to 5; the phone uses the user's zones when the session starts.")] int? Zone = null,
+    [property: Description("bpm: lower bound, at least 40.")] int? LowBpm = null,
+    [property: Description("bpm: upper bound, at most 230 and above the lower one.")] int? HighBpm = null,
+    [property: Description("template: templateId from list_cardio_templates, built-in or own.")] string? TemplateId = null);
 
 /// <summary>An entry of a training plan, as save_training_plan takes it.</summary>
 public sealed record PlanEntryInput(

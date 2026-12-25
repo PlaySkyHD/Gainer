@@ -1,4 +1,5 @@
 import 'cardio_block.dart';
+import 'strength_active_time.dart';
 import 'unit_energy.dart';
 import 'unknown_wire_value_exception.dart';
 import 'workout_heart_rate.dart';
@@ -380,15 +381,19 @@ class Workout {
 
   /// Energie nach [UnitEnergy.resolve] mit der Dauer von Start bis Ende:
   /// gemessene oder eingegebene bleibt, eine Schätzung wird neu gerechnet. Ein
-  /// laufendes Training hat keine Schätzung.
-  UnitEnergyValue resolvedEnergy(UnitEnergyPerson person) {
+  /// laufendes Training hat keine Schätzung. Die aktive Zeit der Einheiten in
+  /// [cardio] zählt nicht mit, sie tragen ihre eigene Energie (#1186).
+  UnitEnergyValue resolvedEnergy(
+    UnitEnergyPerson person, {
+    Iterable<CardioPeriod> cardio = const [],
+  }) {
     final ended = endedAtUtc;
     if (ended == null) {
       return energy.isEstimate ? UnitEnergyValue.none : energy;
     }
     return UnitEnergy.resolve(
       kind: UnitEnergy.strengthKind,
-      activeSeconds: ended.difference(startedAtUtc).inMilliseconds / 1000,
+      activeSeconds: strengthActiveSeconds(startedAtUtc, ended, cardio),
       person: person,
       current: energy,
     );

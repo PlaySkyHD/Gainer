@@ -1,73 +1,783 @@
 {
   "rules": [
-    "Ein Cardio-Block eines Trainings ist erledigt, wenn eine Cardio-Einheit derselben Sportart (exakter Wire-Name, z. B. Elliptical) an dem lokalen Tag beginnt, an dem das Training begann. Grund: cardioSession.",
-    "Sonst ist er erledigt, wenn er von Hand abgehakt ist (completed). Grund: manual. Sonst ist er offen (null).",
-    "Herkunft der Einheit (in Gainer aufgezeichnet oder aus Apple Health) spielt keine Rolle. Eine Einheit erledigt jeden passenden Block.",
+    "Jede Cardio-Einheit erledigt höchstens einen Block eines Trainings. Einheiten gelten in der Reihenfolge Start, dann sessionId als Text in Kleinbuchstaben.",
+    "Zuerst Einheiten mit cardioBlockId: Sie erledigen den Block mit dieser cardioBlockId (an jedem Tag), sonst den ersten Block mit dieser planCardioBlockId, wenn die Einheit am lokalen Tag beginnt, an dem das Training begann. Die Sportart spielt keine Rolle. Passt kein Block, erledigen sie keinen. Von mehreren zählt die erste.",
+    "Danach jede Einheit ohne cardioBlockId derselben Sportart (exakter Wire-Name, z. B. Elliptical) am lokalen Tag des Trainings: Sie erledigt den ersten noch nicht erledigten Block in Listenreihenfolge ohne Haken von Hand (completed), sonst den ersten mit Haken. Die Herkunft (Gainer, Apple Health, nachgetragen) spielt keine Rolle.",
+    "Ein so erledigter Block hat den Grund cardioSession und die sessionId, sonst mit Haken manual, sonst ist er offen (null).",
     "Lokale Tage: Server Europe/Berlin, App Gerätezeitzone. Jede Einheit nennt Start in UTC und den lokalen Tag in Europe/Berlin; das Training ebenso."
   ],
   "cases": [
     {
       "name": "gleiche-sportart-gleicher-tag",
-      "workout": { "startedAtUtc": "2026-12-09T17:00:00Z", "localDay": "2026-12-09" },
-      "block": { "activityType": "Elliptical", "completed": false },
-      "sessions": [{ "activityType": "Elliptical", "startedAtUtc": "2026-12-09T16:50:00Z", "localDay": "2026-12-09" }],
-      "expected": "cardioSession"
+      "workout": {
+        "startedAtUtc": "2026-12-09T17:00:00Z",
+        "localDay": "2026-12-09"
+      },
+      "sessions": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000101",
+          "cardioBlockId": null,
+          "activityType": "Elliptical",
+          "startedAtUtc": "2026-12-09T16:50:00Z",
+          "localDay": "2026-12-09"
+        }
+      ],
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": "cardioSession",
+          "sessionId": "00000000-0000-4000-8000-000000000101"
+        }
+      ]
     },
     {
       "name": "andere-sportart",
-      "workout": { "startedAtUtc": "2026-12-09T17:00:00Z", "localDay": "2026-12-09" },
-      "block": { "activityType": "Elliptical", "completed": false },
-      "sessions": [{ "activityType": "IndoorCycling", "startedAtUtc": "2026-12-09T18:10:00Z", "localDay": "2026-12-09" }],
-      "expected": null
+      "workout": {
+        "startedAtUtc": "2026-12-09T17:00:00Z",
+        "localDay": "2026-12-09"
+      },
+      "sessions": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000101",
+          "cardioBlockId": null,
+          "activityType": "IndoorCycling",
+          "startedAtUtc": "2026-12-09T18:10:00Z",
+          "localDay": "2026-12-09"
+        }
+      ],
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": null,
+          "sessionId": null
+        }
+      ]
     },
     {
       "name": "gleiche-sportart-vortag",
-      "workout": { "startedAtUtc": "2026-12-09T17:00:00Z", "localDay": "2026-12-09" },
-      "block": { "activityType": "Elliptical", "completed": false },
-      "sessions": [{ "activityType": "Elliptical", "startedAtUtc": "2026-12-08T17:00:00Z", "localDay": "2026-12-08" }],
-      "expected": null
+      "workout": {
+        "startedAtUtc": "2026-12-09T17:00:00Z",
+        "localDay": "2026-12-09"
+      },
+      "sessions": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000101",
+          "cardioBlockId": null,
+          "activityType": "Elliptical",
+          "startedAtUtc": "2026-12-08T17:00:00Z",
+          "localDay": "2026-12-08"
+        }
+      ],
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": null,
+          "sessionId": null
+        }
+      ]
     },
     {
       "name": "von-hand-ohne-einheit",
-      "workout": { "startedAtUtc": "2026-12-09T17:00:00Z", "localDay": "2026-12-09" },
-      "block": { "activityType": "Rowing", "completed": true },
+      "workout": {
+        "startedAtUtc": "2026-12-09T17:00:00Z",
+        "localDay": "2026-12-09"
+      },
       "sessions": [],
-      "expected": "manual"
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": null,
+          "activityType": "Rowing",
+          "completed": true
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": "manual",
+          "sessionId": null
+        }
+      ]
     },
     {
       "name": "von-hand-und-einheit",
-      "workout": { "startedAtUtc": "2026-12-09T17:00:00Z", "localDay": "2026-12-09" },
-      "block": { "activityType": "Rowing", "completed": true },
-      "sessions": [{ "activityType": "Rowing", "startedAtUtc": "2026-12-09T18:20:00Z", "localDay": "2026-12-09" }],
-      "expected": "cardioSession"
+      "workout": {
+        "startedAtUtc": "2026-12-09T17:00:00Z",
+        "localDay": "2026-12-09"
+      },
+      "sessions": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000101",
+          "cardioBlockId": null,
+          "activityType": "Rowing",
+          "startedAtUtc": "2026-12-09T18:20:00Z",
+          "localDay": "2026-12-09"
+        }
+      ],
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": null,
+          "activityType": "Rowing",
+          "completed": true
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": "cardioSession",
+          "sessionId": "00000000-0000-4000-8000-000000000101"
+        }
+      ]
     },
     {
       "name": "offen-ohne-einheit",
-      "workout": { "startedAtUtc": "2026-12-09T17:00:00Z", "localDay": "2026-12-09" },
-      "block": { "activityType": "IndoorCycling", "completed": false },
+      "workout": {
+        "startedAtUtc": "2026-12-09T17:00:00Z",
+        "localDay": "2026-12-09"
+      },
       "sessions": [],
-      "expected": null
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": null,
+          "activityType": "IndoorCycling",
+          "completed": false
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": null,
+          "sessionId": null
+        }
+      ]
     },
     {
       "name": "einheit-kurz-nach-mitternacht-lokal-folgetag",
-      "workout": { "startedAtUtc": "2026-12-09T22:30:00Z", "localDay": "2026-12-09" },
-      "block": { "activityType": "Elliptical", "completed": false },
-      "sessions": [{ "activityType": "Elliptical", "startedAtUtc": "2026-12-09T23:10:00Z", "localDay": "2026-12-10" }],
-      "expected": null
+      "workout": {
+        "startedAtUtc": "2026-12-09T22:30:00Z",
+        "localDay": "2026-12-09"
+      },
+      "sessions": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000101",
+          "cardioBlockId": null,
+          "activityType": "Elliptical",
+          "startedAtUtc": "2026-12-09T23:10:00Z",
+          "localDay": "2026-12-10"
+        }
+      ],
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": null,
+          "sessionId": null
+        }
+      ]
     },
     {
       "name": "einheit-kurz-vor-mitternacht-lokal-gleicher-tag",
-      "workout": { "startedAtUtc": "2026-12-09T05:30:00Z", "localDay": "2026-12-09" },
-      "block": { "activityType": "Elliptical", "completed": false },
-      "sessions": [{ "activityType": "Elliptical", "startedAtUtc": "2026-12-09T22:50:00Z", "localDay": "2026-12-09" }],
-      "expected": "cardioSession"
+      "workout": {
+        "startedAtUtc": "2026-12-09T05:30:00Z",
+        "localDay": "2026-12-09"
+      },
+      "sessions": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000101",
+          "cardioBlockId": null,
+          "activityType": "Elliptical",
+          "startedAtUtc": "2026-12-09T22:50:00Z",
+          "localDay": "2026-12-09"
+        }
+      ],
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": "cardioSession",
+          "sessionId": "00000000-0000-4000-8000-000000000101"
+        }
+      ]
     },
     {
       "name": "utc-vortag-lokal-gleicher-tag",
-      "workout": { "startedAtUtc": "2026-12-10T07:00:00Z", "localDay": "2026-12-10" },
-      "block": { "activityType": "Walking", "completed": false },
-      "sessions": [{ "activityType": "Walking", "startedAtUtc": "2026-12-09T23:30:00Z", "localDay": "2026-12-10" }],
-      "expected": "cardioSession"
+      "workout": {
+        "startedAtUtc": "2026-12-10T07:00:00Z",
+        "localDay": "2026-12-10"
+      },
+      "sessions": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000101",
+          "cardioBlockId": null,
+          "activityType": "Walking",
+          "startedAtUtc": "2026-12-09T23:30:00Z",
+          "localDay": "2026-12-10"
+        }
+      ],
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": null,
+          "activityType": "Walking",
+          "completed": false
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": "cardioSession",
+          "sessionId": "00000000-0000-4000-8000-000000000101"
+        }
+      ]
+    },
+    {
+      "name": "zwei-gleiche-bloecke-eine-einheit",
+      "workout": {
+        "startedAtUtc": "2026-12-09T17:00:00Z",
+        "localDay": "2026-12-09"
+      },
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        },
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000002",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000101",
+          "cardioBlockId": null,
+          "activityType": "Elliptical",
+          "startedAtUtc": "2026-12-09T17:05:00Z",
+          "localDay": "2026-12-09"
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": "cardioSession",
+          "sessionId": "00000000-0000-4000-8000-000000000101"
+        },
+        {
+          "doneBy": null,
+          "sessionId": null
+        }
+      ]
+    },
+    {
+      "name": "zwei-gleiche-bloecke-zwei-einheiten-unsortiert",
+      "workout": {
+        "startedAtUtc": "2026-12-09T17:00:00Z",
+        "localDay": "2026-12-09"
+      },
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        },
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000002",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000102",
+          "cardioBlockId": null,
+          "activityType": "Elliptical",
+          "startedAtUtc": "2026-12-09T18:00:00Z",
+          "localDay": "2026-12-09"
+        },
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000101",
+          "cardioBlockId": null,
+          "activityType": "Elliptical",
+          "startedAtUtc": "2026-12-09T17:05:00Z",
+          "localDay": "2026-12-09"
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": "cardioSession",
+          "sessionId": "00000000-0000-4000-8000-000000000101"
+        },
+        {
+          "doneBy": "cardioSession",
+          "sessionId": "00000000-0000-4000-8000-000000000102"
+        }
+      ]
+    },
+    {
+      "name": "haken-von-hand-einheit-nimmt-den-anderen",
+      "workout": {
+        "startedAtUtc": "2026-12-09T17:00:00Z",
+        "localDay": "2026-12-09"
+      },
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": true
+        },
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000002",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000101",
+          "cardioBlockId": null,
+          "activityType": "Elliptical",
+          "startedAtUtc": "2026-12-09T17:05:00Z",
+          "localDay": "2026-12-09"
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": "manual",
+          "sessionId": null
+        },
+        {
+          "doneBy": "cardioSession",
+          "sessionId": "00000000-0000-4000-8000-000000000101"
+        }
+      ]
+    },
+    {
+      "name": "beide-von-hand-einheit-nimmt-den-ersten",
+      "workout": {
+        "startedAtUtc": "2026-12-09T17:00:00Z",
+        "localDay": "2026-12-09"
+      },
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": true
+        },
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000002",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": true
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000101",
+          "cardioBlockId": null,
+          "activityType": "Elliptical",
+          "startedAtUtc": "2026-12-09T17:05:00Z",
+          "localDay": "2026-12-09"
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": "cardioSession",
+          "sessionId": "00000000-0000-4000-8000-000000000101"
+        },
+        {
+          "doneBy": "manual",
+          "sessionId": null
+        }
+      ]
+    },
+    {
+      "name": "aus-block-gestartet-nur-dieser",
+      "workout": {
+        "startedAtUtc": "2026-12-09T17:00:00Z",
+        "localDay": "2026-12-09"
+      },
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        },
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000002",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000101",
+          "cardioBlockId": "00000000-0000-4000-8000-000000000002",
+          "activityType": "Elliptical",
+          "startedAtUtc": "2026-12-09T18:00:00Z",
+          "localDay": "2026-12-09"
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": null,
+          "sessionId": null
+        },
+        {
+          "doneBy": "cardioSession",
+          "sessionId": "00000000-0000-4000-8000-000000000101"
+        }
+      ]
+    },
+    {
+      "name": "aus-block-gestartet-andere-sportart",
+      "workout": {
+        "startedAtUtc": "2026-12-09T17:00:00Z",
+        "localDay": "2026-12-09"
+      },
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        },
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000002",
+          "planCardioBlockId": null,
+          "activityType": "Rowing",
+          "completed": false
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000101",
+          "cardioBlockId": "00000000-0000-4000-8000-000000000002",
+          "activityType": "IndoorCycling",
+          "startedAtUtc": "2026-12-09T18:00:00Z",
+          "localDay": "2026-12-09"
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": null,
+          "sessionId": null
+        },
+        {
+          "doneBy": "cardioSession",
+          "sessionId": "00000000-0000-4000-8000-000000000101"
+        }
+      ]
+    },
+    {
+      "name": "aus-block-gestartet-am-folgetag",
+      "workout": {
+        "startedAtUtc": "2026-12-09T17:00:00Z",
+        "localDay": "2026-12-09"
+      },
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000101",
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "activityType": "Elliptical",
+          "startedAtUtc": "2026-12-09T23:10:00Z",
+          "localDay": "2026-12-10"
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": "cardioSession",
+          "sessionId": "00000000-0000-4000-8000-000000000101"
+        }
+      ]
+    },
+    {
+      "name": "aus-plan-gestartet-gleicher-tag",
+      "workout": {
+        "startedAtUtc": "2026-12-09T17:00:00Z",
+        "localDay": "2026-12-09"
+      },
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": "00000000-0000-4000-8000-000000000051",
+          "activityType": "Elliptical",
+          "completed": false
+        },
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000002",
+          "planCardioBlockId": "00000000-0000-4000-8000-000000000052",
+          "activityType": "Elliptical",
+          "completed": false
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000101",
+          "cardioBlockId": "00000000-0000-4000-8000-000000000052",
+          "activityType": "Elliptical",
+          "startedAtUtc": "2026-12-09T16:30:00Z",
+          "localDay": "2026-12-09"
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": null,
+          "sessionId": null
+        },
+        {
+          "doneBy": "cardioSession",
+          "sessionId": "00000000-0000-4000-8000-000000000101"
+        }
+      ]
+    },
+    {
+      "name": "aus-plan-gestartet-vortag",
+      "workout": {
+        "startedAtUtc": "2026-12-09T17:00:00Z",
+        "localDay": "2026-12-09"
+      },
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": "00000000-0000-4000-8000-000000000051",
+          "activityType": "Elliptical",
+          "completed": false
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000101",
+          "cardioBlockId": "00000000-0000-4000-8000-000000000051",
+          "activityType": "Elliptical",
+          "startedAtUtc": "2026-12-08T16:30:00Z",
+          "localDay": "2026-12-08"
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": null,
+          "sessionId": null
+        }
+      ]
+    },
+    {
+      "name": "aus-fremdem-block-gestartet",
+      "workout": {
+        "startedAtUtc": "2026-12-09T17:00:00Z",
+        "localDay": "2026-12-09"
+      },
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000101",
+          "cardioBlockId": "00000000-0000-4000-8000-000000000099",
+          "activityType": "Elliptical",
+          "startedAtUtc": "2026-12-09T17:05:00Z",
+          "localDay": "2026-12-09"
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": null,
+          "sessionId": null
+        }
+      ]
+    },
+    {
+      "name": "verknuepft-vor-frueherer-freier-einheit",
+      "workout": {
+        "startedAtUtc": "2026-12-09T17:00:00Z",
+        "localDay": "2026-12-09"
+      },
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        },
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000002",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000101",
+          "cardioBlockId": null,
+          "activityType": "Elliptical",
+          "startedAtUtc": "2026-12-09T17:05:00Z",
+          "localDay": "2026-12-09"
+        },
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000102",
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "activityType": "Elliptical",
+          "startedAtUtc": "2026-12-09T18:00:00Z",
+          "localDay": "2026-12-09"
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": "cardioSession",
+          "sessionId": "00000000-0000-4000-8000-000000000102"
+        },
+        {
+          "doneBy": "cardioSession",
+          "sessionId": "00000000-0000-4000-8000-000000000101"
+        }
+      ]
+    },
+    {
+      "name": "zwei-verknuepfte-die-erste-zaehlt",
+      "workout": {
+        "startedAtUtc": "2026-12-09T17:00:00Z",
+        "localDay": "2026-12-09"
+      },
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        },
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000002",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000102",
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "activityType": "Elliptical",
+          "startedAtUtc": "2026-12-09T18:30:00Z",
+          "localDay": "2026-12-09"
+        },
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000101",
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "activityType": "Elliptical",
+          "startedAtUtc": "2026-12-09T18:00:00Z",
+          "localDay": "2026-12-09"
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": "cardioSession",
+          "sessionId": "00000000-0000-4000-8000-000000000101"
+        },
+        {
+          "doneBy": null,
+          "sessionId": null
+        }
+      ]
+    },
+    {
+      "name": "gleicher-start-kleinere-id-zuerst",
+      "workout": {
+        "startedAtUtc": "2026-12-09T17:00:00Z",
+        "localDay": "2026-12-09"
+      },
+      "blocks": [
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000001",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        },
+        {
+          "cardioBlockId": "00000000-0000-4000-8000-000000000002",
+          "planCardioBlockId": null,
+          "activityType": "Elliptical",
+          "completed": false
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000102",
+          "cardioBlockId": null,
+          "activityType": "Elliptical",
+          "startedAtUtc": "2026-12-09T17:05:00Z",
+          "localDay": "2026-12-09"
+        },
+        {
+          "sessionId": "00000000-0000-4000-8000-000000000101",
+          "cardioBlockId": null,
+          "activityType": "Elliptical",
+          "startedAtUtc": "2026-12-09T17:05:00Z",
+          "localDay": "2026-12-09"
+        }
+      ],
+      "expected": [
+        {
+          "doneBy": "cardioSession",
+          "sessionId": "00000000-0000-4000-8000-000000000101"
+        },
+        {
+          "doneBy": "cardioSession",
+          "sessionId": "00000000-0000-4000-8000-000000000102"
+        }
+      ]
     }
   ]
 }

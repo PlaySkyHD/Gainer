@@ -312,6 +312,7 @@ class PlatformCardioMonitoringConfig {
     this.voiceIntervalMinutes,
     this.pausedSeconds,
     this.pausedAtUtcEpochMilliseconds,
+    this.targetDurationSeconds,
   });
 
   final String sessionId;
@@ -349,6 +350,10 @@ class PlatformCardioMonitoringConfig {
   /// Beginn der offenen Pause; null, solange die Einheit läuft. In der Pause
   /// schweigen Alarm und Ansagen, Aufwärmen und Phasen stehen still.
   final int? pausedAtUtcEpochMilliseconds;
+
+  /// Zieldauer in aktiven Sekunden: Ist sie erreicht, kommt einmal „Zieldauer
+  /// erreicht“, auch wenn die App ruht. Null ohne Zieldauer.
+  final int? targetDurationSeconds;
 }
 
 /// Zustand von Bluetooth, Gurt und Überwachung samt neuen Messwerten.

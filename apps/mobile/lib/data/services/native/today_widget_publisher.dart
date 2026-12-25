@@ -186,6 +186,7 @@ class TodayWidgetPublisher {
       schedule: await training.schedule.read(),
       plans: plans,
       workouts: workouts,
+      cardioCompletions: await training.readCardioCompletions(),
       today: today,
     );
     final date = today.toIso();

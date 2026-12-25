@@ -82,7 +82,8 @@ class TodayWidgetSnapshot {
   bool get valuesVisible => days.isNotEmpty;
 
   /// Heute: laufendes Training, erster offener Plan, zuletzt beendetes
-  /// Training, sonst wie an jedem anderen Tag.
+  /// Training (oder nur durch Cardio erledigter Plan), sonst wie an jedem
+  /// anderen Tag.
   static String _todayText(
     TrainingScheduleProjection projection,
     Workout? running,
@@ -90,12 +91,9 @@ class TodayWidgetSnapshot {
     if (running != null) return _nameOf(projection, running);
     final open = _firstOpen(projection, projection.today);
     if (open != null) return open;
-    final finished = projection.finishedOn(projection.today);
-    if (finished.isEmpty) return _plannedText(projection, projection.today);
-    final last = finished.reduce(
-      (a, b) => b.endedAtUtc!.isAfter(a.endedAtUtc!) ? b : a,
-    );
-    return '${_nameOf(projection, last)} · erledigt';
+    final done = projection.lastCompletedOn(projection.today);
+    if (done == null) return _plannedText(projection, projection.today);
+    return '$done · erledigt';
   }
 
   static String _plannedText(

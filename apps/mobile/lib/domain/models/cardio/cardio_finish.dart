@@ -38,6 +38,7 @@ abstract final class CardioFinish {
           ? draft.targetZone
           : longestPhaseZone(draft.phases),
       templateName: draft.templateName,
+      origin: CardioSessionOrigin(cardioBlockId: draft.block?.cardioBlockId),
       phases: draft.phases,
       pauses: draft.pauses,
       sampleIntervalSeconds: draft.sampleIntervalSeconds,

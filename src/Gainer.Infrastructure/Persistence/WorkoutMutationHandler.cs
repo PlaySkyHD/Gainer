@@ -42,7 +42,7 @@ public sealed class WorkoutMutationHandler(
         AddExercises(workout.Id, values.Exercises);
         IReadOnlyList<WorkoutMobilityEntryValues> mobility = values.MobilityEntries ?? [];
         AddMobilityEntries(workout.Id, mobility);
-        IReadOnlyList<WorkoutCardioBlockValues> cardio = values.CardioBlocks ?? [];
+        IReadOnlyList<WorkoutCardioBlockValues> cardio = CardioBlockRows.Merge(values.CardioBlocks ?? [], []);
         context.WorkoutCardioBlocks.AddRange(CardioBlockRows.WorkoutRows(workout.Id, cardio));
         await SaveOrConflictAsync(cancellationToken);
         return Capture(workout, values.Exercises, mobility, cardio);
@@ -83,8 +83,9 @@ public sealed class WorkoutMutationHandler(
             ?? WorkoutSnapshots.ToMobilityValues(existingMobility);
         if (values.MobilityEntries is not null) context.WorkoutMobilityEntries.RemoveRange(existingMobility);
         // The same holds for cardio blocks.
-        IReadOnlyList<WorkoutCardioBlockValues> cardio = values.CardioBlocks
-            ?? CardioBlockRows.ToWorkoutValues(existingCardio);
+        IReadOnlyList<WorkoutCardioBlockValues> cardio = values.CardioBlocks is { } blocks
+            ? CardioBlockRows.Merge(blocks, existingCardio)
+            : CardioBlockRows.ToWorkoutValues(existingCardio);
         if (values.CardioBlocks is not null) context.WorkoutCardioBlocks.RemoveRange(existingCardio);
         await SaveOrConflictAsync(cancellationToken);
         Apply(workout, values);
@@ -92,7 +93,7 @@ public sealed class WorkoutMutationHandler(
         workout.Version++;
         AddExercises(workout.Id, values.Exercises);
         if (values.MobilityEntries is not null) AddMobilityEntries(workout.Id, values.MobilityEntries);
-        if (values.CardioBlocks is not null) context.WorkoutCardioBlocks.AddRange(CardioBlockRows.WorkoutRows(workout.Id, values.CardioBlocks));
+        if (values.CardioBlocks is not null) context.WorkoutCardioBlocks.AddRange(CardioBlockRows.WorkoutRows(workout.Id, cardio));
         await SaveOrConflictAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return Capture(workout, values.Exercises, mobility, cardio);

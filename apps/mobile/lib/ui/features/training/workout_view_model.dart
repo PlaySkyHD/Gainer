@@ -7,6 +7,7 @@ import '../../../data/repositories/training/mobility_catalog_provider.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../data/repositories/training/training_preferences.dart';
 import '../../../domain/models/body/body_tracking.dart';
+import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/timer/training_rest_settings.dart';
 import '../../../domain/models/training/cardio_block.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
@@ -71,7 +72,7 @@ class WorkoutViewModel extends ChangeNotifier {
   Map<String, String?> _exerciseNotes = const {};
   Set<String> _baseExerciseIds = const {};
   Map<String, MobilityExercise> _mobilityCatalog = const {};
-  List<CardioSessionDay> _cardioSessionDays = const [];
+  Map<String, CardioSession> _cardioSessions = const {};
   TrainingPreferenceValues _settings = const TrainingPreferenceValues();
   List<DailyCheckIn> _checkIns = const [];
   List<CatalogExercise> _catalog = const [];
@@ -461,20 +462,15 @@ class WorkoutViewModel extends ChangeNotifier {
 
   // Cardio-Blöcke
 
-  /// Warum der Block erledigt ist: eine Cardio-Einheit derselben Sportart am
-  /// lokalen Tag des Trainings (aufgezeichnet oder aus Apple Health), sonst der
-  /// Haken von Hand; null, solange er offen ist.
-  CardioBlockDoneBy? cardioDoneBy(WorkoutCardioBlock block) {
-    final startedAtUtc = _workout?.startedAtUtc;
-    if (startedAtUtc == null) {
-      return block.completed ? CardioBlockDoneBy.manual : null;
-    }
-    return cardioBlockDoneBy(
-      block,
-      localDayOf(startedAtUtc),
-      _cardioSessionDays,
-    );
-  }
+  /// Warum der Block erledigt ist: eine Cardio-Einheit nach
+  /// [cardioSessionsByBlock], sonst der Haken von Hand; null, solange er
+  /// offen ist.
+  CardioBlockDoneBy? cardioDoneBy(WorkoutCardioBlock block) =>
+      cardioBlockDoneBy(block, _cardioByBlock);
+
+  /// Die Cardio-Einheit, die den Block erledigt hat; sonst null.
+  CardioSession? cardioSessionOf(WorkoutCardioBlock block) =>
+      _cardioSessions[_cardioByBlock[block.cardioBlockId]];
 
   /// Hakt einen Block von Hand ab oder öffnet ihn wieder. Ein durch eine
   /// Cardio-Einheit erledigter Block bleibt erledigt.
@@ -505,27 +501,39 @@ class WorkoutViewModel extends ChangeNotifier {
     return null;
   }
 
-  /// Sportart und lokaler Tag aller Cardio-Einheiten; nur nötig, wenn das
+  /// Cardio-Einheiten und die Blöcke, die sie erledigen; nur nötig, wenn das
   /// Training Cardio-Blöcke hat.
-  Future<void> _loadCardioSessionDays() async {
+  Future<void> _loadCardioSessions() async {
     final cardio = repository.cardio;
     if (cardio == null || (_workout?.cardioBlocks.isEmpty ?? true)) return;
     final sessions = await cardio.readSessions();
     if (_disposed) return;
-    _cardioSessionDays = [
+    final day = localDayOf(_workout!.startedAtUtc);
+    _cardioSessions = {
       for (final session in sessions)
-        (
-          activityType: session.activityType,
-          day: localDayOf(session.startedAtUtc),
-        ),
-    ];
+        if (session.cardioBlockId != null ||
+            localDayOf(session.startedAtUtc) == day)
+          session.sessionId: session,
+    };
+  }
+
+  /// Je Block-ID die Einheit, die ihn erledigt. Folgt dem Stand des Trainings:
+  /// Auch ein Haken von Hand ändert, welchen Block eine freie Einheit erledigt.
+  Map<String, String> get _cardioByBlock {
+    final workout = _workout;
+    if (workout == null || _cardioSessions.isEmpty) return const {};
+    return cardioSessionsByBlock(
+      workout.cardioBlocks,
+      localDayOf(workout.startedAtUtc),
+      _cardioSessions.values.map(cardioBlockSessionOf),
+    );
   }
 
   /// Eine Einheit kann während des Trainings dazukommen, etwa aus Apple
   /// Health beim Öffnen der App.
   void _onCardioChanged() {
     unawaited(
-      _loadCardioSessionDays().then((_) => _notify(), onError: (Object _) {}),
+      _loadCardioSessions().then((_) => _notify(), onError: (Object _) {}),
     );
   }
 
@@ -605,7 +613,7 @@ class WorkoutViewModel extends ChangeNotifier {
       if (!_disposed) _settings = settings;
     });
     await _tryLoad(_loadMobilityNames);
-    await _tryLoad(_loadCardioSessionDays);
+    await _tryLoad(_loadCardioSessions);
     _notify();
   }
 
@@ -727,15 +735,18 @@ class WorkoutViewModel extends ChangeNotifier {
   }
 
   /// Ungültige Zeiten bleiben unverändert; die Ansicht zeigt dann den Feldfehler.
-  Future<void> setStartedAt(DateTime startedAt) {
+  Future<void> setStartedAt(DateTime startedAt) async {
     final utc = startedAt.toUtc();
-    if (validateStartedAt(utc) != null) return Future.value();
-    return edit(
+    if (validateStartedAt(utc) != null) return;
+    await edit(
       (w) => w.copyWith(
         startedAtUtc: utc,
         heartRate: () => _heartRateFrom(w, utc),
       ),
     );
+    // An einem anderen Tag erledigen andere Einheiten die Cardio-Blöcke.
+    await _tryLoad(_loadCardioSessions);
+    _notify();
   }
 
   /// Die Pulsreihe zählt ab dem Start; ihre Werte behalten die Uhrzeit. Bleibt

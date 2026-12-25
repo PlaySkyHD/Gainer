@@ -22,6 +22,8 @@ enum CardioVoiceText {
     }
   }
 
+  static let targetReached = "Zieldauer erreicht."
+
   /// Ansage beim Pausieren bzw. Fortsetzen einer Einheit.
   static let paused = "Pausiert."
   static let resumed = "Weiter."
@@ -76,6 +78,35 @@ struct CardioVoiceSchedule: Equatable {
     let multiple = (elapsed / step).rounded(.down)
     nextAtSeconds = (multiple + 1) * step
     return Int(multiple * step / 60)
+  }
+}
+
+/// Zieldauer einer Einheit in aktiver Zeit. Rein; die Zeit kommt von außen.
+struct CardioTargetDuration: Equatable {
+  private let targetSeconds: TimeInterval?
+  private var reached: Bool
+
+  /// Ein beim Start der Überwachung schon erreichtes Ziel wird nicht nachgeholt.
+  init(targetSeconds: Int?, activeSeconds: TimeInterval) {
+    self.targetSeconds = targetSeconds.map { TimeInterval($0) }
+    reached = targetSeconds.map { activeSeconds >= TimeInterval($0) } ?? true
+  }
+
+  /// Spätere Takte, etwa nachdem iOS die App angehalten hatte, sagen nichts mehr an.
+  static let announcementWindowSeconds: TimeInterval = 10
+
+  /// True höchstens einmal, sobald die aktive Zeit das Ziel erreicht.
+  mutating func due(activeSeconds: TimeInterval) -> Bool {
+    guard !reached, let targetSeconds, activeSeconds >= targetSeconds else { return false }
+    reached = true
+    return activeSeconds < targetSeconds + Self.announcementWindowSeconds
+  }
+
+  /// Zeitpunkt der Mitteilung; nil ohne Ziel, in der Pause und nach dem Erreichen.
+  static func fireDate(targetSeconds: Int?, config: CardioZoneAlarmConfig, now: Date) -> Date? {
+    guard let targetSeconds, !config.isPaused else { return nil }
+    let remaining = TimeInterval(targetSeconds) - config.activeSeconds(now: now)
+    return remaining > 0 ? now.addingTimeInterval(remaining) : nil
   }
 }
 

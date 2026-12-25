@@ -140,6 +140,41 @@ void main() {
       expect(_sentWorkout(_workout()).containsKey('cardioBlocks'), isFalse);
     });
 
+    test('Ziel: „keins“ geht ausdrücklich, ohne Feld bleibt es', () {
+      Map<String, dynamic> sent(Map<String, Object?> block) =>
+          ((_sentPlan(_plan(cardio: [block]))['cardioBlocks'] as List).single
+              as Map<String, dynamic>);
+      const zone = {'type': 'zone', 'zone': 2};
+
+      expect(sent({..._block('a'), 'target': zone})['target'], zone);
+      expect(sent({..._block('a'), 'target': null})['target'], {
+        'type': 'none',
+      });
+      // Body einer älteren App-Version.
+      expect(sent(_block('a')).containsKey('target'), isFalse);
+    });
+
+    test('Training sendet den Planblock nur, wenn er bekannt ist', () {
+      Map<String, dynamic> sent(Object? planBlockId) =>
+          (_sentWorkout(
+                        _workout(
+                          cardio: [
+                            {
+                              ..._block('a'),
+                              'completed': false,
+                              'planCardioBlockId': planBlockId,
+                            },
+                          ],
+                        ),
+                      )['cardioBlocks']
+                      as List)
+                  .single
+              as Map<String, dynamic>;
+
+      expect(sent('p')['planCardioBlockId'], 'p');
+      expect(sent(null).containsKey('planCardioBlockId'), isFalse);
+    });
+
     test('Snapshots mit und ohne Blöcke bestehen die Prüfung', () {
       SyncPayloadCodec.verifyTrainingSnapshot(
         'TrainingPlan',
@@ -186,7 +221,10 @@ void main() {
         _plan(cardio: [_block('a')]),
       );
 
-      expect(merged!['cardioBlocks'], [_block('a')]);
+      // Das Modell schreibt „kein Ziel“ ausdrücklich.
+      expect(merged!['cardioBlocks'], [
+        {..._block('a'), 'target': null},
+      ]);
       expect(merged['name'], 'Push B');
     });
 
@@ -198,7 +236,51 @@ void main() {
         _plan(cardio: [_block('a')]),
       );
 
-      expect(merged!['cardioBlocks'], [_block('a')]);
+      // Das Modell schreibt „kein Ziel“ ausdrücklich.
+      expect(merged!['cardioBlocks'], [
+        {..._block('a'), 'target': null},
+      ]);
+      expect(merged['name'], 'Push B');
+    });
+
+    test('eigener Stand einer älteren App-Version behält das Ziel', () {
+      const zone = {'type': 'zone', 'zone': 2};
+      final merged = mergePlans(
+        _plan(
+          cardio: [
+            {..._block('a'), 'target': zone},
+          ],
+        ),
+        _plan(cardio: [_block('a', minutes: 10)]),
+        _plan(
+          name: 'Push B',
+          cardio: [
+            {..._block('a'), 'target': zone},
+          ],
+        ),
+      );
+
+      expect(merged!['cardioBlocks'], [
+        {..._block('a', minutes: 10), 'target': zone},
+      ]);
+      expect(merged['name'], 'Push B');
+    });
+
+    test('nur eine Seite nennt „kein Ziel“: keine fremde Änderung', () {
+      final merged = mergePlans(
+        _plan(cardio: [_block('a')]),
+        _plan(cardio: [_block('a', minutes: 10)]),
+        _plan(
+          name: 'Push B',
+          cardio: [
+            {..._block('a'), 'target': null},
+          ],
+        ),
+      );
+
+      expect(merged!['cardioBlocks'], [
+        {..._block('a', minutes: 10), 'target': null},
+      ]);
       expect(merged['name'], 'Push B');
     });
 
@@ -224,6 +306,35 @@ void main() {
       );
     });
 
+    test('Training: neu gespeicherter Stand einer älteren App-Version behält '
+        'Ziel und Planblock', () {
+      const zone = {'type': 'zone', 'zone': 2};
+      final stored = {
+        ..._block('a'),
+        'completed': false,
+        'target': zone,
+        'planCardioBlockId': 'p',
+      };
+      final merged = threeWayMerge(
+        base: _workout(cardio: [stored]),
+        // Die neue App hat den alten Stand gelesen und erneut gespeichert.
+        ours: Workout.fromJson(
+          _workout(
+            cardio: [
+              {..._block('a'), 'completed': true},
+            ],
+          ),
+        ).toJson(),
+        theirs: _workout(cardio: [stored], title: 'Push am Abend'),
+        aggregateType: 'workout',
+      );
+
+      expect(merged!['cardioBlocks'], [
+        {...stored, 'completed': true},
+      ]);
+      expect(merged['title'], 'Push am Abend');
+    });
+
     test('Training: eigener Haken bleibt bei fremdem Titel', () {
       final merged = threeWayMerge(
         base: _workout(
@@ -246,7 +357,7 @@ void main() {
       );
 
       expect(merged!['cardioBlocks'], [
-        {..._block('a'), 'completed': true},
+        {..._block('a'), 'completed': true, 'target': null},
       ]);
       expect(merged['title'], 'Push am Abend');
     });

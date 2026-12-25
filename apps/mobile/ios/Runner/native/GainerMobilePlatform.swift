@@ -631,7 +631,8 @@ final class GainerMobilePlatform: MobilePlatformApi {
       (10...3600).contains(config.repeatSeconds),
       (0...600).contains(config.warmupSeconds),
       (0...(24 * 60 * 60)).contains(config.pausedSeconds ?? 0),
-      config.pausedAtUtcEpochMilliseconds.map({ $0 >= config.startedAtUtcEpochMilliseconds }) ?? true
+      config.pausedAtUtcEpochMilliseconds.map({ $0 >= config.startedAtUtcEpochMilliseconds }) ?? true,
+      config.targetDurationSeconds.map({ (60...(180 * 60)).contains($0) }) ?? true
     else {
       throw PigeonError(
         code: "invalid_cardio_config",

@@ -35,7 +35,8 @@ public sealed class GainerCardioTools(
         "logged afterwards by an assistant (log_cardio_session), with sourceName naming the recording app or device " +
         "(e.g. Apple Watch, Garmin Connect) or the connected app that logged it, hasTrack (true when Gainer " +
         "recorded a GPS track outdoors on the phone or the Apple Watch; the distance then comes from the track) and elevationGainM (climb of the track in " +
-        "metres, null without altitudes or track). Defaults to the last 30 days; at most 366 days. Use " +
+        "metres, null without altitudes or track), cardioBlockId (cardio block of a workout or plan the user started the " +
+        "session from, else null) and completedPlanId (plan without exercises it completed, else null). Defaults to the last 30 days; at most 366 days. Use " +
         "get_cardio_session for the series, splits and best efforts. " + GainerMcpTools.WorkoutEnergyDescription)]
     public async Task<CardioSessionListResult> ListCardioSessions(
         [Description("First local day (YYYY-MM-DD); default 30 days before through.")] DateOnly? from = null,
@@ -65,13 +66,16 @@ public sealed class GainerCardioTools(
                 item.EnergyMethod,
                 item.TrackRecorded,
                 item.ElevationGainM,
-                item.InclinePercent))
+                item.InclinePercent,
+                item.CardioBlockId,
+                item.CompletedPlanId))
             .ToList());
     }
 
     [McpServerTool(Name = "get_cardio_session", Title = "Cardio-Einheit", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
-    [Description("One cardio session in full: the fields of list_cardio_sessions (including source and sourceName) " +
+    [Description("One cardio session in full: the fields of list_cardio_sessions (including source, sourceName, " +
+        "cardioBlockId and completedPlanId) " +
         "plus the target heart rate zone, " +
         "the heart rate series in bpm (one value per sampleIntervalSeconds from the start; 0 means no signal), the " +
         "RR intervals in ms as recorded, the sensor name, the planned phases of a guided session (offset and " +
@@ -186,6 +190,8 @@ public sealed class GainerCardioTools(
             ElevationLossM = session.ElevationLossM,
             Splits = session.Splits?.Select(CardioSplitResult.From).ToList(),
             InclinePercent = session.InclinePercent,
+            CardioBlockId = session.CardioBlockId,
+            CompletedPlanId = session.CompletedPlanId,
         };
     }
 
@@ -250,7 +256,9 @@ public sealed record CardioSessionListItemResult(
     string? EnergyMethod = null,
     bool HasTrack = false,
     int? ElevationGainM = null,
-    decimal? InclinePercent = null);
+    decimal? InclinePercent = null,
+    Guid? CardioBlockId = null,
+    Guid? CompletedPlanId = null);
 
 public sealed record CardioSessionResult(
     Guid SessionId,
@@ -290,6 +298,12 @@ public sealed record CardioSessionResult(
 
     /// <summary>Average treadmill incline in percent; null when not given.</summary>
     public decimal? InclinePercent { get; init; }
+
+    /// <summary>Cardio block of a workout or plan the session was started from.</summary>
+    public Guid? CardioBlockId { get; init; }
+
+    /// <summary>Plan without exercises this session completed.</summary>
+    public Guid? CompletedPlanId { get; init; }
     public IReadOnlyList<CardioSplitResult>? Splits { get; init; }
     public IReadOnlyList<CardioBestEffortResult>? BestEfforts { get; init; }
 

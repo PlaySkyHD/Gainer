@@ -33,6 +33,10 @@ Map<String, Object?> projectFixtureCase(Map<String, Object?> testCase) {
       for (final item in fixtureList(testCase['workouts']))
         _workout(item! as Map<String, Object?>),
     ],
+    cardioCompletions: [
+      for (final item in fixtureList(testCase['cardioCompletions']))
+        _cardio(item! as Map<String, Object?>),
+    ],
     today: today,
     localDayOf: berlinDayOf,
   );
@@ -71,6 +75,12 @@ Map<String, Object?> projectFixtureCase(Map<String, Object?> testCase) {
                 'completedBy': [
                   for (final workout in training.completedBy) workout.workoutId,
                 ],
+                // Fehlt in der Fixture, wenn leer.
+                if (training.completedByCardio.isNotEmpty)
+                  'completedByCardio': [
+                    for (final completion in training.completedByCardio)
+                      completion.sessionId,
+                  ],
                 'instead': [
                   for (final workout in training.instead) workout.workoutId,
                 ],
@@ -137,3 +147,10 @@ Workout _workout(Map<String, Object?> json) {
     sourcePlanId: json['sourcePlanId'] as String?,
   );
 }
+
+ScheduleCardioCompletion _cardio(Map<String, Object?> json) => (
+  sessionId: json['sessionId']! as String,
+  planId: json['planId']! as String,
+  startedAtUtc: DateTime.parse(json['startedAtUtc']! as String),
+  endedAtUtc: DateTime.parse(json['endedAtUtc']! as String),
+);

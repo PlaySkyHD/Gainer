@@ -1,4 +1,5 @@
 import '../../../domain/models/body/body_tracking.dart';
+import '../../../domain/models/training/cardio_plan_completion.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/previous_values.dart' as previous;
 import '../../../domain/models/training/starter_plans.dart';
@@ -106,6 +107,7 @@ class TrainingLogRepository {
     clock: _clock,
     readAllPlans: () => readPlans(includeArchived: true),
     readWorkouts: _workoutsStartedBetween,
+    readCardioCompletions: readCardioCompletions,
   );
   final IdFactory _ids;
   final DateTime Function() _clock;
@@ -185,14 +187,21 @@ class TrainingLogRepository {
       readDiary(),
       readPlans(includeArchived: true),
       schedule.read(),
+      readCardioCompletions(),
     ]);
     return TrainingScheduleProjection(
       schedule: results[2] as TrainingSchedule?,
       plans: results[1]! as List<TrainingPlanModel>,
       workouts: results[0]! as List<Workout>,
+      cardioCompletions: results[3]! as List<ScheduleCardioCompletion>,
       today: schedule.today(),
     );
   }
+
+  /// Pläne ohne Übungen, die Cardio-Einheiten allein erledigt haben (#1186),
+  /// für die Vorschau des Rhythmus.
+  Future<List<ScheduleCardioCompletion>> readCardioCompletions() async =>
+      cardioCompletionsOf(await cardio?.readSessions() ?? const []);
 
   /// Pläne nach Reihenfolge. Archivierte Pläne nur mit [includeArchived].
   Future<List<TrainingPlanModel>> readPlans({
@@ -344,15 +353,20 @@ class TrainingLogRepository {
   }
 
   /// Energie des Trainings (#820): ein laufendes hat keine Schätzung, ein
-  /// beendetes rechnet sie mit Dauer und Körperwerten neu; gemessene Energie
-  /// bleibt. Laufende Trainings fragen die Körperwerte nicht ab.
+  /// beendetes rechnet sie mit Dauer ohne Cardio-Zeit (#1186) und Körperwerten
+  /// neu; gemessene Energie bleibt. Laufende Trainings fragen die Körperwerte nicht ab.
   Future<Workout> _withEnergy(Workout workout) async {
     final people = energyPeople;
     if (people == null) return workout;
-    final person = workout.endedAtUtc == null
-        ? const UnitEnergyPerson()
-        : await people.personAt(workout.startedAtUtc);
-    final energy = workout.resolvedEnergy(person);
+    final ended = workout.endedAtUtc;
+    final energy = ended == null
+        ? workout.resolvedEnergy(const UnitEnergyPerson())
+        : workout.resolvedEnergy(
+            await people.personAt(workout.startedAtUtc),
+            cardio:
+                await cardio?.readPeriods(workout.startedAtUtc, ended) ??
+                const [],
+          );
     return energy == workout.energy
         ? workout
         : workout.copyWith(energy: energy);

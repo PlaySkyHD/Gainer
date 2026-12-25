@@ -1,0 +1,142 @@
+{
+  "rules": [
+    "Aktive Zeit eines Krafttrainings für die geschätzte Energie: Dauer minus die aktive Zeit der Cardio-Einheiten in seinem Zeitraum (#1186). Pausen einer Einheit (Sekunden ab ihrem Start) zählen nicht als Cardio.",
+    "Teile vor dem Start oder nach dem Ende des Trainings zählen nicht. Überlappende Einheiten zählen einmal (Vereinigung). Nie negativ. Einheiten können unsortiert sein.",
+    "Gerechnet wird in ganzen Mikrosekunden, erst das Ergebnis wird in Sekunden umgerechnet. Sonst weichen App und Server bei Sekundenbruchteilen ab."
+  ],
+  "cases": [
+    {
+      "name": "ohne-cardio",
+      "startedAtUtc": "2026-12-09T17:00:00Z",
+      "endedAtUtc": "2026-12-09T18:00:00Z",
+      "cardio": [],
+      "expectedSeconds": 3600
+    },
+    {
+      "name": "einheit-mit-pause",
+      "startedAtUtc": "2026-12-09T17:00:00Z",
+      "endedAtUtc": "2026-12-09T18:00:00Z",
+      "cardio": [
+        {
+          "startedAtUtc": "2026-12-09T17:10:00Z",
+          "endedAtUtc": "2026-12-09T17:30:00Z",
+          "pauses": [
+            {
+              "startOffsetSeconds": 300,
+              "endOffsetSeconds": 600
+            }
+          ]
+        }
+      ],
+      "expectedSeconds": 2700
+    },
+    {
+      "name": "ueberlappende-einheiten",
+      "startedAtUtc": "2026-12-09T17:00:00Z",
+      "endedAtUtc": "2026-12-09T18:00:00Z",
+      "cardio": [
+        {
+          "startedAtUtc": "2026-12-09T17:20:00Z",
+          "endedAtUtc": "2026-12-09T17:40:00Z",
+          "pauses": []
+        },
+        {
+          "startedAtUtc": "2026-12-09T17:10:00Z",
+          "endedAtUtc": "2026-12-09T17:30:00Z",
+          "pauses": []
+        }
+      ],
+      "expectedSeconds": 1800
+    },
+    {
+      "name": "pause-von-anderer-einheit-gefuellt",
+      "startedAtUtc": "2026-12-09T17:00:00Z",
+      "endedAtUtc": "2026-12-09T18:00:00Z",
+      "cardio": [
+        {
+          "startedAtUtc": "2026-12-09T17:00:00Z",
+          "endedAtUtc": "2026-12-09T17:30:00Z",
+          "pauses": [
+            {
+              "startOffsetSeconds": 600,
+              "endOffsetSeconds": 1200
+            }
+          ]
+        },
+        {
+          "startedAtUtc": "2026-12-09T17:10:00Z",
+          "endedAtUtc": "2026-12-09T17:15:00Z",
+          "pauses": []
+        }
+      ],
+      "expectedSeconds": 2100
+    },
+    {
+      "name": "ragt-vorn-und-hinten-heraus",
+      "startedAtUtc": "2026-12-09T17:00:00Z",
+      "endedAtUtc": "2026-12-09T18:00:00Z",
+      "cardio": [
+        {
+          "startedAtUtc": "2026-12-09T16:50:00Z",
+          "endedAtUtc": "2026-12-09T17:05:00Z",
+          "pauses": []
+        },
+        {
+          "startedAtUtc": "2026-12-09T17:50:00Z",
+          "endedAtUtc": "2026-12-09T18:20:00Z",
+          "pauses": []
+        }
+      ],
+      "expectedSeconds": 2700
+    },
+    {
+      "name": "grenzen-beruehren",
+      "startedAtUtc": "2026-12-09T17:00:00Z",
+      "endedAtUtc": "2026-12-09T18:00:00Z",
+      "cardio": [
+        {
+          "startedAtUtc": "2026-12-09T16:30:00Z",
+          "endedAtUtc": "2026-12-09T17:00:00Z",
+          "pauses": []
+        },
+        {
+          "startedAtUtc": "2026-12-09T18:00:00Z",
+          "endedAtUtc": "2026-12-09T18:30:00Z",
+          "pauses": []
+        }
+      ],
+      "expectedSeconds": 3600
+    },
+    {
+      "name": "ganz-ueberdeckt",
+      "startedAtUtc": "2026-12-09T17:00:00Z",
+      "endedAtUtc": "2026-12-09T18:00:00Z",
+      "cardio": [
+        {
+          "startedAtUtc": "2026-12-09T16:00:00Z",
+          "endedAtUtc": "2026-12-09T19:00:00Z",
+          "pauses": []
+        }
+      ],
+      "expectedSeconds": 0
+    },
+    {
+      "name": "sekundenbruchteile",
+      "startedAtUtc": "2026-12-09T17:00:00Z",
+      "endedAtUtc": "2026-12-09T17:40:00Z",
+      "cardio": [
+        {
+          "startedAtUtc": "2026-12-09T17:07:48.744Z",
+          "endedAtUtc": "2026-12-09T17:16:22.533Z",
+          "pauses": []
+        },
+        {
+          "startedAtUtc": "2026-12-09T17:17:03.342Z",
+          "endedAtUtc": "2026-12-09T17:18:05.550Z",
+          "pauses": []
+        }
+      ],
+      "expectedSeconds": 1824.003
+    }
+  ]
+}

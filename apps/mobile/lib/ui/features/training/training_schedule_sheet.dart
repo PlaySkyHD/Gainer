@@ -74,8 +74,10 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
   String? _nextChoice;
   int? _weeklyGoal;
 
-  /// Beendete Trainings, um „als Nächstes“ abzuleiten.
+  /// Beendete Trainings und durch Cardio erledigte Pläne, um „als Nächstes“
+  /// abzuleiten.
   List<Workout> _workouts = const [];
+  List<ScheduleCardioCompletion> _cardioCompletions = const [];
 
   @override
   void initState() {
@@ -88,11 +90,13 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
       final plans = await widget.repository.readPlans(includeArchived: true);
       final schedule = await widget.repository.schedule.read();
       final workouts = await widget.repository.readDiary();
+      final cardio = await widget.repository.readCardioCompletions();
       if (!mounted) return;
       setState(() {
         _today = widget.repository.schedule.today();
         _plans = plans;
         _workouts = workouts;
+        _cardioCompletions = cardio;
         _existing = schedule;
         _initDraft(schedule);
         _loading = false;
@@ -223,6 +227,7 @@ class _TrainingScheduleEditorState extends State<TrainingScheduleEditor> {
           : base,
       plans: _plans,
       workouts: _workouts,
+      cardioCompletions: _cardioCompletions,
       today: _today,
     );
   }

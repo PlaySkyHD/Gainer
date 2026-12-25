@@ -42,6 +42,8 @@ public sealed class CardioSessionQueries(AppDbContext context) : ICardioSessionQ
                 item.TrackRecorded,
                 item.ElevationGainM,
                 item.InclinePercent,
+                item.CardioBlockId,
+                item.CompletedPlanId,
             })
             .ToListAsync(cancellationToken);
         return sessions
@@ -66,10 +68,40 @@ public sealed class CardioSessionQueries(AppDbContext context) : ICardioSessionQ
                     item.EnergyMethod,
                     item.TrackRecorded,
                     item.ElevationGainM,
-                    item.InclinePercent);
+                    item.InclinePercent,
+                    item.CardioBlockId,
+                    item.CompletedPlanId);
             })
             .ToList();
     }
+
+    public async Task<IReadOnlyList<CardioBlockSession>> BlockSessionsAsync(
+        DateOnly day,
+        TimeZoneInfo timeZone,
+        IReadOnlyCollection<Guid> blockIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(timeZone);
+        ArgumentNullException.ThrowIfNull(blockIds);
+        DateTime fromUtc = LocalDays.StartOfDayUtc(day, timeZone);
+        DateTime beforeUtc = LocalDays.StartOfDayUtc(day.AddDays(1), timeZone);
+        var sessions = await context.CardioSessions.AsNoTracking()
+            .Where(item => (item.StartedAtUtc >= fromUtc && item.StartedAtUtc < beforeUtc) ||
+                (item.CardioBlockId != null && blockIds.Contains(item.CardioBlockId.Value)))
+            .Select(item => new { item.Id, item.ActivityType, item.StartedAtUtc, item.CardioBlockId })
+            .ToListAsync(cancellationToken);
+        return [.. sessions.Select(item => new CardioBlockSession(
+            item.Id, item.ActivityType, item.StartedAtUtc, LocalDays.DateOf(item.StartedAtUtc, timeZone), item.CardioBlockId))];
+    }
+
+    public async Task<IReadOnlyList<CardioPeriod>> PeriodsAsync(
+        DateTime fromUtc,
+        DateTime toUtc,
+        CancellationToken cancellationToken = default) =>
+        await context.CardioSessions.AsNoTracking()
+            .Where(item => item.StartedAtUtc < toUtc && item.EndedAtUtc > fromUtc)
+            .Select(item => new CardioPeriod(item.StartedAtUtc, item.EndedAtUtc, item.Pauses))
+            .ToListAsync(cancellationToken);
 
     public async Task<CardioSessionSnapshot?> GetAsync(Guid sessionId, CancellationToken cancellationToken = default)
     {

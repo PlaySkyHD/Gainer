@@ -98,6 +98,15 @@ public static class CardioSessionValidation
             sourceName, CardioSessionSources.MaximumSourceNameLength, nameof(CardioSessionValues.SourceName),
             $"The source name cannot exceed {CardioSessionSources.MaximumSourceNameLength} characters.", errors);
 
+        if (session.CardioBlockId == Guid.Empty)
+        {
+            errors[nameof(CardioSessionValues.CardioBlockId)] = "The cardio block identifier cannot be empty.";
+        }
+        if (session.CompletedPlanId == Guid.Empty)
+        {
+            errors[nameof(CardioSessionValues.CompletedPlanId)] = "The plan identifier cannot be empty.";
+        }
+
         if (errors.Count > 0)
         {
             throw new CardioSessionValidationException(errors);
@@ -131,7 +140,9 @@ public static class CardioSessionValidation
             session.ElevationLossM,
             CardioSessionTrackValidation.Normalized(session.Splits),
             CardioSessionTrackValidation.Normalized(session.BestEfforts),
-            session.InclinePercent);
+            session.InclinePercent,
+            session.CardioBlockId,
+            session.CompletedPlanId);
     }
 
     /// <summary>

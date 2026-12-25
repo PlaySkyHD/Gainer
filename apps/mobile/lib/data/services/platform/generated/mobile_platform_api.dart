@@ -1219,6 +1219,7 @@ class PlatformCardioMonitoringConfig {
     this.voiceIntervalMinutes,
     this.pausedSeconds,
     this.pausedAtUtcEpochMilliseconds,
+    this.targetDurationSeconds,
   });
 
   String sessionId;
@@ -1264,6 +1265,10 @@ class PlatformCardioMonitoringConfig {
   /// schweigen Alarm und Ansagen, Aufwärmen und Phasen stehen still.
   int? pausedAtUtcEpochMilliseconds;
 
+  /// Zieldauer in aktiven Sekunden: Ist sie erreicht, kommt einmal „Zieldauer
+  /// erreicht“, auch wenn die App ruht. Null ohne Zieldauer.
+  int? targetDurationSeconds;
+
   List<Object?> _toList() {
     return <Object?>[
       sessionId,
@@ -1282,6 +1287,7 @@ class PlatformCardioMonitoringConfig {
       voiceIntervalMinutes,
       pausedSeconds,
       pausedAtUtcEpochMilliseconds,
+      targetDurationSeconds,
     ];
   }
 
@@ -1308,6 +1314,7 @@ class PlatformCardioMonitoringConfig {
       voiceIntervalMinutes: result[13] as int?,
       pausedSeconds: result[14] as int?,
       pausedAtUtcEpochMilliseconds: result[15] as int?,
+      targetDurationSeconds: result[16] as int?,
     );
   }
 
@@ -1342,7 +1349,8 @@ class PlatformCardioMonitoringConfig {
         _deepEquals(
           pausedAtUtcEpochMilliseconds,
           other.pausedAtUtcEpochMilliseconds,
-        );
+        ) &&
+        _deepEquals(targetDurationSeconds, other.targetDurationSeconds);
   }
 
   @override
@@ -1351,7 +1359,7 @@ class PlatformCardioMonitoringConfig {
 
   @override
   String toString() {
-    return 'PlatformCardioMonitoringConfig(sessionId: $sessionId, title: $title, startedAtUtcEpochMilliseconds: $startedAtUtcEpochMilliseconds, graceSeconds: $graceSeconds, repeatSeconds: $repeatSeconds, warmupSeconds: $warmupSeconds, soundId: $soundId, alertsEnabled: $alertsEnabled, liveActivityEnabled: $liveActivityEnabled, zoneLowBpm: $zoneLowBpm, zoneHighBpm: $zoneHighBpm, phases: $phases, voiceEnabled: $voiceEnabled, voiceIntervalMinutes: $voiceIntervalMinutes, pausedSeconds: $pausedSeconds, pausedAtUtcEpochMilliseconds: $pausedAtUtcEpochMilliseconds)';
+    return 'PlatformCardioMonitoringConfig(sessionId: $sessionId, title: $title, startedAtUtcEpochMilliseconds: $startedAtUtcEpochMilliseconds, graceSeconds: $graceSeconds, repeatSeconds: $repeatSeconds, warmupSeconds: $warmupSeconds, soundId: $soundId, alertsEnabled: $alertsEnabled, liveActivityEnabled: $liveActivityEnabled, zoneLowBpm: $zoneLowBpm, zoneHighBpm: $zoneHighBpm, phases: $phases, voiceEnabled: $voiceEnabled, voiceIntervalMinutes: $voiceIntervalMinutes, pausedSeconds: $pausedSeconds, pausedAtUtcEpochMilliseconds: $pausedAtUtcEpochMilliseconds, targetDurationSeconds: $targetDurationSeconds)';
   }
 }
 
