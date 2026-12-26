@@ -347,7 +347,7 @@ void main() {
     });
   });
 
-  testWidgets('Einstieg nennt das erste Maß und den letzten Tag', (
+  testWidgets('Einstieg nennt das erste Maß und seinen letzten Tag', (
     tester,
   ) async {
     await _pump(
@@ -361,6 +361,20 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('body-open-measurements')));
     await tester.pumpAndSettle();
     expect(find.byType(BodyMeasurementsScreen), findsOneWidget);
+  });
+
+  testWidgets('Einstieg nennt nie den Tag eines anderen Maßes', (tester) async {
+    await _pump(
+      tester,
+      days: {
+        '2026-10-12': {_waist: 84},
+        _today: {_hip: 98},
+      },
+      home: (model) => CupertinoPageScaffold(
+        child: BodyProgressSection(measurements: model, clock: () => _now),
+      ),
+    );
+    expect(find.text('Taille 84\u00a0cm · zuletzt 12. Okt.'), findsOneWidget);
   });
 
   group('Verlauf', () {

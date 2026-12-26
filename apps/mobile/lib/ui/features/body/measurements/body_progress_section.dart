@@ -38,11 +38,11 @@ class BodyProgressSection extends StatelessWidget {
     ),
   );
 
-  /// Erstes vorhandenes Maß und der Tag der letzten Messung.
+  /// Erstes vorhandenes Maß und der Tag, an dem es zuletzt gemessen wurde.
   String _latest() {
     final series = measurements.series().firstOrNull;
     if (series == null) return 'Taille, Hüfte, Brust, Arme und Beine';
-    final date = formatMeasureDate(measurements.days!.last.localDate, clock());
+    final date = formatMeasureDate(series.latest.localDate, clock());
     return '${series.measure.label} '
         '${formatCentimeters(series.latest.centimeters)} · zuletzt $date';
   }
