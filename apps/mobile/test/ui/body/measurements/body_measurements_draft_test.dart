@@ -58,6 +58,11 @@ void _check(StoredDays stored, List<DraftStep> steps, String day) {
         if (expected.input!.value == null) invalid.add(measure);
     }
   }
+  // Der Hinweis nennt genau den Wert, den eine mitgenommene Eingabe ersetzt.
+  final wrongHint = const [_waist, _hip].where((measure) {
+    final expected = expectedReplaced(measure, _days.first, steps, stored);
+    return draft.replacedValue(measure) != expected;
+  });
   bool same<K, V>(Map<K, V> a, Map<K, V> b) =>
       a.length == b.length &&
       a.entries.every((e) => b.containsKey(e.key) && b[e.key] == e.value);
@@ -75,12 +80,13 @@ void _check(StoredDays stored, List<DraftStep> steps, String day) {
       !draft.invalid.containsAll(invalid) ||
       draft.isDirty != changes.isNotEmpty ||
       draft.text(_chest) != '${stored[day]![_chest]!.round()}' ||
-      silent.isNotEmpty) {
+      silent.isNotEmpty ||
+      wrongHint.isNotEmpty) {
     fail(
       'Stand $stored, Schritte $steps, Tag $day:\n'
       'erwartet $changes, ungültig $invalid\n'
       'erhalten ${draft.changes}, ungültig ${draft.invalid}, '
-      'still leer ${silent.toList()}',
+      'still leer ${silent.toList()}, falscher Hinweis ${wrongHint.toList()}',
     );
   }
 }
@@ -111,8 +117,8 @@ int _checkAll(List<TypeStep> inputs, int length) {
 }
 
 void main() {
-  test('jede Folge aus fünf Schritten an einem Maß speichert nur, was der '
-      'Nutzer am gewählten Tag gesehen und geändert hat', () {
+  test('jede Folge aus fünf Schritten an einem Maß speichert nur Eingaben, '
+      'löscht nur Gezeigtes und nennt jeden ersetzten Wert', () {
     expect(_checkAll(_waistInputs, 5), 27 * 19608);
   });
 

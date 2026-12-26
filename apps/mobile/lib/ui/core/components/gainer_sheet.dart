@@ -285,7 +285,7 @@ class _GainerSheetHeaderState extends State<GainerSheetHeader> {
                   GainerToolbarButton(
                     icon: CupertinoIcons.xmark,
                     semanticLabel: 'Schließen',
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: () => Navigator.of(context).maybePop(),
                   ),
               // Ohne Zeilengrenze: Die Anordnung hält den Titel auf zwei
               // Zeilen und schneidet nie mit „…“ ab.

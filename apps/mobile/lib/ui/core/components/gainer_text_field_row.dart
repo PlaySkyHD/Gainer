@@ -20,11 +20,11 @@ class GainerTextFieldRow extends StatefulWidget {
     this.inputFormatters,
     this.onChanged,
     this.errorText,
+    this.hintText,
     this.textAlign = TextAlign.right,
     this.fieldKey,
     this.maxLines = 1,
     this.minLines = 1,
-    this.focusNode,
     super.key,
   });
 
@@ -36,6 +36,10 @@ class GainerTextFieldRow extends StatefulWidget {
   final List<TextInputFormatter>? inputFormatters;
   final ValueChanged<String>? onChanged;
   final String? errorText;
+
+  /// Ruhiger Hinweis unter dem Feld, nach einem Fehlertext. VoiceOver liest
+  /// ihn mit dem Eingabefeld.
+  final String? hintText;
   final TextAlign textAlign;
 
   /// Schlüssel des Eingabefelds, damit Tests es direkt finden.
@@ -48,10 +52,6 @@ class GainerTextFieldRow extends StatefulWidget {
   /// Mindestzahl sichtbarer Zeilen eines mehrzeiligen Felds.
   final int minLines;
 
-  /// Fokus von außen, etwa um ein Feld beim Öffnen eines Sheets sofort
-  /// tippbereit zu machen.
-  final FocusNode? focusNode;
-
   /// Ab dieser Textgröße steht die Beschriftung über dem Feld.
   static const stackAbove = 1.5;
 
@@ -60,9 +60,7 @@ class GainerTextFieldRow extends StatefulWidget {
 }
 
 class _GainerTextFieldRowState extends State<GainerTextFieldRow> {
-  FocusNode? _own;
-
-  FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
+  final _focus = FocusNode();
 
   @override
   void initState() {
@@ -71,17 +69,8 @@ class _GainerTextFieldRowState extends State<GainerTextFieldRow> {
   }
 
   @override
-  void didUpdateWidget(GainerTextFieldRow oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.focusNode == widget.focusNode) return;
-    (oldWidget.focusNode ?? _own)?.removeListener(_changed);
-    _focus.addListener(_changed);
-  }
-
-  @override
   void dispose() {
-    _focus.removeListener(_changed);
-    _own?.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -93,6 +82,7 @@ class _GainerTextFieldRowState extends State<GainerTextFieldRow> {
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
     final error = widget.errorText;
+    final hint = widget.hintText;
     // Bei sehr großer Schrift steht die Beschriftung über der Eingabe.
     final stacked =
         widget.maxLines > 1 ||
@@ -109,7 +99,7 @@ class _GainerTextFieldRowState extends State<GainerTextFieldRow> {
         (widget.textAlign == TextAlign.right ||
             widget.textAlign == TextAlign.end);
     final radius = BorderRadius.circular(GainerRadii.field);
-    final field = GainerFieldFrame(
+    final frame = GainerFieldFrame(
       focused: _focus.hasFocus,
       borderRadius: radius,
       child: CupertinoTextField(
@@ -157,6 +147,9 @@ class _GainerTextFieldRowState extends State<GainerTextFieldRow> {
         },
       ),
     );
+    // Immer im Baum, damit das Feld seinen Fokus behält, wenn der Hinweis
+    // beim Tippen kommt oder geht.
+    final field = Semantics(label: hint, child: frame);
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: GainerSpacing.m,
@@ -218,6 +211,18 @@ class _GainerTextFieldRowState extends State<GainerTextFieldRow> {
                     ),
                   ),
                 ],
+              ),
+            ),
+          if (hint != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: GainerSpacing.xxs),
+              child: ExcludeSemantics(
+                child: Text(
+                  hint,
+                  style: GainerTypography.label.copyWith(
+                    color: colors.secondaryText,
+                  ),
+                ),
               ),
             ),
         ],

@@ -10,6 +10,7 @@ import '../../../core/components/components.dart';
 import '../../../core/scroll_into_view.dart';
 import '../../../core/theme.dart';
 import '../check_in_date_chips.dart';
+import 'body_measurement_format.dart';
 import 'body_measurements_draft.dart';
 import 'body_measurements_view_model.dart';
 
@@ -20,12 +21,18 @@ Future<void> showBodyMeasurementsSheet(
   required DateTime today,
   String? localDate,
 }) async {
-  final saved = await showGainerSheet<bool>(
+  // Nicht über showGainerSheet: Wischen soll bei Eingaben nachfragen.
+  final saved = await showCupertinoModalPopup<bool>(
     context: context,
-    builder: (_) => BodyMeasurementsSheet(
-      measurements: measurements,
-      today: today,
-      localDate: localDate ?? LocalDay.of(today).toIso(),
+    builder: (_) => GainerSwipeToDismiss(
+      respectPopScope: true,
+      child: GainerSheetFrame(
+        child: BodyMeasurementsSheet(
+          measurements: measurements,
+          today: today,
+          localDate: localDate ?? LocalDay.of(today).toIso(),
+        ),
+      ),
     ),
   );
   if (saved == true && context.mounted) {
@@ -116,6 +123,13 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
         null => null,
       };
 
+  /// „bisher 90 cm“, wenn Sichern einen nie gezeigten Wert ersetzt.
+  String? _replacedHint(BodyMeasure measure) =>
+      switch (_draft.replacedValue(measure)) {
+        final value? => 'bisher ${formatCentimeters(value)}',
+        null => null,
+      };
+
   Future<void> _save() async {
     final changes = _draft.changes;
     final invalid = _draft.invalid;
@@ -131,7 +145,7 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
     final saved = await widget.measurements.save(_localDate, changes);
     if (!mounted) return;
     if (saved) {
-      Navigator.of(context).pop(true);
+      _closeSaved();
       return;
     }
     setState(() {
@@ -140,6 +154,17 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
       _failures++;
     });
     scrollIntoViewAfterFrame(this, _failureKey);
+  }
+
+  /// Schließt das Sheet samt einer noch offenen Rückfrage. `pop(true)` allein
+  /// träfe die Rückfrage und gälte dort als „Verwerfen“. Ist das Sheet schon
+  /// verworfen und blendet nur noch aus, bleibt die Seite darunter stehen.
+  void _closeSaved() {
+    final sheet = ModalRoute.of(context);
+    if (sheet == null || !sheet.isActive) return;
+    Navigator.of(context)
+      ..popUntil((route) => route == sheet)
+      ..pop(true);
   }
 
   /// Der erste Fehler kann außerhalb des Bilds liegen: hinscrollen und für
@@ -232,15 +257,19 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
     children: [for (final measure in measures) _field(measure)],
   );
 
-  Widget _field(BodyMeasure measure) => GainerTextFieldRow(
-    key: _rowKeys[measure],
-    label: measure.label,
-    controller: _fields[measure],
-    placeholder: _placeholder(measure),
-    unit: 'cm',
-    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-    fieldKey: ValueKey('measurements-${measure.name}'),
-    errorText: _invalid.contains(measure) ? _limitText(measure) : null,
-    onChanged: (text) => _onChanged(measure, text),
+  Widget _field(BodyMeasure measure) => ListenableBuilder(
+    listenable: _fields[measure]!,
+    builder: (context, _) => GainerTextFieldRow(
+      key: _rowKeys[measure],
+      label: measure.label,
+      controller: _fields[measure],
+      placeholder: _placeholder(measure),
+      unit: 'cm',
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      fieldKey: ValueKey('measurements-${measure.name}'),
+      errorText: _invalid.contains(measure) ? _limitText(measure) : null,
+      hintText: _replacedHint(measure),
+      onChanged: (text) => _onChanged(measure, text),
+    ),
   );
 }
