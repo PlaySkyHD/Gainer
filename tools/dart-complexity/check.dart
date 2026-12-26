@@ -14,7 +14,6 @@ import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
-import 'package:analyzer/source/line_info.dart';
 import 'package:cognitive_complexity/cognitive_complexity.dart';
 
 /// Highest score Sonar S3776 accepts for one declaration.
@@ -57,13 +56,15 @@ FileResult checkSource(String path, String source) {
       {'path': path, 'message': 'syntax error: ${error.message}'},
     ]);
   }
-  final corrections = _SonarCorrections(unit.lineInfo);
+  final corrections = _SonarCorrections();
   unit.accept(corrections);
   final metrics = ComplexityAnalyzer().analyzeCode(source, filePath: path);
+  if (metrics.length != corrections.points.length) {
+    throw StateError('$path: declarations differ from the complexity package');
+  }
   final violations = <Map<String, Object>>[];
-  for (final metric in metrics) {
-    final score =
-        metric.score + (corrections.pointsByLine[metric.startLine] ?? 0);
+  for (final (index, metric) in metrics.indexed) {
+    final score = metric.score + corrections.points[index];
     if (score > maxScore) {
       violations.add({
         'path': path,
@@ -76,9 +77,36 @@ FileResult checkSource(String path, String source) {
   return FileResult(metrics.length, violations, const []);
 }
 
-/// Collects the points by which Sonar and the complexity package differ, per
-/// start line of the enclosing declaration.
-///
+/// Collects the points by which Sonar and the complexity package differ, one
+/// entry per declaration. Visits the same declarations in the same order and
+/// scores the same parts of them as the package.
+class _SonarCorrections extends RecursiveAstVisitor<void> {
+  final points = <int>[];
+
+  @override
+  void visitFunctionDeclaration(FunctionDeclaration node) {
+    if (node.parent is! CompilationUnit) return;
+    final function = node.functionExpression;
+    _record([function.parameters, function.body]);
+  }
+
+  @override
+  void visitMethodDeclaration(MethodDeclaration node) =>
+      _record([node.parameters, node.body]);
+
+  @override
+  void visitConstructorDeclaration(ConstructorDeclaration node) =>
+      _record([node.parameters, ...node.initializers, node.body]);
+
+  void _record(List<AstNode?> parts) {
+    final counter = _CorrectionCounter();
+    for (final part in parts) {
+      part?.accept(counter);
+    }
+    points.add(counter.points);
+  }
+}
+
 /// Derived from all 57 S3776 findings Sonar reported on pull requests of this
 /// app up to #1296, which list the points of every token; with these two rules
 /// the scores match in all of them:
@@ -88,32 +116,19 @@ FileResult checkSource(String path, String source) {
 ///
 /// Not observed there and therefore not corrected: `?:` in the head of a loop
 /// or `switch`, and other constructs inside a condition.
-class _SonarCorrections extends RecursiveAstVisitor<void> {
-  _SonarCorrections(this._lineInfo);
-
-  final LineInfo _lineInfo;
-  final pointsByLine = <int, int>{};
+class _CorrectionCounter extends RecursiveAstVisitor<void> {
+  int points = 0;
 
   @override
   void visitConditionalExpression(ConditionalExpression node) {
-    final levels = _enclosingConditions(node);
-    if (levels > 0) _add(node, levels);
+    points += _enclosingConditions(node);
     super.visitConditionalExpression(node);
   }
 
   @override
   void visitWhenClause(WhenClause node) {
-    _add(node, -1);
+    points -= 1;
     super.visitWhenClause(node);
-  }
-
-  void _add(AstNode node, int points) {
-    final declaration = node.thisOrAncestorMatching(
-      (it) => it.parent is CompilationUnit || it.parent is ClassBody,
-    )!;
-    // The package reports the same line, doc comment included.
-    final line = _lineInfo.getLocation(declaration.offset).lineNumber;
-    pointsByLine.update(line, (sum) => sum + points, ifAbsent: () => points);
   }
 
   static int _enclosingConditions(AstNode node) {

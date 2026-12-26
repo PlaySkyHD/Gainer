@@ -151,6 +151,44 @@ void main() {
       expect(scoreOf(source, 'A.padded'), 17);
     });
 
+    test('methods of every declaration kind are corrected', () {
+      for (final (head, name) in [
+        ('class A {', 'A'),
+        ('mixin A {', 'A'),
+        ('enum A { one;', 'A'),
+        ('extension A on int {', 'A'),
+        ('extension type A(int i) {', 'A'),
+      ]) {
+        final low = padded('  if (c ? d : e) print(a);');
+        final guard = padded(
+          '  if (a case final x when x > 1) print(x);\n  if (b) {}',
+        );
+        expect(scoreOf('$head\n$low}\n', '$name.padded'), 17, reason: head);
+        expect(scoreOf('$head\n$guard}\n', '$name.padded'), 16, reason: head);
+      }
+    });
+
+    test('constructor initializers are corrected', () {
+      final source =
+          'class A {\n  A(int a, bool b) : x = (b ? b : !b) ? 1 : 2 {\n'
+          '${List.generate(13, (i) => '    if (a == $i) print(a);').join('\n')}\n'
+          '  }\n  final int x;\n}\n';
+      expect(scoreOf(source, 'A'), 16);
+    });
+
+    test('declarations on one line keep their own corrections', () {
+      final source =
+          'void other(int a) { if (a case final x when x > 1) print(x); } '
+          '${flatIfs(16)}';
+      expect(scoreOf(source, 'flat'), 16);
+    });
+
+    test('annotations are not scored', () {
+      final source =
+          "@Deprecated((true ? false : true) ? 'a' : 'b')\n${flatIfs(15)}";
+      expect(violations(source), isEmpty);
+    });
+
     test('mergeForeignChange at c949e1b3 scores 16', () {
       final source = File(
         'test/fixtures/merge_foreign_change_c949e1b3.dart.txt',
