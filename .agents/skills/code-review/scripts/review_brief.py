@@ -15,8 +15,8 @@ head by fix commits only, without a merge and with the same merge base, gets a f
 Main specs and text files with at least LARGE_FILE_LINES lines at head get a fixed read extent that counts
 as complete coverage; line counts come from the head blobs, read by SHA over stdin.
 No network and no `gh`. Exit 1 with a message on stderr for an unknown revision, a forbidden
-`--prior` path, `--merge-of` or `--fix-of` without `--prior`, both together, base and head without a common ancestor or another git
-error.
+`--prior` path, `--merge-of` or `--fix-of` without `--prior`, both together, a `--prior` without the prior head's
+section or its `Reviewer: ` line, base and head without a common ancestor or another git error.
 """
 
 import argparse
@@ -74,6 +74,8 @@ EXTENT_REPORT = (
 DELETED_REPORT = "; bei Einträgen „am Head gelöscht“ „im Diff und Remerge-Diff geprüft“"
 FIX_DELETED_REPORT = "; bei Einträgen „am Head gelöscht“ „im Diff geprüft“"
 CHAIN_NOTE = "ein selbst per Merge- oder Fix-Nachprüfung belegter Vor-Head gilt als vollständig geprüft"
+PRIOR_SECTION = re.compile(r"^## Runde \d+ \(`?([0-9a-f]{7,40})`?\)[ \t]*$", re.MULTILINE)
+REVIEWER_LINE = "Reviewer: "
 
 
 class BriefError(Exception):
@@ -658,12 +660,24 @@ def check_options(args):
             raise BriefError(f"{option} requires --prior with the findings and task ID of the prior head")
 
 
-def recheck_of(args, root, base, head, changed):
+def check_prior_section(prior, prior_head):
+    """The recheck takes over the prior head's coverage, so --prior must name who reviewed that head."""
+    parts = PRIOR_SECTION.split(prior)
+    bodies = [body for sha, body in zip(parts[1::2], parts[2::2], strict=True) if prior_head.startswith(sha)]
+    if not bodies:
+        raise BriefError(f"--prior has no section '## Runde <n> (<head>)' for prior head {prior_head}")
+    if not any(body.lstrip().startswith(REVIEWER_LINE) for body in bodies):
+        raise BriefError(f"--prior section of prior head {prior_head} does not start with '{REVIEWER_LINE}'")
+
+
+def recheck_of(args, root, base, head, changed, prior):
+    if not (args.merge_of or args.fix_of):
+        return None
+    prior_head = resolve_commit(root, args.merge_of or args.fix_of)
+    check_prior_section(prior, prior_head)
     if args.merge_of:
-        return check_merge(root, base, head, resolve_commit(root, args.merge_of), changed)
-    if args.fix_of:
-        return check_fix(root, base, head, resolve_commit(root, args.fix_of))
-    return None
+        return check_merge(root, base, head, prior_head, changed)
+    return check_fix(root, base, head, prior_head)
 
 
 def main(argv=None):
@@ -679,7 +693,7 @@ def main(argv=None):
         deleted = set(changed_files(root, base, head, "--diff-filter=D"))
         line_counts = head_line_counts(root, base, head)
         notes = {path: note for path in changed if (note := read_extent(path, deleted, line_counts))}
-        check = recheck_of(args, root, base, head, changed)
+        check = recheck_of(args, root, base, head, changed, prior)
         brief = build_brief(args, root, base, head, changed, prior, notes, check)
     except BriefError as error:
         print(f"review_brief: {error}", file=sys.stderr)
