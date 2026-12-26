@@ -61,6 +61,16 @@ Map<String, Object?> _serverDay(
   'version': version,
 };
 
+/// Wassertag im Serverstand.
+Map<String, Object?> _serverWaterDay(int amountMl, int version) => {
+  'waterIntakeDayId': waterIntakeDayId(_accountId, _day),
+  'localDate': _day,
+  'amountMl': amountMl,
+  'createdAtUtc': '2026-11-30T06:00:00Z',
+  'updatedAtUtc': '2026-11-30T0$version:00:00Z',
+  'version': version,
+};
+
 final _planId = _id(0xc00);
 const _bench = '00000000-0000-4000-8000-0000000000e1';
 
@@ -441,22 +451,14 @@ void main() {
 
   test('Wasser von beiden Seiten: 1.000 + 250 lokal + 500 fremd', () async {
     final waterId = waterIntakeDayId(_accountId, _day);
-    Map<String, Object?> waterDay(int amountMl, int version) => {
-      'waterIntakeDayId': waterId,
-      'localDate': _day,
-      'amountMl': amountMl,
-      'createdAtUtc': '2026-11-30T06:00:00Z',
-      'updatedAtUtc': '2026-11-30T0$version:00:00Z',
-      'version': version,
-    };
     acceptedResourceType = 'WaterIntakeDay';
     acceptedSnapshot = (payload, version) =>
-        waterDay(payload['amountMl'] as int, version);
+        _serverWaterDay(payload['amountMl'] as int, version);
     addBatch(
       resourceType: 'WaterIntakeDay',
       resourceId: waterId,
       version: 1,
-      snapshot: waterDay(1000, 1),
+      snapshot: _serverWaterDay(1000, 1),
     );
     await sync.synchronize(now: DateTime.utc(2026, 11, 30, 9));
     expect(await water.read(_day), 1000);
@@ -466,7 +468,7 @@ void main() {
       resourceType: 'WaterIntakeDay',
       resourceId: waterId,
       version: 2,
-      snapshot: waterDay(1500, 2),
+      snapshot: _serverWaterDay(1500, 2),
     );
     staleRejections = 1;
 
@@ -482,6 +484,89 @@ void main() {
     expect(await sync.readConflicts(), isEmpty);
     expect(await store.readOutbox(), isEmpty);
     expect(await water.read(_day), 1750);
+  });
+
+  /// Das erste Gerät hat den heutigen Wassertag mit [serverMl] angelegt; dieses
+  /// Gerät legt ihn mit [change] offline ebenfalls an und synchronisiert.
+  /// Erwartet auf beiden Seiten [expectedMl] ohne Konflikt, auch nach einem
+  /// weiteren Lauf, und [sent] als angenommene Mutation.
+  Future<void> expectNewWaterDay({
+    required int serverMl,
+    required Future<void> Function() change,
+    required int expectedMl,
+    required bool sent,
+  }) async {
+    final waterId = waterIntakeDayId(_accountId, _day);
+    acceptedResourceType = 'WaterIntakeDay';
+    acceptedSnapshot = (payload, version) =>
+        _serverWaterDay(payload['amountMl'] as int, version);
+    await change();
+    addBatch(
+      resourceType: 'WaterIntakeDay',
+      resourceId: waterId,
+      version: 1,
+      snapshot: _serverWaterDay(serverMl, 1),
+      origin: _id(0xd01),
+    );
+    staleRejections = 1;
+
+    for (final hour in [10, 11]) {
+      await sync.synchronize(now: DateTime.utc(2026, 11, 30, hour));
+
+      expect(await sync.readConflicts(), isEmpty);
+      expect(await store.readOutbox(), isEmpty);
+      expect(await water.read(_day), expectedMl);
+      expect((pushes.first['payload'] as Map)['baseVersion'], 0);
+      expect(
+        [for (final push in pushes.skip(1)) push['payload']],
+        [
+          if (sent)
+            {
+              'waterIntakeDayId': waterId,
+              'localDate': _day,
+              'baseVersion': 1,
+              'amountMl': expectedMl,
+            },
+        ],
+      );
+    }
+  }
+
+  test('neuer Wassertag auf zwei Geräten: Zugaben werden addiert', () async {
+    await expectNewWaterDay(
+      serverMl: 500,
+      change: () => water.add(_day, 250),
+      expectedMl: 750,
+      sent: true,
+    );
+  });
+
+  test('neuer Wassertag auf zwei Geräten: die gesetzte Menge gilt', () async {
+    await expectNewWaterDay(
+      serverMl: 500,
+      change: () => water.setAmount(_day, 300),
+      expectedMl: 300,
+      sent: true,
+    );
+  });
+
+  test('neuer Wassertag auf zwei Geräten: höchstens 10.000 ml', () async {
+    await expectNewWaterDay(
+      serverMl: 9900,
+      change: () => water.add(_day, 250),
+      expectedMl: 10000,
+      sent: true,
+    );
+  });
+
+  test('neuer Wassertag auf zwei Geräten: bei gleicher Menge ist nichts zu '
+      'senden', () async {
+    await expectNewWaterDay(
+      serverMl: 500,
+      change: () => water.setAmount(_day, 500),
+      expectedMl: 500,
+      sent: false,
+    );
   });
 
   test('ein eigener Batch bestätigt die Änderung wie bisher', () async {

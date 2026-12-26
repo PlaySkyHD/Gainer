@@ -29,7 +29,7 @@ typedef _DayMerge = Map<String, Object?>? Function(
 const Map<String, _DayMerge> _dayMerges = {
   dailyCheckInAggregateType: _mergedWorkingCopy,
   nutritionDayAggregateType: _mergedNutritionDay,
-  waterIntakeAggregateType: _mergedWaterDay,
+  waterIntakeAggregateType: mergedWaterDay,
   // Lokal gelesene Werte gelten, fehlende (null) übernimmt der Servertag.
   dailyActivityAggregateType: _mergedWorkingCopy,
   // Der Assistent legt Messungen unter einer eigenen ID an.
@@ -157,8 +157,9 @@ const waterAmountSetLocallyKey = 'amountSetLocally';
 
 /// Wie [_mergedWorkingCopy]. Hat der lokale Tag nur Zugaben gesammelt, kommt
 /// seine Menge zur Servermenge hinzu, weil er bei 0 ml begann. Wurde die
-/// Menge lokal gesetzt, gilt sie als absolute Tagessumme.
-Map<String, Object?> _mergedWaterDay(
+/// Menge lokal gesetzt, gilt sie als absolute Tagessumme. Gilt auch für einen
+/// neuen Tag unter derselben ID (`mergeForeignChange`).
+Map<String, Object?> mergedWaterDay(
   Map<String, dynamic> snapshot,
   Map<String, dynamic> local,
 ) {

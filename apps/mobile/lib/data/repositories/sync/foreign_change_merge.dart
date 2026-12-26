@@ -5,12 +5,14 @@ import 'package:drift/drift.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
 import '../../services/local/local_database.dart';
+import 'day_adoption.dart' show mergedWaterDay;
 import 'local_conflict_recovery.dart'
     show
         fixedDayAggregateTypes,
         replacementMutations,
         trainingRestSettingsAggregateType,
-        userProfileAggregateType;
+        userProfileAggregateType,
+        waterIntakeAggregateType;
 import 'local_sync_store.dart' show newUuidV4;
 import 'three_way_merge.dart';
 import 'training_rest_settings_sync.dart';
@@ -32,7 +34,8 @@ const _staleBaseVersion = 'stale_base_version';
 /// (beide Seiten haben dasselbe geändert), entfallen die wartenden Einträge
 /// und die Ressource ist synchron. Läuft in der Transaktion des Pulls. Das
 /// Profil und die Pausenvorgaben haben eigene Regeln
-/// ([_mergeForeignProfileChange], [_mergeForeignRestSettingsChange]).
+/// ([_mergeForeignProfileChange], [_mergeForeignRestSettingsChange]), ein hier
+/// neu angelegter Wassertag die der Tagesübernahme ([mergedWaterDay]).
 ///
 /// Gibt `null` zurück, wenn kein sicherer Merge möglich ist; dann bleibt das
 /// bisherige Verhalten (sichtbarer Konflikt). Kein Merge, wenn:
@@ -98,12 +101,14 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
       await _hasOtherConflicts(database, aggregateType, aggregateId)) {
     return null;
   }
-  final merged = threeWayMerge(
-    base: base,
-    ours: working,
-    theirs: snapshot,
-    aggregateType: aggregateType,
-  );
+  final merged = newFixedDay && aggregateType == waterIntakeAggregateType
+      ? _mergedNewWaterDay(snapshot, working)
+      : threeWayMerge(
+          base: base,
+          ours: working,
+          theirs: snapshot,
+          aggregateType: aggregateType,
+        );
   if (merged == null) return null;
 
   if (matchesForeignState(
@@ -289,6 +294,13 @@ Future<LocalAggregateEnvelope<Object?>?> _mergeForeignRestSettingsChange({
     syncState: LocalSyncState.pending,
   );
 }
+
+/// Neuer Wassertag: Der Merker für eine lokal gesetzte Menge entscheidet, ob
+/// addiert wird; [threeWayMerge] kennt ihn nicht.
+Map<String, Object?>? _mergedNewWaterDay(Object? snapshot, Object? working) =>
+    snapshot is Map<String, dynamic> && working is Map<String, dynamic>
+    ? mergedWaterDay(snapshot, working)
+    : null;
 
 /// Hier angelegter, nie gezogener Tag mit fester ID. Jedes Gerät bildet
 /// dieselbe ID je Tag; legt ein anderes den Tag zuerst an, ist die Basis der
