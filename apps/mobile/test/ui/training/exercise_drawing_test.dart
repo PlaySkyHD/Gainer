@@ -39,16 +39,16 @@ class _FakeBundle extends CachingAssetBundle {
 }
 
 void main() {
+  final drawing = find.descendant(
+    of: find.byType(ExerciseDrawingCard),
+    matching: find.byWidgetPredicate(
+      (widget) => widget is CustomPaint && widget.painter != null,
+    ),
+  );
+
   /// Anteil der zweiten Position, abgelesen am Wechsel der Zeichnung.
   double blend(WidgetTester tester) {
-    final paint = tester.widget<CustomPaint>(
-      find.descendant(
-        of: find.byType(ExerciseDrawingCard),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is CustomPaint && widget.painter != null,
-        ),
-      ),
-    );
+    final paint = tester.widget<CustomPaint>(drawing);
     // ignore: avoid_dynamic_calls
     return ((paint.painter as dynamic).blend as Animation<double>).value;
   }
@@ -56,7 +56,6 @@ void main() {
   Future<void> pumpCard(
     WidgetTester tester, {
     AssetBundle? bundle,
-    bool reduceMotion = false,
     bool visible = true,
     ScrollController? scroll,
   }) async {
@@ -70,17 +69,11 @@ void main() {
     );
     await tester.pumpWidget(
       trainingTestApp(
-        home: Builder(
-          builder: (context) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(disableAnimations: reduceMotion),
-            child: DefaultAssetBundle(
-              bundle: bundle ?? rootBundle,
-              child: ListView(
-                controller: scroll,
-                children: [card, const SizedBox(height: 3000)],
-              ),
-            ),
+        home: DefaultAssetBundle(
+          bundle: bundle ?? rootBundle,
+          child: ListView(
+            controller: scroll,
+            children: [card, const SizedBox(height: 3000)],
           ),
         ),
       ),
@@ -127,18 +120,38 @@ void main() {
     expect(blend(tester), 0);
   });
 
-  testWidgets('„Bewegung reduzieren“ zeigt nur die erste Position', (
-    tester,
-  ) async {
-    await pumpCard(tester, reduceMotion: true);
+  testWidgets('„Bewegung reduzieren“ von iOS zeigt nur die erste Position, '
+      'auch beim Umschalten in der offenen Ansicht', (tester) async {
+    final platform = tester.platformDispatcher;
+    addTearDown(platform.clearAccessibilityFeaturesTestValue);
+    final pause = find.byKey(const ValueKey('exercise-drawing-pause'));
+    await pumpCard(tester);
     await nextPosition(tester);
+    expect(blend(tester), 1);
+    // Die Taste steht neben der Zeichnung, nicht auf ihren Linien.
+    expect(
+      tester.getRect(pause).left,
+      greaterThanOrEqualTo(tester.getRect(drawing).right),
+    );
 
+    // iOS meldet nur `reduceMotion`, nicht `disableAnimations`.
+    platform.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      reduceMotion: true,
+    );
+    await tester.pumpAndSettle();
     expect(blend(tester), 0);
-    expect(find.byKey(const ValueKey('exercise-drawing-pause')), findsNothing);
+    await nextPosition(tester);
+    expect(blend(tester), 0);
+    expect(pause, findsNothing);
     expect(
       find.bySemanticsLabel('Zeichnung: Bankdrücken (Langhantel)'),
       findsOneWidget,
     );
+
+    platform.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures();
+    await tester.pumpAndSettle();
+    await nextPosition(tester);
+    expect(blend(tester), 1);
   });
 
   testWidgets('ruht in verdeckter Ansicht', (tester) async {

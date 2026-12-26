@@ -93,7 +93,7 @@ class ExerciseDrawingCard extends StatefulWidget {
 }
 
 class _ExerciseDrawingCardState extends State<ExerciseDrawingCard>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   static const double _height = 220;
 
   late final AnimationController _position = AnimationController(
@@ -115,11 +115,31 @@ class _ExerciseDrawingCardState extends State<ExerciseDrawingCard>
   bool _tickerEnabled = true;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAccessibilityFeatures() {
+    setState(_readReduceMotion);
+    _updateTimer();
+  }
+
+  /// iOS meldet „Bewegung reduzieren“ nur als `reduceMotion`; `MediaQuery`
+  /// kennt den Wert nicht und baut beim Umschalten auch nicht neu.
+  void _readReduceMotion() {
+    _reduceMotion =
+        MediaQuery.disableAnimationsOf(context) ||
+        View.of(context).platformDispatcher.accessibilityFeatures.reduceMotion;
+    if (_reduceMotion) _position.value = 0;
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _readReduceMotion();
     _tickerEnabled = TickerMode.valuesOf(context).enabled;
-    if (_reduceMotion) _position.value = 0;
     if (_start == null && !_failed) {
       unawaited(_load());
     } else {
@@ -184,6 +204,7 @@ class _ExerciseDrawingCardState extends State<ExerciseDrawingCard>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _position.dispose();
     super.dispose();
@@ -209,18 +230,7 @@ class _ExerciseDrawingCardState extends State<ExerciseDrawingCard>
                 label: _reduceMotion
                     ? 'Zeichnung: $name'
                     : 'Zeichnung: $name, Bewegung zwischen zwei Positionen',
-                child: start == null
-                    ? null
-                    : RepaintBoundary(
-                        child: CustomPaint(
-                          painter: _DrawingPainter(
-                            start: start,
-                            end: _end,
-                            blend: _blend,
-                            color: GainerDesign.colorsOf(context).primaryText,
-                          ),
-                        ),
-                      ),
+                child: start == null ? null : _drawing(start),
               ),
               if (!_reduceMotion)
                 Align(
@@ -238,6 +248,25 @@ class _ExerciseDrawingCardState extends State<ExerciseDrawingCard>
       ),
     );
   }
+
+  /// Mit Taste bleibt beidseitig Platz: Sie liegt nie auf den Linien, und die
+  /// Zeichnung steht weiter mittig.
+  Widget _drawing(Path start) => Padding(
+    padding: EdgeInsets.symmetric(
+      horizontal: _reduceMotion ? 0 : GainerPressFeedback.minTouchTarget,
+    ),
+    child: RepaintBoundary(
+      child: CustomPaint(
+        size: Size.infinite,
+        painter: _DrawingPainter(
+          start: start,
+          end: _end,
+          blend: _blend,
+          color: GainerDesign.colorsOf(context).primaryText,
+        ),
+      ),
+    ),
+  );
 }
 
 class _PauseButton extends StatelessWidget {
