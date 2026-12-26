@@ -22,7 +22,7 @@ Der Nutzer SHALL Taille, Hüfte, Brust sowie Oberarm und Oberschenkel je links u
 
 ### Requirement: Formular für Körpermaße
 
-Das Sheet „Maße“ SHALL den Tag über die Datums-Chips wählen und zukünftige Tage sperren. Platzhalter ist der letzte frühere Wert je Maß. „Sichern“ MUST gesperrt sein, solange kein Maß eingetragen ist. Beim Datumswechsel MUST bearbeitete Felder bleiben, die übrigen zeigen den neuen Tag. Gespeichert werden nur bearbeitete Felder. Schließen mit ungesicherter Eingabe MUST nachfragen; ein ungültiges Maß MUST ins Bild kommen und angesagt werden.
+Das Sheet „Maße“ SHALL den Tag über die Datums-Chips wählen und zukünftige Tage sperren. Platzhalter ist der letzte frühere Wert je Maß. „Sichern“ MUST gesperrt sein, solange kein Maß eingetragen ist. Beim Datumswechsel MUST ausgefüllte bearbeitete Felder bleiben, alle anderen, auch geleerte, zeigen den neuen Tag. Gespeichert werden nur bearbeitete Felder. Schließen mit ungesicherter Eingabe MUST nachfragen; ein ungültiges Maß MUST ins Bild kommen und angesagt werden.
 
 #### Scenario: Datum nach der Eingabe ändern
 - **GIVEN** der Nutzer hat 82,5 cm Taille eingetragen und für gestern ist eine Hüfte von 98 cm gespeichert
@@ -33,6 +33,11 @@ Das Sheet „Maße“ SHALL den Tag über die Datums-Chips wählen und zukünfti
 - **GIVEN** für gestern ist die Taille mit 82,5 cm gespeichert und der Nutzer trägt für heute ebenfalls 82,5 cm ein
 - **WHEN** er „Gestern“ und danach wieder „Heute“ wählt
 - **THEN** steht 82,5 weiter im Feld Taille
+
+#### Scenario: Eingabe zurückgenommen
+- **GIVEN** für gestern ist die Taille mit 82,5 cm gespeichert, und der Nutzer hat für heute eine Taille getippt und wieder geleert
+- **WHEN** er „Gestern“ wählt, die Brust einträgt und sichert
+- **THEN** zeigt das Feld Taille 82,5, und der Wert bleibt gespeichert
 
 #### Scenario: Fehler außerhalb des Bilds
 - **GIVEN** ein ungültiger Wert für die Taille und das Formular ist bis zum Oberschenkel gescrollt

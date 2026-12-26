@@ -28,7 +28,7 @@
 
 ### Requirement: Fremde Änderungen zusammenführen
 
-Zieht die App eine fremde Änderung einer Ressource mit wartenden Änderungen, SHALL sie Basis, eigenen und neuen Serverstand zusammenführen: Was nur eine Seite geändert hat, gilt, und neue Einträge beider Seiten bleiben. Danach MUST genau eine wartende Änderung mit diesem Stand auf der gezogenen Version stehen und im selben Lauf gesendet werden. Bei Widerspruch oder fehlender Basis MUST es ein sichtbarer Konflikt bleiben; ein neuer Tag mit fester ID hat einen leeren Tag als Basis.
+Zieht die App eine fremde Änderung einer Ressource mit wartenden Änderungen, SHALL sie Basis, eigenen und neuen Serverstand zusammenführen: Was nur eine Seite geändert hat, gilt, und neue Einträge beider Seiten bleiben. Danach MUST genau eine wartende Änderung mit diesem Stand auf der gezogenen Version stehen und im selben Lauf gesendet werden. Bei Widerspruch oder fehlender Basis MUST es ein sichtbarer Konflikt bleiben; ein neuer Tag aus Apple Health oder mit Körpermaßen hat eine leere Basis.
 
 #### Scenario: Assistent und Telefon am selben Tag
 - **GIVEN** das Telefon hat am Ernährungstag (Version 3) offline den Eintrag „Banane“ hinzugefügt und der Assistent danach „Skyr“ (Version 4)

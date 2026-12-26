@@ -218,6 +218,45 @@ void main() {
     expect(_text(tester, _waist), '82,5');
   });
 
+  testWidgets('zurückgenommene und geleerte Felder gehen nicht zum anderen '
+      'Tag mit', (tester) async {
+    final model = await _pump(
+      tester,
+      days: {
+        _today: {_waist: 82.5, _hip: 98},
+        _yesterday: {_waist: 83, _hip: 97, _chest: 101},
+      },
+    );
+    await _openToday(tester);
+    for (final (measure, text) in [
+      (_waist, '82,6'),
+      (_waist, '82,5'),
+      (_chest, '9'),
+      (_chest, ''),
+      (_hip, ''),
+      (BodyMeasure.thighRight, '58'),
+    ]) {
+      await tester.enterText(_field(measure), text);
+      await tester.pump();
+    }
+
+    await tester.tap(find.text('Gestern'));
+    await tester.pumpAndSettle();
+    expect(_text(tester, _waist), '83');
+    expect(_text(tester, _hip), '97');
+    expect(_text(tester, _chest), '101');
+
+    await tester.tap(_save);
+    await _settle(tester);
+    expect(model.dayOf(_yesterday)!.values, {
+      _waist: 83,
+      _hip: 97,
+      _chest: 101,
+      BodyMeasure.thighRight: 58,
+    });
+    expect(model.dayOf(_today)!.values, {_waist: 82.5, _hip: 98});
+  });
+
   testWidgets('ein Fehler außerhalb des Bilds wird gezeigt und angesagt', (
     tester,
   ) async {
@@ -243,13 +282,23 @@ void main() {
 
   testWidgets('scheitert das Sichern, bleibt die Eingabe; scheitert das '
       'Löschen, kommt die Zeile zurück', (tester) async {
-    final model = await _pump(tester, days: _history, failChanges: true);
+    final model = await _pump(
+      tester,
+      days: _history,
+      size: const Size(375, 667),
+      failChanges: true,
+    );
+    tester.view.viewInsets = const FakeViewPadding(bottom: 290);
+    addTearDown(tester.view.resetViewInsets);
     await _openToday(tester);
     await tester.enterText(_field(_waist), '81');
-    await tester.pump();
+    await tester.ensureVisible(_field(BodyMeasure.thighRight));
+    await tester.pumpAndSettle();
     await tester.tap(_save);
     await _settle(tester);
-    expect(find.textContaining('konnten nicht gesichert werden'), findsOne);
+    await tester.pumpAndSettle();
+    final failure = find.textContaining('konnten nicht gesichert werden');
+    expect(failure.hitTestable(), findsOneWidget);
     expect(_text(tester, _waist), '81');
 
     late bool deleted;

@@ -73,8 +73,9 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
   };
   final _failureKey = GlobalKey();
 
-  /// Vom Nutzer bearbeitete Felder. Sie behalten beim Datumswechsel ihren
-  /// Text, auch wenn er dem Wert eines Tages gleicht.
+  /// Vom Nutzer bearbeitete Felder; wer zum Stand des Tages zurücktippt, nimmt
+  /// das zurück. Sie behalten beim Datumswechsel ihren Text, auch wenn er dem
+  /// Wert des neuen Tages gleicht.
   final _edited = <BodyMeasure>{};
   Set<BodyMeasure> _invalid = const {};
   bool _saving = false;
@@ -112,10 +113,12 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
   bool get _hasValue =>
       _fields.values.any((field) => field.text.trim().isNotEmpty);
 
-  /// Bearbeitete Felder bleiben, die übrigen zeigen den neuen Tag.
+  /// Bearbeitete Felder bleiben, die übrigen zeigen den neuen Tag. Ein
+  /// geleertes Feld geht nicht mit, sonst löschte es dort einen Wert.
   void _changeDay(DateTime day) => setState(() {
     _localDate = LocalDay.of(day).toIso();
     _stored = _storedTexts();
+    _edited.removeWhere((measure) => _fields[measure]!.text.trim().isEmpty);
     for (final measure in BodyMeasure.values) {
       if (!_edited.contains(measure)) {
         _fields[measure]!.text = _stored[measure]!;
@@ -257,8 +260,12 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
     keyboardType: const TextInputType.numberWithOptions(decimal: true),
     fieldKey: ValueKey('measurements-${measure.name}'),
     errorText: _invalid.contains(measure) ? _limitText(measure) : null,
-    onChanged: (_) {
-      _edited.add(measure);
+    onChanged: (text) {
+      if (text.trim() == _stored[measure]) {
+        _edited.remove(measure);
+      } else {
+        _edited.add(measure);
+      }
       if (_invalid.contains(measure)) {
         setState(() => _invalid = {..._invalid}..remove(measure));
       }
