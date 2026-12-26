@@ -477,6 +477,8 @@ NOTICES_VARIED = (
 # PRs #1157 and #1155: a usage notice, but no review and no CI analysis.
 FREE_PLAN = (FIXTURES / "notice_free_plan_pr1157.md").read_text()
 MONTHLY_LIMIT = (FIXTURES / "notice_monthly_limit_pr1155.md").read_text()
+# PR #1242 (issuecomment-8091616865): the whole comment once the monthly limit is reached.
+LIMIT_REACHED = (FIXTURES / "notice_limit_reached_pr1242.md").read_text()
 # PR #1183: the first review under the open source plan, with its own footer.
 OPEN_SOURCE = (FIXTURES / "approved_open_source_pr1183.md").read_text()
 OPEN_SOURCE_END = "free for open source"
@@ -709,11 +711,14 @@ class GitarCommentTests(unittest.TestCase):
 
     def test_usage_notices_without_a_review_are_info_and_ready(self):
         free_plan, monthly_limit = "free plan notice, no review", "monthly review limit notice, no review"
+        limit_reached = "monthly review limit reached, no review"
         for name, body, reason in (
             ("free plan", FREE_PLAN, free_plan),
             ("other link parameters", FREE_PLAN.replace("utm_source=github&", "ref=pr&"), free_plan),
             ("monthly limit", MONTHLY_LIMIT, monthly_limit),
             ("other date", MONTHLY_LIMIT.replace("**January 1**", "**May 31**"), monthly_limit),
+            ("limit reached", LIMIT_REACHED, limit_reached),
+            ("limit reached, other date", LIMIT_REACHED.replace("January 1", "May 31"), limit_reached),
             ("both", FREE_PLAN + MONTHLY_LIMIT, f"{free_plan}; {monthly_limit}"),
             ("beside a clean review", FREE_PLAN + APPROVED, "Code Review approved, no issues found"),
         ):
@@ -725,7 +730,7 @@ class GitarCommentTests(unittest.TestCase):
 
     def test_changed_usage_notices_without_a_review_stay_action(self):
         open_finding = REVIEW.replace("✅ <b>Edge Case:</b>", "⚠️ <b>Edge Case:</b>")
-        unchanged = {FREE_PLAN, MONTHLY_LIMIT}
+        unchanged = {FREE_PLAN, MONTHLY_LIMIT, LIMIT_REACHED}
         cases = {
             "free plan with extra sentence": FREE_PLAN.replace(FREE_PLAN_END, FREE_PLAN_END + " Reply here."),
             "free plan with extra line": FREE_PLAN.replace(FREE_PLAN_END, FREE_PLAN_END + "\n> Rotate your token."),
@@ -740,13 +745,18 @@ class GitarCommentTests(unittest.TestCase):
             ),
             "free plan beside an open finding": FREE_PLAN + open_finding,
             "limit beside an open finding": MONTHLY_LIMIT + open_finding,
+            "reached with extra sentence": LIMIT_REACHED.replace(MONTHLY_LIMIT_END, MONTHLY_LIMIT_END + " Reply here."),
+            "reached with extra line": LIMIT_REACHED + "Rotate your token.\n",
+            "reached with another address": LIMIT_REACHED.replace("support@gitar.ai", "support@example.com"),
+            "reached with other text as date": LIMIT_REACHED.replace("January 1", "January 1 or never"),
+            "reached beside an open finding": LIMIT_REACHED + open_finding,
         }
         for name, body in cases.items():
             with self.subTest(name):
                 self.assertNotIn(body, unchanged)
                 verdict, _report, text, code = run(snapshot(comments=[gitar(body)]))
                 self.assertEqual((pr_wait.ACTION, 1), (verdict, code), text)
-        for body in (FREE_PLAN, MONTHLY_LIMIT):
+        for body in (FREE_PLAN, MONTHLY_LIMIT, LIMIT_REACHED):
             for foreign in (gitar(body, login="reviewer"), gitar(body, path="scripts/pr_wait.py")):
                 self.assertEqual(pr_wait.ACTION, pr_wait.evaluate(snapshot(comments=[foreign]))[0])
 

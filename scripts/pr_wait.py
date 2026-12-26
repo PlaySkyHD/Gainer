@@ -168,6 +168,12 @@ NO_REVIEW_NOTICES = {
         r"\[Contact sales\]\(mailto:support@gitar\.ai\) for a higher limit\.",
         re.ASCII,
     ),
+    "monthly review limit reached, no review": re.compile(
+        r"Monthly PR review limit reached for this author, resets [A-Z][a-z]+ \d{1,2}\. "
+        r"PRs already reviewed this month keep their reviews\. "
+        r"\[Contact sales\]\(mailto:support@gitar\.ai\) for a higher limit\.",
+        re.ASCII,
+    ),
 }
 ACTIONS_APP = "github-actions"
 READY, MERGED, ACTION, PENDING = "ready", "merged", "action needed", "pending"
