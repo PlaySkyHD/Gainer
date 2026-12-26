@@ -135,6 +135,7 @@ dotnet user-secrets set "Parameters:openfoodfacts-contact-email" "operator@examp
 dotnet run --project src/Gainer.AppHost
 ```
 
+- **Ältere lokale Datenbank:** Meldet PostgreSQL ein falsches Passwort, stammt das Volume `gainer-postgres-data` aus der Zeit vor dem gemeinsamen Secrets-Speicher des AppHosts. AppHost beenden und das Volume mit `docker volume rm gainer-postgres-data` löschen. Die lokalen Daten gehen dabei verloren.
 - **Open Food Facts** braucht keinen API-Schlüssel, verlangt aber einen identifizierenden User-Agent mit Kontaktadresse. Direkt gestartete API-Prozesse nutzen `OpenFoodFacts__ContactEmail`.
 - **OpenAI:** Die KI-Funktionen brauchen `OpenAI__ApiKey` oder `OpenAI__ApiKeyFile`. Ohne gültige OpenAI-Konfiguration meldet `/health/ready` „nicht bereit“.
 - **Strava:** Optional über `Strava__ClientId`, `Strava__ClientSecret` und `Strava__CallbackUrl`.
