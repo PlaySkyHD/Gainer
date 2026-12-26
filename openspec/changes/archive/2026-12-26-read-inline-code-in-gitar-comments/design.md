@@ -13,6 +13,7 @@ Siehe proposal.md. Aufrufer von `parse_sections` sind `gitar_reason` und `spinne
 
 - **Maskieren vor `HTMLParser`:** `&lt;` wird im Text wieder zu `<`; der Parser selbst bleibt unverändert.
 - **Gleich lange Backtick-Läufe innerhalb einer Zeile:** wie CommonMark. Über Zeilen hinweg könnten einzelne Backticks echte Tags verdecken; solche Spans kamen nicht vor.
+- **Zeile an den Backtick-Läufen zerlegen statt einer Regex mit Rückverweis:** Die Regex aus dem Issue hat superlineares Backtracking (Sonar S8786). Beide Fassungen lieferten bei 400.000 Zufallseingaben dasselbe Ergebnis.
 - **Zeilen mit Tag oder HTML-Kommentar am Anfang bleiben unverändert:** Dort liest GitHub HTML, Backticks sind normaler Text.
 - **Verworfen, ein Markdown-Parser als Abhängigkeit:** `pr_wait.py` nutzt nur die Standardbibliothek.
 
