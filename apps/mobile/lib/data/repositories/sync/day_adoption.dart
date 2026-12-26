@@ -51,6 +51,10 @@ bool isDayAggregateType(String aggregateType) =>
 /// Basis; X verschwindet samt Outbox-Einträgen und Konflikten. So bleibt ein
 /// wartender Stand je Ressource.
 ///
+/// Ein übernommener Wassertag behält seinen [WaterOwnShare] in der
+/// Arbeitskopie, nicht im Outbox-Body: Weitere fremde Stände vor der
+/// Bestätigung führt `mergeForeignChange` damit zusammen.
+///
 /// Läuft in der Transaktion des Pulls. Gibt die neue Hülle für [serverId]
 /// zurück oder `null`, wenn es nichts zu übernehmen gibt (dann gilt der
 /// Serverstand wie bisher).
@@ -104,7 +108,11 @@ Future<LocalAggregateEnvelope<Object?>?> adoptLocalDay({
   return LocalAggregateEnvelope(
     aggregateId: serverId,
     serverSnapshot: snapshot,
-    workingCopy: merged,
+    workingCopy: {
+      ...merged,
+      if (aggregateType == waterIntakeAggregateType)
+        ...WaterOwnShare._from(local.workingCopy).entryFor(version),
+    },
     serverVersion: version,
     optimisticVersion: version + 1,
     syncState: LocalSyncState.pending,
@@ -175,16 +183,20 @@ Map<String, Object?> _mergedWaterDay(
 }
 
 /// Lokaler, nie gesendeter Schlüssel für den [WaterOwnShare] eines Wassertags,
-/// den `mergeForeignChange` schon mit einem Serverstand zusammengeführt hat.
+/// den [adoptLocalDay] oder `mergeForeignChange` schon mit einem Serverstand
+/// zusammengeführt hat.
 const _waterOwnShareKey = 'ownShare';
 
 /// Eigener Anteil an einem hier neu angelegten Wassertag, bis der Server ihn
-/// bestätigt: die Zugaben seit der Anlage oder die gesetzte Tagesmenge.
+/// bestätigt: die Zugaben seit der Anlage oder die gesetzte Tagesmenge. Gilt
+/// bei gleicher ID (`mergeForeignChange`) und nach der Übernahme auf eine
+/// andere ([adoptLocalDay]).
 ///
-/// Das andere Gerät kann mehrere Stände geschrieben haben, die der Pull
-/// einzeln anwendet. Jeder wird mit dem eigenen Anteil zusammengeführt statt
-/// mit dem Ergebnis des vorigen Stands; sonst zählte eine gesetzte Menge als
-/// Zugabe, und an der Obergrenze ginge ein Teil der Zugaben verloren.
+/// Das andere Gerät oder der Assistent kann mehrere Stände geschrieben haben,
+/// die der Pull einzeln anwendet. Jeder wird mit dem eigenen Anteil
+/// zusammengeführt statt mit dem Ergebnis des vorigen Stands; sonst zählte
+/// eine gesetzte Menge als Zugabe, und an der Obergrenze ginge ein Teil der
+/// Zugaben verloren.
 class WaterOwnShare {
   const WaterOwnShare._({required this.amountMl, required this.setLocally});
 
