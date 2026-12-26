@@ -4127,6 +4127,20 @@ Kennzahlen aus nicht endlichen Quotienten (1RM, Mittel und Prozentwerte daraus) 
 - **WHEN** der Agent die Ursache behebt
 - **THEN** kommt ein Fall dafür in die Fixture unter `contracts/fixtures/`, und das Vergleichsskript wird nicht committet
 
+### Requirement: Unabhängiges Soll für Änderungsverläufe
+Hängt ein Ergebnis, das App und Server beide rechnen, von der Reihenfolge gespeicherter Änderungen ab, SHALL `backend.instructions.md` zusätzlich zum differenziellen Vergleich verlangen, im selben Skript zufällige Folgen über die echte Schreibfunktion einer Seite abzuspielen und die echte Lesefunktion mit einem Soll zu vergleichen, das nach der Spec ohne deren Code geführt wird. Die Folgen SHALL die erste Änderung überhaupt, zwei im selben Zeitraum und das Zurücknehmen enthalten.
+
+#### Scenario: Entwurfsfehler auf beiden Seiten
+- **GIVEN** App und Server behandeln ein in derselben Woche von 5 auf 3 korrigiertes erstes Wochenziel gleich falsch
+- **WHEN** der Agent vor dem ersten Review die Folgen gegen das Ziel am Ende jeder Woche prüft
+- **THEN** zeigt der Vergleich mit dem Soll eine Abweichung, obwohl beide Seiten übereinstimmen
+- **AND** die Ursache bekommt einen Fall in der gemeinsamen Fixture
+
+#### Scenario: Rechnung ohne Änderungsverlauf
+- **GIVEN** ein Diff ändert nur die Rundung eines Mittelwerts in App und Server
+- **WHEN** der Agent das erste Review vorbereitet
+- **THEN** genügt der differenzielle Vergleich
+
 ### Requirement: Lesbare Vorschau bestehender Bildschirme im Refinement
 Für das heutige Aussehen bestehender Bildschirme SHALL `refinement-readiness.md` im Punkt „Bei UI-Entscheidungen …“ auf die Goldens in lesbarer Schrift hinweisen, für den Befehl auf „Lesbare Vorschau“ in `.agents/instructions/mobile.instructions.md` verlinken, statt ihn zu kopieren, und eine eigene Testkopie ausschließen. Der Hinweis SHALL direkt nach der Pflicht stehen, neue Elemente im Entwurf als neu erkennbar zu machen.
 
