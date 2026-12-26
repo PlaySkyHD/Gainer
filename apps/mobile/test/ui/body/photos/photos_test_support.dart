@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -46,8 +47,12 @@ class FakePhotoCapture implements CapturePlatform {
 class FakePhotoWriter implements ProgressPhotoWriter {
   ProgressPhotoFailure? failure;
 
+  /// Hält das Speichern an, bis der Test es weiterlaufen lässt.
+  Completer<void>? gate;
+
   @override
   Future<void> write(Uint8List bytes, String path) async {
+    await gate?.future;
     if (failure case final failure?) throw ProgressPhotoException(failure);
     File(path).writeAsBytesSync(bytes);
   }
@@ -85,6 +90,7 @@ class PhotoFixture {
   final capture = FakePhotoCapture();
   final writer = FakePhotoWriter();
   bool removalsFail = false;
+  Completer<void>? removalGate;
   int settingsOpened = 0;
 
   late final model = ProgressPhotosViewModel(
@@ -93,6 +99,7 @@ class PhotoFixture {
       writer: writer,
       clock: () => DateTime(2026, 12, 12, 12),
       remove: (file) async {
+        await removalGate?.future;
         if (removalsFail) throw const FileSystemException('busy');
         if (file.existsSync()) file.deleteSync();
       },

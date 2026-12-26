@@ -71,7 +71,7 @@ class _ProgressPhotoViewerState extends State<ProgressPhotoViewer> {
       today: widget.clock(),
       photo: _photo,
     );
-    if (deleted && mounted) Navigator.of(context).pop(true);
+    if (deleted && mounted) popIfCurrent(context, true);
   }
 
   @override

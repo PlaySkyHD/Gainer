@@ -24,6 +24,7 @@ Future<void> showAddProgressPhoto(
 }) async {
   final saved = await showGainerSheet<bool>(
     context: context,
+    respectPopScope: true,
     builder: (_) => ProgressPhotoSheet(
       model: model,
       today: today,
@@ -45,6 +46,7 @@ Future<void> showMoveProgressPhoto(
 }) async {
   final saved = await showGainerSheet<bool>(
     context: context,
+    respectPopScope: true,
     builder: (_) => ProgressPhotoSheet(
       model: model,
       today: today,
@@ -81,6 +83,15 @@ Future<bool> deleteProgressPhoto(
   return problem == null;
 }
 
+/// Schließt die Route von [context] mit [result], wenn sie noch oben liegt.
+/// Endet eine Aktion erst, nachdem sie geschlossen wurde (Abmelden, Sperre),
+/// träfe ein `pop` sonst die Route darunter.
+void popIfCurrent(BuildContext context, bool result) {
+  if (ModalRoute.of(context)?.isCurrent ?? false) {
+    Navigator.of(context).pop(result);
+  }
+}
+
 Future<void> showProgressPhotoProblem(BuildContext context, String message) =>
     showGainerConfirmation(
       context,
@@ -89,7 +100,8 @@ Future<void> showProgressPhotoProblem(BuildContext context, String message) =>
     );
 
 /// Tag und Perspektive eines Fotos: Ohne [moving] kommt ein neues aus Kamera
-/// oder Mediathek dorthin, sonst zieht [moving] dorthin um.
+/// oder Mediathek dorthin, sonst zieht [moving] dorthin um. Bis die Aktion
+/// endet, bleibt das Sheet offen, damit ihr Ergebnis nie verloren geht.
 class ProgressPhotoSheet extends StatefulWidget {
   const ProgressPhotoSheet({
     required this.model,
@@ -133,7 +145,7 @@ class _ProgressPhotoSheetState extends State<ProgressPhotoSheet> {
         : (saved: false, problem: null);
     if (!mounted) return;
     if (result.saved) {
-      Navigator.of(context).pop(true);
+      popIfCurrent(context, true);
       return;
     }
     setState(() {
@@ -168,52 +180,61 @@ class _ProgressPhotoSheetState extends State<ProgressPhotoSheet> {
   });
 
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      GainerSheetHeader(
-        title: widget.moving == null ? addProgressPhotoLabel : 'Foto ändern',
-      ),
-      Flexible(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            GainerSpacing.m,
-            GainerSpacing.s,
-            GainerSpacing.m,
-            GainerSpacing.l,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              CheckInDateChips(
-                value: DateTime.parse(_localDate),
-                today: widget.today,
-                onChanged: _busy
-                    ? null
-                    : (day) =>
-                          setState(() => _localDate = LocalDay.of(day).toIso()),
-              ),
-              const SizedBox(height: GainerSpacing.m),
-              IgnorePointer(
-                ignoring: _busy,
-                child: GainerSegmentedControl<ProgressPhotoPose>(
-                  options: {
-                    for (final pose in ProgressPhotoPose.values)
-                      pose: pose.label,
-                  },
-                  value: _pose,
-                  semanticsGroupLabel: 'Perspektive',
-                  onChanged: (pose) => setState(() => _pose = pose),
-                ),
-              ),
-              if (_problem case final problem?) ..._error(problem),
-              const SizedBox(height: GainerSpacing.l),
-              ..._actions(),
-            ],
+  Widget build(BuildContext context) => PopScope<Object?>(
+    canPop: !_busy,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GainerSheetHeader(
+          title: widget.moving == null ? addProgressPhotoLabel : 'Foto ändern',
+          leading: GainerToolbarButton(
+            icon: CupertinoIcons.xmark,
+            semanticLabel: 'Schließen',
+            onPressed: _busy ? null : () => Navigator.of(context).pop(),
           ),
         ),
-      ),
-    ],
+        Flexible(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              GainerSpacing.m,
+              GainerSpacing.s,
+              GainerSpacing.m,
+              GainerSpacing.l,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                CheckInDateChips(
+                  value: DateTime.parse(_localDate),
+                  today: widget.today,
+                  onChanged: _busy
+                      ? null
+                      : (day) => setState(
+                          () => _localDate = LocalDay.of(day).toIso(),
+                        ),
+                ),
+                const SizedBox(height: GainerSpacing.m),
+                IgnorePointer(
+                  ignoring: _busy,
+                  child: GainerSegmentedControl<ProgressPhotoPose>(
+                    options: {
+                      for (final pose in ProgressPhotoPose.values)
+                        pose: pose.label,
+                    },
+                    value: _pose,
+                    semanticsGroupLabel: 'Perspektive',
+                    onChanged: (pose) => setState(() => _pose = pose),
+                  ),
+                ),
+                if (_problem case final problem?) ..._error(problem),
+                const SizedBox(height: GainerSpacing.l),
+                ..._actions(),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
   );
 
   List<Widget> _error(ProgressPhotoProblem problem) => [

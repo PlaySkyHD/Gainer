@@ -16,7 +16,7 @@ Fortschrittsfotos SHALL nur als Dateien im App-Ordner des Kontos liegen, je Tag 
 
 ### Requirement: Fortschrittsfoto hinzufügen und ersetzen
 
-„Foto hinzufügen“ SHALL Tag (nicht in der Zukunft) und Perspektive wählen lassen und das Foto aufnehmen oder aus der Mediathek holen. Liegt dort schon ein Foto, MUST die App vor der Aufnahme fragen, ob sie es ersetzt; das alte wird erst entfernt, wenn das neue gespeichert ist. Abbruch oder Fehler MUST NOT vorhandene Fotos ändern oder eine unvollständige Datei hinterlassen. Verweigerte Kamera nennt den Weg in die iOS-Einstellungen.
+„Foto hinzufügen“ SHALL Tag (nicht in der Zukunft) und Perspektive wählen lassen und das Foto aufnehmen oder aus der Mediathek holen. Liegt dort schon ein Foto, MUST die App vor der Aufnahme fragen, ob sie es ersetzt; das alte wird erst entfernt, wenn das neue gespeichert ist. Abbruch oder Fehler MUST NOT vorhandene Fotos ändern oder eine unvollständige Datei hinterlassen. Verweigerte Kamera nennt den Weg in die iOS-Einstellungen. Bis das Speichern endet, MUST das Formular offen bleiben.
 
 #### Scenario: Leere Kachel
 - **GIVEN** am 12. Dezember gibt es nur „Vorne“
@@ -68,7 +68,7 @@ Antippen SHALL das Foto im Vollbild mit Zoom, Tag und Perspektive öffnen. Dort 
 
 ### Requirement: Fortschrittsfotos vergleichen
 
-Sobald eine Perspektive an zwei Tagen vorliegt, SHALL die Seite „Vergleichen“ anbieten: zwei Fotos derselben Perspektive nebeneinander, gleich groß und ohne Zuschnitt, darunter der Tag. Zu Beginn stehen links das älteste und rechts das neueste Foto; beide Tage sind wählbar. Zur Wahl stehen nur Perspektiven mit zwei Tagen. Die App MUST NOT die Fotos bewerten.
+Sobald eine Perspektive an zwei Tagen vorliegt, SHALL die Seite „Vergleichen“ anbieten: zwei Fotos derselben Perspektive nebeneinander, gleich groß und ohne Zuschnitt, darunter der Tag. Zu Beginn stehen links das älteste und rechts das neueste Foto; ab drei Tagen sind beide wählbar. Zur Wahl stehen nur Perspektiven mit zwei Tagen. Die App MUST NOT die Fotos bewerten.
 
 #### Scenario: Ältestes und neuestes Foto
 - **GIVEN** „Vorne“ vom 1. Oktober, 1. November und 12. Dezember

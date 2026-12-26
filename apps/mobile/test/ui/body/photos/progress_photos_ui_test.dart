@@ -1,9 +1,16 @@
+import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
+import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
+import 'package:gainer_mobile/data/services/local/local_database.dart';
 import 'package:gainer_mobile/domain/models/body/progress_photo.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/features/body/body_screen.dart';
+import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
 import 'package:gainer_mobile/ui/features/body/photos/compare_progress_photos_screen.dart';
 import 'package:gainer_mobile/ui/features/body/photos/progress_photo_viewer.dart';
 import 'package:gainer_mobile/ui/features/body/photos/progress_photos_screen.dart';
@@ -70,6 +77,39 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 void main() {
   setUpAll(loadGainerFonts);
 
+  testWidgets('der Check-in-Tab lädt die Fotos und öffnet die Seite', (
+    tester,
+  ) async {
+    final database = LocalDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final fixture = PhotoFixture()..put(_today, _front, [1]);
+    final body = BodyViewModel(
+      BodyRepository(
+        store: LocalSyncStore(
+          database: database,
+          accountId: '00000000-0000-4000-8000-000000001216',
+        ),
+        clock: () => _now,
+      ),
+      photos: fixture.model,
+    );
+    await tester.runAsync(body.load);
+    await tester.pumpWidget(
+      trainingTestApp(
+        home: BodyScreen(viewModel: body, clock: () => _now),
+      ),
+    );
+    await settlePhotos(tester);
+    final row = find.byKey(const ValueKey('body-open-photos'));
+    await scrollIntoView(tester, row);
+    expect(
+      find.descendant(of: row, matching: find.textContaining('1 Tag')),
+      findsOneWidget,
+    );
+    await _tap(tester, row);
+    expect(_tile(_today, _front), findsOneWidget);
+  });
+
   testWidgets('leere Seite nennt den Speicherort und nimmt das erste Foto '
       'auf', (tester) async {
     final fixture = await _pump(tester);
@@ -130,6 +170,101 @@ void main() {
     expect(fixture.settingsOpened, 1);
     expect(_camera, findsOneWidget);
     expect(fixture.stored, ['$_yesterday front']);
+  });
+
+  // Der Navigator der Seite liegt wie in der App in einem Tab unter dem
+  // Root-Navigator, der die Sheets zeigt.
+  group('während des Speicherns', () {
+    Future<PhotoFixture> saving(
+      WidgetTester tester, {
+      ProgressPhotoFailure? failure,
+    }) async {
+      final fixture = await _pump(
+        tester,
+        home: (fixture) => CupertinoTabView(
+          builder: (_) =>
+              ProgressPhotosScreen(model: fixture.model, clock: () => _now),
+        ),
+      );
+      fixture.writer
+        ..failure = failure
+        ..gate = Completer();
+      await _tap(tester, find.byKey(const ValueKey('photos-first')));
+      await _tap(tester, _library);
+      return fixture;
+    }
+
+    final attempts = <String, Future<void> Function(WidgetTester tester)>{
+      'X': (tester) => tester.tap(find.byIcon(CupertinoIcons.xmark)),
+      'Hintergrund': (tester) => tester.tapAt(const Offset(200, 100)),
+      'Wischen': (tester) => tester.fling(
+        find.text('Foto hinzufügen').last,
+        const Offset(0, 500),
+        2000,
+      ),
+      'Zurück': (tester) => tester.binding.handlePopRoute(),
+    };
+    for (final MapEntry(key: way, value: close) in attempts.entries) {
+      testWidgets('schließt $way das Formular nicht, danach geht nur das '
+          'Formular zu', (tester) async {
+        final fixture = await saving(tester);
+        await close(tester);
+        await settlePhotos(tester);
+        expect(_library, findsOneWidget);
+
+        fixture.writer.gate!.complete();
+        await settlePhotos(tester);
+        expect(_library, findsNothing);
+        expect(_tile(_today, _front), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+      });
+    }
+
+    testWidgets('bleibt ein späterer Fehler im Formular sichtbar', (
+      tester,
+    ) async {
+      final fixture = await saving(
+        tester,
+        failure: ProgressPhotoFailure.storageFull,
+      );
+      await attempts['Wischen']!(tester);
+      fixture.writer.gate!.complete();
+      await settlePhotos(tester);
+      expect(find.byType(GainerErrorText), findsOneWidget);
+      await _tap(tester, find.byIcon(CupertinoIcons.xmark));
+      expect(_library, findsNothing);
+    });
+
+    testWidgets('schließt Abmelden das Formular, trifft das Ende des '
+        'Speicherns keine andere Seite', (tester) async {
+      final fixture = await saving(tester);
+      // Die Route fährt noch aus, wenn das Speichern endet.
+      Navigator.of(
+        tester.element(_library),
+        rootNavigator: true,
+      ).popUntil((route) => route.isFirst);
+      await tester.pump();
+      fixture.writer.gate!.complete();
+      await settlePhotos(tester);
+      expect(find.byType(ProgressPhotosScreen), findsOneWidget);
+    });
+  });
+
+  testWidgets('Schließen der Ansicht während des Löschens trifft nur sie', (
+    tester,
+  ) async {
+    final fixture = await _pump(tester, photos: [(_today, _front)]);
+    await _tap(tester, _tile(_today, _front));
+    fixture.removalGate = Completer();
+    await _tap(tester, find.byKey(const ValueKey('photo-menu')));
+    await _tap(tester, find.text('Löschen'));
+    await _tap(tester, find.text('Löschen').last);
+    await tester.tap(find.byIcon(CupertinoIcons.xmark));
+    await tester.pump();
+    fixture.removalGate!.complete();
+    await settlePhotos(tester);
+    expect(find.byType(ProgressPhotosScreen), findsOneWidget);
+    expect(fixture.stored, isEmpty);
   });
 
   testWidgets('eine beschädigte Datei sperrt nichts und lässt sich löschen', (
@@ -268,8 +403,10 @@ void main() {
       expect(inside(left, '1. Nov.'), findsOneWidget);
 
       await _tap(tester, find.text('Hinten'));
-      expect(inside(left, '1. Nov.'), findsOneWidget);
-      expect(inside(right, '12. Dez.'), findsOneWidget);
+      // Bei genau zwei Tagen gibt es nichts zu wählen.
+      expect(left, findsNothing);
+      expect(find.text('1. Nov.'), findsOneWidget);
+      expect(find.text('12. Dez.'), findsOneWidget);
     });
 
     testWidgets('Bild', (tester) async {

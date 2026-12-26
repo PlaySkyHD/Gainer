@@ -13,5 +13,5 @@
 
 ## 3. Texte und Grenzen
 
-- [x] 3.1 `/datenschutz`, Export-Seite, `NSCameraUsageDescription`, README
+- [x] 3.1 `/datenschutz`, Export-Seite, `NSCameraUsageDescription`, README, `ACCESSIBILITY.md`, `SECURITY.md`
 - [x] 3.2 MCP-Ausnahme in `backend.instructions.md`, Paritätstest, `GainerMcpGuidance`, `comeback-concurrent-recomp.md` (`ConnectorFlowTests`)

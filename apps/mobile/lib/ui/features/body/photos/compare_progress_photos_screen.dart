@@ -88,6 +88,8 @@ class _CompareProgressPhotosScreenState
     final days = widget.model.daysOf(pose);
     final left = days.contains(_left) ? _left! : days.first;
     final right = days.contains(_right) ? _right! : days.last;
+    // Bei zwei Tagen stehen schon beide da.
+    final choosable = days.length > 2;
     return [
       GainerSegmentedControl<ProgressPhotoPose>(
         options: {for (final pose in poses) pose: pose.label},
@@ -106,8 +108,9 @@ class _CompareProgressPhotosScreenState
             child: _side(
               photo: widget.model.at(left, pose)!,
               isLeft: true,
-              onChoose: () =>
-                  _choose(days, left: true, current: left, other: right),
+              onChoose: choosable
+                  ? () => _choose(days, left: true, current: left, other: right)
+                  : null,
             ),
           ),
           const SizedBox(width: GainerSpacing.xs),
@@ -115,8 +118,10 @@ class _CompareProgressPhotosScreenState
             child: _side(
               photo: widget.model.at(right, pose)!,
               isLeft: false,
-              onChoose: () =>
-                  _choose(days, left: false, current: right, other: left),
+              onChoose: choosable
+                  ? () =>
+                        _choose(days, left: false, current: right, other: left)
+                  : null,
             ),
           ),
         ],
@@ -127,7 +132,7 @@ class _CompareProgressPhotosScreenState
   Widget _side({
     required ProgressPhoto photo,
     required bool isLeft,
-    required Future<void> Function() onChoose,
+    required Future<void> Function()? onChoose,
   }) {
     final colors = GainerDesign.colorsOf(context);
     final today = widget.clock();
@@ -148,25 +153,37 @@ class _CompareProgressPhotosScreenState
           ),
         ),
         const SizedBox(height: GainerSpacing.xs),
-        GainerPressable(
-          key: ValueKey(isLeft ? 'compare-left' : 'compare-right'),
-          semanticLabel:
-              '$side, Tag wählen, ${formatPhotoDate(photo.localDate, today)}',
-          effect: GainerPressEffect.press,
-          fill: colors.elevatedSurface,
-          border: Border.all(color: colors.fieldBorder),
-          borderRadius: BorderRadius.circular(GainerRadii.field),
-          onTap: () => unawaited(onChoose()),
-          child: Padding(
-            padding: const EdgeInsets.all(GainerSpacing.s),
-            child: Text(
-              formatPhotoDate(photo.localDate, today),
-              textAlign: TextAlign.center,
-              style: GainerTypography.label.copyWith(color: colors.primaryText),
-            ),
-          ),
-        ),
+        _date(photo, isLeft: isLeft, onChoose: onChoose),
       ],
+    );
+  }
+
+  Widget _date(
+    ProgressPhoto photo, {
+    required bool isLeft,
+    required Future<void> Function()? onChoose,
+  }) {
+    final colors = GainerDesign.colorsOf(context);
+    final date = formatPhotoDate(photo.localDate, widget.clock());
+    final label = Padding(
+      padding: const EdgeInsets.all(GainerSpacing.s),
+      child: Text(
+        date,
+        textAlign: TextAlign.center,
+        style: GainerTypography.label.copyWith(color: colors.primaryText),
+      ),
+    );
+    // Der Tag steht schon in der Beschreibung des Fotos.
+    if (onChoose == null) return ExcludeSemantics(child: label);
+    return GainerPressable(
+      key: ValueKey(isLeft ? 'compare-left' : 'compare-right'),
+      semanticLabel: '${isLeft ? 'Links' : 'Rechts'}, Tag wählen, $date',
+      effect: GainerPressEffect.press,
+      fill: colors.elevatedSurface,
+      border: Border.all(color: colors.fieldBorder),
+      borderRadius: BorderRadius.circular(GainerRadii.field),
+      onTap: () => unawaited(onChoose()),
+      child: label,
     );
   }
 }

@@ -2,7 +2,7 @@
 
 ### Requirement: Datenschutzseite nennt Fortschrittsfotos
 
-Die Datenschutzseite SHALL sagen, dass Fortschrittsfotos freiwillig sind, nur auf dem iPhone und im eigenen iPhone-Backup liegen, nicht an Gainer oder Dritte gehen, nicht im Datenexport stehen und sich in der App löschen lassen. Sie MUST Apple als Anbieter eines iCloud-Backups nennen.
+Die Datenschutzseite SHALL sagen, dass Fortschrittsfotos freiwillig sind, nur auf dem iPhone und im eigenen iPhone-Backup liegen, nicht an Gainer oder Dritte gehen, nicht im Datenexport stehen und sich in der App löschen lassen. Sie MUST Apple als Anbieter eines iCloud-Backups und die Grenzen der Löschung mit dem Konto nennen.
 
 #### Scenario: Abschnitt lesen
 - **GIVEN** ein Nutzer öffnet `/datenschutz`

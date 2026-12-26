@@ -62,7 +62,7 @@
             </head>
             <body>
             <h1>Datenschutzerklärung für Gainer</h1>
-            <p>Stand: 25. Dezember 2026</p>
+            <p>Stand: 26. Dezember 2026</p>
 
             <h2>Verantwortlicher und Kontakt</h2>
             <p>Verantwortlich: {$GAINER_PRIVACY_CONTROLLER:[nicht konfiguriert]}</p>
@@ -118,7 +118,7 @@
 
             <h2>Fortschrittsfotos</h2>
             <p>Fortschrittsfotos sind freiwillig und liegen nur auf deinem iPhone. Gainer lädt sie nicht hoch: Sie gehen weder an den Gainer-Server noch an KI-Dienste, verbundene Assistenten, geteilte Seiten oder Strava und stehen nicht im Datenexport. Beim Speichern entfernt die App Standort und Aufnahmedaten aus dem Bild, sie wertet die Fotos nicht aus.</p>
-            <p>Sicherst du dein iPhone, enthält dieses Backup auch die Fotos; bei einem iCloud-Backup ist Apple der Anbieter. Du löschst Fotos in der App unter Check-in → Fortschrittsfotos, einzeln oder alle. In älteren iPhone-Backups können sie noch enthalten sein. Wird dein Konto gelöscht, während du auf dem iPhone angemeldet bist, entfernt die App die Fotos, sobald sie den Server erreicht. Warst du vorher abgemeldet, verschwinden sie, wenn du die App löschst.</p>
+            <p>Sicherst du dein iPhone, enthält dieses Backup auch die Fotos; bei einem iCloud-Backup ist Apple der Anbieter. Du löschst Fotos in der App unter Check-in → Fortschrittsfotos, einzeln oder alle. In älteren iPhone-Backups können sie noch enthalten sein. Wird dein Konto gelöscht, während du auf dem iPhone angemeldet bist, entfernt die App die Fotos, sobald sie innerhalb von 90 Tagen den Server erreicht. Danach, oder wenn du vorher abgemeldet warst, bleiben sie, bis du die App löschst.</p>
 
             <h2>Wie lange Gainer Daten speichert</h2>
             <ul>
