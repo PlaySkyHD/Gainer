@@ -8,7 +8,7 @@
     "Trainings eines Tages: zuerst der Plan des Slots mit der ersten Ausnahme gleichen Tags und Plans, danach je Ausnahme (in gespeicherter Reihenfolge) mit movedToDate = Tag, date != Tag, die wirksam ist (an ihrem date sieht der Rhythmus ohne Ausnahmen noch denselben aktiven Plan vor); diese haben originDate = date der Ausnahme.",
     "Mit Ausnahme: status skipped (ohne movedToDate) oder moved (movedToDate gesetzt). Sonst: done, wenn an dem Tag ein Training aus diesem Plan beendet wurde (completedBy) oder eine Cardio-Einheit den Plan an dem Tag erledigt hat (completedByCardio); sonst planned ab today; sonst insteadOf, wenn ein anderes Training beendet wurde (instead), sonst missed. Trainings aus Plänen, die an dem Tag ohne Ausnahme anstehen (auch hierher verschobene), zählen nicht als anders.",
     "isFree: keine Trainings außer moved und skipped. automaticDayKind: training, wenn an dem Tag ein Training beendet wurde oder nicht isFree; sonst rest (auch ohne Rhythmus).",
-    "nextPlanned: erstes Training mit status planned an einem der 60 Tage nach today. effectiveCycleIndex: nur Zyklus; Slot von today, an einem pausierten Tag (Slot des nächsten nicht pausierten Tags − Abstand) modulo Slotzahl.",
+    "nextPlanned: erstes Training mit status planned an einem der ersten 60 Tage nach today, die in keiner Pause (breaks) liegen; Pausentage überspringt die Suche, ohne sie mitzuzählen. effectiveCycleIndex: nur Zyklus; Slot von today, an einem pausierten Tag (Slot des nächsten nicht pausierten Tags − Abstand) modulo Slotzahl.",
     "Pläne heißen wie ihre planId; Plan-, Trainings- und Ausnahme-IDs sind lesbare Namen, die die Tests auf IDs abbilden.",
     "Reihenfolge (sequence): plant keinen Tag; jeder Tag ist wie ohne Rhythmus none ohne Trainings, nextPlanned und effectiveCycleIndex sind null, automaticDayKind folgt nur beendeten Trainings.",
     "nextInSequence (nur sequence, sonst null): W = beendetes, nicht gelöschtes Training mit dem spätesten endedAtUtc (bei Gleichstand die größte workoutId, verglichen als kleingeschriebene GUID-Zeichenkette), dessen sourcePlanId in den Slots steht (auch archiviert); vor validFrom zählt mit. Ist nextPlanId aktiv und (kein W oder nextSetAtUtc > W.endedAtUtc), gilt nextPlanId. Sonst ab dem Slot nach W zyklisch der erste aktive Plan; ohne W der erste aktive Slot; ohne aktiven Plan null.",
@@ -2806,6 +2806,268 @@
           "goal": 2,
           "weekStart": "2026-10-19"
         }
+      }
+    },
+    {
+      "name": "feste-tage-lange-pause",
+      "description": "Pause über 60 Tage ab heute (103 Tage bis Sonntag): das nächste Training ist der Montag danach.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-10-21",
+      "plans": [
+        {
+          "planId": "Push",
+          "name": "Push",
+          "isArchived": false
+        }
+      ],
+      "schedule": {
+        "mode": "weekly",
+        "anchorDate": null,
+        "validFrom": "2026-10-01",
+        "slots": [
+          "Push",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "shifts": [],
+        "exceptions": [],
+        "breaks": [
+          {
+            "from": "2026-10-21",
+            "through": "2027-01-31"
+          }
+        ]
+      },
+      "workouts": [],
+      "from": "2026-10-21",
+      "through": "2026-10-21",
+      "expected": {
+        "effectiveCycleIndex": null,
+        "nextPlanned": {
+          "planId": "Push",
+          "date": "2027-02-01"
+        },
+        "days": [
+          {
+            "date": "2026-10-21",
+            "baseKind": "rest",
+            "slotIndex": 2,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": false,
+            "automaticDayKind": "rest",
+            "isBreak": true,
+            "trainings": []
+          }
+        ],
+        "nextInSequence": null,
+        "weekProgress": null
+      }
+    },
+    {
+      "name": "naechstes-an-tag-60",
+      "description": "Ohne Pause: Training an Tag 60 nach heute wird gefunden.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-10-21",
+      "plans": [
+        {
+          "planId": "Push",
+          "name": "Push",
+          "isArchived": false
+        }
+      ],
+      "schedule": {
+        "mode": "cycle",
+        "anchorDate": "2026-12-20",
+        "validFrom": "2026-12-20",
+        "slots": [
+          "Push"
+        ],
+        "shifts": [],
+        "exceptions": []
+      },
+      "workouts": [],
+      "from": "2026-10-21",
+      "through": "2026-10-21",
+      "expected": {
+        "effectiveCycleIndex": 0,
+        "nextPlanned": {
+          "planId": "Push",
+          "date": "2026-12-20"
+        },
+        "days": [
+          {
+            "date": "2026-10-21",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": false,
+            "automaticDayKind": "rest",
+            "trainings": []
+          }
+        ],
+        "nextInSequence": null,
+        "weekProgress": null
+      }
+    },
+    {
+      "name": "naechstes-an-tag-61",
+      "description": "Ohne Pause: Training erst an Tag 61 nach heute wird nicht gefunden.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-10-21",
+      "plans": [
+        {
+          "planId": "Push",
+          "name": "Push",
+          "isArchived": false
+        }
+      ],
+      "schedule": {
+        "mode": "cycle",
+        "anchorDate": "2026-12-21",
+        "validFrom": "2026-12-21",
+        "slots": [
+          "Push"
+        ],
+        "shifts": [],
+        "exceptions": []
+      },
+      "workouts": [],
+      "from": "2026-10-21",
+      "through": "2026-10-21",
+      "expected": {
+        "effectiveCycleIndex": 0,
+        "nextPlanned": null,
+        "days": [
+          {
+            "date": "2026-10-21",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": false,
+            "automaticDayKind": "rest",
+            "trainings": []
+          }
+        ],
+        "nextInSequence": null,
+        "weekProgress": null
+      }
+    },
+    {
+      "name": "naechstes-an-tag-60-ohne-pausentage",
+      "description": "Zwei Pausen mit zusammen 10 Tagen: Tag 70 nach heute ist der 60. Tag außerhalb der Pausen und wird gefunden.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-10-21",
+      "plans": [
+        {
+          "planId": "Push",
+          "name": "Push",
+          "isArchived": false
+        }
+      ],
+      "schedule": {
+        "mode": "cycle",
+        "anchorDate": "2026-12-30",
+        "validFrom": "2026-12-30",
+        "slots": [
+          "Push"
+        ],
+        "shifts": [],
+        "exceptions": [],
+        "breaks": [
+          {
+            "from": "2026-10-25",
+            "through": "2026-10-31"
+          },
+          {
+            "from": "2026-11-10",
+            "through": "2026-11-12"
+          }
+        ]
+      },
+      "workouts": [],
+      "from": "2026-10-21",
+      "through": "2026-10-21",
+      "expected": {
+        "effectiveCycleIndex": null,
+        "nextPlanned": {
+          "planId": "Push",
+          "date": "2026-12-30"
+        },
+        "days": [
+          {
+            "date": "2026-10-21",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": false,
+            "automaticDayKind": "rest",
+            "trainings": []
+          }
+        ],
+        "nextInSequence": null,
+        "weekProgress": null
+      }
+    },
+    {
+      "name": "naechstes-an-tag-61-ohne-pausentage",
+      "description": "Zwei Pausen mit zusammen 10 Tagen: Tag 71 nach heute ist der 61. Tag außerhalb der Pausen und wird nicht gefunden.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-10-21",
+      "plans": [
+        {
+          "planId": "Push",
+          "name": "Push",
+          "isArchived": false
+        }
+      ],
+      "schedule": {
+        "mode": "cycle",
+        "anchorDate": "2026-12-31",
+        "validFrom": "2026-12-31",
+        "slots": [
+          "Push"
+        ],
+        "shifts": [],
+        "exceptions": [],
+        "breaks": [
+          {
+            "from": "2026-10-25",
+            "through": "2026-10-31"
+          },
+          {
+            "from": "2026-11-10",
+            "through": "2026-11-12"
+          }
+        ]
+      },
+      "workouts": [],
+      "from": "2026-10-21",
+      "through": "2026-10-21",
+      "expected": {
+        "effectiveCycleIndex": null,
+        "nextPlanned": null,
+        "days": [
+          {
+            "date": "2026-10-21",
+            "baseKind": "none",
+            "slotIndex": null,
+            "archivedPlanId": null,
+            "isFree": true,
+            "hasFinished": false,
+            "automaticDayKind": "rest",
+            "trainings": []
+          }
+        ],
+        "nextInSequence": null,
+        "weekProgress": null
       }
     }
   ]

@@ -170,12 +170,10 @@ Future<void> showTodayActions(
   chosen?.call();
 }
 
-/// Auswahl im Kontext-Sheet der Reihenfolge.
-enum _SequenceChoice { skip, setNext, pause }
-
 /// Kontext-Sheet der Reihenfolge für langes Drücken und die VoiceOver-Aktion
 /// „Tagesaktionen“: dieselben Aktionen wie [sequenceMenuSections] und danach
-/// die Pause. „Überspringen“ nennt den dann folgenden Plan als Hinweis; „Als
+/// die der Pause, auch an einem Pausentag mit beendetem Training.
+/// „Überspringen“ nennt den dann folgenden Plan als Hinweis; „Als
 /// Nächstes festlegen…“ öffnet wie „Verschieben…“ ein zweites Sheet mit den
 /// aktiven Plänen der Liste, der aktuelle mit Haken. Meldet die gewählte
 /// Aktion an [actions].
@@ -185,7 +183,7 @@ Future<void> showSequenceActions(
   TodayCardActions actions,
 ) async {
   final current = projection.nextInSequence();
-  if (current == null || projection.breakOn(projection.today) != null) {
+  if (current == null) {
     return showTodayActions(
       context,
       projection: projection,
@@ -195,7 +193,7 @@ Future<void> showSequenceActions(
     );
   }
   final skipTarget = projection.sequenceSkipTarget();
-  final chosen = await showGainerActionSheet<_SequenceChoice>(
+  final chosen = await showGainerActionSheet<Future<void> Function()>(
     context: context,
     title: 'Als Nächstes: ${projection.planName(current)}',
     groups: [
@@ -204,13 +202,18 @@ Future<void> showSequenceActions(
           GainerSheetAction(
             label: _skipLabel,
             icon: CupertinoIcons.forward_end,
-            value: _SequenceChoice.skip,
+            value: () async => actions.onSequence(SequenceAction.skip(current)),
             hint: 'Danach: ${projection.planName(skipTarget)}',
           ),
-        const GainerSheetAction(
+        GainerSheetAction(
           label: 'Als Nächstes festlegen…',
           icon: CupertinoIcons.list_number,
-          value: _SequenceChoice.setNext,
+          value: () async {
+            final planId = await _chooseNextPlan(context, projection, current);
+            if (planId != null) {
+              actions.onSequence(SequenceAction.setNext(planId));
+            }
+          },
         ),
       ],
       [
@@ -218,21 +221,13 @@ Future<void> showSequenceActions(
           GainerSheetAction(
             label: action.label,
             icon: action.icon,
-            value: _SequenceChoice.pause,
+            value: () async => actions.onBreak(action.value),
           ),
       ],
     ],
   );
   if (chosen == null || !context.mounted) return;
-  switch (chosen) {
-    case _SequenceChoice.skip:
-      actions.onSequence(SequenceAction.skip(current));
-    case _SequenceChoice.pause:
-      actions.onBreak(TrainingBreakChoice.add);
-    case _SequenceChoice.setNext:
-      final planId = await _chooseNextPlan(context, projection, current);
-      if (planId != null) actions.onSequence(SequenceAction.setNext(planId));
-  }
+  await chosen();
 }
 
 Future<String?> _chooseNextPlan(

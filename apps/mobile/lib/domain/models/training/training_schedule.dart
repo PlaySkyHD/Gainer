@@ -1248,11 +1248,19 @@ class TrainingScheduleProjection {
     for (var date = from; !date.isAfter(to); date = date.addDays(1)) day(date),
   ];
 
-  /// Nächstes offenes Training nach [after] innerhalb von [horizonDays] Tagen.
+  /// Nächstes offenes Training nach [after] innerhalb von [horizonDays] Tagen
+  /// außerhalb von Pausen; Pausentage haben keines und zählen nicht mit.
   ScheduledTraining? nextPlannedAfter(LocalDay after, {int horizonDays = 60}) {
     if (schedule == null) return null;
-    for (var offset = 1; offset <= horizonDays; offset++) {
-      final open = day(after.addDays(offset)).trainings.where((t) => t.isOpen);
+    var date = after;
+    for (var searched = 0; searched < horizonDays; searched++) {
+      date = date.addDays(1);
+      var pause = breakOn(date);
+      while (pause != null) {
+        date = pause.through.addDays(1);
+        pause = breakOn(date);
+      }
+      final open = day(date).trainings.where((t) => t.isOpen);
       if (open.isNotEmpty) return open.first;
     }
     return null;

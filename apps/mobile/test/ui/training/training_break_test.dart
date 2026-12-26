@@ -204,6 +204,21 @@ void main() {
       expect(inCard('Bis heute · Nächstes: Push am So'), findsOneWidget);
     });
 
+    testWidgets('nennt das nächste Training auch nach mehr als 60 Tagen', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        await seedDaily();
+        await addBreak(pause(0, 89));
+      });
+      await pumpSection(tester);
+
+      expect(
+        inCard('Bis Do., 14. Jan. 2027 · Nächstes: Push am Fr., 15. Jan. 2027'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('trotz Pause trainiert gilt als erledigt', (tester) async {
       await tester.runAsync(() async {
         await seedDaily();
