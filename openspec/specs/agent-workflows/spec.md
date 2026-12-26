@@ -2596,6 +2596,16 @@ Die Datumshelfer in `apps/mobile/lib/ui/core/german_date_time.dart` SHALL ohne `
 - **WHEN** `pr_wait.py` den Stand bewertet
 - **THEN** lautet das Verdikt `action needed`
 
+#### Scenario: Freigabe als Zusatz oder vorangestellter Teilsatz
+- **GIVEN** ein sonst grüner PR mit einem Gitar-Kommentar, dessen Text mit „Keine offenen Findings; freigegeben.“ (PR #1235), „Keine offenen Findings; der Change ist freigegeben.“ (PR #1238) oder „Die Änderung wurde genehmigt; es wurden keine offenen Probleme gefunden.“ (PR #1239) endet
+- **WHEN** `pr_wait.py` den Stand bewertet
+- **THEN** lautet das Verdikt `ready`
+
+#### Scenario: Verneinte oder eingeschränkte Freigabe und fremder Teilsatz
+- **GIVEN** derselbe Kommentar, dessen Text mit „Keine offenen Findings; nicht freigegeben.“, „Keine offenen Findings; freigegeben mit Vorbehalt.“ oder „Zwei Probleme offen; es wurden keine offenen Probleme gefunden.“ endet
+- **WHEN** `pr_wait.py` den Stand bewertet
+- **THEN** lautet das Verdikt `action needed`
+
 ### Requirement: Zwischenstand der Zieldateien vor dem Issue-Start
 Vor Preflight oder Session-Start pro Issue, auch für Refinement, SHALL der Orchestrator die im Issue genannten Repository-Pfade ohne `openspec/specs/` mit `git log --oneline --first-parent --since=<createdAt> origin/main -- <pfade>` prüfen (`createdAt` aus `read_issue.py`). Treffer SHALL er mit Commit und PR als Hinweis auf ein mögliches `already-done` in Preflight und Brief übernehmen, ohne das Issue automatisch zu schließen oder zu überspringen.
 
