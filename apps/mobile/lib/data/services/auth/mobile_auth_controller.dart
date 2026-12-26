@@ -9,6 +9,7 @@ import '../../../domain/models/training/training_schedule.dart' show LocalDay;
 import '../../../ui/core/view_models/mobile_shell_view_model.dart';
 import '../../../ui/features/body/body_view_model.dart';
 import '../../../ui/features/body/health/health_review_view_model.dart';
+import '../../../ui/features/body/photos/progress_photos_view_model.dart';
 import '../../../ui/features/cardio/cardio_session_controller.dart';
 import '../../../ui/features/nutrition/energy_calculator_view_model.dart';
 import '../../../ui/features/nutrition/nutrition_targets_editor.dart'
@@ -23,6 +24,7 @@ import '../../models/api/api_models.dart';
 import '../../models/api/feedback_api_models.dart';
 import '../../models/local/local_mutation.dart';
 import '../../repositories/body/body_repository.dart';
+import '../../repositories/body/progress_photo_store.dart';
 import '../../repositories/cardio/cardio_repository.dart';
 import '../../repositories/cardio/watch_recording_importer.dart';
 import '../../repositories/health/cardio_health_exporter.dart';
@@ -223,6 +225,9 @@ class MobileAuthController extends ChangeNotifier
   /// Konstruktor nicht weiter wächst; Tests setzen einen Ersatz.
   ReminderPlatform reminderPlatform = PigeonReminderPlatform();
   final DictationPlatform dictation;
+
+  /// Fotoordner der Konten (#1216). Kein Parameter wie [reminderPlatform].
+  ProgressPhotoFolders photoFolders = ProgressPhotoFolders();
 
   /// Automatischer Import aus Apple Health; null schaltet ihn ab.
   final HealthActivityPlatform? healthActivity;
@@ -1180,6 +1185,11 @@ class MobileAuthController extends ChangeNotifier
       weightSync: healthWeight,
       recoveryChanges: healthImport?.recoveryChanges,
       energyCalculator: energyCalculator,
+      photos: ProgressPhotosViewModel(
+        store: photoFolders.storeFor(session.userId),
+        capture: capture,
+        openSettings: nativeFeatures.openSettings,
+      ),
     );
     final nutritionViewModel = NutritionViewModel(
       repository: nutrition,
@@ -1458,8 +1468,8 @@ class MobileAuthController extends ChangeNotifier
     _showSignedOut(_accountLockedMessage);
   }
 
-  /// Gelöschtes Konto: entfernt nur dessen lokale Datenbank, dann den
-  /// Checkpoint. Scheitert das Entfernen, bleibt der Checkpoint, damit der
+  /// Gelöschtes Konto: entfernt nur dessen Fotos und lokale Datenbank, dann
+  /// den Checkpoint. Scheitert das Entfernen, bleibt der Checkpoint, damit der
   /// nächste Start es erneut versucht.
   Future<void> _removeDeletedAccount(
     String accountId, {
@@ -1473,6 +1483,7 @@ class MobileAuthController extends ChangeNotifier
       // Das Entfernen unten versucht es trotzdem.
     }
     try {
+      await photoFolders.deleteForAccount(accountId);
       await accountDatabaseDeleter(accountId);
     } catch (_) {
       _showSignedOut(_accountDeletedCleanupPendingMessage);
@@ -1862,6 +1873,9 @@ class AccountScope {
   }
 
   Future<void> dispose({bool closeApi = true}) async {
+    // Zuerst: Danach entsteht kein Foto mehr, auch wenn die Kamera noch
+    // offen ist und das Konto gleich gelöscht wird.
+    await bodyViewModel.photos?.close();
     await _localCommitSubscription.cancel();
     firstSteps.dispose();
     await personalData.dispose();

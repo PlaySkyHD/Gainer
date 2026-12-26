@@ -10,6 +10,7 @@ import 'package:gainer_mobile/data/models/api/health_consent_api_models.dart';
 import 'package:gainer_mobile/data/models/api/sync_api_models.dart';
 import 'package:gainer_mobile/data/models/local/local_aggregate.dart';
 import 'package:gainer_mobile/data/models/local/local_mutation.dart';
+import 'package:gainer_mobile/data/repositories/body/progress_photo_store.dart';
 import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
 import 'package:gainer_mobile/data/repositories/onboarding/first_steps.dart';
 import 'package:gainer_mobile/data/repositories/profile/profile_repository.dart';
@@ -22,12 +23,15 @@ import 'package:gainer_mobile/data/services/local/pending_handover_secret_store.
 import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/pigeon_native_features_platform.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
+import 'package:gainer_mobile/data/services/platform/progress_photo_writer.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
+import 'package:gainer_mobile/domain/models/body/progress_photo.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
 import 'package:gainer_mobile/domain/models/reminders/reminder_preferences.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/domain/models/widget/today_widget_snapshot.dart';
 import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
+import 'package:gainer_mobile/ui/features/body/photos/progress_photos_view_model.dart';
 import 'package:gainer_mobile/ui/features/sync/sync_view_model.dart';
 
 import '../../support/fake_health_platform.dart';
@@ -1660,26 +1664,58 @@ MobileAuthController _controller({
   _FakeNativeFeatures? native,
   ReminderPlatform? reminders,
   PendingHandoverSecretStore? handoverSecrets,
-}) => MobileAuthController(
-  handoverSecrets: handoverSecrets,
-  passkeys: passkeys ?? _FakePasskeys(),
-  health: health,
-  configuration: MobileAppConfiguration(
-    api: Uri.parse('https://api.example.test'),
-  ),
-  apiFactory: apiFactory.call,
-  secureSessions: secure,
-  nativeFeatures: native ?? _FakeNativeFeatures(),
-  accountDatabaseFactory: (accountId) async => databases.putIfAbsent(
-    accountId,
-    () => LocalDatabase(NativeDatabase.memory()),
-  ),
-  installationDatabaseFactory:
-      installation ?? () async => LocalDatabase(NativeDatabase.memory()),
-  // Wie auf dem Gerät: nur die Datenbank dieses Kontos verschwindet.
-  accountDatabaseDeleter:
-      deleter ?? (accountId) async => databases.remove(accountId),
-)..reminderPlatform = reminders ?? FakeReminderPlatform();
+  ProgressPhotoFolders? photos,
+  CapturePlatform? capture,
+}) =>
+    MobileAuthController(
+        capture: capture,
+        handoverSecrets: handoverSecrets,
+        passkeys: passkeys ?? _FakePasskeys(),
+        health: health,
+        configuration: MobileAppConfiguration(
+          api: Uri.parse('https://api.example.test'),
+        ),
+        apiFactory: apiFactory.call,
+        secureSessions: secure,
+        nativeFeatures: native ?? _FakeNativeFeatures(),
+        accountDatabaseFactory: (accountId) async => databases.putIfAbsent(
+          accountId,
+          () => LocalDatabase(NativeDatabase.memory()),
+        ),
+        installationDatabaseFactory:
+            installation ?? () async => LocalDatabase(NativeDatabase.memory()),
+        // Wie auf dem Gerät: nur die Datenbank dieses Kontos verschwindet.
+        accountDatabaseDeleter:
+            deleter ?? (accountId) async => databases.remove(accountId),
+      )
+      ..reminderPlatform = reminders ?? FakeReminderPlatform()
+      // Ohne Angabe ein Ordner, den es nicht gibt: keine Fotos.
+      ..photoFolders =
+          photos ??
+          ProgressPhotoFolders(
+            writer: _PhotoWriter(),
+            root: () async => Directory('/gainer-test-without-photos'),
+          );
+
+class _PhotoWriter implements ProgressPhotoWriter {
+  @override
+  Future<void> write(Uint8List bytes, String path) =>
+      File(path).writeAsBytes(bytes);
+}
+
+/// Kamera, die erst auslöst, wenn der Test es will.
+class _PendingCapture implements CapturePlatform {
+  final shot = Completer<CapturedImage?>();
+
+  @override
+  Future<CapturedImage?> capturePhoto() => shot.future;
+
+  @override
+  Future<CapturedImage?> chooseImage() async => null;
+
+  @override
+  Future<String?> scanBarcode() async => null;
+}
 
 /// Kein offener Gerätewechsel; ohne ihn lädt „Sync & Gerät“ nicht.
 class _NoPendingHandover implements PendingHandoverSecretStore {
@@ -2126,6 +2162,14 @@ const _lockedMessage = 'Dieses Konto ist gesperrt.';
 const _deletedMessage =
     'Dieses Konto wurde gelöscht. Die Daten auf diesem Gerät wurden entfernt.';
 
+/// Wartet auf Arbeit mit echten Dateien.
+Future<void> _until(bool Function() done) async {
+  for (var i = 0; i < 200 && !done(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+  expect(done(), isTrue);
+}
+
 void _accountRejectionTests() {
   late Directory temp;
   setUp(() => temp = Directory.systemTemp.createTempSync('gainer-auth-'));
@@ -2158,37 +2202,35 @@ void _accountRejectionTests() {
     first.dispose();
   }
 
-  test(
-    'account_deleted during use removes only this account\'s data',
-    () async {
-      final secure = _MemorySecureSession();
-      final databases = <String, LocalDatabase>{};
-      final controller = _controller(
-        secure: secure,
-        databases: databases,
-        apiFactory: _FakeApiFactory(),
+  test('account_deleted during use removes only this account\'s data', () async {
+    final secure = _MemorySecureSession();
+    final databases = <String, LocalDatabase>{};
+    final controller = _controller(
+      secure: secure,
+      databases: databases,
+      apiFactory: _FakeApiFactory(),
+    );
+    try {
+      await controller.initialize();
+      await controller.login('b@example.test', 'password');
+      await controller.login('a@example.test', 'password');
+      expect(databases.keys, {_accountA, _accountB});
+
+      controller.account!.api.onSessionRejected!(
+        SessionRejection.accountDeleted,
       );
-      try {
-        await controller.initialize();
-        await controller.login('b@example.test', 'password');
-        await controller.login('a@example.test', 'password');
-        expect(databases.keys, {_accountA, _accountB});
+      // Das Schließen wartet auf den Fotoordner, also auf echte Dateizugriffe.
+      await _until(() => controller.errorMessage != null);
 
-        controller.account!.api.onSessionRejected!(
-          SessionRejection.accountDeleted,
-        );
-        await pumpEventQueue();
-
-        expect(controller.state, MobileAuthState.signedOut);
-        expect(controller.account, isNull);
-        expect(controller.errorMessage, _deletedMessage);
-        expect(secure.value, isNull);
-        expect(databases.keys, {_accountB});
-      } finally {
-        controller.dispose();
-      }
-    },
-  );
+      expect(controller.state, MobileAuthState.signedOut);
+      expect(controller.account, isNull);
+      expect(controller.errorMessage, _deletedMessage);
+      expect(secure.value, isNull);
+      expect(databases.keys, {_accountB});
+    } finally {
+      controller.dispose();
+    }
+  });
 
   test(
     'account_deleted at startup removes only this account\'s data',
@@ -2238,7 +2280,7 @@ void _accountRejectionTests() {
             LocalDatabase(NativeDatabase.memory()),
         accountDatabaseDeleter: (_) async =>
             throw const FileSystemException('busy'),
-      );
+      )..photoFolders = ProgressPhotoFolders(root: () async => temp);
       try {
         await controller.initialize();
 
@@ -2251,35 +2293,138 @@ void _accountRejectionTests() {
     },
   );
 
-  test(
-    'account_deactivated during use keeps checkpoint and local data',
-    () async {
-      final secure = _MemorySecureSession();
+  group('Fortschrittsfotos', () {
+    ProgressPhotoFolders folders([Future<Directory> Function()? root]) =>
+        ProgressPhotoFolders(
+          writer: _PhotoWriter(),
+          root: root ?? () async => temp,
+        );
+    Future<int> count(String accountId) async =>
+        (await folders().storeFor(accountId).list()).length;
+    Future<void> put(String accountId) => folders()
+        .storeFor(accountId)
+        .save('2026-12-12', ProgressPhotoPose.front, Uint8List(1));
+
+    test('gehören dem Konto, und nur die Löschung entfernt sie', () async {
       final databases = <String, LocalDatabase>{};
       final controller = _controller(
-        secure: secure,
+        secure: _MemorySecureSession(),
         databases: databases,
         apiFactory: _FakeApiFactory(),
+        photos: folders(),
+      );
+      try {
+        await put(_accountA);
+        await controller.initialize();
+        await controller.login('b@example.test', 'password');
+        final photosOfB = controller.account!.bodyViewModel.photos!;
+        await photosOfB.load();
+        expect(photosOfB.photos, isEmpty);
+        await put(_accountB);
+        await controller.logout();
+        expect(await count(_accountB), 1);
+
+        await controller.login('a@example.test', 'password');
+        final photosOfA = controller.account!.bodyViewModel.photos!;
+        await photosOfA.load();
+        expect(photosOfA.photos, hasLength(1));
+
+        controller.account!.api.onSessionRejected!(
+          SessionRejection.accountDeleted,
+        );
+        await _until(() => controller.errorMessage == _deletedMessage);
+        expect(await count(_accountA), 0);
+        expect(await count(_accountB), 1);
+      } finally {
+        controller.dispose();
+      }
+    });
+
+    test('scheitert ihre Löschung, bleibt der Checkpoint für den nächsten '
+        'Start', () async {
+      final secure = _MemorySecureSession();
+      final databases = <String, LocalDatabase>{};
+      final apiFactory = _FakeApiFactory();
+      await leaveTwoAccounts(secure, databases, apiFactory);
+      await put(_accountA);
+      apiFactory.refreshRejection = SessionRejection.accountDeleted;
+      for (final busy in [true, false]) {
+        final controller = _controller(
+          secure: secure,
+          databases: databases,
+          apiFactory: apiFactory,
+          photos: folders(
+            () async => busy ? throw const FileSystemException('busy') : temp,
+          ),
+        );
+        await controller.initialize();
+        expect(controller.state, MobileAuthState.signedOut);
+        expect(secure.value, busy ? isNotNull : isNull);
+        expect(await count(_accountA), busy ? 1 : 0);
+        controller.dispose();
+      }
+    });
+
+    test('löst die Kamera erst nach der Löschung aus, entsteht kein '
+        'Foto', () async {
+      final capture = _PendingCapture();
+      final controller = _controller(
+        secure: _MemorySecureSession(),
+        databases: {},
+        apiFactory: _FakeApiFactory(),
+        photos: folders(),
+        capture: capture,
       );
       try {
         await controller.initialize();
         await controller.login('a@example.test', 'password');
-
-        controller.account!.api.onSessionRejected!(
-          SessionRejection.accountDeactivated,
+        final adding = controller.account!.bodyViewModel.photos!.add(
+          localDate: '2026-12-12',
+          pose: ProgressPhotoPose.front,
+          source: ProgressPhotoSource.camera,
         );
-        await pumpEventQueue();
-
-        expect(controller.state, MobileAuthState.signedOut);
-        expect(controller.account, isNull);
-        expect(controller.errorMessage, _lockedMessage);
-        expect(secure.value, isNotNull);
-        expect(databases.keys, {_accountA});
+        controller.account!.api.onSessionRejected!(
+          SessionRejection.accountDeleted,
+        );
+        await _until(() => controller.errorMessage == _deletedMessage);
+        capture.shot.complete(
+          CapturedImage(bytes: Uint8List(1), mimeType: 'image/jpeg'),
+        );
+        expect((await adding).saved, isFalse);
+        expect(await count(_accountA), 0);
       } finally {
         controller.dispose();
       }
-    },
-  );
+    });
+  });
+
+  test('account_deactivated during use keeps checkpoint and local data', () async {
+    final secure = _MemorySecureSession();
+    final databases = <String, LocalDatabase>{};
+    final controller = _controller(
+      secure: secure,
+      databases: databases,
+      apiFactory: _FakeApiFactory(),
+    );
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+
+      controller.account!.api.onSessionRejected!(
+        SessionRejection.accountDeactivated,
+      );
+      // Das Schließen wartet auf den Fotoordner, also auf echte Dateizugriffe.
+      await _until(() => controller.errorMessage != null);
+
+      expect(controller.state, MobileAuthState.signedOut);
+      expect(controller.account, isNull);
+      expect(controller.errorMessage, _lockedMessage);
+      expect(secure.value, isNotNull);
+      expect(databases.keys, {_accountA});
+    } finally {
+      controller.dispose();
+    }
+  });
 
   test('a locked account retries on every start, stays closed offline and '
       'is cleaned up once deleted', () async {

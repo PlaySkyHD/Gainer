@@ -686,6 +686,13 @@ abstract class MobilePlatformApi {
   @async
   PlatformCapturedImage? chooseImage();
 
+  /// Kodiert ein Fortschrittsfoto neu (JPEG, höchstens 2048 px, ohne
+  /// Metadaten) und legt es atomar mit Schutzklasse „complete“ unter [path]
+  /// ab. Fehlercodes: `unsupported_image`, `storage_full`, `device_locked`,
+  /// `photo_write_failed`.
+  @async
+  void writeProgressPhoto(Uint8List bytes, String path);
+
   @async
   void performHaptic(String intent);
 

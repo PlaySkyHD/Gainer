@@ -116,6 +116,10 @@
             <p>Die Daten liegen auf einem eigenen Server: {$GAINER_PRIVACY_HOSTING:[nicht konfiguriert]}.</p>
             <p>Täglich und vor Änderungen am Datenbankschema entsteht ein Backup. Es wird auf dem Server verschlüsselt, bevor es zu Backblaze B2 übertragen wird.</p>
 
+            <h2>Fortschrittsfotos</h2>
+            <p>Fortschrittsfotos sind freiwillig und liegen nur auf deinem iPhone. Gainer lädt sie nicht hoch: Sie gehen weder an den Gainer-Server noch an KI-Dienste, verbundene Assistenten, geteilte Seiten oder Strava und stehen nicht im Datenexport. Beim Speichern entfernt die App Standort und Aufnahmedaten aus dem Bild, sie wertet die Fotos nicht aus.</p>
+            <p>Sicherst du dein iPhone, enthält dieses Backup auch die Fotos; bei einem iCloud-Backup ist Apple der Anbieter. Du löschst Fotos in der App unter Check-in → Fortschrittsfotos, einzeln oder alle. In älteren iPhone-Backups können sie noch enthalten sein. Wird dein Konto gelöscht, während du auf dem iPhone angemeldet bist, entfernt die App die Fotos, sobald sie den Server erreicht. Warst du vorher abgemeldet, verschwinden sie, wenn du die App löschst.</p>
+
             <h2>Wie lange Gainer Daten speichert</h2>
             <ul>
             <li>Deine Daten bleiben gespeichert, bis dein Konto gelöscht wird.</li>

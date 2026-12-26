@@ -2617,6 +2617,11 @@ protocol MobilePlatformApi {
   func scanBarcode() async throws -> String?
   func capturePhoto() async throws -> PlatformCapturedImage?
   func chooseImage() async throws -> PlatformCapturedImage?
+  /// Kodiert ein Fortschrittsfoto neu (JPEG, höchstens 2048 px, ohne
+  /// Metadaten) und legt es atomar mit Schutzklasse „complete“ unter [path]
+  /// ab. Fehlercodes: `unsupported_image`, `storage_full`, `device_locked`,
+  /// `photo_write_failed`.
+  func writeProgressPhoto(bytes: FlutterStandardTypedData, path: String) async throws
   func performHaptic(intent: String) async throws
   func requestNotificationPermission() async throws -> Bool
   func schedulePauseNotification(workoutId: String, generation: Int64, targetAtUtcEpochMilliseconds: Int64, soundId: String) async throws
@@ -2956,6 +2961,28 @@ class MobilePlatformApiSetup {
       }
     } else {
       chooseImageChannel.setMessageHandler(nil)
+    }
+    /// Kodiert ein Fortschrittsfoto neu (JPEG, höchstens 2048 px, ohne
+    /// Metadaten) und legt es atomar mit Schutzklasse „complete“ unter [path]
+    /// ab. Fehlercodes: `unsupported_image`, `storage_full`, `device_locked`,
+    /// `photo_write_failed`.
+    let writeProgressPhotoChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.writeProgressPhoto\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      writeProgressPhotoChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let bytesArg = args[0] as! FlutterStandardTypedData
+        let pathArg = args[1] as! String
+        Task { @MainActor in
+          do {
+            try await api.writeProgressPhoto(bytes: bytesArg, path: pathArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      writeProgressPhotoChannel.setMessageHandler(nil)
     }
     let performHapticChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.performHaptic\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {

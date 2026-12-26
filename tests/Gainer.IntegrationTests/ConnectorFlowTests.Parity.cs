@@ -14,7 +14,7 @@ public sealed partial class ConnectorFlowTests
     private const string GainerIssues = "https://github.com/PlaySkyHD/Gainer/issues/";
 
     /// <summary>Number of exceptions in the list of backend.instructions.md ("MCP-Connector").</summary>
-    private const int ParityExceptionCount = 6;
+    private const int ParityExceptionCount = 7;
 
     /// <summary>Parity per synchronised data type; a type missing here makes the parity test fail.</summary>
     private static readonly Dictionary<ResourceKind, Parity> ParityByKind = new()
@@ -50,7 +50,7 @@ public sealed partial class ConnectorFlowTests
         "WaterIntakeDay: log_waterr is not in tools/list.",
         "UserProfile: no entry. Add its write tools, an exception from backend.instructions.md (\"MCP-Connector\") "
             + "or a known gap with its issue.",
-        "DailyActivityDay: exception 7 is not in the list of backend.instructions.md (1-6).",
+        "DailyActivityDay: exception 8 is not in the list of backend.instructions.md (1-7).",
     ];
 
     private static readonly string[] ExpectedMissingReason = ["DailyActivityDay: exception 3 needs its reason."];

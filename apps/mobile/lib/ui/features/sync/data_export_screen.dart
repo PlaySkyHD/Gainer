@@ -33,7 +33,8 @@ class _DataExportScreenState extends State<DataExportScreen> {
   static const _contents =
       'Die JSON-Datei enthält deine Trainings, Pläne, Cardio-Einheiten, '
       'Ernährungstage, Gerichte, Ziele und Check-ins. Passkeys, Geräte und '
-      'Verbindungen sind nicht enthalten.';
+      'Verbindungen sind nicht enthalten, ebenso Fortschrittsfotos: Sie '
+      'liegen nur auf deinem iPhone.';
 
   Future<void> _export() async {
     setState(() {

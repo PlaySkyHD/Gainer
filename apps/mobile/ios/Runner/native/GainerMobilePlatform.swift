@@ -114,6 +114,10 @@ final class GainerMobilePlatform: MobilePlatformApi {
     try await capture.chooseImage()
   }
 
+  func writeProgressPhoto(bytes: FlutterStandardTypedData, path: String) async throws {
+    try await ProgressPhotoFile.write(bytes.data, to: path)
+  }
+
   func performHaptic(intent: String) async throws {
     await haptics.perform(intent: intent)
   }

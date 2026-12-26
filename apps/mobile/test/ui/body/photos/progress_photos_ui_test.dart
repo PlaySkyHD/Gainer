@@ -1,0 +1,327 @@
+import 'dart:typed_data';
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/body/progress_photo.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/features/body/photos/compare_progress_photos_screen.dart';
+import 'package:gainer_mobile/ui/features/body/photos/progress_photo_viewer.dart';
+import 'package:gainer_mobile/ui/features/body/photos/progress_photos_screen.dart';
+
+import '../../core/real_fonts.dart';
+import '../../training/training_test_support.dart';
+import 'photos_test_support.dart';
+
+const _today = '2026-12-12';
+const _yesterday = '2026-12-11';
+final _now = DateTime(2026, 12, 12, 12);
+
+const _front = ProgressPhotoPose.front;
+const _side = ProgressPhotoPose.side;
+const _back = ProgressPhotoPose.back;
+
+typedef _Photos = List<(String, ProgressPhotoPose)>;
+
+Finder _tile(String localDate, ProgressPhotoPose pose) =>
+    find.byKey(ValueKey('photo-$localDate-${pose.name}'));
+
+final _camera = find.byKey(const ValueKey('photo-camera'));
+final _library = find.byKey(const ValueKey('photo-library'));
+
+/// Graustufen je Tag, damit sich die Flächen unterscheiden.
+Color _shade(int index) =>
+    Color.fromARGB(255, 90 + index * 40, 110 + index * 40, 130 + index * 30);
+
+Future<PhotoFixture> _pump(
+  WidgetTester tester, {
+  _Photos photos = const [],
+  Widget Function(PhotoFixture fixture)? home,
+  double textScale = 1,
+  Size size = const Size(393, 852),
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final fixture = PhotoFixture();
+  await tester.runAsync(() async {
+    for (final (index, (day, pose)) in photos.indexed) {
+      fixture.put(day, pose, await flatImage(_shade(index % 4)));
+    }
+    fixture.capture.next = await flatImage(_shade(3));
+    await fixture.model.load();
+  });
+  await tester.pumpWidget(
+    trainingTestApp(
+      textScale: textScale,
+      home:
+          home?.call(fixture) ??
+          ProgressPhotosScreen(model: fixture.model, clock: () => _now),
+    ),
+  );
+  await settlePhotos(tester);
+  return fixture;
+}
+
+Future<void> _tap(WidgetTester tester, Finder finder) async {
+  await tester.tap(finder);
+  await settlePhotos(tester);
+}
+
+void main() {
+  setUpAll(loadGainerFonts);
+
+  testWidgets('leere Seite nennt den Speicherort und nimmt das erste Foto '
+      'auf', (tester) async {
+    final fixture = await _pump(tester);
+    expect(find.textContaining('nicht auf dem Gainer-Server'), findsOneWidget);
+    expect(find.byKey(const ValueKey('photos-menu')), findsNothing);
+
+    await _tap(tester, find.byKey(const ValueKey('photos-first')));
+    await _tap(tester, _camera);
+
+    expect(fixture.stored, ['$_today front']);
+    expect(_camera, findsNothing);
+    expect(_tile(_today, _front), findsOneWidget);
+    expect(find.byKey(const ValueKey('photos-compare')), findsNothing);
+  });
+
+  testWidgets('eine leere Kachel wählt Tag und Perspektive vor', (
+    tester,
+  ) async {
+    final fixture = await _pump(tester, photos: [(_yesterday, _front)]);
+    await _tap(tester, _tile(_yesterday, _side));
+    await _tap(tester, _library);
+    expect(fixture.capture.libraryCalls, 1);
+    expect(fixture.stored, ['$_yesterday front', '$_yesterday side']);
+  });
+
+  testWidgets('Ersetzen fragt vor der Aufnahme', (tester) async {
+    final fixture = await _pump(tester, photos: [(_today, _front)]);
+    await _tap(tester, find.byKey(const ValueKey('photos-add')));
+
+    await _tap(tester, _camera);
+    await _tap(tester, find.text('Abbrechen'));
+    expect(fixture.capture.cameraCalls, 0);
+
+    await _tap(tester, _camera);
+    await _tap(tester, find.text('Ersetzen'));
+    expect(fixture.capture.cameraCalls, 1);
+    expect(fixture.stored, ['$_today front']);
+    expect(fixture.model.at(_today, _front)!.stamp, greaterThan(1));
+  });
+
+  testWidgets('Abbruch und Fehler lassen alles, wie es war, und das Formular '
+      'offen', (tester) async {
+    final fixture = await _pump(tester, photos: [(_yesterday, _front)]);
+    await _tap(tester, find.byKey(const ValueKey('photos-add')));
+
+    fixture.capture.next = null;
+    await _tap(tester, _library);
+    expect(find.byType(GainerErrorText), findsNothing);
+
+    fixture.capture.next = Uint8List(1);
+    fixture.writer.failure = ProgressPhotoFailure.storageFull;
+    await _tap(tester, _library);
+    expect(find.textContaining('Speicher des iPhones ist voll'), findsOne);
+
+    fixture.capture.errorCode = 'camera_permission_denied';
+    await _tap(tester, _camera);
+    await _tap(tester, find.text('Einstellungen öffnen'));
+    expect(fixture.settingsOpened, 1);
+    expect(_camera, findsOneWidget);
+    expect(fixture.stored, ['$_yesterday front']);
+  });
+
+  testWidgets('eine beschädigte Datei sperrt nichts und lässt sich löschen', (
+    tester,
+  ) async {
+    final fixture = await _pump(tester, photos: [(_today, _front)]);
+    fixture.put(_today, _side, [1, 2, 3]);
+    await tester.runAsync(fixture.model.load);
+    await settlePhotos(tester);
+    expect(find.text('Nicht lesbar'), findsOneWidget);
+
+    await _tap(tester, _tile(_today, _side));
+    expect(find.text('Nicht lesbar'), findsOneWidget);
+    await _tap(tester, find.byKey(const ValueKey('photo-menu')));
+    await _tap(tester, find.text('Löschen'));
+    await _tap(tester, find.text('Löschen').last);
+
+    expect(find.byType(ProgressPhotoViewer), findsNothing);
+    expect(find.text('Nicht lesbar'), findsNothing);
+    expect(fixture.stored, ['$_today front']);
+  });
+
+  testWidgets('scheitert das Löschen, bleibt das Foto sichtbar', (
+    tester,
+  ) async {
+    final fixture = await _pump(tester, photos: [(_today, _front)]);
+    fixture.removalsFail = true;
+    await tester.longPress(_tile(_today, _front));
+    await settlePhotos(tester);
+    await _tap(tester, find.text('Löschen'));
+    await _tap(tester, find.text('Löschen').last);
+    expect(find.text('Löschen fehlgeschlagen'), findsOneWidget);
+    expect(fixture.model.at(_today, _front), isNotNull);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Ändern verschiebt das Foto und fragt vor belegtem Ziel', (
+    tester,
+  ) async {
+    final fixture = await _pump(
+      tester,
+      photos: [(_today, _front), (_today, _side)],
+    );
+    await _tap(tester, _tile(_today, _front));
+    await _tap(tester, find.byKey(const ValueKey('photo-menu')));
+    await _tap(tester, find.text('Datum oder Perspektive ändern'));
+    final save = find.byKey(const ValueKey('photo-move'));
+    expect(tester.widget<GainerPillButton>(save).onPressed, isNull);
+
+    await _tap(tester, find.text('Seite').last);
+    await _tap(tester, save);
+    await _tap(tester, find.text('Abbrechen'));
+    expect(fixture.stored, ['$_today front', '$_today side']);
+
+    await _tap(tester, find.text('Gestern'));
+    await _tap(tester, save);
+    expect(fixture.stored, ['$_yesterday side', '$_today side']);
+    // Die Ansicht folgt dem Foto.
+    expect(find.text('11. Dez.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('„Alle Fotos löschen“ fragt nach und leert den Ordner', (
+    tester,
+  ) async {
+    final fixture = await _pump(
+      tester,
+      photos: [(_today, _front), (_yesterday, _back)],
+    );
+    for (final answer in ['Abbrechen', 'Alle löschen']) {
+      expect(fixture.stored, hasLength(2));
+      await _tap(tester, find.byKey(const ValueKey('photos-menu')));
+      await _tap(tester, find.text('Alle Fotos löschen'));
+      await _tap(tester, find.text(answer));
+    }
+    expect(fixture.stored, isEmpty);
+    expect(find.byKey(const ValueKey('photos-first')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('VoiceOver nennt Perspektive und Datum', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, photos: [(_today, _front)]);
+    expect(
+      find.bySemanticsLabel('Vorne, Samstag, 12. Dezember'),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel('Seite, Samstag, 12. Dezember, kein Foto'),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+
+  group('Vergleich', () {
+    const photos = [
+      ('2026-10-01', _front),
+      ('2026-11-01', _front),
+      (_today, _front),
+      ('2026-11-01', _back),
+      (_today, _back),
+      (_today, _side),
+    ];
+
+    testWidgets('beginnt mit dem ältesten und neuesten Foto, beide Tage '
+        'sind wählbar', (tester) async {
+      await _pump(tester, photos: photos);
+      await _tap(tester, find.byKey(const ValueKey('photos-compare')));
+      // „Seite“ gibt es nur an einem Tag.
+      expect(
+        tester
+            .widget<GainerSegmentedControl<ProgressPhotoPose>>(
+              find.byType(GainerSegmentedControl<ProgressPhotoPose>),
+            )
+            .options
+            .keys,
+        [_front, _back],
+      );
+      final left = find.byKey(const ValueKey('compare-left'));
+      final right = find.byKey(const ValueKey('compare-right'));
+      Finder inside(Finder side, String date) =>
+          find.descendant(of: side, matching: find.text(date));
+      expect(inside(left, '1. Okt.'), findsOneWidget);
+      expect(inside(right, '12. Dez.'), findsOneWidget);
+
+      await _tap(tester, left);
+      expect(
+        find.descendant(
+          of: find.byType(GainerActionSheet<String>),
+          matching: find.text('12. Dez.'),
+        ),
+        findsNothing,
+        reason: 'der Tag gegenüber steht nicht zur Wahl',
+      );
+      await _tap(tester, find.text('1. Nov.'));
+      expect(inside(left, '1. Nov.'), findsOneWidget);
+
+      await _tap(tester, find.text('Hinten'));
+      expect(inside(left, '1. Nov.'), findsOneWidget);
+      expect(inside(right, '12. Dez.'), findsOneWidget);
+    });
+
+    testWidgets('Bild', (tester) async {
+      await _pump(
+        tester,
+        photos: photos,
+        home: (fixture) => CompareProgressPhotosScreen(
+          model: fixture.model,
+          clock: () => _now,
+        ),
+      );
+      await expectLater(
+        find.byType(CompareProgressPhotosScreen),
+        matchesGoldenFile('goldens/compare_progress_photos_light.png'),
+      );
+    }, tags: 'golden');
+  });
+
+  testWidgets('Seite im Bild', (tester) async {
+    await _pump(
+      tester,
+      photos: [
+        (_today, _front),
+        (_today, _side),
+        (_today, _back),
+        ('2026-11-01', _front),
+      ],
+    );
+    await expectLater(
+      find.byType(ProgressPhotosScreen),
+      matchesGoldenFile('goldens/progress_photos_light.png'),
+    );
+  }, tags: 'golden');
+
+  for (final scale in [1.5, 2.0]) {
+    testWidgets('nichts läuft bei Textgröße $scale über', (tester) async {
+      await _pump(
+        tester,
+        photos: [(_today, _front), (_yesterday, _front)],
+        textScale: scale,
+        size: const Size(320, 568),
+      );
+      await _tap(tester, find.byKey(const ValueKey('photos-add')));
+      await _tap(tester, find.byIcon(CupertinoIcons.xmark));
+      await _tap(tester, find.byKey(const ValueKey('photos-compare')));
+      expect(tester.takeException(), isNull);
+      await tester.binding.handlePopRoute();
+      await settlePhotos(tester);
+      await tester.ensureVisible(_tile(_today, _front));
+      await _tap(tester, _tile(_today, _front));
+      expect(find.byType(ProgressPhotoViewer), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+}
