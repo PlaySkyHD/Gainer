@@ -2537,6 +2537,14 @@ Jede Datei `tests/skills/test_*.py` SHALL im Repo-Root sowohl per `python3 -m un
 - **WHEN** er die Datei mit `git grep -n '^from script_module import' -- tests/skills` prüft
 - **THEN** gibt es keinen Treffer, weil der Import `from tests.skills.script_module import load_script` lautet
 
+### Requirement: Skill-Tests legen temporäre Dateien außerhalb des Repositorys an
+Skill-Tests unter `tests/skills/` SHALL temporäre Dateien außerhalb des Arbeitsbaums des Repositorys anlegen, etwa mit `tempfile.TemporaryDirectory()` ohne `dir`, damit ein gleichzeitig laufendes `scripts/lint.sh` sie nicht als neue Dateien prüft.
+
+#### Scenario: Lint läuft neben den Skill-Tests
+- **GIVEN** `tests/skills/test_check_sonar_python.py` läuft im Repo-Root
+- **WHEN** gleichzeitig `scripts/lint.sh` seine Dateien mit `git ls-files --cached --others --exclude-standard` auflistet
+- **THEN** enthält die Liste keine temporäre Datei der Tests
+
 ### Requirement: Merge-Base als Basis des Review-Briefs
 `review_brief.py` SHALL als Basis des Briefs die Merge-Base der übergebenen Basis und des Heads verwenden. Dateiliste, gelöschte Dateien, die genannte Basis-SHA und der Diff-Befehl im Brief SHALL sich auf diese Merge-Base beziehen. Haben Basis und Head keinen gemeinsamen Vorfahren, SHALL das Skript mit Exit 1 und einer Meldung auf stderr enden, ohne einen Brief auszugeben.
 
