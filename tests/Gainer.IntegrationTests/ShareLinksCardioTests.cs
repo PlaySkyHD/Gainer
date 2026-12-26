@@ -11,6 +11,7 @@ using Gainer.Core.Training;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Gainer.IntegrationTests;
 
@@ -23,7 +24,10 @@ public sealed class ShareLinksCardioTests
     [TestMethod]
     public async Task OwnerSharesOwnRunWithTheHiddenRouteAndNobodyElseCan()
     {
-        await using ShareLinkTestHost host = await ShareLinkTestHost.StartAsync(TestContext.CancellationToken);
+        // The creation time contains "47.1", the latitude the snapshot is searched for below (#1278).
+        var clock = new FixedTimeProvider(ShareLinkTestHost.YesterdayAt(20, 54).AddTicks(471_293_961));
+        await using ShareLinkTestHost host = await ShareLinkTestHost.StartAsync(
+            TestContext.CancellationToken, builder => builder.Services.AddSingleton<TimeProvider>(clock));
         (Guid owner, HttpClient client) = await host.SignedInAsync("owner@example.test");
         (Guid other, HttpClient otherClient) = await host.SignedInAsync("admin@example.test", AccountRoles.Operator);
         Guid run = await host.SeedRunAsync(owner, ShareLinkTestHost.YesterdayAt(7), track: true, heartRate: true);
@@ -49,7 +53,9 @@ public sealed class ShareLinksCardioTests
             Assert.IsGreaterThan(4_000, y.Max(), "the visible part runs over about 4.8 km");
             Assert.IsLessThan(5_000, route.GetProperty("heightM").GetInt32());
             Assert.IsGreaterThan(100, cardio.GetProperty("elevation").GetProperty("distanceM").GetArrayLength());
-            string json = root.GetRawText();
+            string createdAt = root.GetProperty("createdAtUtc").GetRawText();
+            Assert.Contains("47.1", createdAt, "the clock of this test looks like the latitude");
+            string json = root.GetRawText().Replace(createdAt, "null", StringComparison.Ordinal);
             Assert.DoesNotContain("atitude", json);
             Assert.DoesNotContain(ShareLinkTestHost.TrackLatitudeE6.ToString(CultureInfo.InvariantCulture), json);
             Assert.DoesNotContain(ShareLinkTestHost.TrackLongitudeE6.ToString(CultureInfo.InvariantCulture), json);
@@ -199,5 +205,10 @@ public sealed class ShareLinksCardioTests
         string page = await anonymous.GetStringAsync(path, TestContext.CancellationToken);
         Assert.Contains("<li><b>5,2 km</b><span>Distanz · GPS</span></li>", page);
         Assert.DoesNotContain("<h2>Strecke</h2>", page);
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
     }
 }
