@@ -633,10 +633,10 @@ Die Backend-Instructions SHALL im Punkt zum Sonar-Gate festhalten, dass `AppHost
 - **THEN** übergibt er einen `ReferenceExpression` direkt an `WithArgs` statt eines Callbacks, und die neue Zeile zählt in Sonar als abgedeckt.
 
 ### Requirement: Messung und Runner-Image bei CI-Laufzeitproblemen im Refinement
-Soll ein Issue Laufzeit oder Zuverlässigkeit eines CI-Jobs verbessern, SHALL das Refinement vor `ready` Runner-Image und Version der betroffenen Läufe samt offenen Meldungen in `actions/runner-images` nennen und die Wirkung mit mindestens drei Läufen und Kontrolllauf auf derselben Image-Version gegen eine vorab festgelegte messbare Grenze belegen. Grün allein und Schätzungen SHALL nicht genügen. Wirkt die Änderung erst auf `main`, SHALL die Messung als Nachweis nach Merge gelten.
+Soll ein Issue Laufzeit oder Zuverlässigkeit eines CI-Jobs verbessern, SHALL das Refinement vor `ready` Image und Version der betroffenen Läufe samt offenen `actions/runner-images`-Meldungen nennen und die Wirkung mit mindestens drei Läufen und Kontrolllauf auf derselben Image-Version gegen eine vorab feste Messgrenze belegen, nicht nur mit Grün oder Schätzung. Wechselt die Lösung das Image, SHALL der Kontrolllauf das bisherige nutzen. Wirkt sie erst auf `main`, gilt der Nachweis nach Merge.
 
 #### Scenario: Geschätzte Wirkung
-- **GIVEN** ein Issue schätzt die Laufzeit eines CI-Jobs nach der Änderung auf 450 bis 600 s, ohne sie gemessen zu haben
+- **GIVEN** ein Issue schätzt die Laufzeit eines CI-Jobs nach der Änderung auf 450 bis 600 s, ohne sie gemessen zu haben, und wechselt das Image nicht
 - **WHEN** das Refinement die Bereitschaft prüft
 - **THEN** ist das Issue nicht `ready`, bis drei Läufe und ein Kontrolllauf auf derselben Image-Version die festgelegte Grenze belegen
 
@@ -649,6 +649,16 @@ Soll ein Issue Laufzeit oder Zuverlässigkeit eines CI-Jobs verbessern, SHALL da
 - **GIVEN** eine Änderung wirkt nur bei `schedule`-Läufen auf `main`
 - **WHEN** das Refinement die Messung plant
 - **THEN** hält es sie als Nachweis nach Merge mit Befehl, Grenze und Vorgehen bei Fehlschlag fest
+
+#### Scenario: Lösung wechselt das Image
+- **GIVEN** die Lösung stellt `runs-on` eines Jobs auf ein anderes Image um
+- **WHEN** das Refinement die Wirkung belegt
+- **THEN** laufen mindestens drei Messläufe auf derselben Version des neuen Images und ein Kontrolllauf auf dem bisherigen, alle gegen dieselbe vorab festgelegte Grenze, und das Issue nennt Image und Version jedes Laufs
+
+#### Scenario: Image-Wechsel mit weiterer Änderung
+- **GIVEN** die Lösung wechselt das Image und ändert zusätzlich etwas, das der Wechsel nicht erfordert
+- **WHEN** das Refinement die Wirkung belegt
+- **THEN** misst es die zusätzliche Änderung getrennt mit drei Läufen und Kontrolllauf auf derselben Image-Version
 
 ### Requirement: Beleg für erwartetes Fremdwerkzeug-Verhalten im Refinement
 Hängt ein erwartetes Ergebnis oder Akzeptanzkriterium vom Verhalten eines Fremdwerkzeugs ab, etwa restic, pg_restore oder Docker Compose, SHALL das Refinement es mit einem kurzen Lauf in einem Container (Befehl, Version, Ausgabe) oder mit der zitierten Doku-Stelle samt Version belegen. Das gilt für jedes Issue, nicht nur für Bugs. Fehlt der Beleg, SHALL der Delivery-Preflight `blocked-needs-refinement` liefern, ohne selbst nachzustellen.
