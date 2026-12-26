@@ -10,6 +10,7 @@ import '../../../core/components/components.dart';
 import '../../../core/scroll_into_view.dart';
 import '../../../core/theme.dart';
 import '../check_in_date_chips.dart';
+import 'body_measurements_draft.dart';
 import 'body_measurements_view_model.dart';
 
 /// Formular „Maße“ für [localDate], ohne Angabe für heute.
@@ -60,10 +61,12 @@ class BodyMeasurementsSheet extends StatefulWidget {
 
 class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
   late String _localDate = widget.localDate;
-  late Map<BodyMeasure, String> _stored = _storedTexts();
+  late final _draft = BodyMeasurementsDraft(
+    widget.measurements.dayOf(_localDate),
+  );
   late final Map<BodyMeasure, TextEditingController> _fields = {
     for (final measure in BodyMeasure.values)
-      measure: TextEditingController(text: _stored[measure]),
+      measure: TextEditingController(text: _draft.text(measure)),
   };
   late final Listenable _input = Listenable.merge(_fields.values);
 
@@ -73,14 +76,6 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
   };
   final _failureKey = GlobalKey();
 
-  /// Vom Nutzer bearbeitete Felder; wer zum Stand des Tages zurücktippt, nimmt
-  /// das zurück. Sie behalten beim Datumswechsel ihren Text, auch wenn er dem
-  /// Wert des neuen Tages gleicht.
-  final _edited = <BodyMeasure>{};
-
-  /// Felder, deren Eingabe vom vorigen Tag stammt. Wer sie leert, nimmt nur
-  /// die Eingabe zurück: Den Wert dieses Tages hat das Feld nie gezeigt.
-  final _carried = <BodyMeasure>{};
   Set<BodyMeasure> _invalid = const {};
   bool _saving = false;
   bool _failed = false;
@@ -96,57 +91,17 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
     super.dispose();
   }
 
-  Map<BodyMeasure, String> _storedTexts() {
-    final day = widget.measurements.dayOf(_localDate);
-    return {
-      for (final measure in BodyMeasure.values)
-        measure: switch (day?[measure]) {
-          final value? => formatGermanNumber(value),
-          null => '',
-        },
-    };
-  }
-
-  /// Bearbeitet und verschieden vom Stand des Tages: wird gespeichert.
-  bool _isChanged(BodyMeasure measure) =>
-      _edited.contains(measure) && !_isStored(measure, _fields[measure]!.text);
-
-  /// Ob [text] dem Stand des Tages gleicht, auch als „82.5“ oder „82,50“.
-  bool _isStored(BodyMeasure measure, String text) {
-    final stored = _stored[measure]!;
-    if (text.trim() == stored) return true;
-    final value = measure.parse(text);
-    return value != null && value == measure.parse(stored);
-  }
-
-  bool get _isDirty => BodyMeasure.values.any(_isChanged);
-
-  bool get _hasValue =>
-      _fields.values.any((field) => field.text.trim().isNotEmpty);
-
-  /// Bearbeitete Felder bleiben, die übrigen zeigen den neuen Tag. Ein
-  /// geleertes Feld geht nicht mit, sonst löschte es dort einen Wert.
   void _changeDay(DateTime day) => setState(() {
     _localDate = LocalDay.of(day).toIso();
-    _stored = _storedTexts();
-    _edited.removeWhere((measure) => _fields[measure]!.text.trim().isEmpty);
-    for (final measure in BodyMeasure.values) {
-      if (!_edited.contains(measure)) {
-        _fields[measure]!.text = _stored[measure]!;
-      }
+    _draft.changeDay(widget.measurements.dayOf(_localDate));
+    for (final MapEntry(key: measure, value: field) in _fields.entries) {
+      final text = _draft.text(measure);
+      if (field.text != text) field.text = text;
     }
-    _carried
-      ..clear()
-      ..addAll(_edited);
   });
 
   void _onChanged(BodyMeasure measure, String text) {
-    final withdrawn = text.trim().isEmpty && _carried.contains(measure);
-    if (withdrawn || _isStored(measure, text)) {
-      _edited.remove(measure);
-    } else {
-      _edited.add(measure);
-    }
+    _draft.edit(measure, text);
     if (_invalid.contains(measure)) {
       setState(() => _invalid = {..._invalid}..remove(measure));
     }
@@ -154,24 +109,16 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
 
   /// Der letzte frühere Wert; nach einem Tageswechsel der Wert des Tages, den
   /// die mitgenommene Eingabe verdeckt hat.
-  String? _placeholder(BodyMeasure measure) {
-    final stored = _stored[measure]!;
-    if (_carried.contains(measure) && stored.isNotEmpty) return stored;
-    return switch (widget.measurements.valueBefore(measure, _localDate)) {
-      final value? => formatGermanNumber(value),
-      null => null,
-    };
-  }
+  String? _placeholder(BodyMeasure measure) =>
+      switch (_draft.coveredValue(measure) ??
+      widget.measurements.valueBefore(measure, _localDate)) {
+        final value? => formatGermanNumber(value),
+        null => null,
+      };
 
   Future<void> _save() async {
-    final changes = <BodyMeasure, double?>{};
-    final invalid = <BodyMeasure>{};
-    for (final measure in BodyMeasure.values.where(_isChanged)) {
-      final text = _fields[measure]!.text;
-      final value = measure.parse(text);
-      if (value == null && text.trim().isNotEmpty) invalid.add(measure);
-      changes[measure] = value;
-    }
+    final changes = _draft.changes;
+    final invalid = _draft.invalid;
     setState(() {
       _invalid = invalid;
       _failed = false;
@@ -215,7 +162,7 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
 
   @override
   Widget build(BuildContext context) => GainerSheetDiscardGuard(
-    isDirty: () => _isDirty,
+    isDirty: () => _draft.isDirty,
     listenable: _input,
     child: Column(
       mainAxisSize: MainAxisSize.min,
@@ -228,7 +175,7 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
               key: const ValueKey('measurements-save'),
               label: 'Sichern',
               isLoading: _saving,
-              onPressed: _saving || !_hasValue ? null : _save,
+              onPressed: _saving || !_draft.hasText ? null : _save,
             ),
           ),
         ),

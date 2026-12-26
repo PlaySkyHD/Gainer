@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
@@ -15,6 +16,7 @@ import 'package:gainer_mobile/ui/features/body/measurements/body_progress_sectio
 
 import '../../core/real_fonts.dart';
 import '../../training/training_test_support.dart';
+import 'measurements_draft_oracle.dart';
 
 const _account = '00000000-0000-4000-8000-000000000533';
 const _today = '2026-12-12';
@@ -284,6 +286,74 @@ void main() {
     await _settle(tester);
     expect(model.dayOf(_yesterday)!.values, {_waist: 90, _chest: 101});
   });
+
+  // Die Folgen selbst prüft body_measurements_draft_test.dart vollständig; hier
+  // geht es um Felder, Tageswahl und Speichern des echten Formulars.
+  for (var run = 0; run < 40; run++) {
+    testWidgets('gemischte Folge $run speichert nur das Soll', (tester) async {
+      final random = Random(run);
+      T pick<T>(List<T> items) => items[random.nextInt(items.length)];
+      const inputs = [
+        TypeStep(_waist, '', null),
+        TypeStep(_waist, '82', 82),
+        TypeStep(_waist, '82.0', 82),
+        TypeStep(_waist, '90,0', 90),
+        TypeStep(_waist, '9', null),
+        TypeStep(_chest, '', null),
+        TypeStep(_chest, '101', 101),
+      ];
+      final stored = {
+        for (final (index, day) in [_today, _yesterday].indexed)
+          day: {
+            _waist: ?pick(const [null, 82.0, 90.0]),
+            _hip: 97.0 + index,
+            _chest: ?pick(const [null, 101.0]),
+          },
+      };
+      final model = await _pump(tester, days: stored);
+      await _openToday(tester);
+      final steps = <DraftStep>[];
+      var day = _today;
+      for (var count = 0; count < 6; count++) {
+        if (random.nextInt(3) == 0) {
+          day = day == _today ? _yesterday : _today;
+          await tester.tap(find.text(day == _today ? 'Heute' : 'Gestern'));
+          await tester.pumpAndSettle();
+          steps.add(DayStep(day));
+        } else {
+          final input = pick(inputs);
+          await tester.enterText(_field(input.measure), input.text);
+          await tester.pump();
+          steps.add(input);
+        }
+      }
+      final expected = {
+        for (final entry in stored.entries) entry.key: {...entry.value},
+      };
+      var valid = true;
+      for (final measure in [_waist, _chest]) {
+        final outcome = expectedOutcome(measure, _today, steps, stored);
+        switch (outcome.effect) {
+          case DraftEffect.keep:
+            break;
+          case DraftEffect.delete:
+            expected[day]!.remove(measure);
+          case DraftEffect.write:
+            final value = outcome.input!.value;
+            valid = valid && value != null;
+            expected[day]![measure] = value ?? 0;
+        }
+      }
+      await tester.tap(_save);
+      await _settle(tester);
+      final reason = 'Stand $stored, Schritte $steps';
+      expect(_save, valid ? findsNothing : findsOneWidget, reason: reason);
+      for (final MapEntry(key: day, value: values)
+          in (valid ? expected : stored).entries) {
+        expect(model.dayOf(day)!.values, values, reason: '$reason, $day');
+      }
+    });
+  }
 
   testWidgets('ein Fehler außerhalb des Bilds wird gezeigt und angesagt', (
     tester,
