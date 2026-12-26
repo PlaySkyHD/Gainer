@@ -17,6 +17,7 @@ dependencies:
   dio: 5.11.1
   drift: 2.36.0
   path: 1.9.1
+  path_parsing: 1.1.0
   path_provider: 2.1.7
   provider: 6.1.6
   sqlite3: 3.9.3
@@ -36,6 +37,10 @@ flutter:
   assets:
     - assets/sounds/
     - assets/food/
+    # Übungszeichnungen (CC BY-SA 4.0, siehe LICENSE.txt dort). Sie bleiben
+    # lesbare Dateien: In Dart-Code lägen sie in der von Apples DRM
+    # geschützten Binärdatei, das verbietet die Lizenz.
+    - assets/exercises/
     # Release Notes des Builds; der Release-Workflow ersetzt die leere Fassung.
     - assets/release_notes/
     # Lizenz der gebündelten Geist-Schriften (SIL OFL 1.1), für die

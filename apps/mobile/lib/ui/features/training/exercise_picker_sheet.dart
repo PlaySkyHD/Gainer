@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/training/exercise_alternatives.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
+import '../../../domain/models/training/exercise_drawings.dart';
 import '../../../domain/models/training/workout_model.dart';
 import '../../../domain/models/training/workout_rules.dart';
 import '../../../domain/models/training/workout_validation.dart';
@@ -10,6 +11,7 @@ import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'contrast_tones.dart';
 import 'exercise_catalog_format.dart';
+import 'exercise_drawing_view.dart';
 
 /// Ergebnis der Übungsauswahl. Im Normalmodus liefert sie genau eine Übung,
 /// im Supersatz-Modus mehrere in gewählter Reihenfolge.
@@ -465,10 +467,24 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
       subtitle: described.isNotEmpty
           ? described
           : _kindLabel(exercise.exerciseType),
-      trailing: _mode == _PickerMode.superset
-          ? _SelectionMark(selected: index >= 0)
-          : null,
+      trailing: _rowTrailing(exercise, selected: index >= 0),
       onTap: () => _onTap(exercise),
+    );
+  }
+
+  /// Rechts, damit Titel mit und ohne Zeichnung in einer Flucht stehen.
+  Widget? _rowTrailing(CatalogExercise exercise, {required bool selected}) {
+    final drawing = ExerciseDrawing.forExercise(exercise.id);
+    final thumbnail = drawing == null
+        ? null
+        : ExerciseDrawingThumbnail(drawing);
+    if (_mode != _PickerMode.superset) return thumbnail;
+    final mark = _SelectionMark(selected: selected);
+    if (thumbnail == null) return mark;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: GainerSpacing.xs,
+      children: [thumbnail, mark],
     );
   }
 

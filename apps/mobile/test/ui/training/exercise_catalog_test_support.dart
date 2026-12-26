@@ -45,13 +45,16 @@ const basePushup = CatalogExercise(
 );
 
 class _FixedCatalog implements ExerciseCatalogProvider {
+  _FixedCatalog(this.exercises);
+
+  final List<CatalogExercise> exercises;
+
   @override
   bool get lastLoadWasStale => false;
 
   @override
-  Future<BaseCatalog> loadBaseCatalog() async => const BaseCatalog(
-    exercises: [baseBench, baseSquat, baseBulgarian, basePushup],
-  );
+  Future<BaseCatalog> loadBaseCatalog() async =>
+      BaseCatalog(exercises: exercises);
 }
 
 class _Clock {
@@ -71,6 +74,12 @@ class CatalogHarness {
 
   static Future<CatalogHarness> create({
     MobilityCatalogProvider? mobilityCatalog,
+    List<CatalogExercise> baseExercises = const [
+      baseBench,
+      baseSquat,
+      baseBulgarian,
+      basePushup,
+    ],
   }) async {
     final database = LocalDatabase(NativeDatabase.memory());
     final store = LocalSyncStore(
@@ -81,7 +90,7 @@ class CatalogHarness {
     var id = 500;
     final repository = TrainingLogRepository(
       store: store,
-      catalog: _FixedCatalog(),
+      catalog: _FixedCatalog(baseExercises),
       mobilityCatalog: mobilityCatalog,
       ids: () => testId(id++),
       clock: () => clock.value,
