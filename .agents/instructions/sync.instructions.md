@@ -20,6 +20,13 @@ paths:
 - Ist das Gerät nicht Schreibgerät, sieht der Nutzer das sofort und kann übernehmen. Sonst sammeln sich unbemerkt Änderungen.
 - Datenbankfehler nicht als Versionskonflikt melden. Ein Unique-Fehler als `stale_base_version` erscheint in der App als „neuere Version auf dem Server“, auch mit nur einem Gerät, und die Selbstheilung greift nicht. Unerklärliche Konflikte zuerst als Integrationstest gegen Postgres nachstellen.
 - Neue Sync-Ressource ⇒ Protokollversion erhöhen. Alte Apps brechen den Pull bei unbekanntem Typ ab und rücken den Cursor nicht vor. Den Typ in `SyncResourceProtocol` mit Mindestprotokoll eintragen und `SyncProtocol.CurrentVersion` sowie `nativeSyncProtocolVersion` erhöhen.
+- Neues optionales Feld einer bestehenden Ressource ohne höheres Mindestprotokoll des Typs: Ältere Apps schreiben und senden Stände ohne das Feld, auch wartende, die erst nach dem App-Update hinausgehen. Ein fehlendes Feld heißt überall „unverändert“, nie „leer“:
+  - Server: behält den gespeicherten Wert (Vorbild `CardioBlockRows.Merge`).
+  - Modell: schreibt ein beim Lesen fehlendes Feld nicht als `null` oder Vorgabewert zurück (`PlanCardioBlock` in `cardio_block.dart`).
+  - Codec: sendet das Feld nur, wenn der Body es enthält, und eine bewusste Löschung ausdrücklich (`SyncPayloadCodec._cardioBlock`).
+  - Merge: ergänzt es im eigenen Stand aus der Basis (`_keepCardioFields` in `three_way_merge.dart`).
+
+  Je Feld ein Merge-Test, dessen eigener Stand ohne das Feld durch `fromJson` und `toJson` des neuen Modells gelaufen ist (Vorbild `cardio_block_sync_test.dart`, #1186).
 - Erhöht ein Change die Protokollversion, auch für neue Felder einer bestehenden Ressource, steht die neue Zahl nur in den Konstanten:
   - `SyncProtocol.<Feature>Version` und `SyncProtocol.CurrentVersion` (`src/Gainer.Contracts/Sync/SyncContracts.cs`);
   - `SyncResourceProtocol.Protocol<Zahlwort>` und `SyncResourceProtocol.CurrentVersion` (`src/Gainer.Core/Sync/SyncResourceProtocol.cs`), beide Konstanten auch in `SyncContractTests.CoreProtocolNumbersMatchTheContract` ergänzen;
