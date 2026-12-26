@@ -33,6 +33,14 @@ paths:
   - `nativeSyncProtocolVersion` (`apps/mobile/lib/data/repositories/sync/sync_protocol.dart`).
 
   Neue Tests nehmen die Konstanten, für die ältere App `SyncProtocol.<Feature>Version - 1` (Dart: `nativeSyncProtocolVersion - 1`), und tragen die Zahl nicht im Namen. Neue Spec-Anforderungen tragen die Zahl nicht im Titel („Strecke der Einheit im Sync“) und nennen im Text die Konstante. Grund: Welche Nummer frei ist, entscheidet erst der Merge.
+
+  Steigt das Mindestprotokoll eines bestehenden Typs (`SyncResourceProtocol.MinimumVersions`), vor dem Archivieren die Hauptspecs nach seiner bisherigen Nummer M und deren Konstante `SyncProtocol.<Alt>Version` durchsuchen:
+
+  ```
+  git grep -n -i -E -e 'protok.*[^0-9]<M>([^0-9]|$)' -e '<Alt>Version' origin/main -- openspec/specs
+  ```
+
+  Jede Anforderung, die diese Angabe für den Typ trägt, kommt als MODIFIED mit der neuen Konstante in den Delta, bei einer Nummer im Titel zusätzlich als RENAMED. Angaben zu anderen Typen bleiben, auch in derselben Anforderung. Grund: Seit #1192 nannten zwei Hauptspecs für den Rhythmus weiter Protokoll 11.
 - Bekommt der Branch beim Merge eine andere Nummer, im Merge-Commit die alte Nummer N und N-1 in den eigenen Dateien suchen, als Ziffer und als Zahlwort (auch innerhalb von Namen):
 
   ```
