@@ -1890,7 +1890,7 @@ Das Repository SHALL `.coverage` in `.gitignore` ausschließen, damit eine lokal
 - **THEN** erscheint `.coverage` nicht, und `git check-ignore -v .coverage` nennt den Eintrag in `.gitignore`
 
 ### Requirement: Sonar-Nichtbetroffenheit im PR-Bericht
-`scripts/pr_wait.py` SHALL `Sonar: not expected, no Sonar job or check on <sha7>` als Info ausgeben, wenn am Head kein Sonar-Job von `ci.yml` läuft oder ohne Überspringen lief, kein Sonar-Check existiert und keine Checks oder Suites mehr laufen oder fehlen. Die Zeile SHALL das Verdikt nicht ändern. read-sonar-issues SHALL das Verdikt `ready` mit dieser Zeile als Beleg der Nichtbetroffenheit nennen; merge-gate SHALL dafür nur auf read-sonar-issues verweisen.
+`scripts/pr_wait.py` SHALL `Sonar: not expected, no Sonar job or check on <sha7>` als Info ausgeben, wenn am Head kein Sonar-Job von `ci.yml` läuft oder ohne Überspringen lief, kein Sonar-Check existiert, kein Projekt `unknown` ist und keine Checks oder Suites laufen oder fehlen. Die Zeile SHALL das Verdikt nicht ändern. read-sonar-issues SHALL das Verdikt `ready` mit dieser Zeile als Beleg der Nichtbetroffenheit nennen; merge-gate SHALL dafür nur auf read-sonar-issues verweisen.
 
 #### Scenario: Kein Sonar-Workflow und alle Checks fertig
 - **GIVEN** ein offener PR, an dessen Head alle Checks grün abgeschlossen sind, beide Sonar-Jobs übersprungen sind oder fehlen und kein Sonar-Check existiert
@@ -2838,7 +2838,7 @@ Vor der ersten Produktfrage im Refinement SHALL der Agent den Bestand belegen: F
 - **THEN** lautet das Verdikt `action needed`
 
 ### Requirement: Sonar-Nichtbetroffenheit je Projekt im PR-Bericht
-`scripts/pr_wait.py` SHALL `Sonar <key>: not expected, no Sonar job or check on <sha7>` als Info je Projekt ohne Sonar-Job und -Check ausgeben, wenn ein anderes Projekt erwartet ist und keine Checks mehr laufen oder fehlen; ohne Änderung des Verdikts und ohne Zeile `Sonar: not expected`. read-sonar-issues SHALL diese Zeile als Beleg der Nichtbetroffenheit des Projekts nennen.
+`scripts/pr_wait.py` SHALL `Sonar <key>: not expected, no Sonar job or check on <sha7>` als Info je Projekt ohne Sonar-Job und -Check ausgeben, wenn es nicht `unknown` ist, ein anderes Projekt erwartet oder `unknown` ist und keine Checks mehr laufen oder fehlen; ohne Änderung des Verdikts und ohne Zeile `Sonar: not expected`. read-sonar-issues SHALL diese Zeile als Beleg der Nichtbetroffenheit des Projekts nennen.
 
 #### Scenario: Nur ein Projekt analysiert, alle Checks fertig
 - **GIVEN** ein offener PR, an dessen Head alle Checks grün abgeschlossen sind, nur der Backend-Sonar-Job lief und das Backend-Gate OK ist
@@ -2849,6 +2849,19 @@ Vor der ersten Produktfrage im Refinement SHALL der Agent den Bestand belegen: F
 - **GIVEN** ein offener PR mit nur einem erwarteten Sonar-Projekt, an dessen Head noch Checks laufen
 - **WHEN** `pr_wait.py` den Stand bewertet
 - **THEN** lautet das Verdikt `pending` und der Bericht enthält keine Zeile mit `not expected`
+
+### Requirement: Unbekannter Sonar-Stand nach gescheitertem Vorgängerjob im PR-Bericht
+Ist ein Projekt nicht erwartet, weil ein vom Sonar-Job direkt oder über den Aufrufer benötigter Job am Head nicht erfolgreich endete (auch `cancelled` oder `timed_out`), SHALL `scripts/pr_wait.py` nach Ende aller Checks als Info `Sonar <key>: unknown, not analysed on <sha7> because a needed job did not succeed: <Checks>` statt `not expected` ausgeben, ohne das Verdikt zu ändern. Je Name zählt der jüngste Check. Ein Test SHALL die benötigten Jobs gegen `ci.yml` und `mobile.yml` prüfen.
+
+#### Scenario: Shard rot, App-Analyse übersprungen
+- **GIVEN** ein offener PR mit fertigen Checks, rotem oder abgebrochenem Check „Mobile / Flutter tests (shard 1 of 4)“ und deshalb übersprungenem „Mobile / App analysis“
+- **WHEN** `python3 scripts/pr_wait.py <pr> --once` läuft
+- **THEN** lautet das Verdikt `action needed`, der Bericht nennt für `playskyhd_gainer_app` die Info `unknown` mit dem Shard und für die App keine Zeile `not expected`
+
+#### Scenario: Anderer Check rot
+- **GIVEN** ein offener PR mit grünen Shards, übersprungenem „Mobile / App analysis“ und rotem „iOS Simulator XCTest“
+- **WHEN** `pr_wait.py` den Stand bewertet
+- **THEN** bleibt für die App die Zeile `not expected`
 
 ### Requirement: App-Tests bleiben trotz Flutter-Migration analysiert
 `apps/mobile/analysis_options.yaml` SHALL `ios/**` wörtlich unter `analyzer.exclude` enthalten, sodass die `AnalysisOptionsMigration` von `flutter pub get` die Datei nicht ändert. Weil `test/analysis_options.yaml` die Muster relativ zu `test/` erbt, SHALL kein Verzeichnis unter `apps/mobile/test/` `ios` heißen; Tests zu iOS-Dateien liegen etwa unter `test/ios_privacy/`.

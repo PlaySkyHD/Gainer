@@ -65,6 +65,12 @@ SONAR_JOBS = {
     "playskyhd_gainer_app": "Mobile / App analysis",
 }
 SONAR_CHECK = "[{key}] SonarCloud Code Analysis"
+# Jobs each Sonar job needs, directly or through its caller, as starts of their check names. When one of them does
+# not succeed, GitHub skips the Sonar job, which says nothing about whether the project is affected.
+SONAR_NEEDS = {
+    "playskyhd_gainer_backend": ("Changed areas",),
+    "playskyhd_gainer_app": ("Changed areas", "Mobile / Flutter tests (shard "),
+}
 # ci.yml, job backend: the job also runs without the Sonar token (fork and Dependabot pull requests) and then skips
 # this step, so a running job alone does not mean an analysis will come.
 SONAR_BEGIN_STEP = "Begin SonarQube Cloud analysis"
@@ -536,18 +542,29 @@ def sonar_findings(key, state):
     return lines
 
 
+def unexpected_sonar_lines(snapshot):
+    """Why the projects outside snapshot.sonar have no analysis: not expected, or unknown because a job their
+    Sonar job needs did not succeed (failed_checks, so that job blocks the PR as well)."""
+    sha = snapshot.head[:7]
+    names = [check["name"] for check in failed_checks(snapshot.checks)]
+    absent = sorted(SONAR_JOBS.keys() - snapshot.sonar.keys())
+    causes = {key: [name for name in names if name.startswith(SONAR_NEEDS[key])] for key in absent}
+    if not snapshot.sonar and not any(causes.values()):
+        return [f"Sonar: not expected, no Sonar job or check on {sha}"]
+    return [
+        f"Sonar {key}: unknown, not analysed on {sha} because a needed job did not succeed: {', '.join(failed)}"
+        if failed
+        else f"Sonar {key}: not expected, no Sonar job or check on {sha}"
+        for key, failed in causes.items()
+    ]
+
+
 def sonar_lines(snapshot, report):
-    """Sonar state per expected project. With none expected and every check done, the head is not analysed:
-    scripts/ci_changes.py runs the backend job for every indexed file. With some expected, each other project gets
-    its own not-expected line; one with a read error or no analysis of the head stays in snapshot.sonar.
-    Runs after check_lines, which fills pending."""
-    if not snapshot.sonar and not report.pending:
-        report.info.append(f"Sonar: not expected, no Sonar job or check on {snapshot.head[:7]}")
-    elif not report.pending:
-        report.info += [
-            f"Sonar {key}: not expected, no Sonar job or check on {snapshot.head[:7]}"
-            for key in sorted(SONAR_JOBS.keys() - snapshot.sonar.keys())
-        ]
+    """Sonar state per expected project, and once every check is done a line for the projects without one:
+    scripts/ci_changes.py runs the backend job for every indexed file. A project with a read error or no analysis
+    of the head stays in snapshot.sonar. Runs after check_lines, which fills pending."""
+    if not report.pending:
+        report.info += unexpected_sonar_lines(snapshot)
     for key, state in sorted(snapshot.sonar.items()):
         if state.error:
             report.pending.append(f"Sonar {key}: not readable ({state.error})")
