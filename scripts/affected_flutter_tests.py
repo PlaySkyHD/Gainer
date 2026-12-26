@@ -5,6 +5,8 @@
 
 Changed files are the Dart files under apps/mobile/lib and apps/mobile/test that differ from the
 merge base with --base (default origin/main): commits, index, unstaged, untracked and deleted files.
+A file whose changes are only comment lines (// or ///) and blank lines does not count; it is named on
+stderr. It counts when in doubt: triple quotes, a block comment or a // @dart line on either side.
 A test is affected when it changed itself, or when it imports a changed file or a direct user of one
 (one level, read from the import/export/part directives of the working tree). A changed
 flutter_test_config.dart, or one that imports a changed file, affects every test in its directory. A change under
@@ -47,6 +49,9 @@ TEST_CONFIG = "flutter_test_config.dart"
 # import/export/part directives up to their semicolon; "part of" names the owning library instead.
 DIRECTIVE = re.compile(r"^[ \t]*(import|export|part)\b(?![ \t]+of\b)([^;]*);", re.MULTILINE)
 URI = re.compile(r"""['"]([^'"]+)['"]""")
+# With one of these in the file, a line starting with // may be more than a comment.
+AMBIGUOUS = re.compile(r"'''|\"{3}|/\*|^[ \t]*//[ \t]*@dart\b", re.MULTILINE)
+COMMENTS_ONLY = "nur Kommentare geändert"
 NONE_AFFECTED = "keine Dart-Tests betroffen"
 BACKGROUND_HINT = "mit run_in_background starten (> 10 min)"
 REFERENCE_PLATFORMS = {("Linux", "x86_64"), ("Linux", "AMD64")}
@@ -64,7 +69,28 @@ def changed_files(root, base):
         root, "diff", "--name-only", "-z", "--no-renames", "--diff-filter=ACMRTD", merge_base, "--", LIB, TEST
     )
     untracked = git(root, "ls-files", "--others", "--exclude-standard", "-z", "--", LIB, TEST)
-    return sorted({path for path in (changed + untracked).split("\0") if path.endswith(".dart")})
+    paths = sorted({path for path in (changed + untracked).split("\0") if path.endswith(".dart")})
+    comments_only = [path for path in paths if only_comments_changed(root, merge_base, path)]
+    for path in comments_only:
+        print(f"{COMMENTS_ONLY}: {path}", file=sys.stderr)
+    return [path for path in paths if path not in comments_only]
+
+
+def only_comments_changed(root, merge_base, path):
+    """Whether the file differs from the merge base only in comment and blank lines; False when in doubt."""
+    try:
+        before = git(root, "show", f"{merge_base}:{path}")
+        after = (root / path).read_text(encoding="utf-8")
+    except (CheckError, OSError, UnicodeDecodeError):
+        return False  # new, deleted or unreadable
+    if AMBIGUOUS.search(before) or AMBIGUOUS.search(after):
+        return False
+    return code_lines(before) == code_lines(after)
+
+
+def code_lines(text):
+    # Not splitlines(): it also splits at characters that may stand inside a Dart string.
+    return [line for line in text.split("\n") if line.strip() and not line.lstrip().startswith("//")]
 
 
 def dart_files(root):

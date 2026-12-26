@@ -107,7 +107,7 @@ class SelectionTest(RepoTestCase):
         self.assertEqual(len(lines), 3)
 
     def test_user_one_level_up_in_another_directory(self):
-        write(self.repo, f"{LIB}/ui/features/nutrition/sheet.dart", imports("labels.dart") + "// edit\n")
+        write(self.repo, f"{LIB}/ui/features/nutrition/sheet.dart", imports("labels.dart") + "const edit = 1;\n")
         git(self.repo, "add", "-A")  # staged only
         self.assert_selection([BODY])
 
@@ -159,12 +159,13 @@ class SelectionTest(RepoTestCase):
         self.assertEqual(lines, [affected.NONE_AFFECTED])
 
     def test_part_file_counts_as_its_library(self):
-        write(self.repo, f"{LIB}/data/model.g.dart", "part of 'model.dart';\n// regenerated\n")
+        write(self.repo, f"{LIB}/data/model.g.dart", "part of 'model.dart';\nconst regenerated = 1;\n")
         self.commit()
         self.assert_selection(["test/data", "test/domain"])
 
     def test_test_helper_reaches_its_users(self):
-        write(self.repo, f"{TEST}/support/helper.dart", imports("package:gainer_mobile/data/model.dart") + "// edit\n")
+        text = imports("package:gainer_mobile/data/model.dart") + "const edit = 1;\n"
+        write(self.repo, f"{TEST}/support/helper.dart", text)
         self.commit()
         self.assert_selection(["test/domain"])
 
@@ -186,6 +187,72 @@ class SelectionTest(RepoTestCase):
             lines[-1],
             "TZ=Europe/Berlin flutter test --reporter failures-only --exclude-tags golden test/ui/body test/ui/nutrition",
         )
+
+
+class CommentOnlyTest(RepoTestCase):
+    """LABELS gets new content on the base branch; each test then changes it again."""
+
+    def set_base(self, text):
+        write(self.repo, LABELS, text)
+        self.commit("base content")
+        git(self.repo, "branch", "-f", "base")
+
+    def assert_ignored(self, text):
+        write(self.repo, LABELS, text)
+        code, lines, err = self.run_main()
+        self.assertEqual((code, lines), (0, [affected.NONE_AFFECTED]))
+        self.assertEqual(err, f"nur Kommentare geändert: {LABELS}\n")
+
+    def assert_counted(self, text):
+        write(self.repo, LABELS, text)
+        self.assert_selection([BODY, NUTRITION])
+        self.assertEqual(self.run_main()[2], "")
+
+    def test_comment_and_blank_lines_are_ignored(self):
+        self.set_base("/// Alt.\nconst a = 1;\n")
+        self.assert_ignored("/// Neu.\n///\n/// Mehr.\n\n  // Hinweis\nconst a = 1;\n")
+
+    def test_committed_comment_change_is_ignored(self):
+        write(self.repo, LABELS, "// Hinweis\nconst a = 1;\n")
+        self.commit()
+        self.assert_ignored("// Hinweis\nconst a = 1;\n")
+
+    def test_other_changed_files_still_count(self):
+        write(self.repo, f"{LIB}/ui/core/theme.dart", "// Hinweis\nconst t = 1;\n")
+        write(self.repo, OTHER_NUTRITION_TEST, imports("dart:io"))
+        self.assert_selection([NUTRITION])
+
+    def test_code_change_next_to_a_comment_counts(self):
+        self.assert_counted("// Hinweis\nconst a = 2;\n")
+
+    def test_comment_behind_code_counts(self):
+        self.assert_counted("const a = 1; // Hinweis\n")
+
+    def test_multiline_strings_and_block_comments_count(self):
+        for base, text in (
+            ("const a = '''\n// x\n''';\n", "const a = '''\n// y\n''';\n"),
+            ('const a = """\n// x\n""";\n', 'const a = """\n// y\n""";\n'),
+            ("/*\n// */\nconst a = 1;\n", "/*\n// x\nconst a = 1;\n"),
+        ):
+            with self.subTest(base=base):
+                self.set_base(base)
+                self.assert_counted(text)
+
+    def test_language_version_counts(self):
+        self.assert_counted("// @dart = 3.0\nconst a = 1;\n")
+        self.set_base("//@dart=3.0\nconst a = 1;\n")
+        self.assert_counted("const a = 1;\n")
+
+    def test_new_file_with_only_comments_counts(self):
+        write(self.repo, f"{TEST}/ui/nutrition/new_test.dart", "// leer\n")
+        self.assert_selection([NUTRITION])
+
+    def test_file_that_is_not_utf8_counts(self):
+        Path(self.repo, LABELS).write_bytes(b"// \xff\nconst a = 1;\n")
+        self.assert_selection([BODY, NUTRITION])
+        self.commit("base content")
+        git(self.repo, "branch", "-f", "base")
+        self.assert_counted("// x\nconst a = 1;\n")
 
 
 class ErrorTest(RepoTestCase):
