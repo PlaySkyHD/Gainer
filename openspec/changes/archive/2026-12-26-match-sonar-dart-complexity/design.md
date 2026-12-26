@@ -13,7 +13,7 @@ Sonar nennt zu jedem Befund den Zuschlag je Token. Alle 57 Befunde zu `dart:S377
 ## Decisions
 
 - **Korrektur statt eigener Zählung:** Ein Visitor sammelt nur die Abweichungen je Deklaration. Verworfen: Fork oder eigener Zähler, mehr Code ohne besseres Ergebnis.
-- **Zuordnung über die Startzeile der Deklaration**, die das Paket ebenso meldet. Formatierter Code hat je Zeile höchstens eine Deklaration mit Rumpf.
+- **Zuordnung über die Reihenfolge der Deklarationen:** Der Visitor besucht dieselben Deklarationen und Teile (Parameter, Initialisierer, Rumpf) wie das Paket. Weicht die Anzahl ab, endet der Check mit einem Fehler. Verworfen: Zuordnung über die Startzeile; sie verfehlte Enum-Methoden und vermischte Deklarationen derselben Zeile.
 - **`else if` und `if` in Collections** folgen der Regel für `if`, obwohl `?:` in ihrer Bedingung nicht beobachtet ist: Sonar behandelt beide Formen sonst gleich. Ein Irrtum meldet höchstens lokal zu streng.
 - Lokale Persistenz, Sync, API, Analytics, RAG und AI-Integration sind nicht betroffen; keine neuen Dependencies.
 
