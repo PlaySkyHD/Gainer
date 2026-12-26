@@ -2965,6 +2965,19 @@ Der Review-Brief SHALL für Hauptspecs (`openspec/specs/<capability>/spec.md`) u
 - **WHEN** der Agent den Brief erzeugt
 - **THEN** tragen beide Einträge nur „(am Head gelöscht, nur im Diff prüfen)“
 
+### Requirement: Lesen in Teilen im Review-Brief
+Der Review-Brief SHALL verlangen, Diff und Dateien in Teilen von höchstens 20.000 Bytes zu lesen, den Diff je Datei und nie alles in einem Befehl, gekürzte oder ausgelagerte Ausgaben nachzulesen und eine Datei erst als gelesen zu werten, wenn jeder Teil ungekürzt vorlag. Der Diff-Befehl SHALL die SHAs der Runde enthalten: Basis und Head, in der Fix-Nachprüfung Vor-Head und Head, in der Merge-Nachprüfung den Remerge-Diff des Heads.
+
+#### Scenario: Volle Runde
+- **GIVEN** eine Basis und ein Head
+- **WHEN** der Agent den Brief einer vollen Runde erzeugt
+- **THEN** nennt der Abschnitt „Review-Scope“ die Grenze von 20.000 Bytes und `git diff <basis-sha> <head-sha> -- <datei>` mit eingesetzten SHAs
+
+#### Scenario: Fix- oder Merge-Nachprüfung
+- **GIVEN** eine gültige Fix- oder Merge-Nachprüfung
+- **WHEN** der Agent den Brief erzeugt
+- **THEN** steht dieselbe Vorgabe im Auftrag der Nachprüfung, mit dem Diff Vor-Head..Head beziehungsweise `git show --remerge-diff <head-sha>`
+
 ### Requirement: Fix aller Stellen derselben Ursache
 Vor jedem Fix eines Review-Befunds SHALL der aufrufende Workflow dieselbe Ursache an allen Stellen des Diffs suchen (jeder Aufrufer der scheiternden Operation, jeder Weg in denselben Zustand, jeder Schreiber derselben Daten, beide Grenzen eines Wertebereichs), die Fundstellen gemeinsam beheben und die geprüften Stellen in der `--prior`-Datei nennen. Der Review-Bericht SHALL je Befund die übrigen Stellen derselben Ursache im Review-Scope nennen; sie zählen als ein Befund.
 

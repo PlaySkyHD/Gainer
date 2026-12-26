@@ -39,10 +39,11 @@ SUMMARY_LIMITS = {"medium": "höchstens 5 Befunde", "low": "höchstens 3 Befunde
 MISSING = "fehlt (geprüft)"
 # Agent tools show only a preview of long command output, so one `cat` over all rules would hide most of them.
 READ_COMMAND_BYTES = 20_000
+REREAD = "Ist eine Ausgabe gekürzt oder ausgelagert, lies den Rest nach"
 RUN_COMMANDS = (
     "Führe zuerst jeden der Befehle unter der Pfadliste einzeln aus der Git-Wurzel aus, auch wenn Regeln bereits "
-    "automatisch geladen sind; der geladene Kontext ersetzt das nicht. Ist eine Ausgabe gekürzt oder ausgelagert, "
-    "lies den Rest nach. "
+    "automatisch geladen sind; der geladene Kontext ersetzt das nicht. "
+    f"{REREAD}. "
 )
 RULES_INTRO = (
     f"`code-review.instructions.md` wird nie automatisch geladen. Alle Pfade ohne den Vermerk „{MISSING}“ "
@@ -402,12 +403,22 @@ def acceptance_section(issue, recheck):
     ]
 
 
+def read_in_parts(diff_command):
+    return (
+        f"Lies Diff (je Datei: `{diff_command} -- <datei>`) und Dateien in Teilen von höchstens "
+        f"{READ_COMMAND_BYTES} Bytes, nie alles in einem Befehl. {REREAD}, überlange Zeilen nach Bytes statt nach "
+        "Zeilen. Eine Datei gilt erst als gelesen, wenn jeder Teil ungekürzt vorlag; gleiche das vor dem Bericht "
+        "mit der Dateiliste oder dem Delta-Scope ab."
+    )
+
+
 def scope_section(base, head, changed, notes):
     lines = [
         "",
         "## Review-Scope",
         "",
         f"Lies den vollständigen Diff `git diff {base} {head}`, auch in Folgerunden; Befunde nur im Review-Scope.",
+        read_in_parts(f"git diff {base} {head}"),
         f"Lies jede Datei der Dateiliste am Head `{head}`, auch wenn sie seit einer Vorrunde unverändert ist. "
         "Ein Schwerpunkt oder die Abdeckung einer Vorrunde an einem anderen Head ersetzt das nicht. "
         f"{EXTENT_READ}, auch in Folgerunden und am neuen Head.",
@@ -451,6 +462,7 @@ def merge_section(base, head, check, notes):
         "(`graphify query`, `git grep`), und prüfe diese Stellen wie in einer normalen Runde.",
         f"3. Prüfe `git show --remerge-diff {head}` (Konfliktauflösung und Zusatzänderungen im Merge-Commit)"
         + (f"; lies jede Datei des Delta-Scopes am Head `{head}`. {EXTENT_READ}." if check.delta else "."),
+        "   " + read_in_parts(f"git show --remerge-diff {head}"),
         "4. Lies den unveränderten PR-Diff der übrigen Dateien nicht erneut; deren Abdeckung gilt aus dem "
         "Vor-Head. Befunde nur im Delta-Scope und an den Stellen aus 1 und 2.",
     ]
@@ -483,7 +495,7 @@ def fix_section(base, head, check):
         "Auftrag:",
         "",
         f"1. Lies den Diff `git diff {check.prior_head} {head}` vollständig und jede Datei des Delta-Scopes am Head "
-        f"`{head}`. {EXTENT_READ}.",
+        f"`{head}`. {EXTENT_READ}. " + read_in_parts(f"git diff {check.prior_head} {head}"),
         "2. Prüfe je Befund, den „Bisherige Befunde und Antworten“ als behoben nennt, ob der Fix ihn an allen dort "
         "genannten Stellen behebt.",
         "3. Befunde nur im Delta-Scope und an Stellen, deren Verhalten das Delta ändert (Aufrufer geänderter Symbole "

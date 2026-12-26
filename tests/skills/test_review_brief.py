@@ -91,6 +91,13 @@ def acceptance_of(test, brief, issue):
     return sections[3]
 
 
+def assert_read_in_parts(test, text, diff_command):
+    """Every brief variant asks for reading in parts, with the round's own diff command (#1206)."""
+    test.assertIn(review_brief.read_in_parts(diff_command), text)
+    test.assertIn(f"`{diff_command} -- <datei>`", text)
+    test.assertIn(f"höchstens {review_brief.READ_COMMAND_BYTES} Bytes", text)
+
+
 class InstructionMatchingTests(unittest.TestCase):
     """Matching against the real .agents/instructions of this repository."""
 
@@ -236,6 +243,12 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         self.assertIn("`CLAUDE.md`: vorhanden", brief)
         self.assertIn("höchstens 5", brief)
         self.assertIn("#736", brief)
+
+    def test_full_round_requires_reading_in_parts(self):
+        result = self.brief(self.base, self.head, LOW)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        scope = result.stdout.split("## Review-Scope", 1)[1].split("\n## ", 1)[0]
+        assert_read_in_parts(self, scope, f"git diff {self.base} {self.head}")
 
     def test_low_level_requires_reading_every_file_at_head(self):
         result = self.brief(self.base, self.head, LOW)
@@ -546,7 +559,8 @@ class MergeRecheckTests(unittest.TestCase):
         self.assertIn(f"- Vor-Head: `{prior_head}`", brief)
         self.assertIn("- Delta-Scope: leer", brief)
         self.assertIn(f"- `{MAIN_ONLY}`", brief)
-        self.assertIn(f"git show --remerge-diff {head}", brief)
+        section = brief.split(MERGE_SECTION, 1)[1].split("\n## ", 1)[0]
+        assert_read_in_parts(self, section, f"git show --remerge-diff {head}")
         self.assertIn(
             "- `.agents/instructions/security.instructions.md` (von main geändert, lesen und anwenden)", brief
         )
@@ -694,6 +708,7 @@ class FixRecheckTests(unittest.TestCase):
         listing = section.split(f"Delta-Scope (`git diff {self.prior_head} {head}`):", 1)[1].split("\n\n", 2)[1]
         self.assertEqual(listing.splitlines(), [f"- `gone.txt` {DELETED_NOTE}", f"- `{OWN_FILE}`"])
         self.assertNotIn("other.txt", section)
+        assert_read_in_parts(self, section, f"git diff {self.prior_head} {head}")
         report = brief.split("- Delta-Abdeckung:", 1)[1].split("\n", 1)[0]
         self.assertIn("„im Diff geprüft“", report)
         self.assertIn(f"Task- oder Subagent-ID der Runde am Vor-Head `{self.prior_head}`", brief)
