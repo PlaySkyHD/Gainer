@@ -108,6 +108,19 @@ Der Entwicklungs-AppHost SHALL denselben S3-Emulator wie der Drill als Ressource
 - **WHEN** `RESTIC_REPOSITORY` und die S3-Schlüssel gesetzt werden
 - **THEN** zeigen sie auf den privaten Produktions-Bucket, nie auf den Emulator oder `gainer-dev`.
 
+### Requirement: Lokale Secrets im Entwicklungs-AppHost
+Der Entwicklungs-AppHost SHALL lokale Parameter aus den .NET-User-Secrets des Benutzers lesen. Dafür SHALL er eine feste `UserSecretsId` tragen und lokal in der Umgebung `Development` starten. Das Repository SHALL keine Werte dieser Secrets enthalten.
+
+#### Scenario: Kontaktadresse aus User-Secrets
+- **GIVEN** ein frischer Checkout, in dem `Parameters:openfoodfacts-contact-email` per `dotnet user-secrets` für den AppHost gesetzt ist
+- **WHEN** der AppHost mit `dotnet run --project src/Gainer.AppHost` startet
+- **THEN** startet die API mit dieser Adresse als `OpenFoodFacts__ContactEmail`.
+
+#### Scenario: Wiederholter Start
+- **GIVEN** der AppHost lief bereits und das Volume `gainer-postgres-data` besteht
+- **WHEN** der AppHost erneut startet
+- **THEN** gilt das gespeicherte Datenbankpasswort weiter und die API startet.
+
 ### Requirement: Prüfmodus des Migrators für ausstehende Migrationen
 Mit `--check-pending` SHALL der Migrator nichts anwenden und nichts anlegen, nur die fehlenden Migrations-IDs auf stdout ausgeben (eine pro Zeile, sonst nichts) und mit 0 (nichts ausstehend), 3 (ausstehend) oder bei Fehlern mit einem anderen Code ungleich 0 enden. Ohne Schalter SHALL er wie bisher migrieren.
 
