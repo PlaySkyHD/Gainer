@@ -2650,6 +2650,19 @@ Die Datumshelfer in `apps/mobile/lib/ui/core/german_date_time.dart` SHALL ohne `
 - **WHEN** `pr_wait.py` den Stand bewertet
 - **THEN** lautet das Verdikt `action needed`
 
+### Requirement: Inline-Code in Gitar-Kommentaren ist Text
+`scripts/pr_wait.py` SHALL Tags und HTML-Kommentarzeichen in einem Markdown-Code-Span eines Kommentars von `gitar-bot[bot]` als Text lesen, wenn der Span innerhalb einer Zeile mit gleich vielen Backticks beginnt und endet. Zeilen, die mit einem Tag oder HTML-Kommentar beginnen, und Text ohne passendes Backtick-Paar SHALL das Skript unverändert als HTML lesen.
+
+#### Scenario: Tag in Inline-Code vor der Schlussformel
+- **GIVEN** ein sonst grüner PR mit einer Gitar-Freigabe, deren Text `` `<body` `` enthält und mit „Es wurden keine offenen Probleme gefunden.“ endet
+- **WHEN** `pr_wait.py` den Stand bewertet
+- **THEN** lautet das Verdikt `ready`
+
+#### Scenario: Offener Befund neben Inline-Code
+- **GIVEN** derselbe Kommentar mit „Es wurden zwei offene Probleme gefunden.“ am Ende, oder ein offener Befund, dessen `<summary>`-Zeile Backticks um ein Tag enthält
+- **WHEN** `pr_wait.py` den Stand bewertet
+- **THEN** lautet das Verdikt `action needed`
+
 ### Requirement: Zwischenstand der Zieldateien vor dem Issue-Start
 Vor Preflight oder Session-Start pro Issue, auch für Refinement, SHALL der Orchestrator die im Issue genannten Repository-Pfade ohne `openspec/specs/` mit `git log --oneline --first-parent --since=<createdAt> origin/main -- <pfade>` prüfen (`createdAt` aus `read_issue.py`). Treffer SHALL er mit Commit und PR als Hinweis auf ein mögliches `already-done` in Preflight und Brief übernehmen, ohne das Issue automatisch zu schließen oder zu überspringen.
 
