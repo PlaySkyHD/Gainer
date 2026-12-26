@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 final class NativeCapture: NSObject, PHPickerViewControllerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate, UIAdaptivePresentationControllerDelegate {
   private var imageContinuation: CheckedContinuation<PlatformCapturedImage?, Error>?
   private var captureInProgress = false
+  private let imageLoad = PickedImageLoad()
 
   func scanBarcode() async throws -> String? {
     try beginCapture()
@@ -82,16 +83,14 @@ final class NativeCapture: NSObject, PHPickerViewControllerDelegate, UIImagePick
     let typeIdentifier = provider.registeredTypeIdentifiers.first {
       UTType($0)?.conforms(to: .image) == true
     } ?? UTType.image.identifier
-    provider.loadDataRepresentation(forTypeIdentifier: typeIdentifier) { [weak self] data, error in
-      Task { @MainActor in
-        if let error {
-          self?.finishImage(.failure(error))
-        } else if let data {
-          self?.finishImage(Self.normalizedImage(data: data))
-        } else {
-          let mimeType = UTType(typeIdentifier)?.preferredMIMEType ?? "application/octet-stream"
-          self?.finishImage(.failure(PigeonError(code: "unsupported_image", message: "The selected item is not a supported image (\(mimeType)).", details: nil)))
-        }
+    imageLoad.start(provider, typeIdentifier: typeIdentifier) { [weak self] data, error in
+      if let error {
+        self?.finishImage(.failure(error))
+      } else if let data {
+        self?.finishImage(Self.normalizedImage(data: data))
+      } else {
+        let mimeType = UTType(typeIdentifier)?.preferredMIMEType ?? "application/octet-stream"
+        self?.finishImage(.failure(PigeonError(code: "unsupported_image", message: "The selected item is not a supported image (\(mimeType)).", details: nil)))
       }
     }
   }
@@ -128,6 +127,9 @@ final class NativeCapture: NSObject, PHPickerViewControllerDelegate, UIImagePick
   }
 
   private func beginCapture() throws {
+    // Die Mediathek ist schon zu, iOS lädt das Foto noch (etwa aus iCloud). Startet der Nutzer
+    // neu, hat er darauf verzichtet: Der alte Aufruf endet als abgebrochen.
+    if imageLoad.cancel() { finishImage(.success(nil)) }
     guard !captureInProgress else {
       throw PigeonError(code: "capture_in_progress", message: "Another capture flow is already active.", details: nil)
     }
@@ -202,6 +204,38 @@ final class NativeCapture: NSObject, PHPickerViewControllerDelegate, UIImagePick
       controller = presented
     }
     return controller
+  }
+}
+
+/// Lädt das gewählte Bild. Nach `cancel` oder einem neuen `start` kommt keine Antwort des alten
+/// Ladens mehr an; sie beendete sonst die nächste Aufnahme mit dem falschen Foto.
+@MainActor
+final class PickedImageLoad {
+  private var progress: Progress?
+  private var generation = 0
+
+  func start(
+    _ provider: NSItemProvider, typeIdentifier: String,
+    completion: @escaping @MainActor (Data?, Error?) -> Void
+  ) {
+    cancel()
+    let current = generation
+    progress = provider.loadDataRepresentation(forTypeIdentifier: typeIdentifier) { [weak self] data, error in
+      Task { @MainActor in
+        guard let self, self.generation == current else { return }
+        self.progress = nil
+        completion(data, error)
+      }
+    }
+  }
+
+  /// `true`, wenn noch ein Laden lief.
+  @discardableResult
+  func cancel() -> Bool {
+    generation += 1
+    defer { progress = nil }
+    progress?.cancel()
+    return progress != nil
   }
 }
 

@@ -101,3 +101,45 @@ final class ProgressPhotoFileTests: XCTestCase {
     return output as Data
   }
 }
+
+/// Laden aus der Mediathek (#1216): Bricht der Nutzer ab und wählt neu, darf die späte Antwort des
+/// alten Ladens nicht als neues Foto gelten.
+@MainActor
+final class PickedImageLoadTests: XCTestCase {
+  private final class Answers {
+    var values: [String] = []
+  }
+
+  func testCancelledLoadNeverAnswersForTheNextOne() async {
+    let load = PickedImageLoad()
+    let answers = Answers()
+    let type = UTType.jpeg.identifier
+    load.start(Self.provider("alt", after: 0.2), typeIdentifier: type) { data, _ in
+      answers.values.append(String(decoding: data ?? Data(), as: UTF8.self))
+    }
+    XCTAssertTrue(load.cancel())
+
+    let answered = expectation(description: "neues Foto")
+    load.start(Self.provider("neu", after: 0.6), typeIdentifier: type) { data, _ in
+      answers.values.append(String(decoding: data ?? Data(), as: UTF8.self))
+      answered.fulfill()
+    }
+    await fulfillment(of: [answered], timeout: 20)
+
+    XCTAssertEqual(answers.values, ["neu"])
+    XCTAssertFalse(load.cancel(), "nach der Antwort läuft nichts mehr")
+  }
+
+  private static func provider(_ content: String, after delay: TimeInterval) -> NSItemProvider {
+    let provider = NSItemProvider()
+    provider.registerDataRepresentation(
+      forTypeIdentifier: UTType.jpeg.identifier, visibility: .all
+    ) { completion in
+      DispatchQueue.global().asyncAfter(deadline: .now() + delay) {
+        completion(Data(content.utf8), nil)
+      }
+      return nil
+    }
+    return provider
+  }
+}
