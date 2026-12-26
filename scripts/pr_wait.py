@@ -102,6 +102,7 @@ RISK_SUFFIX = " risk"
 FINDINGS_COUNTER = re.compile(r"(\d+) closed / (\d+) findings")
 # "genehmigt" or "freigegeben", alone or as a clause about the change, before or after the German core (#854, #1240).
 GERMAN_APPROVAL = r"(?:(?:die änderung|der pr|der change|der review) (?:ist|wurde) )?(?:genehmigt|freigegeben)"
+# Before adding a text, list every unrecognized one: python3 scripts/gitar_unrecognized.py
 # The closing formula of a clean review, as its own sentence or paragraph or as the last ", and" clause (#782).
 # A sentence or paragraph must start with a capital N, K, E, G, A, D or F (English and German formulas, #854);
 # any qualifier or further text keeps the comment as action.
@@ -149,6 +150,7 @@ GITAR_BOILERPLATE = frozenset(
         "---",
     }
 )
+# Before adding a text, list every unrecognized one: python3 scripts/gitar_unrecognized.py
 # Usage and trial notices Gitar puts outside its blocks; only the date, day count and link parameters vary.
 GITAR_NOTICES = (
     re.compile(
