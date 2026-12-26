@@ -20,6 +20,7 @@ paths:
 ## Swift
 
 - Ein `@MainActor`-Initialisierer als Standardargument (`init(x: Foo = Foo())`) kompiliert nicht. Optional übergeben und im Initialisierer erzeugen: `self.x = x ?? Foo()`.
+- Eine leere `func` braucht im Rumpf einen Kommentar, warum sie leer ist (Sonar `swift:S1186`). `python3 scripts/check_ios_sources.py` prüft das, auch in der CI.
 
 ## HealthKit und Live Activities
 

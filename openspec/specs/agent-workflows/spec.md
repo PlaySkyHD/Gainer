@@ -3962,6 +3962,19 @@ Nennt eine Delta-Anforderung eine Regel, die auch in einer Datei unter `.agents/
 - **WHEN** `scripts/check_sonar_python.py` die Datei prüft
 - **THEN** meldet es kein `python:S3516`
 
+### Requirement: Lokale Prüfung von Sonar swift:S1186
+`scripts/check_ios_sources.py` SHALL jede `func` mit einem Rumpf nur aus Leerraum in den Swift-Dateien der iOS-App außer `*.g.swift` mit Datei, Zeile der öffnenden Klammer und Abhilfe melden und mit Exit 1 enden. Ein Kommentar im Rumpf SHALL genügen. `init`, `deinit`, Closures und Protokollanforderungen SHALL es nicht melden. `.agents/instructions/ios.instructions.md` SHALL Regel und Abhilfe nennen.
+
+#### Scenario: Leere Funktion
+- **GIVEN** eine Swift-Datei der App enthält `func a() {}`
+- **WHEN** `python3 scripts/check_ios_sources.py` läuft
+- **THEN** nennt die Ausgabe Datei, Zeile und `swift:S1186`, und der Exit-Code ist 1
+
+#### Scenario: Begründete oder ausgenommene leere Rümpfe
+- **GIVEN** eine `func` mit Kommentar im Rumpf, ein `init() {}` und eine `func` mit Code im Rumpf und `{}` als Defaultwert eines Parameters
+- **WHEN** das Skript läuft
+- **THEN** meldet es keine dieser Stellen
+
 ### Requirement: Lesender offener Nachweis im Issue-Body
 Hält `pr-delivery` einen Nachweis nach Merge als offen fest und kann ihn der Agent vollständig lesend ausführen, SHALL es den Lesebefehl zusätzlich wörtlich in den Abschnitt „Nachweis nach Merge“ des Issue-Bodys übernehmen, mit `<run-id>` als Platzhalter für die Run-ID. Ist nur ein Teil lesend ausführbar, SHALL es nichts in den Body übernehmen. Der Skill `release` SHALL Lesebefehle weiterhin nur ausführen, wenn der Issue-Body denselben Befehl nennt.
 
