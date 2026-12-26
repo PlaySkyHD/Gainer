@@ -4186,7 +4186,7 @@ Nennt eine Delta-Anforderung eine Regel, die auch in einer Datei unter `.agents/
 - **THEN** ergänzt der Agent die Ausnahme im Delta
 
 ### Requirement: Rolle des Reviewers im Review-Brief
-`review_brief.py` SHALL in jeder Variante des Briefs direkt nach „Ziel“ einen Abschnitt „Rolle“ ausgeben: Der Empfänger ist der Reviewer dieser Runde, startet keine weiteren Reviewer, Subagents oder `delegate_task`, führt den Ablauf aus `code-review/SKILL.md` nicht aus, weil dieser den Aufrufer beschreibt, und ändert keine versionierten Dateien. Schritt 4 in `code-review/SKILL.md` SHALL den Abschnitt nennen.
+`review_brief.py` SHALL in jeder Variante des Briefs direkt nach „Ziel“ einen Abschnitt „Rolle“ ausgeben: Der Empfänger ist der Reviewer dieser Runde, startet keine weiteren Reviewer, Subagents oder `delegate_task`, führt den Ablauf aus `code-review/SKILL.md` nicht aus, weil dieser den Aufrufer beschreibt, und ändert weder versionierte Dateien noch Einstellungen des Rechners oder seiner Werkzeuge. Schritt 4 in `code-review/SKILL.md` SHALL den Abschnitt nennen.
 
 #### Scenario: Volle Runde nennt die Rolle
 - **GIVEN** eine beliebige Basis und ein beliebiger Head
