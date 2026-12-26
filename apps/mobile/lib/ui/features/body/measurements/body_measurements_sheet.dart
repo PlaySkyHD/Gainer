@@ -145,7 +145,7 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
     final saved = await widget.measurements.save(_localDate, changes);
     if (!mounted) return;
     if (saved) {
-      Navigator.of(context).pop(true);
+      _closeSaved();
       return;
     }
     setState(() {
@@ -154,6 +154,17 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
       _failures++;
     });
     scrollIntoViewAfterFrame(this, _failureKey);
+  }
+
+  /// Schließt das Sheet samt einer noch offenen Rückfrage. `pop(true)` allein
+  /// träfe die Rückfrage und gälte dort als „Verwerfen“. Ist das Sheet schon
+  /// verworfen und blendet nur noch aus, bleibt die Seite darunter stehen.
+  void _closeSaved() {
+    final sheet = ModalRoute.of(context);
+    if (sheet == null || !sheet.isActive) return;
+    Navigator.of(context)
+      ..popUntil((route) => route == sheet)
+      ..pop(true);
   }
 
   /// Der erste Fehler kann außerhalb des Bilds liegen: hinscrollen und für

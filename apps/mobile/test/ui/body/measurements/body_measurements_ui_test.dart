@@ -52,11 +52,18 @@ class _Repository extends BodyMeasurementRepository {
 
   bool failing = false;
 
+  /// Hält das Schreiben an, bis der Test es freigibt.
+  Completer<void>? gate;
+
   @override
-  Future<bool> change(String localDate, Map<BodyMeasure, double?> changes) =>
-      failing
-      ? Future.error(StateError('database is locked'))
-      : super.change(localDate, changes);
+  Future<bool> change(String localDate, Map<BodyMeasure, double?> changes) {
+    if (failing) return Future.error(StateError('database is locked'));
+    final write = super.change;
+    return switch (gate) {
+      final gate? => gate.future.then((_) => write(localDate, changes)),
+      null => write(localDate, changes),
+    };
+  }
 }
 
 /// Schreibt über echte Zeit und Frames zugleich, bis die Datenbank fertig ist.
@@ -540,6 +547,48 @@ void main() {
         expect(question, findsNothing);
         expect(_save, findsNothing);
       });
+    }
+
+    for (final discard in [false, true]) {
+      testWidgets(
+        'nur das Sheet schließt, wenn Sichern endet, verworfen: $discard',
+        (tester) async {
+          final model = await _pump(tester, days: _history);
+          await _openToday(tester);
+          await tester.enterText(_field(_waist), '81');
+          await tester.pump();
+          final gate = Completer<void>();
+          (model.repository as _Repository).gate = gate;
+          await tester.tap(_save);
+          await tester.pump();
+          await ways['X']!(tester);
+          await tester.pump(const Duration(seconds: 1));
+          expect(question, findsOneWidget);
+
+          if (discard) {
+            await tester.tap(find.text('Verwerfen'));
+            await tester.pump();
+          }
+          gate.complete();
+          // Ohne vergehende Fake-Zeit, damit das Sheet noch ausblendet.
+          for (var i = 0; i < 20; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 5)),
+            );
+            await tester.pump(const Duration(milliseconds: 1));
+          }
+          await tester.pump(const Duration(seconds: 1));
+          expect(question, findsNothing);
+          expect(_save, findsNothing);
+          expect(
+            find.text('Maße gesichert'),
+            discard ? findsNothing : findsOneWidget,
+          );
+          await tester.pumpAndSettle(const Duration(seconds: 1));
+          expect(find.byType(BodyMeasurementsScreen), findsOneWidget);
+          expect(model.dayOf(_today)!.values[_waist], 81);
+        },
+      );
     }
   });
 
