@@ -29,7 +29,7 @@ typedef _DayMerge = Map<String, Object?>? Function(
 const Map<String, _DayMerge> _dayMerges = {
   dailyCheckInAggregateType: _mergedWorkingCopy,
   nutritionDayAggregateType: _mergedNutritionDay,
-  waterIntakeAggregateType: mergedWaterDay,
+  waterIntakeAggregateType: _mergedWaterDay,
   // Lokal gelesene Werte gelten, fehlende (null) übernimmt der Servertag.
   dailyActivityAggregateType: _mergedWorkingCopy,
   // Der Assistent legt Messungen unter einer eigenen ID an.
@@ -157,9 +157,8 @@ const waterAmountSetLocallyKey = 'amountSetLocally';
 
 /// Wie [_mergedWorkingCopy]. Hat der lokale Tag nur Zugaben gesammelt, kommt
 /// seine Menge zur Servermenge hinzu, weil er bei 0 ml begann. Wurde die
-/// Menge lokal gesetzt, gilt sie als absolute Tagessumme. Gilt auch für einen
-/// neuen Tag unter derselben ID (`mergeForeignChange`).
-Map<String, Object?> mergedWaterDay(
+/// Menge lokal gesetzt, gilt sie als absolute Tagessumme.
+Map<String, Object?> _mergedWaterDay(
   Map<String, dynamic> snapshot,
   Map<String, dynamic> local,
 ) {
@@ -172,6 +171,84 @@ Map<String, Object?> mergedWaterDay(
             _amount(snapshot['amountMl']) + localAmount,
             WaterIntakeLimits.maxDailyMl,
           ),
+  };
+}
+
+/// Lokaler, nie gesendeter Schlüssel für den [WaterOwnShare] eines Wassertags,
+/// den `mergeForeignChange` schon mit einem Serverstand zusammengeführt hat.
+const _waterOwnShareKey = 'ownShare';
+
+/// Eigener Anteil an einem hier neu angelegten Wassertag, bis der Server ihn
+/// bestätigt: die Zugaben seit der Anlage oder die gesetzte Tagesmenge.
+///
+/// Das andere Gerät kann mehrere Stände geschrieben haben, die der Pull
+/// einzeln anwendet. Jeder wird mit dem eigenen Anteil zusammengeführt statt
+/// mit dem Ergebnis des vorigen Stands; sonst zählte eine gesetzte Menge als
+/// Zugabe, und an der Obergrenze ginge ein Teil der Zugaben verloren.
+class WaterOwnShare {
+  const WaterOwnShare._({required this.amountMl, required this.setLocally});
+
+  /// Anteil von [local] oder `null`, wenn der Tag eine bestätigte oder
+  /// gezogene Basis hat; dann gilt der normale Merge.
+  static WaterOwnShare? of(LocalAggregateEnvelope<Object?> local) {
+    final working = local.workingCopy;
+    if (working is! Map) return null;
+    final version = local.serverVersion;
+    if (version == null) {
+      return local.serverSnapshot == null ? _from(working) : null;
+    }
+    // Der Anteil gilt nur für die Version, mit der er zusammengeführt wurde.
+    // Bestätigt der Server die Änderung, rückt die Version weiter.
+    final share = working[_waterOwnShareKey];
+    return share is Map && share['serverVersion'] == version
+        ? _from(share)
+        : null;
+  }
+
+  static WaterOwnShare _from(Map<Object?, Object?> json) => WaterOwnShare._(
+    amountMl: _amount(json['amountMl']),
+    setLocally: json[waterAmountSetLocallyKey] == true,
+  );
+
+  final int amountMl;
+  final bool setLocally;
+
+  /// Eintrag für die Arbeitskopie von [local], nachdem der Nutzer die Menge
+  /// um [addedMl] erhöht oder, mit [setTo], auf eine Tagesmenge gesetzt hat.
+  /// Leer ohne Serverversion (die Arbeitskopie ist dann selbst der Anteil)
+  /// und bei einem Tag mit bestätigter Basis.
+  static Map<String, Object?> entryAfterChange(
+    LocalAggregateEnvelope<Object?>? local, {
+    required int addedMl,
+    int? setTo,
+  }) {
+    final version = local?.serverVersion;
+    final share = version == null ? null : of(local!);
+    if (version == null || share == null) return const {};
+    return WaterOwnShare._(
+      amountMl: setTo ?? share.amountMl + addedMl,
+      setLocally: setTo != null || share.setLocally,
+    ).entryFor(version);
+  }
+
+  /// [working] über dem Serverstand [snapshot], nach derselben Regel wie die
+  /// Tagesübernahme.
+  Map<String, Object?> mergedInto(
+    Map<String, dynamic> snapshot,
+    Map<String, dynamic> working,
+  ) => _mergedWaterDay(snapshot, {
+    ...working,
+    'amountMl': amountMl,
+    waterAmountSetLocallyKey: setLocally,
+  })..remove(_waterOwnShareKey);
+
+  /// Eintrag für die Arbeitskopie eines Tages auf [serverVersion].
+  Map<String, Object?> entryFor(int serverVersion) => {
+    _waterOwnShareKey: {
+      'amountMl': amountMl,
+      waterAmountSetLocallyKey: setLocally,
+      'serverVersion': serverVersion,
+    },
   };
 }
 

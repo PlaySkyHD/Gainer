@@ -49,3 +49,8 @@ Hat ein Gerät einen Wassertag offline angelegt, den der Server inzwischen von e
 - **GIVEN** der Server hat für heute 9.900 ml vom ersten Gerät, und ein zweites Gerät hat den Tag offline mit 250 ml angelegt
 - **WHEN** das zweite Gerät synchronisiert
 - **THEN** stehen 10.000 ml auf dem Server und in der App, und es bleibt kein Konflikt
+
+#### Scenario: Erstes Gerät hat mehrmals geschrieben
+- **GIVEN** der Server hat für heute erst 300 ml und danach 800 ml vom ersten Gerät, und der Nutzer hat auf einem zweiten Gerät den neuen Tag offline auf 300 ml gesetzt
+- **WHEN** das zweite Gerät beide Stände in einem Lauf zieht
+- **THEN** stehen 300 ml auf dem Server und in der App, und es bleibt kein Konflikt

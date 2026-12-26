@@ -5,7 +5,7 @@ import 'package:drift/drift.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
 import '../../services/local/local_database.dart';
-import 'day_adoption.dart' show mergedWaterDay;
+import 'day_adoption.dart' show WaterOwnShare;
 import 'local_conflict_recovery.dart'
     show
         fixedDayAggregateTypes,
@@ -35,7 +35,9 @@ const _staleBaseVersion = 'stale_base_version';
 /// und die Ressource ist synchron. Läuft in der Transaktion des Pulls. Das
 /// Profil und die Pausenvorgaben haben eigene Regeln
 /// ([_mergeForeignProfileChange], [_mergeForeignRestSettingsChange]), ein hier
-/// neu angelegter Wassertag die der Tagesübernahme ([mergedWaterDay]).
+/// neu angelegter Wassertag die der Tagesübernahme ([WaterOwnShare]). Sein
+/// Eintrag wartet auch bei gleichem Stand weiter: Im selben Pull kann ein
+/// weiterer fremder Stand folgen, gegen den die eigene Menge noch gilt.
 ///
 /// Gibt `null` zurück, wenn kein sicherer Merge möglich ist; dann bleibt das
 /// bisherige Verhalten (sichtbarer Konflikt). Kein Merge, wenn:
@@ -101,8 +103,11 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
       await _hasOtherConflicts(database, aggregateType, aggregateId)) {
     return null;
   }
-  final merged = newFixedDay && aggregateType == waterIntakeAggregateType
-      ? _mergedNewWaterDay(snapshot, working)
+  final waterShare = aggregateType == waterIntakeAggregateType
+      ? WaterOwnShare.of(local)
+      : null;
+  final merged = waterShare != null
+      ? _mergedNewWaterDay(waterShare, snapshot, working)
       : threeWayMerge(
           base: base,
           ours: working,
@@ -111,11 +116,12 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
         );
   if (merged == null) return null;
 
-  if (matchesForeignState(
-    merged: merged,
-    theirs: snapshot,
-    aggregateType: aggregateType,
-  )) {
+  if (waterShare == null &&
+      matchesForeignState(
+        merged: merged,
+        theirs: snapshot,
+        aggregateType: aggregateType,
+      )) {
     // Beide Seiten haben dasselbe geändert (z. B. beide archiviert): Der
     // Serverstand enthält schon alles, es bleibt nichts zu senden.
     await _dropWaiting(database, accountId, aggregateType, aggregateId, rows);
@@ -138,7 +144,7 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
   return LocalAggregateEnvelope(
     aggregateId: local.aggregateId,
     serverSnapshot: snapshot,
-    workingCopy: merged,
+    workingCopy: {...merged, ...?waterShare?.entryFor(version)},
     serverVersion: version,
     optimisticVersion: local.optimisticVersion + 1,
     syncState: LocalSyncState.pending,
@@ -295,11 +301,14 @@ Future<LocalAggregateEnvelope<Object?>?> _mergeForeignRestSettingsChange({
   );
 }
 
-/// Neuer Wassertag: Der Merker für eine lokal gesetzte Menge entscheidet, ob
-/// addiert wird; [threeWayMerge] kennt ihn nicht.
-Map<String, Object?>? _mergedNewWaterDay(Object? snapshot, Object? working) =>
-    snapshot is Map<String, dynamic> && working is Map<String, dynamic>
-    ? mergedWaterDay(snapshot, working)
+/// Neuer Wassertag: Der eigene Anteil entscheidet, ob addiert wird;
+/// [threeWayMerge] kennt ihn nicht.
+Map<String, Object?>? _mergedNewWaterDay(
+  WaterOwnShare share,
+  Object? snapshot,
+  Object? working,
+) => snapshot is Map<String, dynamic> && working is Map<String, dynamic>
+    ? share.mergedInto(snapshot, working)
     : null;
 
 /// Hier angelegter, nie gezogener Tag mit fester ID. Jedes Gerät bildet

@@ -8,7 +8,7 @@ import '../../../domain/models/nutrition/nutrition.dart';
 import '../../../domain/models/nutrition/water_intake.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
-import '../sync/day_adoption.dart' show waterAmountSetLocallyKey;
+import '../sync/day_adoption.dart' show WaterOwnShare, waterAmountSetLocallyKey;
 import '../sync/day_row_selection.dart';
 import '../sync/local_conflict_recovery.dart' show waterIntakeAggregateType;
 import '../sync/local_sync_store.dart';
@@ -161,7 +161,9 @@ class WaterIntakeRepository {
     final now = clock().toUtc();
     final previous = existing?.workingCopy;
     // Nur ein nie bestätigter Tag braucht den Merker: Der Pull führt ihn
-    // dann ohne Doppelzählung in den Servertag über (adoptLocalDay).
+    // dann ohne Doppelzählung in den Servertag über (adoptLocalDay,
+    // mergeForeignChange). Ist er schon zusammengeführt und wartet noch,
+    // trägt der WaterOwnShare die eigene Menge weiter.
     final setLocally =
         existing?.serverVersion == null &&
         (change.setsTotal ||
@@ -174,6 +176,11 @@ class WaterIntakeRepository {
           now.toIso8601String(),
       'updatedAtUtc': now.toIso8601String(),
       if (setLocally) waterAmountSetLocallyKey: true,
+      ...WaterOwnShare.entryAfterChange(
+        existing,
+        addedMl: change.total - _amountOf(previous),
+        setTo: change.setsTotal ? change.total : null,
+      ),
     };
     return store.commitMutation(
       MutationDraft(
