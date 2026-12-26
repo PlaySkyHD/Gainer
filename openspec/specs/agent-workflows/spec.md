@@ -2495,6 +2495,14 @@ Jeder Job von `ci.yml` und der von ihm aufgerufenen Workflows, der für einen Pu
 - **WHEN** `scripts/lint.sh` lokal läuft
 - **THEN** prüft Ruff `scripts/x.py`, aber weder die ignorierte noch die gelöschte Datei, und das Skript endet mit `Failed: ruff-check` und Exit 1
 
+### Requirement: Mypy prüft auf jedem Host wie in der CI
+`pyproject.toml` SHALL in `[tool.mypy]` `platform = "linux"` setzen, damit `scripts/lint.sh` auf jedem Betriebssystem dieselben Plattformzweige prüft wie der Job `lint`.
+
+#### Scenario: Lint unter Windows
+- **GIVEN** eine unveränderte Python-Datei, die eine nur unter POSIX vorhandene Funktion wie `os.fchmod` aufruft
+- **WHEN** `scripts/lint.sh` unter Windows läuft
+- **THEN** meldet Mypy dafür keinen Fehler
+
 ### Requirement: App-Konventionen als Prüfung
 `tools/dart-complexity/lints.dart` SHALL in `apps/mobile/lib` Importgrenzen der Schichten, Material-Importe, direktes Kopieren und direkte Haptik, Schreibzugriffe auf synchronisierte Tabellen außerhalb des Sync-Codes, Sonar S3358, S107 mit Baseline, S1192 und unerreichbare Dateien melden und mit Exit 1 enden. Ausnahmen SHALL begründet im Werkzeug stehen; eine unnötige Ausnahme SHALL scheitern. `Verify-Mobile.ps1 -Phase FlutterChecks` SHALL die Prüfung ausführen.
 
