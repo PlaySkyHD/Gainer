@@ -585,6 +585,11 @@ Die Momentaufnahme MUST NOT geografische Koordinaten enthalten. Punkte mit wenig
 - **WHEN** ein Link für einen Lauf mit Strecke entsteht und seine Seite abgerufen wird
 - **THEN** ruft der Server keinen externen Dienst, und alle `src` und `href` der Seite sind relativ, `data:` oder Anker
 
+#### Scenario: Erstellungszeitpunkt mit den Ziffern eines Breitengrads
+- **GIVEN** ein Lauf, dessen Strecke bei 47,1° Breite beginnt, und ein Erstellungszeitpunkt in Sekunde 47,1293961
+- **WHEN** Nutzer A den Lauf teilt
+- **THEN** enthält die Momentaufnahme außerhalb des Erstellungszeitpunkts weder „47.1“ noch einen anderen Breiten- oder Längengrad der Strecke
+
 ### Requirement: Ansicht Cardio
 
 Die Seite einer Cardio-Einheit SHALL Sportart, Datum und Uhrzeit, Distanz (mit Strecke „· GPS“), aktive Zeit, Tempo Ø (auf dem Rad km/h), Anstieg und gemessene oder eingetragene Energie mit Herkunft zeigen. Mit Strecke folgen die Streckenlinie als SVG ohne Kartenhintergrund, nach Tempo gefärbt wie in der App mit Legende „Farbe der Linie: langsamer bis schneller“, die Splits mit hervorgehobenem schnellsten Kilometer, das Höhenprofil (höchstens 300 Punkte) und die Bestzeiten mit „Neue Bestzeit“.
