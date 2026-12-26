@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/training/training_schedule_repository.dart';
+import 'package:gainer_mobile/domain/models/training/training_break.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
@@ -256,6 +257,55 @@ void main() {
       await settle(tester);
       expect(nextPanel('A'), findsOneWidget);
       semantics.dispose();
+    });
+
+    testWidgets('Pausentag mit beendetem Training: Kontext-Sheet wie das Menü, '
+        '„Pause beenden“ beendet sie', (tester) async {
+      await tester.runAsync(() async {
+        final plans = await seedSequence();
+        await harness.repository.schedule.saveBreak(
+          TrainingBreak(
+            from: LocalDay(2026, 10, 16),
+            through: LocalDay(2026, 10, 20),
+          ),
+        );
+        await seedFinishedFromPlan(harness, plans[0], harness.now);
+        harness.now = harness.now.add(const Duration(hours: 1));
+      });
+      await pumpSection(tester);
+      final card = find.byKey(const ValueKey('training-today-card'));
+
+      await tester.tap(find.byKey(const ValueKey('training-today-actions')));
+      await settle(tester);
+      expect(find.text('Überspringen'), findsOneWidget);
+      expect(find.text('Als Nächstes festlegen'), findsOneWidget);
+      expect(find.text('Pause ändern…'), findsOneWidget);
+      expect(find.text('Pause beenden'), findsOneWidget);
+      await tester.tapAt(const Offset(5, 5));
+      await settle(tester);
+      expect(find.text('Überspringen'), findsNothing);
+
+      await tester.longPress(card);
+      await settle(tester);
+      expect(find.text('Danach: C'), findsOneWidget);
+      expect(find.text('Als Nächstes festlegen…'), findsOneWidget);
+      expect(find.text('Pause ändern…'), findsOneWidget);
+      expect(find.text('Pause eintragen…'), findsNothing);
+      await tester.tap(find.text('Überspringen'));
+      await settle(tester);
+      expect(find.textContaining('Als Nächstes: C'), findsOneWidget);
+
+      await tester.longPress(card);
+      await settle(tester);
+      await tester.tap(find.text('Pause beenden'));
+      await settle(tester);
+      await finishConfirmation(tester);
+      expect((await readSchedule(tester))!.continuity.breaks, [
+        TrainingBreak(
+          from: LocalDay(2026, 10, 16),
+          through: LocalDay(2026, 10, 16),
+        ),
+      ]);
     });
 
     testWidgets('Panel der Übersicht: Planname groß und Training starten', (

@@ -333,7 +333,7 @@ Jede Konfliktzeile SHALL den Namen der Ressource und einen deutschen Grund zeige
 
 ### Requirement: Neue Ressourcen nur für Apps, die sie kennen
 
-Jeder Ressourcentyp SHALL ein Mindestprotokoll haben; ein Pull ohne `protocolVersion` MUST als Protokoll 3 gelten. Der Server DARF einem Client keine Änderung eines Typs liefern, den dessen Protokoll nicht kennt, und MUST davor anhalten; ist davor nichts zu liefern oder registriert sich ein solcher Client bei einem Konto mit solchen Änderungen, antwortet er mit `upgrade_required`. `UserProfile` verlangt Protokoll 8, `CardioSession` 9, `DailyActivityDay` 10, `TrainingSchedule` 11.
+Jeder Ressourcentyp SHALL ein Mindestprotokoll haben; ein Pull ohne `protocolVersion` MUST als Protokoll 3 gelten. Der Server DARF einem Client keine Änderung eines Typs liefern, den dessen Protokoll nicht kennt, und MUST davor anhalten; ist davor nichts zu liefern oder registriert sich ein solcher Client bei einem Konto mit solchen Änderungen, antwortet er mit `upgrade_required`. Für `TrainingSchedule` gilt `SyncProtocol.TrainingBreaksVersion`.
 
 #### Scenario: Alte App nach dem ersten Wasser
 
@@ -373,9 +373,9 @@ Jeder Ressourcentyp SHALL ein Mindestprotokoll haben; ein Pull ohne `protocolVer
 
 #### Scenario: App mit Protokoll 10 nach einer Rhythmusänderung
 
-- **GIVEN** ein Gerät des Kontos mit Protokoll 11 hat den Rhythmus gespeichert
+- **GIVEN** ein Gerät des Kontos mit Protokoll `SyncProtocol.TrainingBreaksVersion` hat den Rhythmus gespeichert
 - **WHEN** eine App mit Protokoll 10 desselben Kontos abruft, sich registriert oder einen Rhythmus sendet
-- **THEN** antworten Pull, Registrierung und Push mit `upgrade_required`, und eine App mit Protokoll 11 erhält den Rhythmus
+- **THEN** antworten Pull, Registrierung und Push mit `upgrade_required`, und eine App mit Protokoll `SyncProtocol.TrainingBreaksVersion` erhält den Rhythmus
 
 ### Requirement: Update nötig ohne Datenverlust
 
@@ -578,9 +578,9 @@ In der App SHALL das Schreibgerät „aktives Gerät“ und das Übergabepaket �
 - **WHEN** der Nutzer auf dem neuen iPhone unter „Sync & Gerät“ „Wechselcode einfügen“ wählt
 - **THEN** übernimmt die App den Code ohne einzelne Felder, und die Felder stehen nur unter „Erweitert“
 
-### Requirement: Rhythmus in Protokoll 11
+### Requirement: Rhythmus mit Reihenfolge im Sync
 
-Ab Protokoll 11 SHALL der Rhythmus den Modus Reihenfolge mit Plan „als Nächstes“, dessen Festlegungszeitpunkt und Wochenziel tragen. Beim Zusammenführen fremder Änderungen MUST Plan „als Nächstes“ samt Festlegungszeitpunkt wie die Slots als ein Wert gelten, ebenso das Wochenziel.
+Der Rhythmus SHALL den Modus Reihenfolge mit Plan „als Nächstes“, dessen Festlegungszeitpunkt und Wochenziel tragen; sein Mindestprotokoll nennt „Pausen und frühere Wochenziele im Sync“. Beim Zusammenführen fremder Änderungen MUST Plan „als Nächstes“ samt Festlegungszeitpunkt wie die Slots als ein Wert gelten, ebenso das Wochenziel.
 
 #### Scenario: Offline übersprungen
 - **GIVEN** das Gerät ist offline und in der Reihenfolge A, B, C ist B als Nächstes dran

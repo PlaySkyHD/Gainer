@@ -72,7 +72,7 @@ public sealed class GainerScheduleTools(ITrainingScheduleQueries schedules, Time
     [Description("What the app's \"Heute\" card shows for today (local day, Europe/Berlin): whether a training rhythm " +
         "exists, today's projected day with the same fields as get_training_schedule (open, done, moved and skipped " +
         "workouts, finished workouts, AutomaticDayKind), and the next open (Planned) workout after today within 60 days, " +
-        "which the card names on a rest day. Rhythm is the rhythm as in get_training_schedule; in the mode Sequence " +
+        "not counting days in a break, which the card names on a rest day. Rhythm is the rhythm as in get_training_schedule; in the mode Sequence " +
         "nothing is planned and the card names Rhythm.NextPlan (\"Als Nächstes\"), Rhythm.WeekProgress and from 2 weeks on " +
         "Rhythm.WeekStreak. On a day in a break (Day.IsBreak) the card shows \"Pause\" instead of a workout.")]
     public async Task<TrainingTodayResult> GetTrainingToday(CancellationToken cancellationToken = default)

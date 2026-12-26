@@ -30,15 +30,20 @@ public sealed class GainerScheduleBreakTools(
         " A break that touches no existing one is saved at once; otherwise:" + TrainingWrites.ConfirmHint)]
     public async Task<WriteResult<TrainingScheduleWriteResult>> SaveTrainingBreak(
         RequestContext<CallToolRequestParams> request,
-        [Description("First day of the break (YYYY-MM-DD), at most 366 days before or after today.")] DateOnly from,
-        [Description("Last day of the break (YYYY-MM-DD), included; at most 366 days in total.")] DateOnly through,
+        [Description("First day of the break (YYYY-MM-DD), at most 366 days before or after today; to shorten an " +
+            "existing break however old, keep its first day.")] DateOnly from,
+        [Description("Last day of the break (YYYY-MM-DD), included; at most 366 days in total, except when it shortens an " +
+            "existing break.")] DateOnly through,
         [Description("First day of the existing break to change (from in Breaks of get_training_schedule); omit to add one.")] DateOnly? replacesFrom = null,
         [Description("Token from the first call, once the user agreed.")] string? confirmationToken = null,
         CancellationToken cancellationToken = default)
     {
-        EnsurePeriod(from, through, McpDates.Today(timeProvider));
+        if (through < from) throw new McpException("through must not lie before from.");
         TrainingScheduleSnapshot live = await LiveAsync(cancellationToken);
         TrainingScheduleBreakValues? replaced = replacesFrom is { } start ? Existing(live, start) : null;
+        // Joined and old breaks may lie outside the limits for entering one; shortening them is always possible, as in the app.
+        bool shortens = replaced is not null && from == replaced.From && through <= replaced.Through;
+        if (!shortens) EnsureLimits(from, through, McpDates.Today(timeProvider));
         TrainingScheduleBreakValues[] kept = live.Breaks.Where(item => item != replaced).ToArray();
         IReadOnlyList<TrainingScheduleBreakValues> breaks = TrainingBreaks.Join([.. kept, new TrainingScheduleBreakValues(from, through)]);
         if (breaks.SequenceEqual(live.Breaks))
@@ -120,9 +125,9 @@ public sealed class GainerScheduleBreakTools(
         live.Breaks.FirstOrDefault(item => item.From == from)
         ?? throw new McpException("No break starts on that day; read Breaks in get_training_schedule.");
 
-    private static void EnsurePeriod(DateOnly from, DateOnly through, DateOnly today)
+    /// <summary>Limits for a new, longer or moved break; they catch mistyped days.</summary>
+    private static void EnsureLimits(DateOnly from, DateOnly through, DateOnly today)
     {
-        if (through < from) throw new McpException("through must not lie before from.");
         if (through.DayNumber - from.DayNumber >= TrainingBreaks.MaximumDays)
         {
             throw new McpException($"A break lasts at most {TrainingBreaks.MaximumDays} days.");

@@ -114,7 +114,8 @@ public sealed class GainerScheduleWriteTools(
         "lie there). Move: to toDate (today or later, at most 31 days from the day the rhythm plans it), for a workout " +
         "planned today or later, a missed one of the last 7 days, or one already moved or skipped. Skip: drops a " +
         "workout planned today or later. Restore: undoes a move or skip that still lies today or later (or a moved-in " +
-        "workout not done yet). Done workouts cannot be rescheduled. Not in the mode Sequence, which has no dates; " +
+        "workout not done yet). Done workouts cannot be rescheduled; one that drops out in a break (status OnBreak) can only " +
+        "be restored if it was moved there. Not in the mode Sequence, which has no dates; " +
         "there save_training_schedule with nextPlanId chooses the plan due next." + TrainingWrites.WriteHint)]
     public async Task<WriteResult<TrainingScheduleWriteResult>> RescheduleWorkout(
         [Description("Move, Skip or Restore.")] string action,
@@ -310,6 +311,12 @@ public sealed class GainerScheduleWriteTools(
         if (training.Status is ScheduledTrainingStatus.Done or ScheduledTrainingStatus.InsteadOf)
         {
             throw new McpException("A workout was already done that day; it cannot be rescheduled.");
+        }
+
+        if (training.Status == ScheduledTrainingStatus.OnBreak && action != RescheduleAction.Restore)
+        {
+            throw new McpException("This workout drops out in a break of the user (\"Pause\"); it cannot be moved or skipped. " +
+                "Change or delete the break first.");
         }
 
         return action switch
