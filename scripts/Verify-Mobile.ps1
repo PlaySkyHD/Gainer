@@ -956,8 +956,8 @@ function Invoke-SimulatorReadyPhase {
     Write-Information "SIMULATOR READY utc=$([DateTime]::UtcNow.ToString('o')) name=$($simulatorState.simulatorName) runtime=$($simulatorState.runtimeIdentifier) udid=$($simulatorState.simulatorId) state=Booted" -InformationAction Continue
 }
 
-# Needs only Xcode and the products of IosBuild, so CI runs it on a second runner that booted the
-# simulator while the first one built.
+# Needs only Xcode and the products of IosBuild, so CI runs it on a second runner that boots the
+# simulator after the first one built.
 function Invoke-NativeTestsPhase {
     Assert-PinnedXcode
     if (-not (Test-Path -LiteralPath $simulatorStatePath -PathType Leaf)) {
@@ -1230,7 +1230,7 @@ if ($Phase -eq 'All') {
         Invoke-Phase $phaseName $phaseMap[$phaseName]
     }
     if ($BuildIosSimulator) {
-        # The build does not need a simulator; CI boots it on a second runner during the build.
+        # The build does not need a simulator; CI boots it on a second runner after the build.
         foreach ($phaseName in @('IosBuild', 'SimulatorBoot', 'SimulatorReady', 'NativeTests', 'UiCapture')) {
             Invoke-Phase $phaseName $phaseMap[$phaseName]
         }

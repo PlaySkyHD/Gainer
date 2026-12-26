@@ -20,9 +20,9 @@ checks the runner architecture before use, avoiding Rosetta translation. The
 macOS job runs doctor, simulator build and native tests (the screenshot capture
 is paused in CI). They run on two runners: one builds app, extensions and the
 XCTest bundle once with `build-for-testing` and uploads the products, the other
-boots the simulator meanwhile and runs XCTest on them with `test-without-building`.
-A fresh simulator keeps a runner busy for minutes after its first boot, so it
-no longer slows the build. Formatting,
+then downloads them, boots the simulator and runs XCTest on them with
+`test-without-building`. A fresh simulator keeps a runner busy for minutes after
+its first boot, so it does not share one with the build. Formatting,
 Pigeon bindings, analysis and the Flutter tests run in parallel Linux jobs with
 the pinned Linux archive; the tests are split across shards by
 `tool/test_shard.py`, which fails unless every test file is in exactly one shard.
