@@ -3388,12 +3388,17 @@ Der Prüfplan eines Designs SHALL `testing.instructions.md` folgen: Wortlaut von
 - **THEN** belegt eine `git grep`-Prüfung den Satz, und kein neuer Test vergleicht den Wortlaut.
 
 ### Requirement: Spec-Länge in der Designphase
-Legt ein Design den Wortlaut einer Spec-Anforderung fest, SHALL es die Zeichen ohne Szenarien zählen: ADDED höchstens 500; ein MODIFIED-Text über 500 SHALL nicht länger werden als bisher, sonst kommt die neue Pflicht als eigene ADDED-Anforderung ins Design.
+Legt ein Design den Wortlaut einer Spec-Anforderung fest, SHALL es die Zeichen ohne Szenarien zählen, unabhängig von der Locale und wie `openspec validate`: ADDED höchstens 500; ein MODIFIED-Text über 500 SHALL nicht länger werden als bisher, sonst kommt die neue Pflicht als eigene ADDED-Anforderung ins Design.
 
 #### Scenario: Erweiterung einer langen Anforderung
 - **GIVEN** eine bestehende Anforderung hat 480 Zeichen und das Issue ergänzt eine Pflicht von 60 Zeichen
 - **WHEN** die Designphase den Wortlaut festlegt
 - **THEN** steht die neue Pflicht als eigene ADDED-Anforderung im Design und die bestehende bleibt unverändert.
+
+#### Scenario: Umlaute und Emoji ohne UTF-8-Locale
+- **GIVEN** ein Anforderungstext mit Umlauten und Emoji und eine Shell mit `LC_ALL=C`
+- **WHEN** die Designphase ihn mit dem Befehl aus `refinement-readiness.md` zählt
+- **THEN** ist das Ergebnis dieselbe Länge, an der `openspec validate --strict` die Grenze prüft: ein Umlaut zählt 1, ein Emoji wie 🟡 zählt 2
 
 ### Requirement: Job-Timeout nach grünen Simulator-Schritten in pr-delivery
 pr-delivery SHALL `The job has exceeded the maximum execution time` im Job „iOS Simulator XCTest“ als Simulator-Infrastrukturfehler behandeln, wenn jeder Schritt vor „Run complete native XCTest suite“ erfolgreich war und dieser Schritt `success` ist oder `cancelled` ohne Testfehler im Job-Log, mit derselben Diff-Bedingung und Rerun-Grenze wie in „Simulator-Infrastrukturfehler in pr-delivery“. Die Schrittergebnisse SHALL aus der Job-API gelesen werden.
