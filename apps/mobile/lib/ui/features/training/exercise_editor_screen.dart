@@ -23,28 +23,36 @@ import 'muscle_role_editor.dart';
 import 'training_save_action.dart';
 import 'warmup_steps_editor.dart';
 
+/// Änderung, mit der sich [ExerciseEditorScreen] schließt.
+class ExerciseEditorResult {
+  const ExerciseEditorResult({this.mergedInto});
+
+  /// Zielübung, wenn die Übung zusammengeführt wurde; sonst null.
+  final String? mergedInto;
+}
+
 /// Öffnet den Editor der Übung [exerciseId], z. B. aus dem Training oder der
-/// Muskelübersicht. Liefert true, wenn etwas gespeichert wurde. Eine
+/// Muskelübersicht. Liefert null, wenn nichts gespeichert wurde. Eine
 /// unbekannte Übung öffnet nichts.
-Future<bool> openExerciseEditorById(
+Future<ExerciseEditorResult?> openExerciseEditorById(
   BuildContext context, {
   required TrainingLogRepository repository,
   required String exerciseId,
 }) async {
   final exercises = await repository.readExercises(includeArchived: true);
   final exercise = exercises.where((item) => item.id == exerciseId).firstOrNull;
-  if (exercise == null || !context.mounted) return false;
-  final changed = await Navigator.of(context).push<bool>(
-    CupertinoPageRoute<bool>(
+  if (exercise == null || !context.mounted) return null;
+  return Navigator.of(context).push<ExerciseEditorResult>(
+    CupertinoPageRoute<ExerciseEditorResult>(
       builder: (_) =>
           ExerciseEditorScreen(repository: repository, exercise: exercise),
     ),
   );
-  return changed == true;
 }
 
 /// Editor für eigene Übungen. Basis- und archivierte Übungen werden nur gelesen.
-/// Liefert true, wenn etwas gespeichert, archiviert oder zusammengeführt wurde.
+/// Liefert ein [ExerciseEditorResult], wenn etwas gespeichert, archiviert oder
+/// zusammengeführt wurde.
 class ExerciseEditorScreen extends StatefulWidget {
   const ExerciseEditorScreen({
     required this.repository,
@@ -155,7 +163,7 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
       case _LeaveChoice.save:
         await _save();
       case _LeaveChoice.discard:
-        Navigator.of(context).pop(false);
+        Navigator.of(context).pop();
       case _LeaveChoice.cancel:
       case null:
         break;
@@ -210,7 +218,9 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
       if (confirmed != true || !mounted) return;
     }
     final saved = await _viewModel.save(_input());
-    if (saved && mounted) Navigator.of(context).pop(true);
+    if (saved && mounted) {
+      Navigator.of(context).pop(const ExerciseEditorResult());
+    }
   }
 
   Future<void> _archive() async {
@@ -230,18 +240,22 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
     );
     if (confirmed != true || !mounted) return;
     final archived = await _viewModel.archive();
-    if (archived && mounted) Navigator.of(context).pop(true);
+    if (archived && mounted) {
+      Navigator.of(context).pop(const ExerciseEditorResult());
+    }
   }
 
   Future<void> _merge() async {
     final source = widget.exercise;
     if (source == null) return;
-    final merged = await showExerciseMergeSheet(
+    final target = await showExerciseMergeSheet(
       context,
       repository: widget.repository,
       source: source,
     );
-    if (merged && mounted) Navigator.of(context).pop(true);
+    if (target != null && mounted) {
+      Navigator.of(context).pop(ExerciseEditorResult(mergedInto: target));
+    }
   }
 
   /// Abschnitt „Aufwärmen“: Standard, eigene Stufen oder aus, dazu die Rundung.

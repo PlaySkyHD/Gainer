@@ -112,6 +112,23 @@ class TrainingHarness {
     return workout;
   }
 
+  /// Ordnet alle Trainings von der Übung [from] der Übung [to] zu, wie das
+  /// Zusammenführen es im lokalen Speicher tut.
+  Future<void> moveExercise(String from, String to) async {
+    for (final workout in await repository.readDiary()) {
+      await repository.saveWorkout(
+        workout.copyWith(
+          exercises: [
+            for (final block in workout.exercises)
+              block.sourceExerciseId == from
+                  ? block.copyWith(sourceExerciseId: to)
+                  : block,
+          ],
+        ),
+      );
+    }
+  }
+
   /// Tut so, als hätte der Server alle bisherigen Einträge bestätigt; weitere
   /// Änderungen werden dann als eigene Einträge eingereiht.
   Future<void> markOutboxSent() => database

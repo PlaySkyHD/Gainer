@@ -317,19 +317,27 @@ void main() {
     expect(platform.finished, [('c1', true)]);
   });
 
-  test('scheitert das Speichern, gibt es keine Bestätigung', () async {
-    await activate();
-    await harness.database.customStatement(
-      'CREATE TRIGGER block_save BEFORE UPDATE ON local_resources '
-      "BEGIN SELECT RAISE(ABORT, 'voll'); END",
-    );
+  test(
+    'scheitert das Speichern, gibt es weder Bestätigung noch Pause',
+    () async {
+      await harness.repository.preferences.update(
+        (v) => v.copyWith(autoStartRestTimer: true),
+      );
+      await activate();
+      await harness.database.customStatement(
+        'CREATE TRIGGER block_save BEFORE UPDATE ON local_resources '
+        "BEGIN SELECT RAISE(ABORT, 'voll'); END",
+      );
 
-    await send(command());
+      await send(command());
 
-    expect((await sets())[1].weightKg, isNull);
-    expect(platform.finished, [('c1', false)]);
-    expect(shownSet(), 's2');
-  });
+      expect((await sets())[1].weightKg, isNull);
+      expect(platform.finished, [('c1', false)]);
+      expect(active.restTimer!.phase, RestTimerPhase.ready);
+      expect(fixture.notifications.scheduled, isEmpty);
+      expect(shownSet(), 's2');
+    },
+  );
 
   test('ohne Netz erfasst der Befehl den Satz trotzdem', () async {
     catalog.hang = true;

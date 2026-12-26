@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
@@ -329,6 +331,19 @@ void main() {
       LoggedSet(setId: 's2'),
       LoggedSet(setId: 's3'),
     ];
+
+    test('nach dem Zusammenführen bleiben die Vorwerte (#1208)', () async {
+      await seedStrength(emptySets);
+      coordinator.activate();
+      await flush();
+      expect(watch.last?.set?.input?.weightKg, 80);
+
+      await training.moveExercise('source-bench', 'source-squat');
+      await active.load();
+      await flush();
+
+      expect(watch.last?.set?.input?.weightKg, 80);
+    });
 
     test('zeigt Übung, Satz und Ziel aus den Vorwerten', () async {
       final workout = await seedStrength(emptySets);
@@ -812,6 +827,31 @@ void main() {
 
         expect(active.restTimer!.phase, RestTimerPhase.paused);
         expect(watch.last?.rest?.pausedRemainingSeconds, paused - 15);
+      });
+
+      test('Befehle der Uhr warten auf „Beenden“ (#1208)', () async {
+        final workout = await startRest();
+        final running = active.restTimer!.state;
+        final finishing = Completer<void>();
+        final finished = active.editWithoutScreen(
+          workout.workoutId,
+          () => finishing.future,
+        );
+
+        watch.send(adjust(workout.workoutId, 15));
+        watch.send(
+          WatchCommand(
+            type: WatchCommandType.endRest,
+            sessionId: workout.workoutId,
+          ),
+        );
+        await flush();
+        expect(active.restTimer!.state, running);
+
+        finishing.complete();
+        await finished;
+        await flush();
+        expect(active.restTimer!.phase, RestTimerPhase.ready);
       });
 
       test('fremde Session-ID, falsche Verschiebung oder kein laufender '

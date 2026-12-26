@@ -7,8 +7,8 @@ import 'exercise_catalog_format.dart';
 import 'exercise_picker_sheet.dart';
 
 /// Wählt die Zielübung aus und führt die eigene Übung [source] zusammen.
-/// Liefert true, wenn die Zusammenführung ausgeführt wurde.
-Future<bool> showExerciseMergeSheet(
+/// Liefert die ID der Zielübung, wenn die Zusammenführung ausgeführt wurde.
+Future<String?> showExerciseMergeSheet(
   BuildContext context, {
   required TrainingLogRepository repository,
   required CatalogExercise source,
@@ -21,7 +21,7 @@ Future<bool> showExerciseMergeSheet(
     excludedExerciseId: source.id,
   );
   if (picked == null || picked.exercises.isEmpty || !context.mounted) {
-    return false;
+    return null;
   }
   return mergeExerciseInto(
     context,
@@ -31,8 +31,9 @@ Future<bool> showExerciseMergeSheet(
   );
 }
 
-/// Bestätigt die Zusammenführung und ruft das Repository auf.
-Future<bool> mergeExerciseInto(
+/// Bestätigt die Zusammenführung und ruft das Repository auf. Liefert die ID
+/// von [target] nach Erfolg, sonst null.
+Future<String?> mergeExerciseInto(
   BuildContext context, {
   required TrainingLogRepository repository,
   required CatalogExercise source,
@@ -40,7 +41,7 @@ Future<bool> mergeExerciseInto(
 }) async {
   if (target.id == source.id) {
     await _showMessage(context, 'Quelle und Ziel müssen verschieden sein.');
-    return false;
+    return null;
   }
   final confirmed = await showGainerStackedDialog<bool>(
     context: context,
@@ -52,13 +53,13 @@ Future<bool> mergeExerciseInto(
       GainerDialogAction(label: 'Abbrechen', value: false),
     ],
   );
-  if (confirmed != true || !context.mounted) return false;
+  if (confirmed != true || !context.mounted) return null;
   try {
     await repository.mergeExercises(
       sourceExerciseId: source.id,
       targetExerciseId: target.id,
     );
-    return true;
+    return target.id;
   } catch (error) {
     if (context.mounted) {
       await _showMessage(
@@ -69,7 +70,7 @@ Future<bool> mergeExerciseInto(
         ),
       );
     }
-    return false;
+    return null;
   }
 }
 
