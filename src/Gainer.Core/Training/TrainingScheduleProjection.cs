@@ -312,10 +312,22 @@ public sealed class TrainingScheduleProjection
         DateOnly date = after;
         for (int searched = 0; searched < horizonDays; searched++)
         {
-            date = date.AddDays(1);
-            while (BreakOn(date) is { } pause) date = pause.Through.AddDays(1);
+            if (NextDayOutsideBreaks(date) is not { } next) return null;
+            date = next;
             ScheduledTraining? open = Day(date).Trainings.FirstOrDefault(item => item.IsOpen);
             if (open is not null) return open;
+        }
+        return null;
+    }
+
+    /// <summary>First day after <paramref name="date"/> outside every break; null when none is left up to 9999-12-31.</summary>
+    private DateOnly? NextDayOutsideBreaks(DateOnly date)
+    {
+        while (date < DateOnly.MaxValue)
+        {
+            date = date.AddDays(1);
+            if (BreakOn(date) is not { } pause) return date;
+            date = pause.Through;
         }
         return null;
     }
