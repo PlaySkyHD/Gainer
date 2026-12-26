@@ -633,7 +633,7 @@ class WorkoutBlockCard extends StatelessWidget {
           repository: viewModel.repository,
           exerciseId: block.sourceExerciseId,
         );
-        if (changed) await viewModel.refreshExercises();
+        if (changed) await viewModel.refreshExercises(block.sourceExerciseId);
       case _BlockAction.connect:
         await viewModel.connectWithNextBlock(blockId);
       case _BlockAction.detach:

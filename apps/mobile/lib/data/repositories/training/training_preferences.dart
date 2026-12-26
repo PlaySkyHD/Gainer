@@ -29,8 +29,8 @@ final class TrainingPreferenceValues {
   /// Gewichtseinheit aus „Persönliche Daten“ (#424).
   final WeightUnit weightUnit;
 
-  /// Training, Übung und Satzposition auf dem Sperrbildschirm. Gewichte und
-  /// Wiederholungen erscheinen dort nie.
+  /// Training, Übung, Satzposition, Zielwert und Startwerte des nächsten
+  /// Satzes auf dem Sperrbildschirm. Erfasste Sätze erscheinen dort nicht.
   final bool liveActivityDetails;
 
   /// Ablaufton des Pausentimers (Id aus [RestTimerSound]).
@@ -175,6 +175,20 @@ class TrainingPreferences {
     return values.copyWith(weightUnit: personal.state.value.weightUnit);
   }
 
+  bool _published = false;
+  Future<void>? _loading;
+
+  /// Sorgt dafür, dass die Notifier die gespeicherten Werte zeigen: Bis zum
+  /// ersten [read] gelten nur die Vorgaben. Liest höchstens einmal und
+  /// gemeinsam, in der Warteschlange der Änderungen. Bei einem Fehler bleibt der
+  /// aktuelle Wert, und der nächste Aufruf versucht es erneut.
+  Future<void> ensureLoaded() {
+    if (_published) return Future.value();
+    return _loading ??= update((current) => current)
+        .then((_) {}, onError: (Object _) {})
+        .whenComplete(() => _loading = null);
+  }
+
   Future<void> _queue = Future.value();
 
   /// Liest die gespeicherten Werte, wendet [change] an und schreibt sie zurück.
@@ -193,6 +207,7 @@ class TrainingPreferences {
   }
 
   void _publish(TrainingPreferenceValues values) {
+    _published = true;
     liveActivityDetails.value = values.liveActivityDetails;
     weightUnit.value = values.weightUnit;
     timerSoundId.value = values.timerSoundId;

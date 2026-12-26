@@ -35,7 +35,7 @@ final class GainerLiveSetCommandCenter {
   private let now: () -> Date
   private var waiting: [GainerLiveSetCommand] = []
   private var continuations: [String: CheckedContinuation<Bool, Never>] = [:]
-  private var isBusy = false
+  private var running: (sessionId: String, setId: String)?
   private var lastConfirmedAt: Date?
 
   init(
@@ -49,12 +49,12 @@ final class GainerLiveSetCommandCenter {
   /// Reiht den Befehl ein und wartet auf `finish`. Holt Dart ihn nicht rechtzeitig ab, ist er
   /// danach entfernt; einen schon abgeholten verwirft Dart nach `expiresAt`.
   func submit(sessionId: String, setId: String, values: GainerWatchSetValues) async -> Outcome {
-    if isBusy { return .ignored }
+    if running != nil { return .ignored }
     if let last = lastConfirmedAt, now().timeIntervalSince(last) < Self.repeatGuard {
       return .ignored
     }
-    isBusy = true
-    defer { isBusy = false }
+    running = (sessionId, setId)
+    defer { running = nil }
     let command = GainerLiveSetCommand(
       id: UUID().uuidString.lowercased(), sessionId: sessionId, setId: setId, values: values,
       expiresAt: now().addingTimeInterval(timeout))
@@ -73,6 +73,13 @@ final class GainerLiveSetCommandCenter {
     guard confirmed else { return .unconfirmed }
     lastConfirmedAt = now()
     return .confirmed
+  }
+
+  /// Ob „Satz erledigt“ gerade für diesen Satz läuft. Seine Werte stehen dann fest: Eine
+  /// Anpassung änderte nur noch die Anzeige (#1208).
+  func isCompleting(sessionId: String, setId: String) -> Bool {
+    guard let running else { return false }
+    return running == (sessionId, setId)
   }
 
   /// Liefert und leert die wartenden Befehle.

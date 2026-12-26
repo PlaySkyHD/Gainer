@@ -74,23 +74,23 @@ void main() {
     return model;
   }
 
+  // Die Pause folgt auf das Speichern des Satzes (#1208).
   Future<void> record(WorkoutViewModel model, String setId) async {
     await model.setWeight('bench', setId, 80);
     await model.setRepetitions('bench', setId, 8);
+    await active.lastRestUpdate;
   }
 
   test('Satz nach einer Pause, die bei angehaltener App ablief, startet die '
       'nächste Pause (#1188)', () async {
     final model = await openModel(autoStart: true);
     await record(model, 'set-0');
-    await active.lastRestUpdate;
     final first = active.restTimer!.state.targetAtUtc!;
 
     // iOS hielt die App an: Die Uhr läuft weiter, der Sekundentakt nicht.
     fixture.clock.now = first.add(const Duration(minutes: 5));
     expect(active.restTimer!.phase, RestTimerPhase.running);
     await record(model, 'set-1');
-    await active.lastRestUpdate;
 
     expect(active.restTimer!.phase, RestTimerPhase.running);
     expect(
@@ -115,9 +115,11 @@ void main() {
       final model = await openModel(autoStart: true);
 
       await model.setWeight('bench', 'set-0', 80);
+      await active.lastRestUpdate;
       expect(active.restTimer!.phase, RestTimerPhase.ready);
 
       await model.setRepetitions('bench', 'set-0', 8);
+      await active.lastRestUpdate;
       expect(active.restTimer!.phase, RestTimerPhase.running);
       expect(active.restTimer!.remainingSeconds, 180);
       expect(fixture.notifications.scheduled, hasLength(1));
@@ -131,6 +133,7 @@ void main() {
     expect(active.restTimer!.phase, RestTimerPhase.ready);
 
     await model.setWeight('bench', 'set-0', 82.5);
+    await active.lastRestUpdate;
 
     expect(active.restTimer!.phase, RestTimerPhase.ready);
   });
@@ -259,6 +262,7 @@ void main() {
 
       await model.setWeight('bench', 'set-0', 60);
       await model.setSetType('bench', 'set-1', SetType.warmup);
+      await active.lastRestUpdate;
 
       expect(active.restTimer!.nextKind, RestKind.normal);
       expect(active.restTimer!.remainingSeconds, 180);
@@ -300,7 +304,7 @@ void main() {
       timer.addListener(() => commits++);
 
       await model.enterWarmupSets('bench');
-      await Future<void>.delayed(Duration.zero);
+      await active.lastRestUpdate;
 
       final sets = model.workout!.exercises.single.sets;
       expect(sets.where((s) => s.setType == SetType.warmup), hasLength(2));
@@ -316,7 +320,7 @@ void main() {
       final model = await openModel(autoStart: true);
 
       await model.enterWarmupSets('bench');
-      await Future<void>.delayed(Duration.zero);
+      await active.lastRestUpdate;
 
       final sets = model.workout!.exercises.single.sets;
       expect(sets.where((s) => s.setType == SetType.warmup), hasLength(2));

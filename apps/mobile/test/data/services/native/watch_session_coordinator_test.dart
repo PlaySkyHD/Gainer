@@ -330,6 +330,19 @@ void main() {
       LoggedSet(setId: 's3'),
     ];
 
+    test('nach dem Zusammenführen bleiben die Vorwerte (#1208)', () async {
+      await seedStrength(emptySets);
+      coordinator.activate();
+      await flush();
+      expect(watch.last?.set?.input?.weightKg, 80);
+
+      await training.moveExercise('source-bench', 'source-squat');
+      await active.load();
+      await flush();
+
+      expect(watch.last?.set?.input?.weightKg, 80);
+    });
+
     test('zeigt Übung, Satz und Ziel aus den Vorwerten', () async {
       final workout = await seedStrength(emptySets);
       coordinator.activate();

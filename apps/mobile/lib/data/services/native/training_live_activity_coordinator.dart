@@ -13,6 +13,7 @@ import '../../../ui/features/training/rest_timer_controller.dart';
 import '../platform/live_set_platform.dart';
 import '../platform/platform_ports.dart';
 import 'watch_set_values.dart';
+import 'workout_history_cache.dart';
 import 'workout_set_commands.dart';
 
 /// Hält genau eine Live Activity für das aktive Training des Kontos. Sie zeigt
@@ -55,9 +56,11 @@ class TrainingLiveActivityCoordinator {
   /// es, gibt es weder Zielwert noch Bedienzeile.
   final WorkoutSetCommands? setCommands;
 
-  /// Tagebuch ohne das aktive Training, einmal je Training geladen.
-  String? _historyWorkoutId;
-  List<Workout> _history = const [];
+  /// Verlauf für die Vorwerte; null ohne [setCommands].
+  late final WorkoutHistoryCache? _history = switch (setCommands) {
+    final sets? => WorkoutHistoryCache(sets.training),
+    null => null,
+  };
 
   RestTimerController? _timer;
   bool _activated = false;
@@ -170,12 +173,23 @@ class TrainingLiveActivityCoordinator {
       await _endOwned();
     }
     if (preferences.liveActivityDetails.value) {
-      await _loadHistory(workout.workoutId);
+      await _history?.load(workout);
       if (_disposed) return;
     }
     final state = _stateFor(workout);
     if (state == _sent) return;
-    await _push(state);
+    if (!await _push(state) && _restEndedMeanwhile(state)) {
+      _retryNotBefore = null;
+      await _apply(request);
+    }
+  }
+
+  /// Hat die Pause ihr Ende auf dem Weg zu iOS erreicht, lehnt iOS [state] ab.
+  /// Der nächste Stand enthält kein Ziel mehr und geht deshalb sofort hinaus;
+  /// andere Fehler warten [_retryDelay] ab.
+  bool _restEndedMeanwhile(LiveActivityState state) {
+    final target = state.timerTargetAtUtc;
+    return target != null && _isReached(target, _clock());
   }
 
   Future<void> _endWithoutActiveWorkout() async {
@@ -187,34 +201,27 @@ class TrainingLiveActivityCoordinator {
     }
   }
 
-  /// Lädt das Tagebuch genau einmal je Training. Ein Lesefehler gilt als leer.
-  Future<void> _loadHistory(String workoutId) async {
-    final sets = setCommands;
-    if (sets == null || _historyWorkoutId == workoutId) return;
-    try {
-      _history = [
-        for (final candidate in await sets.training.readDiary())
-          if (candidate.workoutId != workoutId) candidate,
-      ];
-    } catch (_) {
-      _history = const [];
-    }
-    _historyWorkoutId = workoutId;
-  }
+  /// Ob iOS [target] als erreicht ablehnt; es vergleicht ganze Millisekunden.
+  static bool _isReached(DateTime target, DateTime now) =>
+      target.millisecondsSinceEpoch <= now.millisecondsSinceEpoch;
 
   LiveActivityState _stateFor(Workout workout) {
     final timer = _timer;
     final timerState = timer?.state;
-    final phase = timerState?.phase ?? RestTimerPhase.ready;
     final now = _clock().toUtc();
-    final targetAt = phase == RestTimerPhase.running
+    final runningTo = timerState?.phase == RestTimerPhase.running
         ? timerState?.targetAtUtc
         : null;
+    // Hielt iOS die App an, stand der Sekundentakt still: Der Timer gilt noch
+    // als laufend, obwohl die Pause vorbei ist (#1208).
+    final reached = runningTo != null && _isReached(runningTo, now);
+    final targetAt = reached ? null : runningTo;
+    final phase = reached
+        ? RestTimerPhase.expired
+        : timerState?.phase ?? RestTimerPhase.ready;
     // Läuft die Pause, ist sie nach ihrem Ende überholt. Sonst gilt die
     // Trainingsgültigkeit, auch im pausierten und abgelaufenen Zustand.
-    final staleAt = targetAt != null && targetAt.isAfter(now)
-        ? targetAt
-        : now.add(_trainingValidity);
+    final staleAt = targetAt ?? now.add(_trainingValidity);
     return LiveActivityState(
       sessionId: workout.workoutId,
       timerPhase: phase,
@@ -307,7 +314,7 @@ class TrainingLiveActivityCoordinator {
   LoggedSet? _previousSet(Workout workout, WorkoutBlock block, int index) {
     final previous = previousValuesFor(
       workout,
-      _history,
+      _history?.workouts ?? const [],
     )[block.workoutExerciseId];
     return previous == null || index >= previous.length
         ? null
@@ -321,8 +328,10 @@ class TrainingLiveActivityCoordinator {
     return target == null ? null : 'Ziel $target';
   }
 
-  Future<void> _push(LiveActivityState state) async {
+  /// Sendet [state]; false, wenn die Plattform ihn nicht übernommen hat.
+  Future<bool> _push(LiveActivityState state) async {
     final sessionId = _sessionId;
+    var shown = false;
     await _call(() async {
       var ok = sessionId == null
           ? await platform.start(state: state)
@@ -339,7 +348,9 @@ class TrainingLiveActivityCoordinator {
       _retryNotBefore = null;
       _sessionId = state.sessionId;
       _sent = state;
+      shown = true;
     });
+    return shown;
   }
 
   Future<void> _endOwned() async {

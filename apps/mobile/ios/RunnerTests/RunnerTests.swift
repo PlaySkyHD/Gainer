@@ -1200,3 +1200,54 @@ final class LiveActivityStateTests: XCTestCase {
     XCTAssertNil(state.detail?.allSetsDone)
   }
 }
+
+/// Start bei gesperrtem iPhone: Die App liest die Sitzung erst nach dem Entsperren (#1208).
+@MainActor
+final class UnlockedDeviceTests: XCTestCase {
+  private let center = NotificationCenter()
+  private var available = false
+  private var checked = false
+  private var resumed = 0
+
+  /// Beginnt zu warten und kehrt zurück, sobald die erste Prüfung gelaufen ist.
+  private func startWaiting() async -> Task<Void, Never> {
+    let task = Task { @MainActor in
+      await GainerMobilePlatform.waitForUnlockedDevice(center: self.center) {
+        self.checked = true
+        return self.available
+      }
+      self.resumed += 1
+    }
+    while !checked { await Task.yield() }
+    return task
+  }
+
+  private func settle() async {
+    for _ in 0..<20 { await Task.yield() }
+  }
+
+  func testForegroundResumesOnceWithoutTheSystemNotification() async {
+    let task = await startWaiting()
+
+    // Noch gesperrt: Der Wechsel allein genügt nicht.
+    center.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+    await settle()
+    XCTAssertEqual(resumed, 0)
+
+    available = true
+    center.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+    await task.value
+    XCTAssertEqual(resumed, 1)
+
+    center.post(name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil)
+    await settle()
+    XCTAssertEqual(resumed, 1)
+  }
+
+  func testUnlockNotificationResumesInTheBackground() async {
+    let task = await startWaiting()
+    center.post(name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil)
+    await task.value
+    XCTAssertEqual(resumed, 1)
+  }
+}
