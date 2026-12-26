@@ -427,16 +427,18 @@ OPEN_FINDINGS = (FIXTURES / "approved_open_findings_pr779.md").read_text()
 AND_NO_ISSUES = (FIXTURES / "approved_and_no_issues_pr781.md").read_text()
 AND_NO_ISSUES_END = "matching unit tests, and no issues were found."
 # Gitar's German approvals (#854), trailing spaces trimmed: PR #852 issuecomment-7573589870, #865 -7576295626,
-# #866 -7576789501, #895 -7582937316 (High risk) and #929 -7600307684.
-GERMAN_APPROVALS = {pr: (FIXTURES / f"approved_german_pr{pr}.md").read_text() for pr in (852, 865, 866, 895, 929)}
+# #866 -7576789501, #895 -7582937316 (High risk), #929 -7600307684; #1240: #1235 -8091390081 and #1239 -8091518055.
+GERMAN_APPROVALS = {
+    pr: (FIXTURES / f"approved_german_pr{pr}.md").read_text() for pr in (852, 865, 866, 895, 929, 1235, 1239)
+}
 # Gitar's comments on PR #982 (issuecomment-7675380121) and #985 (-7675520082), trailing spaces trimmed (#986):
 # "Approved; no open findings."
 APPROVED_NO_OPEN_FINDINGS = {pr: (FIXTURES / f"approved_no_open_findings_pr{pr}.md").read_text() for pr in (982, 985)}
 # Gitar's comment on PR #1040 (issuecomment-7708001405), trailing spaces trimmed (#1045): a finding marked "Closed: ".
 APPROVED_CLOSED_PREFIX = (FIXTURES / "approved_closed_prefix_pr1040.md").read_text()
 CLOSED_FINDING = "<summary>Closed: <b>Quality:</b>"
-# Every closing formula observed in #854 and #986, each as its own sentence.
-OBSERVED_FORMULAS = (
+# Every closing formula observed in #854, #986 and #1240, each as its own sentence.
+GERMAN_FORMULAS = (
     "Keine offenen Befunde.",
     "Keine offenen Findings.",
     "Keine offenen Findings; die Änderung ist genehmigt.",
@@ -447,8 +449,19 @@ OBSERVED_FORMULAS = (
     "Genehmigt; es wurden keine offenen Probleme gefunden.",
     "Der Review ist genehmigt; es wurden keine offenen Befunde gefunden.",
     "Freigegeben; es wurden keine offenen Probleme gefunden.",
+    "Keine offenen Findings; freigegeben.",
+    "Keine offenen Befunde; genehmigt.",
+    "Keine offenen Findings; der Change ist freigegeben.",
+    "Keine offenen Findings; der Review ist genehmigt.",
+    "Die Änderung wurde genehmigt; es wurden keine offenen Probleme gefunden.",
+    "Die Änderung ist genehmigt; es wurden keine offenen Befunde festgestellt.",
+    "Die Änderung ist freigegeben; es wurden keine offenen Probleme gefunden.",
+)
+ENGLISH_FORMULAS = (
     "Approved; no issues were found.",
     "Approved; no open findings.",
+    "Approved with no open findings.",
+    "No open findings.",
 )
 HIGH_VOLUME = (
     "> This author is opening PRs at a high volume, so reviews run on a faster model until the pace drops,"
@@ -523,7 +536,9 @@ class GitarCommentTests(unittest.TestCase):
 
     def test_german_and_prefixed_approvals_are_ready(self):
         cases = {f"pr{pr}": body for pr, body in GERMAN_APPROVALS.items()}
-        cases |= {formula: APPROVED.replace("No issues found.", formula) for formula in OBSERVED_FORMULAS}
+        cases |= {
+            formula: APPROVED.replace("No issues found.", formula) for formula in GERMAN_FORMULAS + ENGLISH_FORMULAS
+        }
         for name, body in cases.items():
             with self.subTest(name):
                 verdict, _report, text, code = run(snapshot(comments=[gitar(body)]))
@@ -574,10 +589,9 @@ class GitarCommentTests(unittest.TestCase):
             "no open issues found.",
             "no open findings; approved.",
             "no issues were found.",
-            "approved; no issues were found.",
-            "approved; no open findings.",
+            *(formula[0].lower() + formula[1:] for formula in ENGLISH_FORMULAS),
         )
-        german = tuple(formula[0].lower() + formula[1:] for formula in OBSERVED_FORMULAS[:-2])
+        german = tuple(formula[0].lower() + formula[1:] for formula in GERMAN_FORMULAS)
         separators = {"space": " ", "line break": "\n", "blank line": "\n\n", "ellipsis": "...\n\n"}
         qualifiers = (("A column drops, but", english, "e.g. "), ("Die Spalte fällt weg, aber", german, "z. B. "))
         for qualifier, formulas, abbreviation in qualifiers:
@@ -598,6 +612,16 @@ class GitarCommentTests(unittest.TestCase):
             "Keine offenen Befunde. Bitte noch X prüfen.",
             "Mostly approved; no issues were found.",
             "Approved; no open findings so far.",
+            "Approved with no open findings, except one.",
+            "Mostly approved with no open findings.",
+            "Keine offenen Findings; nicht freigegeben.",
+            "Keine offenen Findings; freigegeben mit Vorbehalt.",
+            "Keine offenen Findings; freigegeben. Aber prüfen.",
+            "Keine offenen Findings; der Change ist nicht freigegeben.",
+            "Die Änderung wurde nicht genehmigt; es wurden keine offenen Probleme gefunden.",
+            "Die Änderung wurde genehmigt; es wurden keine offenen Probleme gefunden, bis auf Y.",
+            "Zwei Probleme offen; es wurden keine offenen Probleme gefunden.",
+            "Der OpenSpec-Change wurde archiviert; es wurden keine offenen Probleme gefunden.",
         )
         for formula in cases:
             with self.subTest(formula):

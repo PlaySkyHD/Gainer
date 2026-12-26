@@ -94,15 +94,18 @@ CLOSED_MARK = "✅"
 CLOSED_PREFIX = "Closed: "
 RISK_SUFFIX = " risk"
 FINDINGS_COUNTER = re.compile(r"(\d+) closed / (\d+) findings")
+# "genehmigt" or "freigegeben", alone or as a clause about the change, before or after the German core (#854, #1240).
+GERMAN_APPROVAL = r"(?:(?:die änderung|der pr|der change|der review) (?:ist|wurde) )?(?:genehmigt|freigegeben)"
 # The closing formula of a clean review, as its own sentence or paragraph or as the last ", and" clause (#782).
 # A sentence or paragraph must start with a capital N, K, E, G, A, D or F (English and German formulas, #854);
 # any qualifier or further text keeps the comment as action.
 CLEAN_REVIEW = re.compile(
     r"(?:^|(?:\.\s+|\n[ \t]*\n)(?=(?-i:[NKEGADF]))|, and )"
-    r"(?:(?:approved; )?no (?:open )?(?:issues|findings) (?:were )?found|no open findings; approved|approved; no open findings"
-    r"|(?:(?:(?:der review ist )?genehmigt|freigegeben); )?(?:keine offenen (?:befunde|findings|punkte|probleme)(?: gefunden)?"
+    r"(?:(?:approved; )?no (?:open )?(?:issues|findings) (?:were )?found|no open findings; approved"
+    r"|(?:approved(?:;| with) )?no open findings"
+    rf"|(?:{GERMAN_APPROVAL}; )?(?:keine offenen (?:befunde|findings|punkte|probleme)(?: gefunden)?"
     r"|es wurden keine (?:offenen )?(?:befunde|findings|punkte|probleme) (?:festgestellt|gefunden))"
-    r"(?:; (?:die änderung|der pr) ist (?:genehmigt|freigegeben))?)\.$",
+    rf"(?:; {GERMAN_APPROVAL})?)\.$",
     re.IGNORECASE,
 )
 NEUTRAL_VERIFICATION = frozenset({"No rules evaluated", "Not enabled"})
