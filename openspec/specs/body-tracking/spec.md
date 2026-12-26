@@ -1124,11 +1124,6 @@ Nach der gemeinsamen Health-Anfrage MUST die App bei Start und Rückkehr je loka
 - **WHEN** die App startet oder zurückkehrt
 - **THEN** übernimmt sie Schlaf und HRV, der Ruhepuls bleibt leer, und es erscheint kein Dialog
 
-#### Scenario: Dialog beantwortet
-- **GIVEN** die Health-Anfrage zeigt beim Start einen Dialog
-- **WHEN** der Nutzer ihn beantwortet
-- **THEN** übernimmt die App die Werte sofort; eine spätere Anfrage ohne Dialog startet keinen weiteren Abruf
-
 ### Requirement: Erholungswerte auf dem Server
 
 Der Server MUST je Nutzer und Datum höchstens einen Tag mit Schlaf (1–1440 min), Ruhepuls (25–150 bpm) und HRV als SDNN (1–300 ms) halten, jeder Wert optional. Er MUST Basisversionen prüfen, Nutzer isolieren und die Werte bei der Kontolöschung löschen; der Datenexport MUST sie enthalten.
