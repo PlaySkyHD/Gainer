@@ -54,6 +54,7 @@ def assert_role_follows_goal(test, brief):
         "keine weiteren Reviewer, Subagents oder `delegate_task`",
         "führst den Ablauf aus `code-review/SKILL.md` nicht aus",
         "keine versionierten Dateien",
+        "keine Einstellungen des Rechners oder seiner Werkzeuge",
     ):
         test.assertIn(text, sections[2])
 

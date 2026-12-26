@@ -380,7 +380,9 @@ def role_section():
         "",
         "Du bist der Reviewer dieser Runde. Du startest keine weiteren Reviewer, Subagents oder `delegate_task` "
         "und führst den Ablauf aus `code-review/SKILL.md` nicht aus; er beschreibt den Aufrufer. "
-        "Du änderst keine versionierten Dateien.",
+        "Du änderst keine versionierten Dateien. "
+        "Du änderst auch keine Einstellungen des Rechners oder seiner Werkzeuge, etwa mit "
+        "`dart --disable-analytics` oder `git config --global`.",
     ]
 
 
