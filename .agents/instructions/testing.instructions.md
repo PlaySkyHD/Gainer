@@ -30,6 +30,7 @@ Ein Test schützt Verhalten, das ein Nutzer, ein anderer Teil des Systems oder e
 - Integrationstests gegen Postgres für Backend, Sync und Nutzerisolation.
 - Gemeinsame Fixtures für Kennzahlen, die App und Server beide rechnen (differenzieller Test).
 - Property-Tests für Rechnungen, Rundung, Merge und Sync-Zusammenfassung (CsCheck im Backend, feste Seeds in Dart).
+- Nimmt ein neues oder geändertes Formular offene Eingaben mit, wenn ein Wechsel von Tag oder Auswahl einen anderen gespeicherten Stand lädt, liegt sein Zustand in einer reinen Klasse. Ein Test spielt alle kurzen Folgen aus Eingabe, Leeren und Wechsel und vergleicht nach jedem Schritt, was Sichern schreiben oder löschen würde, mit einem unabhängigen Soll. Vorbild: `body_measurements_draft_test.dart` mit `measurements_draft_oracle.dart`.
 - Architektur- und Lint-Prüfungen für Konventionen statt Review-Hinweisen (`tests/Gainer.ArchitectureTests`, `tools/dart-complexity/lints.dart`, `scripts/lint.sh`).
 - Das Sync-Protokoll beschreibt ein TLA+-Modell (`formal/sync`, `scripts/check_tla.sh`, Job `formal`). Es liest keinen Code: Wer eine der Stellen ändert, die `formal/sync/README.md` nennt, zieht das Modell im selben PR nach.
 - Ein Bugfix-Test schlägt ohne den Fix fehl. Kann der Typ, ein Analyzer oder eine Architekturprüfung den Fehler verhindern, ist das der Fix statt eines Tests.
