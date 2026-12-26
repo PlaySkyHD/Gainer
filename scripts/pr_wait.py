@@ -617,6 +617,30 @@ class Section:
     children: list = field(default_factory=list)
 
 
+BACKTICK_RUN = re.compile(r"(`+)")
+
+
+def escape_line(line):
+    """Escape `<` in the line's Markdown code spans: text between two backtick runs of equal length."""
+    parts = BACKTICK_RUN.split(line)  # text, run, text, run, ..., text
+    start = 1
+    while start < len(parts):
+        try:
+            end = parts.index(parts[start], start + 2)
+        except ValueError:  # no closing run: the backticks are text
+            end = start
+        for inside in range(start + 1, end):
+            parts[inside] = parts[inside].replace("<", "&lt;")
+        start = end + 2
+    return "".join(parts)
+
+
+def escape_code_spans(body):
+    """Keep HTMLParser from reading inline code such as `<body` as a tag. Lines that start with a tag or an HTML
+    comment stay as they are: they may open an HTML block, where Markdown knows no code spans."""
+    return "\n".join(line if line.lstrip(" >").startswith("<") else escape_line(line) for line in body.split("\n"))
+
+
 class SectionParser(HTMLParser):
     """Splits a bot comment into its nested <details> blocks; text outside them stays on the root."""
 
@@ -671,7 +695,7 @@ class SectionParser(HTMLParser):
 def parse_sections(body):
     """The comment's block tree, or None when its <details> tags do not pair up."""
     parser = SectionParser()
-    parser.feed(body)
+    parser.feed(escape_code_spans(body))
     parser.close()
     return None if parser.broken or len(parser.stack) > 1 else parser.root
 
