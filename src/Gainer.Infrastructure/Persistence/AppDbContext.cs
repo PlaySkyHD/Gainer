@@ -76,6 +76,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
 
     /// <summary>Daily recovery values from Apple Health, one row per user and local day.</summary>
     public DbSet<DailyRecoveryDay> DailyRecoveryDays => Set<DailyRecoveryDay>();
+    public DbSet<BodyMeasurementDay> BodyMeasurementDays => Set<BodyMeasurementDay>();
 
     public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
 
@@ -1584,6 +1585,28 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                     $"\"HrvSdnnMs\" IS NULL OR (\"HrvSdnnMs\" >= {DailyRecoveryLimits.MinHrvSdnnMs} AND \"HrvSdnnMs\" <= {DailyRecoveryLimits.MaxHrvSdnnMs})");
             });
             day.HasKey(item => item.Id);
+            day.Property(item => item.Version).IsConcurrencyToken();
+            day.HasIndex(item => new { item.UserId, item.LocalDate }).IsUnique();
+            day.HasOne<AppUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<BodyMeasurementDay>(day =>
+        {
+            day.ToTable("body_measurement_days", DatabaseSchemas.Tracking, table =>
+            {
+                foreach (BodyMeasure measure in Enum.GetValues<BodyMeasure>())
+                {
+                    (int minimum, int maximum) = BodyMeasurementLimits.Of(measure);
+                    table.HasCheckConstraint(
+                        $"CK_body_measurement_days_{measure}",
+                        $"\"{measure}Cm\" IS NULL OR (\"{measure}Cm\" >= {minimum} AND \"{measure}Cm\" <= {maximum})");
+                }
+            });
+            day.HasKey(item => item.Id);
+            foreach (BodyMeasure measure in Enum.GetValues<BodyMeasure>())
+            {
+                day.Property($"{measure}Cm").HasPrecision(4, 1);
+            }
             day.Property(item => item.Version).IsConcurrencyToken();
             day.HasIndex(item => new { item.UserId, item.LocalDate }).IsUnique();
             day.HasOne<AppUser>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Cascade);

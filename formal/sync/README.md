@@ -138,7 +138,7 @@ App-Dateien liegen unter `apps/mobile/lib/data/repositories/sync/`, Server-Datei
 
 - Mutationen über mehrere Ressourcen (`_spansResources`: Übungen zusammenführen, Pläne umsortieren, Körperziel) und Batches mit mehreren Ressourcen.
 - Neu speicherbare Typen (`_recreatableAggregateTypes`, `_keepAfterOwnDelete`) sowie hart gelöschte Typen, die mit derselben ID neu entstehen (Cardio-Vorlage, Speichern mit Basis 0). Eine frühere Fassung modellierte sie. Ohne zweites Anlegen derselben ID unterschied sie sich aber nicht vom Kern und wurde entfernt.
-- Tagesübernahme (`_adoptedLocalDay`), Profil-Ergänzungen (`onlyUserProfileFills`), Tage aus Apple Health, die zwei Geräte unter derselben festen ID anlegen (`_isNewHealthDay`: Merge gegen den leeren Tag in Version 0), die Feldregeln des Merges.
+- Tagesübernahme (`_adoptedLocalDay`), Profil-Ergänzungen (`onlyUserProfileFills`), Tage aus Apple Health und Körpermaße, die zwei Geräte unter derselben festen ID anlegen (`_isNewFixedDay`: Merge gegen den leeren Tag in Version 0), die Feldregeln des Merges.
 - Protokollversionen, `upgrade_required`, unbekannte Ressourcentypen, Cursor-Reset durch Migration, Pull in Seiten.
 - Anmeldung, Kontowechsel, Gesundheits-Einwilligung, `active_workout_exists`, Feldvalidierung, dauerhafte Ablehnungen und Datenbankfehler (`concurrent_mutation`).
 - Zwei Sync-Läufe gleichzeitig auf einem Gerät (Lease), Ablauf der Übergabe nach 15 Minuten.

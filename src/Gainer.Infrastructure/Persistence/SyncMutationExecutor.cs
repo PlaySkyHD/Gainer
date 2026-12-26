@@ -372,6 +372,19 @@ public sealed class SyncMutationExecutor(
                             cancellationToken);
                     return Result(collector, snapshot);
                 }
+            case "setBodyMeasurements":
+                {
+                    SetBodyMeasurementsPayload payload = Deserialize<SetBodyMeasurementsPayload>(content.Payload);
+                    ValidateExpectation(content, ResourceKind.BodyMeasurementDay, payload.BodyMeasurementDayId, payload.BaseVersion);
+                    BodyMeasurementDaySnapshot snapshot = await new BodyMeasurementMutationHandler(context, userContext, timeProvider, collector)
+                        .SetAsync(SetBodyMeasurementsMutation.Create(
+                            Metadata(mutationId, content), payload.BodyMeasurementDayId, payload.LocalDate, payload.BaseVersion,
+                            new BodyMeasurementValues(
+                                payload.WaistCm, payload.HipCm, payload.ChestCm, payload.UpperArmLeftCm, payload.UpperArmRightCm,
+                                payload.ThighLeftCm, payload.ThighRightCm)),
+                            cancellationToken);
+                    return Result(collector, snapshot);
+                }
             case "saveSavedFood":
                 {
                     (Guid savedFoodId, long baseVersion, SavedFoodDraft values) = SavedFoodSyncPayload.ParseSave(content.Payload);
@@ -738,6 +751,17 @@ public sealed class SyncMutationExecutor(
         int? SleepMinutes,
         int? RestingHeartRateBpm,
         int? HrvSdnnMs);
+    private sealed record SetBodyMeasurementsPayload(
+        Guid BodyMeasurementDayId,
+        DateOnly LocalDate,
+        long BaseVersion,
+        decimal? WaistCm,
+        decimal? HipCm,
+        decimal? ChestCm,
+        decimal? UpperArmLeftCm,
+        decimal? UpperArmRightCm,
+        decimal? ThighLeftCm,
+        decimal? ThighRightCm);
     private sealed record SaveReusableMealPayload(
         Guid ReusableMealId,
         long BaseVersion,

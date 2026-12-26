@@ -1,3 +1,4 @@
+import '../../../domain/models/body/body_measurement.dart';
 import '../../../domain/models/cardio/cardio_template.dart';
 import '../../../domain/models/nutrition/nutrition.dart'
     show NutritionValidationException;
@@ -11,6 +12,7 @@ import '../../../domain/models/training/workout_model.dart';
 import '../../models/local/local_mutation.dart';
 import 'local_conflict_recovery.dart'
     show
+        bodyMeasurementAggregateType,
         cardioTemplateAggregateType,
         dailyActivityAggregateType,
         dailyRecoveryAggregateType,
@@ -56,6 +58,7 @@ class SyncPayloadCodec {
         'WaterIntakeDay' => _waterIntakeDayType,
         'DailyActivityDay' => _dailyActivityDayType,
         'DailyRecoveryDay' => dailyRecoveryAggregateType,
+        'BodyMeasurementDay' => bodyMeasurementAggregateType,
         'UserProfile' => userProfileAggregateType,
         'TrainingRestSettings' => trainingRestSettingsAggregateType,
         _ => null,
@@ -108,6 +111,8 @@ class SyncPayloadCodec {
         return 'setDailyActivity';
       case dailyRecoveryAggregateType:
         return 'setDailyRecovery';
+      case bodyMeasurementAggregateType:
+        return 'setBodyMeasurements';
       case userProfileAggregateType:
         return 'saveUserProfile';
       case trainingRestSettingsAggregateType:
@@ -226,6 +231,14 @@ class SyncPayloadCodec {
           'sleepMinutes': body['sleepMinutes'],
           'restingHeartRateBpm': body['restingHeartRateBpm'],
           'hrvSdnnMs': body['hrvSdnnMs'],
+        };
+      case bodyMeasurementAggregateType:
+        return {
+          'bodyMeasurementDayId': mutation.aggregateId,
+          'localDate': body['localDate'],
+          'baseVersion': baseVersion,
+          for (final measure in BodyMeasure.values)
+            measure.field: body[measure.field],
         };
       case userProfileAggregateType:
         return userProfileServerPayload(
@@ -934,6 +947,7 @@ class SyncPayloadCodec {
       'waterIntakeDayId',
       'dailyActivityDayId',
       'dailyRecoveryDayId',
+      'bodyMeasurementDayId',
     ]) {
       snapshot.remove(key);
     }

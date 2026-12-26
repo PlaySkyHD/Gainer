@@ -46,7 +46,7 @@ public sealed partial class ConnectorFlowTests
     private static readonly string[] ExpectedTools =
     [
         "get_overview", "list_workouts", "get_workout", "search_exercises", "get_exercise_progress",
-        "get_body_goals", "list_check_ins", "get_recovery", "get_nutrition_days", "get_nutrition_targets", "list_saved_meals",
+        "get_body_goals", "list_check_ins", "get_recovery", "list_body_measurements", "get_nutrition_days", "get_nutrition_targets", "list_saved_meals",
         "get_strava_status", "list_training_plans", "get_training_plan", "get_workout_summary",
         "list_cardio_sessions", "get_cardio_session", "get_water", "list_day_templates", "get_training_trends",
         "get_training_heatmap", "get_muscle_volume", "get_nutrition_averages", "get_training_schedule",

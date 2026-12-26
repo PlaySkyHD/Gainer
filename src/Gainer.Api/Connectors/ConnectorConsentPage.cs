@@ -48,7 +48,7 @@ public static class ConnectorConsentPage
                   data-options-url="/api/v1/auth/passkeys/request-options"
                   data-approve-url="/{{ConnectorEndpoints.OAuthRoute}}/authorize/approve">
             <h1>Gainer mit {{client}} verbinden</h1>
-            <p>{{client}} möchte deine Gainer-Daten lesen: Trainings, Übungen, Körpergewicht, Ernährung und Ziele.</p>
+            <p>{{client}} möchte deine Gainer-Daten lesen: Trainings, Übungen, Körpergewicht, Körpermaße, Ernährung und Ziele.</p>
             {{WritePermission(request, client)}}
             <p class="hint">Die Daten gehen an {{host}} und werden dort verarbeitet. Du kannst die Verbindung in der Gainer-App unter Profil › Verbundene Apps jederzeit trennen.</p>
             <button id="approve" type="button">Mit Passkey anmelden und erlauben</button>

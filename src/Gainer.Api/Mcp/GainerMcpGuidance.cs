@@ -13,7 +13,8 @@ public static class GainerMcpGuidance
     public const string Instructions = $"""
         Gainer is the user's fitness tracker. These tools read only the connected user's own training, cardio,
         nutrition, body, personal and recovery data. If the user allowed writing when connecting, further tools log and
-        change nutrition (including saved foods), water, check-ins, the body goal, personal data, Strava settings and
+        change nutrition (including saved foods), water, check-ins, body measurements (waist, hip, chest, upper arms,
+        thighs in cm), the body goal, personal data, Strava settings and
         sending a single cardio session to Strava, training plans, the training rhythm, the rest timer presets, cardio
         interval templates, finished workouts (including their block "Dehnen & Mobilität" and the ticks of their cardio blocks), own exercises and
         share links, correct or delete cardio sessions (update_cardio_session, delete_cardio_session) and log a missing
