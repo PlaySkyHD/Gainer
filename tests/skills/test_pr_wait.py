@@ -129,6 +129,36 @@ class EvaluateTests(unittest.TestCase):
                 self.assertIn(f"Sonar {other}: not expected, no Sonar job or check on {HEAD[:7]}", report.info)
                 self.assertNotIn(NOT_EXPECTED, report.info)
 
+    def test_a_sonar_job_skipped_after_a_failed_needed_job_is_unknown_not_unexpected(self):
+        passed = pr_wait.SonarState({"commit": {"sha": HEAD}}, {"status": "OK", "conditions": []})
+        shard = "Mobile / Flutter tests (shard 1 of 4)"
+        skipped = check("Mobile / App analysis", conclusion="skipped")
+        unknown = f"Sonar {{}}: unknown, not analysed on {HEAD[:7]} because a needed job did not succeed: {{}}"
+        backend_line = f"Sonar {BACKEND_KEY}: not expected, no Sonar job or check on {HEAD[:7]}"
+        for conclusion in ("failure", "cancelled", "timed_out"):
+            for sonar, other in (({BACKEND_KEY: passed}, None), ({}, backend_line)):
+                with self.subTest(conclusion=conclusion, analysed=list(sonar)):
+                    checks = [check(shard, conclusion=conclusion), skipped]
+                    verdict, report = pr_wait.evaluate(snapshot(sonar=sonar, checks=checks))
+                    self.assertEqual(pr_wait.ACTION, verdict)
+                    self.assertIn(unknown.format(APP_KEY, shard), report.info)
+                    not_expected = [line for line in report.info if "not expected" in line]
+                    self.assertEqual([other] if other else [], not_expected)
+        areas = [check("Changed areas", conclusion="failure"), check("Mobile", conclusion="skipped")]
+        report = pr_wait.evaluate(snapshot(checks=areas))[1]
+        self.assertEqual(
+            [unknown.format(key, "Changed areas") for key in (APP_KEY, BACKEND_KEY)],
+            [line for line in report.info if line.startswith("Sonar")],
+        )
+
+    def test_other_failed_checks_or_a_repeated_shard_keep_sonar_not_expected(self):
+        shard = "Mobile / Flutter tests (shard 1 of 4)"
+        skipped = check("Mobile / App analysis", conclusion="skipped")
+        xctest = [check("Mobile / iOS Simulator XCTest", conclusion="cancelled"), check(shard), skipped]
+        repeated = [check(shard, conclusion="failure", check_id=1), check(shard, check_id=2), skipped]
+        for checks in (xctest, repeated):
+            self.assertIn(NOT_EXPECTED, pr_wait.evaluate(snapshot(checks=checks))[1].info)
+
     def test_running_checks_with_one_sonar_project_do_not_report_the_other_as_not_expected(self):
         passed = pr_wait.SonarState({"commit": {"sha": HEAD}}, {"status": "OK", "conditions": []})
         running = [check("Build and test", status="in_progress", conclusion=None)]
@@ -1039,6 +1069,18 @@ class ReadTests(unittest.TestCase):
         self.assertIn(f"name: {pr_wait.SONAR_JOBS['playskyhd_gainer_backend']}\n", ci)
         self.assertIn(f"name: {pr_wait.SONAR_JOBS['playskyhd_gainer_app'].removeprefix('Mobile / ')}\n", mobile)
         self.assertIn(f"- name: {pr_wait.SONAR_BEGIN_STEP}\n        if: env.SONAR == 'true'\n", ci)
+
+    def test_sonar_needs_match_the_workflows(self):
+        workflows = ROOT / ".github/workflows"
+        ci = (workflows / "ci.yml").read_text(encoding="utf-8")
+        mobile = (workflows / "mobile.yml").read_text(encoding="utf-8")
+        areas, shard = pr_wait.SONAR_NEEDS[APP_KEY]
+        self.assertEqual((areas,), pr_wait.SONAR_NEEDS[BACKEND_KEY])
+        self.assertIn(f"  changes:\n    name: {areas}\n", ci)
+        for job in (pr_wait.SONAR_JOBS[BACKEND_KEY], "Mobile"):
+            self.assertIn(f"    name: {job}\n    needs: changes\n", ci)
+        self.assertIn(f"  flutter-tests:\n    name: {shard.removeprefix('Mobile / ')}", mobile)
+        self.assertIn("    name: App analysis\n    needs: flutter-tests\n    if: inputs.sonar\n", mobile)
 
     def test_backend_job_without_the_sonar_token_expects_no_analysis(self):
         backend = [check("Backend build and test", check_id=5)]
