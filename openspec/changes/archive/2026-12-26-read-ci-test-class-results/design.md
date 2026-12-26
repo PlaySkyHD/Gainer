@@ -15,8 +15,9 @@ Das Artefakt `test-reports` enthält je Testprojekt eine TRX-Datei. `UnitTestRes
 - **Wiederholter Lauf:** Ein Rerun ohne Backend-Job behält das Artefakt des früheren Versuchs; bei mehreren zählt die höchste ID.
 - **Klassenname:** exakter letzter Namensteil oder voller Name. Mehrere passende Klassen ergeben Exit 2 mit den vollen Namen. Geschachtelte Klassen (`Outer+Inner`) zählen nicht zu `Outer`.
 - **Ausgänge:** Jede Zeile eines datengetriebenen Tests zählt. Alles außer `Passed` und eine Klasse ohne Ergebnis ergeben Exit 1; fehlender Lauf, fehlendes oder abgelaufenes Artefakt und unlesbare Berichte ergeben Exit 2.
-- **Vertrauensgrenze:** Nichts wird auf die Platte entpackt, die entpackte Größe ist begrenzt, DOCTYPE wird abgelehnt. Meldungen und Ausgaben der Tests erscheinen nie.
-- **Wiederverwendung:** Abruf und Fehlerklassen kommen aus `scripts/pr_wait.py`.
+- **Vertrauensgrenze:** Nichts wird auf die Platte entpackt, die entpackte Größe ist begrenzt, DOCTYPE wird abgelehnt. Klasse, Testname, Ausgang und Fehlertexte werden gekürzt; Meldungen und Ausgaben der Tests erscheinen nie.
+- **Wiederverwendung:** Der Abruf kommt aus `scripts/pr_wait.py`.
+- **Jeder Lesefehler ist Exit 2:** Das Skript fängt jede Ausnahme ab statt einer Liste von Klassen. Eine übersehene (etwa `LookupError` bei unbekannter Kodierung) endete sonst mit Exit 1 und sähe wie ein Befund aus.
 - **Verworfen:** `gh run download` mit `grep` (Klasse und Ergebnis stehen getrennt), Tests im CI-Log (nennt auch dort nur den Methodennamen), Auswertung als CI-Schritt (derselbe Parser, läuft bei jedem PR).
 
 ## Risks / Trade-offs
