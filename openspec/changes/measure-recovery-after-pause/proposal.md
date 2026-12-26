@@ -18,7 +18,7 @@ Non-Goals: Ende und Dauer der Einheit (weiterhin Pausenbeginn), API, Datenmodell
 ### New Capabilities
 
 ### Modified Capabilities
-- `cardio`: „Erholungspuls“ gilt auch beim Beenden in der Pause.
+- `cardio`: „Erholungspuls“ gilt auch beim Beenden in der Pause. „Beenden in der Pause“ schließt die Messung nicht mehr aus.
 
 ## Impact
 

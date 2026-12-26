@@ -90,6 +90,23 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
     }
   }
 
+  static String _finishMessage(
+    bool short,
+    int elapsedSeconds, {
+    required bool askRecovery,
+  }) {
+    if (short) {
+      return 'Die Einheit läuft erst seit $elapsedSeconds s. '
+          'Verwerfen oder trotzdem speichern?';
+    }
+    if (askRecovery) {
+      return 'Die Einheit wird gespeichert. Soll der Erholungspuls noch '
+          'gemessen werden? Das dauert höchstens 1 Minute.';
+    }
+    return 'Die Einheit wird gespeichert. „Verwerfen“ beendet sie ohne '
+        'Speichern.';
+  }
+
   /// [askRecovery]: Ende in der Pause mit offener Erholungsmessung; der Nutzer
   /// wählt, ob sie noch läuft.
   Future<_FinishAction?> _askFinish(
@@ -99,14 +116,7 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
   }) => showGainerStackedDialog<_FinishAction>(
     context: context,
     title: short ? 'Sehr kurze Einheit' : 'Einheit beenden?',
-    message: short
-        ? 'Die Einheit läuft erst seit $elapsedSeconds s. '
-              'Verwerfen oder trotzdem speichern?'
-        : askRecovery
-        ? 'Die Einheit wird gespeichert. Soll der Erholungspuls noch gemessen '
-              'werden? Das dauert höchstens 1 Minute.'
-        : 'Die Einheit wird gespeichert. „Verwerfen“ beendet sie ohne '
-              'Speichern.',
+    message: _finishMessage(short, elapsedSeconds, askRecovery: askRecovery),
     actions: [
       if (short)
         const GainerDialogAction(label: 'Speichern', value: _FinishAction.save)
