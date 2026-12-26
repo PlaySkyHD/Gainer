@@ -6,8 +6,22 @@ import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'font_license_screen.dart';
 
-/// Quellen und Lizenzen der mitgelieferten und abgefragten Lebensmitteldaten
-/// sowie der gebündelten Schriften Geist und Geist Mono.
+/// Namensnennung nach CC BY-SA 4.0, Abschnitt 3; ausführlich in
+/// `assets/exercises/LICENSE.txt`.
+const _drawingAttribution =
+    'Originalzeichnungen von Everkinetic (github.com/everkinetic/data), '
+    'bearbeitet von Bryl Lim (© 2026, github.com/bryllim/workout-guide). '
+    'Lizenz: Creative Commons Attribution-ShareAlike 4.0 International '
+    '(creativecommons.org/licenses/by-sa/4.0), ohne Gewährleistung. Für '
+    'Gainer ausgewählt, an die Farbwelt angepasst und in der Größe '
+    'angeglichen.\n\n'
+    'Du darfst diese Zeichnungen unter derselben Lizenz kopieren, ändern und '
+    'weitergeben, auch aus der App heraus. Für die Zeichnungen geht diese '
+    'Lizenz den Nutzungsbedingungen der App vor. Die Dateien liegen offen unter '
+    'github.com/PlaySkyHD/Gainer, Ordner apps/mobile/assets/exercises.';
+
+/// Quellen und Lizenzen der mitgelieferten und abgefragten Lebensmitteldaten,
+/// der Übungszeichnungen sowie der gebündelten Schriften Geist und Geist Mono.
 class LicensesScreen extends StatelessWidget {
   const LicensesScreen({super.key});
 
@@ -52,6 +66,18 @@ class LicensesScreen extends StatelessWidget {
             key: ValueKey('licenses-open-food-facts'),
             title: 'Open Food Facts',
             subtitle: 'ODbL 1.0',
+          ),
+        ],
+      ),
+      const SizedBox(height: GainerSpacing.l),
+      const GainerGroupedSection(
+        header: 'Übungen',
+        footer: _drawingAttribution,
+        children: [
+          GainerListRow(
+            key: ValueKey('licenses-exercise-drawings'),
+            title: 'Übungszeichnungen',
+            subtitle: 'Everkinetic, Bryl Lim · CC BY-SA 4.0',
           ),
         ],
       ),

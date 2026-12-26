@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
+import '../../../domain/models/training/exercise_drawings.dart';
 import '../../../domain/models/training/muscle_roles.dart';
 import '../../../domain/models/training/muscle_suggestion.dart';
 import '../../../domain/models/training/muscles.dart';
@@ -13,6 +14,7 @@ import '../../core/privacy/ai_consent_prompt.dart';
 import '../../core/theme.dart';
 import 'body_map.dart';
 import 'exercise_catalog_format.dart';
+import 'exercise_drawing_view.dart';
 import 'exercise_editor_view_model.dart';
 import 'exercise_merge_sheet.dart';
 import 'muscle_ai_sheet.dart';
@@ -711,6 +713,8 @@ class _ExerciseEditorScreenState extends State<ExerciseEditorScreen> {
           style: GainerTypography.body.copyWith(color: colors.secondaryText),
         ),
       ),
+      if (ExerciseDrawing.forExercise(exercise.id) case final drawing?)
+        ExerciseDrawingCard(drawing: drawing, exerciseName: exercise.name),
       GainerGroupedSection(
         header: 'Übung',
         children: [

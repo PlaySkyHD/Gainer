@@ -16,6 +16,18 @@ The application stores only the user-confirmed product name, optional brand, bar
 
 The app bundles an extract of the BLS 4.0 by the Max Rubner-Institut (CC BY 4.0, https://doi.org/10.25826/Data20251217-134202-0) for offline search of generic foods. The extract keeps code, name and six nutrients per 100 g, rounded to two decimals, and is regenerated only with `apps/mobile/tool/extract_bls.py` from the official download; the source archive is not committed. Each search result is labelled „BLS 4.0“, and the „Lizenzen“ page in the account area shows source, version, DOI, licence and the note about the rounded extract. The attribution must not suggest endorsement by the Max Rubner-Institut. Search terms for the BLS never leave the device.
 
+## Exercise drawings (Everkinetic, Workout Guide)
+
+The app bundles 63 line drawings with two frames each from Workout Guide by Bryl Lim, based on Everkinetic, under CC BY-SA 4.0. CC BY-SA is not part of the general license list above; it is approved for these files only (issue #1190). Conditions:
+
+- Only drawings whose two frames both match an original in `everkinetic/data` may be added. The origin of the other Workout Guide drawings is undocumented (https://github.com/bryllim/workout-guide/issues/7).
+- The drawings stay readable SVG files in the app bundle. They must not be compiled into Dart code or another binary, because the App Store adds DRM to binaries and the license forbids effective technological measures.
+- Adapted drawings stay under CC BY-SA 4.0. The app code is not affected.
+- `apps/mobile/assets/exercises/LICENSE.txt`, `THIRD_PARTY_NOTICES.md` and the „Lizenzen“ page name creators, license, source and modifications, and state that the drawings may be shared under the same license.
+- Files are generated only with `apps/mobile/tool/extract_exercise_drawings.py`, which rejects anything but a single known path.
+
+Remaining risk: Creative Commons lists the use of its licenses with the DRM of iOS apps as an open question (https://wiki.creativecommons.org/wiki/4.0/Technical_protection_measures). If a rights holder objects, remove the folder and the table in `exercise_drawings.dart`; no user data depends on them.
+
 ## OpenAI meal estimation
 
 Meal estimation is an explicit, online-only action. The selected text and at most one server-sanitized image are sent to the OpenAI Responses API with `store=false`, `background=false` and a bounded structured-output schema. The only tool is OpenAI's `web_search`, restricted to the nutrition sites configured in `MealEstimation:WebSearchDomains` (by default fddb.info, naehrwertrechner.de, openfoodfacts.org and fdc.nal.usda.gov) to look up reference values; the search queries are formed by OpenAI from the meal description. It can be switched off with `MealEstimation:WebSearchEnabled=false`, and the server keeps a returned source link only if it is an https page on one of these sites. Gainer does not persist the source image, prompt, provider response or editable draft in PostgreSQL, Blob Storage, on-device storage, application logs, traces or metric labels. Only components reviewed and confirmed by the user become ordinary nutrition-entry snapshots marked with technical AI provenance.

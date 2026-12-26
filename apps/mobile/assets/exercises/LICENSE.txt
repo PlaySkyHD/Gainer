@@ -1,0 +1,38 @@
+Übungszeichnungen in diesem Ordner / Exercise drawings in this folder
+
+Lizenz / License: Creative Commons Attribution-ShareAlike 4.0 International
+(CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/legalcode
+Ohne Gewährleistung, siehe Abschnitt 5 der Lizenz. / No warranties, see
+section 5 of the license.
+
+Urheber / Creators:
+- Everkinetic (Originalzeichnungen / original artwork),
+  https://github.com/everkinetic/data, CC BY-SA 4.0
+- Bryl Lim, https://bryllim.com, Copyright (c) 2026 Bryl Lim, except where
+  ATTRIBUTION.md identifies an upstream source (Bearbeitung / adaptation:
+  Workout Guide), CC BY-SA 4.0
+
+Quelle / Source: https://github.com/bryllim/workout-guide, Commit
+aac599224bb9780305239607ef98540b7e0ce389, packages/workout-guide/assets
+
+Frühere Änderungen / Previous modifications (Workout Guide): "Rasterized on a
+transparent 512 × 512 canvas, recolored for monochrome display, and
+vector-traced."
+
+Änderungen für Gainer / Modifications for Gainer: Auswahl von 63 Zeichnungen
+mit je zwei Phasen (frame-1, frame-3), Füllfarbe entfernt (die App zeichnet in
+der Farbe der Farbwelt), sichtbarer Ausschnitt der zweiten Phase vergrößert,
+damit beide gleich groß erscheinen, Dateien umbenannt. Die Pfade sind
+unverändert. / Selection of 63 drawings with two frames each, fill color
+removed, view box of the second frame enlarged to align both frames, files
+renamed. Paths are unchanged.
+
+Diese bearbeiteten Zeichnungen stehen wieder unter CC BY-SA 4.0. Jeder darf sie
+unter dieser Lizenz kopieren, ändern und weitergeben, auch aus der App heraus.
+Die Dateien liegen offen unter / These adapted drawings are licensed under
+CC BY-SA 4.0. Anyone may copy, adapt and share them under that license, also
+when taken from the app. The files are available at
+https://github.com/PlaySkyHD/Gainer/tree/main/apps/mobile/assets/exercises
+
+Der Quelltext von Gainer steht unter der MIT-Lizenz und ist davon nicht
+betroffen. / Gainer's source code is MIT-licensed and not affected.

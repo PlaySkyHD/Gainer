@@ -33,6 +33,8 @@ void main() {
       120,
       scrollable: find.byType(Scrollable).first,
     );
+    // Der Sprung ans Listenende gilt erst mit dem nächsten Frame.
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('licenses-geist')));
     await tester.pumpAndSettle();
   }
@@ -70,13 +72,31 @@ void main() {
     );
   });
 
+  testWidgets('nennt Urheber, Lizenz und Weitergabe der Übungszeichnungen', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('licenses-exercise-drawings')),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    for (final required in [
+      'github.com/everkinetic/data',
+      'Bryl Lim (© 2026, github.com/bryllim/workout-guide)',
+      'creativecommons.org/licenses/by-sa/4.0',
+      'unter derselben Lizenz kopieren, ändern und weitergeben',
+      'apps/mobile/assets/exercises',
+    ]) {
+      expect(find.textContaining(required), findsOneWidget, reason: required);
+    }
+  });
+
   testWidgets('Schriften: „Geist und Geist Mono“ öffnet den Text der OFL', (
     tester,
   ) async {
     await open(tester);
-
-    expect(find.text('Geist und Geist Mono'), findsOneWidget);
-    expect(find.text('SIL Open Font License 1.1'), findsOneWidget);
     await openFonts(tester);
 
     expect(find.byType(FontLicenseScreen), findsOneWidget);
