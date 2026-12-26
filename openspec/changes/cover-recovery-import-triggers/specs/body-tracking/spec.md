@@ -35,6 +35,6 @@ Nach der gemeinsamen Health-Anfrage MUST die App bei Start und Rückkehr je loka
 - **THEN** übernimmt sie Schlaf und HRV, der Ruhepuls bleibt leer, und es erscheint kein Dialog
 
 #### Scenario: Dialog beantwortet
-- **GIVEN** die Health-Anfrage zeigt beim Start einen Dialog
+- **GIVEN** eine Health-Funktion stellt nach einer Nutzeraktion die gemeinsame Health-Anfrage, und diese zeigt einen Dialog
 - **WHEN** der Nutzer ihn beantwortet
-- **THEN** übernimmt die App die Werte sofort; eine spätere Anfrage ohne Dialog startet keinen weiteren Abruf
+- **THEN** übernimmt die App die Werte sofort; eine spätere Anfrage ohne Dialog löst für sich allein keinen weiteren Abruf aus
