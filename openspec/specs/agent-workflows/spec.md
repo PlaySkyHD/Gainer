@@ -2609,6 +2609,19 @@ Vor Preflight oder Session-Start pro Issue, auch für Refinement, SHALL der Orch
 - **WHEN** der Agent den Regelpunkt befolgt
 - **THEN** zieht er `src/Gainer.Core/Training/PreviousValues.cs` und `contracts/fixtures/previous-values.json` im selben Change nach.
 
+### Requirement: Leser einer Kennzahl mit geänderter Bedeutung prüfen
+Ändert ein Diff, was ein Feld oder eine Kennzahl zählt, oder bekommt ein Enum einen neuen Wert, SHALL `backend.instructions.md`, Abschnitt „Code“, verlangen, vor dem ersten Review jeden Leser unter `src` ohne Migrationen zu prüfen, auch unveränderte und indirekte, und alte und neue Fälle gemischt zu bedenken. Leser, die danach auf eine Liste zugreifen oder auf Teilen-Seiten persönliche Werte ausblenden, SHALL einen Test mit dem neuen Fall bekommen.
+
+#### Scenario: Kennzahl zählt zusätzliche Sätze
+- **GIVEN** ein Diff lässt `BlockStatistics.SetCount` auch Sätze auf Zeit zählen, und `ShareMonthSnapshots.Lifts` ist nicht Teil des Diffs
+- **WHEN** der Agent das erste Review vorbereitet
+- **THEN** findet er `Lifts` mit dem Suchbefehl, legt das Verhalten für reine Zeitübungen fest und testet einen Monat mit einer solchen Übung
+
+#### Scenario: Neuer Enum-Wert gemischt mit alten Daten
+- **GIVEN** ein Diff gibt `ExerciseType` einen neuen Wert, und eine Übung hat Blöcke mit altem und neuem Typ
+- **WHEN** der Agent die Leser auf Teilen-Seiten durchgeht
+- **THEN** testet er, dass ohne freigegebenes Körpergewicht kein Gewichtsrekord erscheint, gleich welcher Block zuerst steht
+
 ### Requirement: Bestätigungen vor dem Batch-Start und kritischer Pfad
 Vor dem ersten Issue-Start SHALL der Orchestrator offene Nutzerbestätigungen der Auswahl in einer Nachricht vorlegen. Wartende Issues SHALL samt hart abhängigen Issues mit Wartegrund im Feld `waiting` der eigenen Batch-Datei stehen, auch bei abwesendem Nutzer, und nach der Bestätigung erneut über refine-issue geprüft werden. Die längste Kette seriell zu liefernder Issues SHALL zuerst starten, sobald ihr erstes Issue bereit ist.
 
@@ -2964,6 +2977,24 @@ Direkt nach der Triage jeder Review-Runde SHALL der Aufrufer deren Befunde (Kenn
 - **GIVEN** die Datei enthält den Stand der Runden 1 und 2
 - **WHEN** der Aufrufer Runde 3 triagiert hat
 - **THEN** hängt er einen Abschnitt `## Runde 3 (<head>)` mit deren Befunden und Antworten an, ohne die früheren Abschnitte zu ändern
+
+### Requirement: Reviewer je Runde in der Prior-Datei
+Jeder Abschnitt der Prior-Datei SHALL mit `Reviewer: ` beginnen und je Reviewer Provider, Modell und Task- oder Subagent-ID nennen, einen ausgefallenen Reviewer mit Grund. `<head>` in der Überschrift SHALL die volle SHA oder ihre ersten mindestens 7 Zeichen sein. Bei `--fix-of` und `--merge-of` SHALL `review_brief.py` mit Exit 1 enden, wenn der Abschnitt des Vor-Heads oder seine Reviewer-Zeile fehlt.
+
+#### Scenario: Kette über mehrere Runden
+- **GIVEN** die Prior-Datei enthält die Abschnitte der Runden 1 bis 3 mit je einer Reviewer-Zeile
+- **WHEN** der Agent den Brief mit `--fix-of` oder `--merge-of` und dem Head einer dieser Runden erzeugt
+- **THEN** findet das Skript den Abschnitt über die volle oder gekürzte SHA und gibt den Brief mit allen Abschnitten aus
+
+#### Scenario: Vergessene Runde
+- **GIVEN** die Prior-Datei enthält keinen Abschnitt mit der SHA des Vor-Heads
+- **WHEN** der Agent den Brief mit `--fix-of <vor-head>` oder `--merge-of <vor-head>` erzeugt
+- **THEN** endet das Skript mit Exit 1, nennt auf stderr den fehlenden Abschnitt samt Vor-Head und gibt keinen Brief aus
+
+#### Scenario: Abschnitt ohne Reviewer
+- **GIVEN** der Abschnitt des Vor-Heads beginnt direkt mit den Befunden
+- **WHEN** der Agent den Brief mit `--fix-of <vor-head>` erzeugt
+- **THEN** endet das Skript mit Exit 1 und nennt die fehlende Zeile `Reviewer: `
 
 ### Requirement: Sonar-Regeln für C# im lokalen Build
 Die Projekte unter `src/` SHALL mit dem Analyzer `SonarAnalyzer.CSharp` in einer zentral gepinnten Version bauen; Testprojekte SHALL ihn nicht einbinden. `.editorconfig` SHALL S3776, S1479, S3358, S1994 und S1144 auf `warning` setzen und jede `csharpsquid`-Ausnahme aus `ci.yml` als dateibezogenen Abschnitt mit `none` und Grund führen. Ein Test unter `tests/skills/` SHALL beide Ausnahmelisten vergleichen.
@@ -4205,23 +4236,18 @@ Optionale PR-Bots wie Gitar SHALL dauerhaft ergänzende Hinweisgeber bleiben, un
 - **WHEN** `pr_wait.py` den Stand bewertet
 - **THEN** lautet das Verdikt `action needed`
 
-### Requirement: Reviewer je Runde in der Prior-Datei
-Jeder Abschnitt der Prior-Datei SHALL mit `Reviewer: ` beginnen und je Reviewer Provider, Modell und Task- oder Subagent-ID nennen, einen ausgefallenen Reviewer mit Grund. `<head>` in der Überschrift SHALL die volle SHA oder ihre ersten mindestens 7 Zeichen sein. Bei `--fix-of` und `--merge-of` SHALL `review_brief.py` mit Exit 1 enden, wenn der Abschnitt des Vor-Heads oder seine Reviewer-Zeile fehlt.
+### Requirement: Volltext von Studien im Refinement
+Belegt das Refinement eine Rechenregel mit einem Artikel mit PMC-Nummer, SHALL es den Volltext als XML über NCBI E-utilities (`efetch`, `db=pmc`) laden, bei Fehler oder fehlendem `<body` über Europe PMC, weil die PMC-Webseite eine reCAPTCHA-Seite mit HTTP 200 liefern kann. Nur Exit 0 und ein `<body` in der Datei SHALL als Volltext gelten; sonst SHALL es eine andere Quelle wählen. Schwellen SHALL aus dem Text des Artikels stammen, nicht aus dem Suchtreffer.
 
-#### Scenario: Kette über mehrere Runden
-- **GIVEN** die Prior-Datei enthält die Abschnitte der Runden 1 bis 3 mit je einer Reviewer-Zeile
-- **WHEN** der Agent den Brief mit `--fix-of` oder `--merge-of` und dem Head einer dieser Runden erzeugt
-- **THEN** findet das Skript den Abschnitt über die volle oder gekürzte SHA und gibt den Brief mit allen Abschnitten aus
+#### Scenario: Volltext verfügbar
+- **GIVEN** eine Rechenregel stützt sich auf `PMC7001906`
+- **WHEN** das Refinement die Schwelle belegt
+- **THEN** lädt es das XML über `efetch`, prüft Exit 0 und `<body` und zitiert die Schwelle aus dem Artikeltext
 
-#### Scenario: Vergessene Runde
-- **GIVEN** die Prior-Datei enthält keinen Abschnitt mit der SHA des Vor-Heads
-- **WHEN** der Agent den Brief mit `--fix-of <vor-head>` oder `--merge-of <vor-head>` erzeugt
-- **THEN** endet das Skript mit Exit 1, nennt auf stderr den fehlenden Abschnitt samt Vor-Head und gibt keinen Brief aus
-
-#### Scenario: Abschnitt ohne Reviewer
-- **GIVEN** der Abschnitt des Vor-Heads beginnt direkt mit den Befunden
-- **WHEN** der Agent den Brief mit `--fix-of <vor-head>` erzeugt
-- **THEN** endet das Skript mit Exit 1 und nennt die fehlende Zeile `Reviewer: `
+#### Scenario: Verlag sperrt den Volltext
+- **GIVEN** `efetch` liefert für `PMC10829124` HTTP 200 mit `<article`, aber ohne `<body`, und Europe PMC liefert ebenfalls keinen `<body`
+- **WHEN** das Refinement den Beleg prüft
+- **THEN** gilt der Volltext als nicht gelesen, und das Refinement wählt eine andere Quelle
 
 ### Requirement: Job-Log für die XCTest-Fehlerprüfung
 pr-delivery SHALL das Log des Jobs „iOS Simulator XCTest“ für die Prüfung auf Testfehler nach Ende des ganzen Laufs mit `gh run view --repo <repo> --job <job-id> --log` in eine Datei holen, nicht mit `gh api` auf `/logs`, das Antworten mit Terminal-Steuerzeichen ablehnt. Nur Exit 0 mit nicht leerer Datei SHALL als gelesenes Log gelten.
@@ -4249,6 +4275,19 @@ Die Sync-Instructions SHALL für ein neues optionales Feld einer bestehenden Res
 - **WHEN** der Agent die Sync-Instructions liest
 - **THEN** darf der Codec für einen älteren Stand ohne das Feld einen leeren Wert senden
 
+### Requirement: Bisheriges Mindestprotokoll in den Hauptspecs
+Steigt das Mindestprotokoll eines bestehenden Typs, SHALL die Sync-Instructions vor dem Archivieren eine Suche in den Hauptspecs nach dessen bisheriger Nummer und Konstante verlangen und den Befehl nennen. Jede Anforderung, die diese Angabe für den Typ trägt, SHALL als MODIFIED mit der neuen Konstante in den Delta kommen, bei einer Nummer im Titel zusätzlich als RENAMED. Angaben zu anderen Typen SHALL unverändert bleiben.
+
+#### Scenario: Bisherige Nummer
+- **GIVEN** ein Change hebt das Mindestprotokoll des Rhythmus von 11 auf 23, und `offline-sync` nennt „`TrainingSchedule` 11“
+- **WHEN** der Agent vor dem Archivieren die Sync-Instructions liest
+- **THEN** findet er die Stelle mit dem Befehl und nimmt die Anforderung als MODIFIED mit der neuen Konstante in den Delta auf
+
+#### Scenario: Konstante gilt für mehrere Typen
+- **GIVEN** eine Anforderung nennt `SyncProtocol.TreadmillVersion` für `CardioSession`, `TrainingPlan` und `Workout`, und ein Change hebt nur das Mindestprotokoll von `Workout`
+- **WHEN** der Agent die Anforderung anpasst
+- **THEN** ändert er nur die Angabe für `Workout`
+
 ### Requirement: Neuer HealthKit-Typ in den iOS-Instructions
 `.agents/instructions/ios.instructions.md` SHALL im Abschnitt „HealthKit und Live Activities“ verlangen: Kommt in einem Aufruf zu bisher gelesenen HealthKit-Typen ein neuer hinzu, gelten `errorAuthorizationNotDetermined` und `errorNoData` je Typ als „keine Proben“, und andere Fehler werden weiter gemeldet. Die Regel SHALL ein Vorbild nennen, das auf `main` existiert.
 
@@ -4256,3 +4295,26 @@ Die Sync-Instructions SHALL für ein neues optionales Feld einer bestehenden Res
 - **GIVEN** ein Agent erweitert einen Aufruf, der schon HealthKit-Typen liest, um einen weiteren Typ
 - **WHEN** er die iOS-Instructions befolgt
 - **THEN** führt `errorAuthorizationNotDetermined` für den neuen Typ zu einer leeren Liste für diesen Typ, und die übrigen Typen bleiben lesbar
+
+### Requirement: CI und Sonar vor der dritten Review-Runde
+Gibt es einen PR, SHALL die dritte `code-review`-Runde erst an einem Head ohne Konflikt, mit grüner CI und erledigten Sonar-Befunden starten. Eine erwartete, fehlende oder wegen eines roten Jobs übersprungene Sonar-Analyse SHALL als offen gelten. Bei Ursachen außerhalb des Diffs SHALL nach höchstens einem Rerun ein Blocker folgen, keine Runde. Ist nur „iOS Simulator XCTest“ auch im Rerun am Job-Limit ohne Testfehler rot, SHALL die Runde vor Merge-Freigabe oder Blocker starten.
+
+#### Scenario: Shard rot, Sonar übersprungen, dritte Runde steht an
+- **GIVEN** ein PR hatte zwei Review-Runden, am neuen Head ist ein Flutter-Shard rot, und „App analysis“ wurde deshalb übersprungen
+- **WHEN** die dritte Runde ansteht
+- **THEN** behebt der Workflow zuerst den Shard, wartet am neuen Head auf CI und Sonar, behebt deren Befunde und startet erst dann die dritte Runde
+
+#### Scenario: Ursache außerhalb des Diffs
+- **GIVEN** vor der dritten Runde liefert Sonar wegen einer Störung des Dienstes auch nach einem Rerun keine Analyse
+- **WHEN** der Workflow über das weitere Vorgehen entscheidet
+- **THEN** meldet er einen Blocker mit Run-URL und Meldung, startet die Runde nicht und wartet nicht weiter
+
+#### Scenario: Nur XCTest am Job-Limit
+- **GIVEN** vor der dritten Runde ist allein „iOS Simulator XCTest“ rot, auch im Rerun nur am Job-Limit ohne Testfehler
+- **WHEN** die dritte Runde ansteht
+- **THEN** startet sie an diesem Head, und die Merge-Freigabe oder der Blocker nach pr-delivery folgt erst nach ihrem Ergebnis
+
+#### Scenario: Dritte Runde vor dem Push
+- **GIVEN** es gibt noch keinen PR, und zwei Runden vor dem Push sind gelaufen
+- **WHEN** die dritte Runde ansteht
+- **THEN** startet sie ohne Warten auf CI und Sonar
