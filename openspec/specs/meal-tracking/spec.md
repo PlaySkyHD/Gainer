@@ -416,7 +416,7 @@ Das System SHALL pro Nutzer und lokalem Kalendertag höchstens eine Wassermenge 
 
 - **GIVEN** zwei Geräte desselben Kontos erfassen offline Wasser für den 25.10.2026
 - **WHEN** beide synchronisieren
-- **THEN** verwenden beide dieselbe ID, der zweite Stand wird ein lösbarer Konflikt dieser Ressource und es entsteht kein zweiter Tag
+- **THEN** verwenden beide dieselbe ID, die Zugaben werden addiert, und es entsteht weder ein zweiter Tag noch ein Konflikt
 
 #### Scenario: Zweite ID für einen belegten Tag
 
