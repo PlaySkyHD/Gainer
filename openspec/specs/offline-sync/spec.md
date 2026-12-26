@@ -421,7 +421,7 @@ Protokoll 5 SHALL den Ressourcentyp `ExerciseCategory` und das Feld `categoryIds
 
 ### Requirement: Fremde Änderungen zusammenführen
 
-Zieht die App eine fremde Änderung einer Ressource mit wartenden Änderungen, SHALL sie Basis, eigenen und neuen Serverstand zusammenführen: Was nur eine Seite geändert hat, gilt, und neue Einträge beider Seiten bleiben. Danach MUST genau eine wartende Änderung mit diesem Stand auf der gezogenen Version stehen und im selben Lauf gesendet werden. Bei Widerspruch oder fehlender Basis MUST es ein sichtbarer Konflikt bleiben; ein neuer Tag aus Apple Health oder mit Körpermaßen hat eine leere Basis.
+Zieht die App eine fremde Änderung einer Ressource mit wartenden Änderungen, SHALL sie Basis, eigenen und neuen Serverstand zusammenführen: Was nur eine Seite geändert hat, gilt, und neue Einträge beider Seiten bleiben. Danach MUST genau eine wartende Änderung mit diesem Stand auf der gezogenen Version stehen und im selben Lauf gesendet werden. Bei Widerspruch oder fehlender Basis MUST ein sichtbarer Konflikt bleiben; ein neuer Tag mit Health-Werten, Körpermaßen oder Wasser hat eine leere Basis.
 
 #### Scenario: Assistent und Telefon am selben Tag
 - **GIVEN** das Telefon hat am Ernährungstag (Version 3) offline den Eintrag „Banane“ hinzugefügt und der Assistent danach „Skyr“ (Version 4)
@@ -447,6 +447,25 @@ Zieht die App eine fremde Änderung einer Ressource mit wartenden Änderungen, S
 - **GIVEN** auf dem Server liegen für heute 455 Minuten Schlaf, und ein zweites Gerät hat den Tag offline mit 440 Minuten angelegt
 - **WHEN** es synchronisiert
 - **THEN** erscheint der Tag in der Konfliktliste mit lokalem und Serverstand
+
+### Requirement: Neuer Wassertag auf zwei Geräten
+
+Hat ein Gerät einen Wassertag offline angelegt, den der Server inzwischen von einem anderen Gerät kennt, MUST die App die eigenen Zugaben zur Servermenge addieren, höchstens bis 10.000 ml. Hat der Nutzer die Menge offline gesetzt statt addiert, MUST die gesetzte Menge gelten. In beiden Fällen MUST NOT ein Konflikt entstehen.
+
+#### Scenario: Zugaben auf beiden Geräten
+- **GIVEN** der Server hat für heute 500 ml vom ersten Gerät, und ein zweites Gerät hat den Tag offline mit 250 ml angelegt
+- **WHEN** das zweite Gerät synchronisiert
+- **THEN** stehen 750 ml auf dem Server und in der App, es wartet keine Änderung mehr, und es bleibt kein Konflikt
+
+#### Scenario: Menge offline gesetzt
+- **GIVEN** der Server hat für heute 500 ml vom ersten Gerät, und der Nutzer hat auf einem zweiten Gerät den neuen Tag offline auf 300 ml gesetzt
+- **WHEN** das zweite Gerät synchronisiert
+- **THEN** stehen 300 ml auf dem Server und in der App, und es bleibt kein Konflikt
+
+#### Scenario: Summe über der Obergrenze
+- **GIVEN** der Server hat für heute 9.900 ml vom ersten Gerät, und ein zweites Gerät hat den Tag offline mit 250 ml angelegt
+- **WHEN** das zweite Gerät synchronisiert
+- **THEN** stehen 10.000 ml auf dem Server und in der App, und es bleibt kein Konflikt
 
 ### Requirement: Protokoll 6 mit Zusammenführen
 
