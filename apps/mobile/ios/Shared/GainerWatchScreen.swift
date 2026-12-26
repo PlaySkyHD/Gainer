@@ -57,9 +57,10 @@ struct GainerWatchScreen: Equatable {
     let label: String
     /// Wert wie im Feld am iPhone („82,5“) oder „–“.
     let value: String
-    /// „Gewicht“, „Zusatzgewicht“, „Unterstützung“ oder „Wiederholungen“.
+    /// „Gewicht“, „Zusatzgewicht“, „Unterstützung“, „Wiederholungen“, „Sekunden“ oder „Meter“.
     let accessibilityLabel: String
-    /// „82,5 Kilogramm“, „176 Pfund“, „7“ oder „kein Wert“.
+    /// „82,5 Kilogramm“, „176 Pfund“, „7“ oder „kein Wert“; Sekunden und Meter nennt schon die
+    /// Beschriftung.
     let accessibilityValue: String
     /// Rasten der Krone in Anzeigeeinheit.
     let scale: GainerWatchSetDraft.Scale

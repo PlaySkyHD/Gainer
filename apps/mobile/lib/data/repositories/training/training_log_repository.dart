@@ -394,7 +394,8 @@ class TrainingLogRepository {
   }
 
   /// Beendet das Training mit der aktuellen Zeit. Mit [applyPreviousValues]
-  /// werden leere Gewichts- und Wiederholungsfelder aus dem Vorwert gefüllt.
+  /// werden leere Felder für Gewicht und Wiederholungen aus dem Vorwert gefüllt,
+  /// Dauer und Strecke nur, wenn der Satz beide nicht hat.
   /// [watchEnergyKcal] ist die gezählte Energie der Apple Watch (#831); sie
   /// ersetzt jede Energie außer einer eingegebenen (`manual`).
   Future<Workout> finishWorkout(
