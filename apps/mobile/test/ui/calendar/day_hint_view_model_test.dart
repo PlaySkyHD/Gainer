@@ -161,6 +161,19 @@ void main() {
     expect(model.hintFor(_projection()), isNull);
   });
 
+  test('neue Erholungswerte rechnen neu', () async {
+    final model = create();
+    await model.load();
+    final first = model.hintFor(_projection())! as DeloadHint;
+
+    source.recoveryDays = [
+      DailyRecoveryDay(localDate: _today.toIso(), sleepMinutes: 455),
+    ];
+    await model.load();
+    final again = model.hintFor(_projection())! as DeloadHint;
+    expect(again.exercise, isNot(same(first.exercise)));
+  });
+
   test('Lesefehler: nur das verpasste Training bleibt möglich', () async {
     source.failInputs = true;
     final model = create();
