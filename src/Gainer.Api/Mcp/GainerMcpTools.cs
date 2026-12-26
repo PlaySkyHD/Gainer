@@ -139,8 +139,9 @@ public sealed class GainerMcpTools(
     /// <summary>One workout with exercises and sets.</summary>
     [McpServerTool(Name = "get_workout", Title = "Training", ReadOnly = true, Idempotent = true, OpenWorld = false,
         UseStructuredContent = true)]
-    [Description("One workout with its exercises and sets (set type, weight in kg, repetitions, reps in reserve), the " +
-        "superset ID shared by exercises trained together and the WorkoutExerciseId that update_workout keeps. " +
+    [Description("One workout with its exercises and sets (set type, weight in kg, repetitions, reps in reserve; " +
+        "instead of repetitions, timed exercises have a duration in seconds and carries a duration, a distance in " +
+        "meters or both), the superset ID shared by exercises trained together and the WorkoutExerciseId that update_workout keeps. " +
         "EndedAtUtc is null while the phone records the workout. mobilityEntries is the block \"Dehnen & Mobilität\" " +
         "at the end of the workout in order: catalog entry (as in search_mobility_exercises) with name, duration in " +
         "seconds and perSide (then the duration applies to each side); mobilitySeconds is its total with per-side " +

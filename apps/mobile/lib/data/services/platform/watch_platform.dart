@@ -163,8 +163,8 @@ class WatchSetInput {
   /// „80 × 8“ wie in der Satzzeile am iPhone; null ohne Vorwert.
   final String? previousText;
 
-  /// Letzte Änderung von Gewicht oder Wiederholungen dieses Satzes am iPhone;
-  /// null ohne.
+  /// Letzte Änderung von Gewicht, Wiederholungen, Dauer oder Strecke dieses
+  /// Satzes am iPhone; null ohne.
   final DateTime? valuesChangedAtUtc;
 
   @override

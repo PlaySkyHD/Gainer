@@ -136,6 +136,63 @@ void main() {
     },
   );
 
+  group('Gewählte Kennzahl beim Umschalten der Aufwärmsätze', () {
+    Future<void> seed(ExerciseKind kind, int day, List<LoggedSet> sets) =>
+        harness.seedWorkout(
+          title: 'Rumpf',
+          start: DateTime(2026, 10, day, 18).toUtc(),
+          end: DateTime(2026, 10, day, 19).toUtc(),
+          blocks: [
+            statBlock(
+              exerciseId: 'plank',
+              name: 'Unterarmstütz',
+              kind: kind,
+              sets: sets,
+            ),
+          ],
+        );
+
+    test('ohne Werte springt sie auf eine Kennzahl mit Werten', () async {
+      await seed(ExerciseKind.strength, 1, [
+        statSet('w', kg: 20, reps: 10, type: SetType.warmup),
+      ]);
+      await seed(ExerciseKind.duration, 2, [
+        LoggedSet.withValues(
+          setId: 'set-t',
+          values: (
+            weightKg: null,
+            repetitions: null,
+            durationSeconds: 45,
+            distanceMeters: null,
+          ),
+        ),
+      ]);
+      final model = await loadExercise('plank');
+      await model.setIncludeWarmups(true);
+      model.selectMetric(ChartMetric.estimatedOneRepMax);
+      expect(model.chartPoints, hasLength(1));
+
+      await model.setIncludeWarmups(false);
+
+      expect(model.metric, ChartMetric.maxDuration);
+      expect(model.chartPoints.single.value, 45);
+    });
+
+    test('mit Werten bleibt sie gewählt', () async {
+      await seed(ExerciseKind.strength, 1, [
+        statSet('w', kg: 20, reps: 10, type: SetType.warmup),
+        statSet('n', kg: 30, reps: 8),
+      ]);
+      final model = await loadExercise('plank');
+      model.selectMetric(ChartMetric.volume);
+
+      await model.setIncludeWarmups(true);
+      expect(model.metric, ChartMetric.volume);
+      await model.setIncludeWarmups(false);
+      expect(model.metric, ChartMetric.volume);
+    });
+  });
+
   test('Fehlender Check-in markiert Körpergewichtsübungen', () async {
     await harness.seedWorkout(
       title: 'Push',

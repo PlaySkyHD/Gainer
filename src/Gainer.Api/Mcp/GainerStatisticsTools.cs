@@ -21,9 +21,10 @@ public sealed class GainerStatisticsTools(
         OpenWorld = false, UseStructuredContent = true)]
     [Description("The trend tiles of the app's training statistics for a period ending today (local days, " +
         "Europe/Berlin): completed workouts, workouts per week, average and total duration in minutes, volume in " +
-        "kg × repetitions, counted sets, repetitions, repetitions per set and body weight in kg (latest check-in of " +
-        "the period). Buckets are weeks from Monday for fourWeeks and threeMonths, calendar months for year and all; " +
-        "the last bucket contains today. A bucket without data omits its averages (no zero). Sets and volume follow " +
+        "kg × repetitions, counted sets, repetitions, repetitions per set (without timed and carry sets, which count " +
+        "as sets but have no repetitions) and body weight in kg (latest check-in of the period). Buckets are " +
+        "weeks from Monday for fourWeeks and threeMonths, calendar months for year and all; the last bucket " +
+        "contains today. A bucket without data omits its averages (no zero). Sets and volume follow " +
         "get_workout_summary: warm-ups are excluded unless includeWarmups is true.")]
     public async Task<TrainingTrendsResult> GetTrainingTrends(
         [Description("fourWeeks (4 weeks from Monday), threeMonths (13 weeks), year (12 months) or all (from the " +
