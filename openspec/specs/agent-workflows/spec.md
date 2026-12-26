@@ -2609,6 +2609,19 @@ Vor Preflight oder Session-Start pro Issue, auch für Refinement, SHALL der Orch
 - **WHEN** der Agent den Regelpunkt befolgt
 - **THEN** zieht er `src/Gainer.Core/Training/PreviousValues.cs` und `contracts/fixtures/previous-values.json` im selben Change nach.
 
+### Requirement: Leser einer Kennzahl mit geänderter Bedeutung prüfen
+Ändert ein Diff, was ein Feld oder eine Kennzahl zählt, oder bekommt ein Enum einen neuen Wert, SHALL `backend.instructions.md`, Abschnitt „Code“, verlangen, vor dem ersten Review jeden Leser unter `src` ohne Migrationen zu prüfen, auch unveränderte und indirekte, und alte und neue Fälle gemischt zu bedenken. Leser, die danach auf eine Liste zugreifen oder auf Teilen-Seiten persönliche Werte ausblenden, SHALL einen Test mit dem neuen Fall bekommen.
+
+#### Scenario: Kennzahl zählt zusätzliche Sätze
+- **GIVEN** ein Diff lässt `BlockStatistics.SetCount` auch Sätze auf Zeit zählen, und `ShareMonthSnapshots.Lifts` ist nicht Teil des Diffs
+- **WHEN** der Agent das erste Review vorbereitet
+- **THEN** findet er `Lifts` mit dem Suchbefehl, legt das Verhalten für reine Zeitübungen fest und testet einen Monat mit einer solchen Übung
+
+#### Scenario: Neuer Enum-Wert gemischt mit alten Daten
+- **GIVEN** ein Diff gibt `ExerciseType` einen neuen Wert, und eine Übung hat Blöcke mit altem und neuem Typ
+- **WHEN** der Agent die Leser auf Teilen-Seiten durchgeht
+- **THEN** testet er, dass ohne freigegebenes Körpergewicht kein Gewichtsrekord erscheint, gleich welcher Block zuerst steht
+
 ### Requirement: Bestätigungen vor dem Batch-Start und kritischer Pfad
 Vor dem ersten Issue-Start SHALL der Orchestrator offene Nutzerbestätigungen der Auswahl in einer Nachricht vorlegen. Wartende Issues SHALL samt hart abhängigen Issues mit Wartegrund im Feld `waiting` der eigenen Batch-Datei stehen, auch bei abwesendem Nutzer, und nach der Bestätigung erneut über refine-issue geprüft werden. Die längste Kette seriell zu liefernder Issues SHALL zuerst starten, sobald ihr erstes Issue bereit ist.
 
