@@ -1525,6 +1525,19 @@ Das Repository SHALL mit `scripts/check_dart_cognitive_complexity.py` und dem ge
 - **WHEN** `Verify-Mobile.ps1 -Phase FlutterChecks` den Check mit `--all` aufruft
 - **THEN** prüft er alle nicht generierten Dart-Dateien unter `apps/mobile/lib`, und ein Verstoß oder Fehler bricht die Phase ab.
 
+### Requirement: Sonar-Zählweise für ?: in Bedingungen und when
+Die lokale S3776-Prüfung in `tools/dart-complexity` SHALL ein `?:` in der Bedingung eines `if` oder eines anderen `?:` je umschließender Bedingung eine Ebene tiefer zählen und für `when` keinen Punkt vergeben. Nicht an Sonar-Befunden beobachtete Fälle, etwa `?:` im Kopf einer Schleife oder eines `switch`, SHALL sie unverändert nach dem Paket zählen und im Code als solche nennen.
+
+#### Scenario: Regression aus PR #1296
+- **GIVEN** `mergeForeignChange` im Stand `c949e1b3` mit einem `?:` in einer `if`-Bedingung
+- **WHEN** die Werkzeugtests laufen
+- **THEN** misst der Check wie Sonar 16 und meldet einen Verstoß
+
+#### Scenario: Muster mit when
+- **GIVEN** eine Funktion mit 15 Punkten, davon keiner aus einem zusätzlichen `when`
+- **WHEN** der Check läuft
+- **THEN** bleibt sie bei 15 und wird nicht gemeldet
+
 ### Requirement: Datenschutzartefakte bei geänderter Datenverarbeitung
 Ändert ein Issue Datenkategorien, Zwecke, externe Empfänger oder Weitergaben einschließlich MCP, Speicherung oder Speicherdauer oder ändert es Required-Reason-APIs oder Tracking eines iOS-Targets, SHALL das Refinement-Design die Datenschutzerklärung in `deploy/Caddyfile` und je betroffenem iOS-Target dessen Privacy Manifest prüfen und jedes Artefakt anpassen oder seine Nichtbetroffenheit begründen. Das Review SHALL fehlende Prüfung oder falsche Angaben als Befund melden.
 
