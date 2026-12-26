@@ -99,8 +99,30 @@ class CiTestResultsTests(unittest.TestCase):
     def test_a_name_in_two_projects_needs_the_namespace(self):
         code, out, err, _gh = run("SameTests")
         self.assertEqual((2, ""), (code, out))
-        self.assertIn('["Integration.SameTests", "Unit.SameTests"]', err)
+        self.assertIn('"Integration.SameTests", "Unit.SameTests"', err)
         self.assertEqual(0, run("Unit.SameTests")[0])
+
+    def test_long_names_from_the_files_are_cut(self):
+        long = "x" * 5000
+        reports = archive(
+            trx(("1", f"Unit.{long}.DataTests", long, long)),
+            trx(("1", f"Other.{long}.DataTests", "Ok", "Passed")),
+        )
+        code, out, _err, _gh = run(f"Unit.{long}.DataTests", reports=reports)
+        self.assertEqual(1, code)
+        self.assertIn("0 of 1 results", out)
+        ambiguous = run("DataTests", reports=reports)
+        self.assertEqual(2, ambiguous[0])
+        self.assertIn('"Other.xxx', ambiguous[2])
+        self.assertIn('"Unit.xxx', ambiguous[2])
+        orphan = run(
+            "DataTests",
+            reports=archive(trx(("1", "Unit.DataTests", "Ok", "Passed")).replace('testId="1"', f'testId="{long}"')),
+        )
+        self.assertEqual(2, orphan[0])
+        for text in (out, ambiguous[2], orphan[2]):
+            self.assertNotIn("x" * (script.MAX_ERROR + 1), text)
+        self.assertNotIn("x" * (script.MAX_NAME + 1), out + ambiguous[2])
 
     def test_an_outer_class_does_not_include_its_nested_class(self):
         self.assertEqual(0, run("OuterTests")[0])
@@ -125,6 +147,7 @@ class CiTestResultsTests(unittest.TestCase):
             "no archive": {"reports": b"no zip"},
             "no file": {"reports": archive()},
             "no XML": {"reports": archive("text")},
+            "unknown encoding": {"reports": archive('<?xml version="1.0" encoding="foo"?><TestRun/>')},
             "entities": {"reports": archive(trx(("1", "Unit.DataTests", "Ok", "Passed"), prolog=entity))},
         }
         for name, answers in cases.items():

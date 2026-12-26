@@ -7,7 +7,7 @@
 has totals per project, so this reads the TRX files of the artifact test-reports, which CI keeps for 14 days.
 The run is looked up by the head SHA of the PR, so its results belong to that head. A rerun without the backend
 job keeps the artifact of the earlier attempt. The files are data: only class, test name and outcome are printed,
-as JSON strings, never messages or output of a test.
+as JSON strings of limited length, never messages or output of a test.
 Exit 0: at least one result and all Passed. Exit 1: another outcome, or no result for the class.
 Exit 2: not read (no run, no artifact yet or any more, unreadable file), or the name fits several classes.
 """
@@ -19,7 +19,6 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
-import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -30,7 +29,8 @@ ARTIFACT = "test-reports"
 NAMESPACE = "{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}"
 MAX_BYTES = 200_000_000
 PASSED = "Passed"
-UNREADABLE = (*pr_wait.READ_FAILURES, zipfile.BadZipFile, zlib.error, RuntimeError, ET.ParseError)
+MAX_NAME = 300
+MAX_ERROR = 1000
 
 
 class NoDoctype(ET.TreeBuilder):
@@ -38,6 +38,11 @@ class NoDoctype(ET.TreeBuilder):
 
     def doctype(self, _name, _pubid, _system):
         raise ValueError("DOCTYPE in a test report")
+
+
+def quoted(text):
+    """Text from the files, cut and as a JSON string."""
+    return json.dumps(text[:MAX_NAME])
 
 
 def newest(items, missing):
@@ -95,7 +100,7 @@ def of_class(results, name):
     found = [result for result in results if result[0] == name or result[0].endswith((f".{name}", f"+{name}"))]
     classes = sorted({result[0] for result in found})
     if len(classes) > 1:
-        raise ValueError(f"several classes, pass the full name: {json.dumps(classes)}")
+        raise ValueError(f"several classes, pass the full name: {', '.join(map(quoted, classes))}")
     return sorted(found)
 
 
@@ -107,14 +112,14 @@ def main(argv=None):
     try:
         head, run, artifact = find_artifact(args.pr)
         found = of_class(read_results(download(artifact)), args.name)
-    except UNREADABLE as error:
-        print(f"test results not read: {error}", file=sys.stderr)
+    except Exception as error:  # any failure means unknown; a traceback would exit with 1, a finding
+        print(f"test results not read: {type(error).__name__}: {str(error)[:MAX_ERROR]}", file=sys.stderr)
         return pr_wait.READ_ERROR
     print(f"head {head}, {run['html_url']} attempt {run['run_attempt']}, {ARTIFACT} of {artifact['created_at']}")
     for _class, test, outcome in found:
-        print(json.dumps(outcome[:300]), json.dumps(test[:300]))
+        print(quoted(outcome), quoted(test))
     passed = sum(outcome == PASSED for _class, _test, outcome in found)
-    print(f"{passed} of {len(found)} results {PASSED} in {json.dumps(found[0][0] if found else args.name)}")
+    print(f"{passed} of {len(found)} results {PASSED} in {quoted(found[0][0] if found else args.name)}")
     return 0 if found and passed == len(found) else 1
 
 
