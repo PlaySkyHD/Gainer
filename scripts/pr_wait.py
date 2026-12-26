@@ -617,6 +617,21 @@ class Section:
     children: list = field(default_factory=list)
 
 
+# A Markdown code span within one line: equal backtick runs around it.
+CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)")
+
+
+def escape_code_spans(body):
+    """Keep HTMLParser from reading inline code such as `<body` as a tag. Lines that start with a tag or an HTML
+    comment stay as they are: they may open an HTML block, where Markdown knows no code spans."""
+    return "\n".join(
+        line
+        if line.lstrip(" >").startswith("<")
+        else CODE_SPAN.sub(lambda span: span.group().replace("<", "&lt;"), line)
+        for line in body.split("\n")
+    )
+
+
 class SectionParser(HTMLParser):
     """Splits a bot comment into its nested <details> blocks; text outside them stays on the root."""
 
@@ -671,7 +686,7 @@ class SectionParser(HTMLParser):
 def parse_sections(body):
     """The comment's block tree, or None when its <details> tags do not pair up."""
     parser = SectionParser()
-    parser.feed(body)
+    parser.feed(escape_code_spans(body))
     parser.close()
     return None if parser.broken or len(parser.stack) > 1 else parser.root
 

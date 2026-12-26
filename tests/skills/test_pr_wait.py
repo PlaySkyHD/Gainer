@@ -549,6 +549,32 @@ class GitarCommentTests(unittest.TestCase):
                     f"info: comment from {GITAR} needs no action (Code Review approved, no issues found)", text
                 )
 
+    def test_a_tag_in_inline_code_is_text(self):
+        # PR #1238: "`<body`" before a known formula; Gitar has replaced that comment since.
+        clean, finding = "Es wurden keine offenen Probleme gefunden.", "Es wurden zwei offene Probleme gefunden."
+        for code in ("`<body`", "``a`<body``", "`<!--`", "`<details>`", "`Future<bool>`"):
+            for formula, expected in ((clean, pr_wait.READY), (finding, pr_wait.ACTION)):
+                with self.subTest(code=code, formula=formula):
+                    body = APPROVED.replace("No issues found.", f"Der Abruf mit {code} gilt. {formula}")
+                    self.assertIn(code, pr_wait.parse_sections(body).children[0].text)
+                    self.assertEqual(expected, pr_wait.evaluate(snapshot(comments=[gitar(body)]))[0])
+
+    def test_code_spans_change_no_tag_outside_inline_code(self):
+        clean = "Es wurden keine offenen Probleme gefunden."
+        open_finding = REVIEW.replace("✅ <b>Edge Case:</b>", "⚠️ `<b>Edge Case:</b>`")
+        self.assertNotEqual(REVIEW, open_finding)
+        for name, body in (
+            ("tag in a summary", open_finding),
+            ("badge in a summary", APPROVED.replace("Low risk</kbd>", "Low risk</kbd> `<kbd>1 open</kbd>`")),
+            ("unpaired backtick", APPROVED.replace("No issues found.", f"Ein ` und <body gilt. {clean}")),
+            ("runs of different length", APPROVED.replace("No issues found.", f"Mit ``<body` gilt. {clean}")),
+        ):
+            with self.subTest(name):
+                self.assertNotEqual(APPROVED, body)
+                self.assertEqual(pr_wait.ACTION, pr_wait.evaluate(snapshot(comments=[gitar(body)]))[0])
+        for body in (APPROVED, DEPENDENCIES, NOTICES, MONTHLY_LIMIT, OPEN_SOURCE):
+            self.assertEqual(body, pr_wait.escape_code_spans(body))
+
     def test_ci_analysis_with_a_failed_check_needs_action(self):
         checks = [check("Build and test"), check("Issue linkage", conclusion="failure", check_id=3)]
         for body in (CI_AND_REVIEW, CI_ONLY):
