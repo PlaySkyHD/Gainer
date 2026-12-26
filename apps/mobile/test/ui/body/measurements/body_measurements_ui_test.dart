@@ -230,7 +230,7 @@ void main() {
     await _openToday(tester);
     for (final (measure, text) in [
       (_waist, '82,6'),
-      (_waist, '82,5'),
+      (_waist, '82.50'),
       (_chest, '9'),
       (_chest, ''),
       (_hip, ''),
@@ -255,6 +255,34 @@ void main() {
       BodyMeasure.thighRight: 58,
     });
     expect(model.dayOf(_today)!.values, {_waist: 82.5, _hip: 98});
+  });
+
+  testWidgets('eine mitgenommene Eingabe zu leeren löscht den Wert des neuen '
+      'Tages nicht', (tester) async {
+    final model = await _pump(
+      tester,
+      days: {
+        _yesterday: {_waist: 90, _hip: 97},
+      },
+    );
+    await _openToday(tester);
+    await tester.enterText(_field(_waist), '82');
+    await tester.pump();
+    await tester.tap(find.text('Gestern'));
+    await tester.pumpAndSettle();
+    expect(_text(tester, _waist), '82');
+
+    await tester.enterText(_field(_waist), '');
+    await tester.enterText(_field(_hip), '');
+    await tester.enterText(_field(_chest), '101');
+    await tester.pump();
+    expect(
+      tester.widget<CupertinoTextField>(_field(_waist)).placeholder!.trim(),
+      '90',
+    );
+    await tester.tap(_save);
+    await _settle(tester);
+    expect(model.dayOf(_yesterday)!.values, {_waist: 90, _chest: 101});
   });
 
   testWidgets('ein Fehler außerhalb des Bilds wird gezeigt und angesagt', (

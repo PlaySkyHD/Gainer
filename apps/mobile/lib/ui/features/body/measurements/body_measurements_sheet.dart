@@ -77,6 +77,10 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
   /// das zurück. Sie behalten beim Datumswechsel ihren Text, auch wenn er dem
   /// Wert des neuen Tages gleicht.
   final _edited = <BodyMeasure>{};
+
+  /// Felder, deren Eingabe vom vorigen Tag stammt. Wer sie leert, nimmt nur
+  /// die Eingabe zurück: Den Wert dieses Tages hat das Feld nie gezeigt.
+  final _carried = <BodyMeasure>{};
   Set<BodyMeasure> _invalid = const {};
   bool _saving = false;
   bool _failed = false;
@@ -105,8 +109,15 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
 
   /// Bearbeitet und verschieden vom Stand des Tages: wird gespeichert.
   bool _isChanged(BodyMeasure measure) =>
-      _edited.contains(measure) &&
-      _fields[measure]!.text.trim() != _stored[measure];
+      _edited.contains(measure) && !_isStored(measure, _fields[measure]!.text);
+
+  /// Ob [text] dem Stand des Tages gleicht, auch als „82.5“ oder „82,50“.
+  bool _isStored(BodyMeasure measure, String text) {
+    final stored = _stored[measure]!;
+    if (text.trim() == stored) return true;
+    final value = measure.parse(text);
+    return value != null && value == measure.parse(stored);
+  }
 
   bool get _isDirty => BodyMeasure.values.any(_isChanged);
 
@@ -124,7 +135,33 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
         _fields[measure]!.text = _stored[measure]!;
       }
     }
+    _carried
+      ..clear()
+      ..addAll(_edited);
   });
+
+  void _onChanged(BodyMeasure measure, String text) {
+    final withdrawn = text.trim().isEmpty && _carried.contains(measure);
+    if (withdrawn || _isStored(measure, text)) {
+      _edited.remove(measure);
+    } else {
+      _edited.add(measure);
+    }
+    if (_invalid.contains(measure)) {
+      setState(() => _invalid = {..._invalid}..remove(measure));
+    }
+  }
+
+  /// Der letzte frühere Wert; nach einem Tageswechsel der Wert des Tages, den
+  /// die mitgenommene Eingabe verdeckt hat.
+  String? _placeholder(BodyMeasure measure) {
+    final stored = _stored[measure]!;
+    if (_carried.contains(measure) && stored.isNotEmpty) return stored;
+    return switch (widget.measurements.valueBefore(measure, _localDate)) {
+      final value? => formatGermanNumber(value),
+      null => null,
+    };
+  }
 
   Future<void> _save() async {
     final changes = <BodyMeasure, double?>{};
@@ -252,23 +289,11 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
     key: _rowKeys[measure],
     label: measure.label,
     controller: _fields[measure],
-    placeholder: switch (widget.measurements.valueBefore(measure, _localDate)) {
-      final value? => formatGermanNumber(value),
-      null => null,
-    },
+    placeholder: _placeholder(measure),
     unit: 'cm',
     keyboardType: const TextInputType.numberWithOptions(decimal: true),
     fieldKey: ValueKey('measurements-${measure.name}'),
     errorText: _invalid.contains(measure) ? _limitText(measure) : null,
-    onChanged: (text) {
-      if (text.trim() == _stored[measure]) {
-        _edited.remove(measure);
-      } else {
-        _edited.add(measure);
-      }
-      if (_invalid.contains(measure)) {
-        setState(() => _invalid = {..._invalid}..remove(measure));
-      }
-    },
+    onChanged: (text) => _onChanged(measure, text),
   );
 }

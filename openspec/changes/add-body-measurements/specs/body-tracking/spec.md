@@ -39,6 +39,11 @@ Das Sheet „Maße“ SHALL den Tag über die Datums-Chips wählen und zukünfti
 - **WHEN** er „Gestern“ wählt, die Brust einträgt und sichert
 - **THEN** zeigt das Feld Taille 82,5, und der Wert bleibt gespeichert
 
+#### Scenario: Mitgenommene Eingabe geleert
+- **GIVEN** für gestern ist die Taille mit 90 cm gespeichert, und der Nutzer hat für heute 82 cm eingetragen
+- **WHEN** er „Gestern“ wählt, das Feld Taille leert, die Brust einträgt und sichert
+- **THEN** zeigt das leere Feld 90 als Platzhalter, und die 90 cm bleiben gespeichert
+
 #### Scenario: Fehler außerhalb des Bilds
 - **GIVEN** ein ungültiger Wert für die Taille und das Formular ist bis zum Oberschenkel gescrollt
 - **WHEN** der Nutzer sichert
