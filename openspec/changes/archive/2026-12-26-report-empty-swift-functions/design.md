@@ -11,7 +11,7 @@ Siehe proposal.md. Der Swift-Analyzer von Sonar ist nicht quelloffen. Belegt ist
 
 ## Decisions
 
-- **Durchlauf über `func` und Klammern:** Er überspringt alles innerhalb der Parameterliste. Ein Defaultwert `{}` oder `{ 1 }` löst so keinen Befund aus und verdeckt keinen leeren Rumpf.
+- **Durchlauf über `func` und Klammern:** Er überspringt alles innerhalb der Parameterliste. Ein Defaultwert `{}` oder `{ 1 }` löst so keinen Befund aus und verdeckt keinen leeren Rumpf. Kommentare und Stringliterale nimmt er als Ganzes, damit Klammern und das Wort „func“ darin nicht zählen.
 - **Verworfen, ein einzelner regulärer Ausdruck:** Er meldet Defaultwerte und Kommentarzeilen mit „func“, übersieht leere Rümpfe hinter `{ 1 }` und hat benachbarte Quantoren mit gemeinsamen Zeichen (`python:S8786`).
 - **Enger als der Name der Sonar-Regel:** `deinit {}` und leere Accessoren bleiben ohne Befund, weil kein Sonar-Befund als Beleg vorliegt.
 - **Testdateien werden geprüft:** Sonar indexiert `ios/RunnerTests`.
@@ -19,4 +19,4 @@ Siehe proposal.md. Der Swift-Analyzer von Sonar ist nicht quelloffen. Belegt ist
 
 ## Risks / Trade-offs
 
-- [„func“ in Blockkommentar oder String wird nicht als Text erkannt] → kommt im Bestand nicht als Treffer vor; „func“ in einer `//`-Zeile wird ignoriert.
+- [Verschachtelte Blockkommentare, Raw-Strings `#"…"#` und Regex-Literale werden nicht eigens erkannt] → kommen im Bestand nicht als Treffer vor; ein Swift-Parser lohnt dafür nicht.
