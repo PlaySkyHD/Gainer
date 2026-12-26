@@ -61,8 +61,11 @@ enum ProgressPhotoProblem {
   static const _noSpaceLeft = 28;
 }
 
-/// [saved] ist false ohne [problem], wenn der Nutzer abgebrochen hat.
-typedef ProgressPhotoAddResult = ({bool saved, ProgressPhotoProblem? problem});
+/// Aufgenommenes oder gewähltes Bild; beides null heißt abgebrochen.
+typedef PickedProgressPhoto = ({
+  Uint8List? bytes,
+  ProgressPhotoProblem? problem,
+});
 
 /// Fortschrittsfotos des geöffneten Kontos. Sie kommen nur aus dem Ordner des
 /// Kontos und gehen nirgendwohin.
@@ -124,25 +127,27 @@ class ProgressPhotosViewModel extends ChangeNotifier {
     _notify();
   }
 
-  /// Nimmt ein Foto auf oder lässt eines wählen und speichert es; ein Foto an
-  /// derselben Stelle wird ersetzt.
-  Future<ProgressPhotoAddResult> add({
-    required String localDate,
-    required ProgressPhotoPose pose,
-    required ProgressPhotoSource source,
-  }) async {
-    var saved = false;
-    final problem = await _attempt(() async {
+  /// Nimmt ein Foto auf oder lässt eines wählen. Gespeichert ist es damit noch
+  /// nicht; wie lange das dauert, bestimmt der Nutzer.
+  Future<PickedProgressPhoto> pick(ProgressPhotoSource source) async {
+    try {
       final image = await switch (source) {
         ProgressPhotoSource.camera => _capture.capturePhoto(),
         ProgressPhotoSource.library => _capture.chooseImage(),
       };
-      if (image == null) return;
-      await _store.save(localDate, pose, image.bytes);
-      saved = true;
-    });
-    return (saved: saved, problem: problem);
+      return (bytes: image?.bytes, problem: null);
+    } on Object catch (error) {
+      return (bytes: null, problem: ProgressPhotoProblem.of(error));
+    }
   }
+
+  /// Speichert [bytes]; ein Foto an derselben Stelle wird ersetzt. Null bei
+  /// Erfolg.
+  Future<ProgressPhotoProblem?> save(
+    Uint8List bytes, {
+    required String localDate,
+    required ProgressPhotoPose pose,
+  }) => _attempt(() => _store.save(localDate, pose, bytes));
 
   /// Ändert Tag oder Perspektive; null bei Erfolg.
   Future<ProgressPhotoProblem?> move(

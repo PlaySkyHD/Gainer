@@ -2378,11 +2378,8 @@ void _accountRejectionTests() {
       try {
         await controller.initialize();
         await controller.login('a@example.test', 'password');
-        final adding = controller.account!.bodyViewModel.photos!.add(
-          localDate: '2026-12-12',
-          pose: ProgressPhotoPose.front,
-          source: ProgressPhotoSource.camera,
-        );
+        final photos = controller.account!.bodyViewModel.photos!;
+        final picking = photos.pick(ProgressPhotoSource.camera);
         controller.account!.api.onSessionRejected!(
           SessionRejection.accountDeleted,
         );
@@ -2390,7 +2387,12 @@ void _accountRejectionTests() {
         capture.shot.complete(
           CapturedImage(bytes: Uint8List(1), mimeType: 'image/jpeg'),
         );
-        expect((await adding).saved, isFalse);
+        final problem = await photos.save(
+          (await picking).bytes!,
+          localDate: '2026-12-12',
+          pose: ProgressPhotoPose.front,
+        );
+        expect(problem, isNotNull);
         expect(await count(_accountA), 0);
       } finally {
         controller.dispose();

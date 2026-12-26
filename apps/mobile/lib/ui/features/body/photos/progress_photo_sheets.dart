@@ -83,12 +83,17 @@ Future<bool> deleteProgressPhoto(
   return problem == null;
 }
 
-/// Schließt die Route von [context] mit [result], wenn sie noch oben liegt.
-/// Endet eine Aktion erst, nachdem sie geschlossen wurde (Abmelden, Sperre),
-/// träfe ein `pop` sonst die Route darunter.
-void popIfCurrent(BuildContext context, bool result) {
-  if (ModalRoute.of(context)?.isCurrent ?? false) {
-    Navigator.of(context).pop(result);
+/// Schließt genau die Route von [context] mit [result], auch wenn inzwischen
+/// eine andere darüber liegt (etwa das Training aus der Live-Aktivität). Ist
+/// sie schon geschlossen, träfe ein `pop` sonst die Route darunter.
+void finishRoute(BuildContext context, bool result) {
+  final route = ModalRoute.of(context);
+  if (route == null || !route.isActive) return;
+  final navigator = Navigator.of(context);
+  if (route.isCurrent) {
+    navigator.pop(result);
+  } else {
+    navigator.removeRoute(route, result);
   }
 }
 
@@ -100,8 +105,7 @@ Future<void> showProgressPhotoProblem(BuildContext context, String message) =>
     );
 
 /// Tag und Perspektive eines Fotos: Ohne [moving] kommt ein neues aus Kamera
-/// oder Mediathek dorthin, sonst zieht [moving] dorthin um. Bis die Aktion
-/// endet, bleibt das Sheet offen, damit ihr Ergebnis nie verloren geht.
+/// oder Mediathek dorthin, sonst zieht [moving] dorthin um.
 class ProgressPhotoSheet extends StatefulWidget {
   const ProgressPhotoSheet({
     required this.model,
@@ -122,36 +126,70 @@ class ProgressPhotoSheet extends StatefulWidget {
   State<ProgressPhotoSheet> createState() => _ProgressPhotoSheetState();
 }
 
+enum _Phase {
+  idle,
+
+  /// Rückfrage, Kamera oder Mediathek. Schließen bricht ab: Ein Bild, das
+  /// danach kommt, verfällt. Das Ende hängt von iOS ab, deshalb darf das Sheet
+  /// darauf nicht warten müssen.
+  picking,
+
+  /// Schreiben auf das Gerät. Kurz; das Sheet bleibt offen, damit ein Fehler
+  /// nicht verloren geht.
+  saving,
+}
+
 class _ProgressPhotoSheetState extends State<ProgressPhotoSheet> {
   late String _localDate = widget.localDate;
   late ProgressPhotoPose _pose = widget.pose;
-  bool _busy = false;
+  _Phase _phase = _Phase.idle;
   ProgressPhotoProblem? _problem;
 
   /// Zählt gescheiterte Versuche; ein erneuter Fehler wird wieder angesagt.
   int _failures = 0;
 
+  bool get _busy => _phase != _Phase.idle;
+  bool get _saving => _phase == _Phase.saving;
+
   bool get _unchanged => widget.moving?.isAt(_localDate, _pose) ?? false;
 
-  /// Sperrt die Eingaben, fragt vor dem Ersetzen und führt [action] aus.
-  /// Tag und Perspektive bleiben dabei fest.
-  Future<void> _run(Future<ProgressPhotoAddResult> Function() action) async {
-    setState(() {
-      _busy = true;
-      _problem = null;
-    });
-    final result = await _mayReplace()
-        ? await action()
-        : (saved: false, problem: null);
+  /// Fragt vor dem Ersetzen, holt das Bild und speichert es an der Stelle,
+  /// für die der Nutzer das Ersetzen erlaubt hat.
+  Future<void> _add(ProgressPhotoSource source) async {
+    final (localDate, pose) = (_localDate, _pose);
+    _enter(_Phase.picking);
+    if (!await _mayReplace()) return _enter(_Phase.idle);
+    final (:bytes, :problem) = await widget.model.pick(source);
+    if (bytes == null) return _enter(_Phase.idle, problem);
+    await _save(
+      () => widget.model.save(bytes, localDate: localDate, pose: pose),
+    );
+  }
+
+  Future<void> _move(ProgressPhoto photo) async {
+    final (localDate, pose) = (_localDate, _pose);
+    _enter(_Phase.picking);
+    if (!await _mayReplace()) return _enter(_Phase.idle);
+    await _save(
+      () => widget.model.move(photo, localDate: localDate, pose: pose),
+    );
+  }
+
+  Future<void> _save(Future<ProgressPhotoProblem?> Function() action) async {
+    // Inzwischen geschlossen heißt abgebrochen, auch während es ausblendet.
+    if (!mounted || !(ModalRoute.of(context)?.isActive ?? false)) return;
+    _enter(_Phase.saving);
+    final problem = await action();
+    if (problem == null && mounted) return finishRoute(context, true);
+    _enter(_Phase.idle, problem);
+  }
+
+  void _enter(_Phase phase, [ProgressPhotoProblem? problem]) {
     if (!mounted) return;
-    if (result.saved) {
-      popIfCurrent(context, true);
-      return;
-    }
     setState(() {
-      _busy = false;
-      _problem = result.problem;
-      if (result.problem != null) _failures++;
+      _phase = phase;
+      _problem = problem;
+      if (problem != null) _failures++;
     });
   }
 
@@ -166,22 +204,9 @@ class _ProgressPhotoSheetState extends State<ProgressPhotoSheet> {
         deleteLabel: 'Ersetzen',
       );
 
-  Future<void> _add(ProgressPhotoSource source) => _run(
-    () => widget.model.add(localDate: _localDate, pose: _pose, source: source),
-  );
-
-  Future<void> _move(ProgressPhoto photo) => _run(() async {
-    final problem = await widget.model.move(
-      photo,
-      localDate: _localDate,
-      pose: _pose,
-    );
-    return (saved: problem == null, problem: problem);
-  });
-
   @override
   Widget build(BuildContext context) => PopScope<Object?>(
-    canPop: !_busy,
+    canPop: !_saving,
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -190,7 +215,7 @@ class _ProgressPhotoSheetState extends State<ProgressPhotoSheet> {
           leading: GainerToolbarButton(
             icon: CupertinoIcons.xmark,
             semanticLabel: 'Schließen',
-            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+            onPressed: _saving ? null : () => Navigator.of(context).pop(),
           ),
         ),
         Flexible(

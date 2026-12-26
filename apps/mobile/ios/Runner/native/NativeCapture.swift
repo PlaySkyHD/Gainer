@@ -6,7 +6,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 @MainActor
-final class NativeCapture: NSObject, PHPickerViewControllerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+final class NativeCapture: NSObject, PHPickerViewControllerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate, UIAdaptivePresentationControllerDelegate {
   private var imageContinuation: CheckedContinuation<PlatformCapturedImage?, Error>?
   private var captureInProgress = false
 
@@ -63,6 +63,10 @@ final class NativeCapture: NSObject, PHPickerViewControllerDelegate, UIImagePick
       configuration.preferredAssetRepresentationMode = .current
       let picker = PHPickerViewController(configuration: configuration)
       picker.delegate = self
+      // Wegwischen meldet der Picker nicht. Es ist deshalb gesperrt („Abbrechen“ bleibt), und
+      // presentationControllerDidDismiss fängt es ab, falls iOS es doch zulässt.
+      picker.isModalInPresentation = true
+      picker.presentationController?.delegate = self
       imageContinuation = continuation
       presenter.present(picker, animated: true)
     }
@@ -90,6 +94,12 @@ final class NativeCapture: NSObject, PHPickerViewControllerDelegate, UIImagePick
         }
       }
     }
+  }
+
+  /// Nur nach einer Geste des Nutzers, nicht nach `dismiss`. Ohne Rückmeldung bliebe die Aufnahme
+  /// als laufend markiert, und jeder weitere Versuch endete mit capture_in_progress.
+  func presentationControllerDidDismiss(_: UIPresentationController) {
+    finishImage(.success(nil))
   }
 
   func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {

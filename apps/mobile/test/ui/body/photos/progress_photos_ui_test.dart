@@ -172,29 +172,21 @@ void main() {
     expect(fixture.stored, ['$_yesterday front']);
   });
 
-  // Der Navigator der Seite liegt wie in der App in einem Tab unter dem
-  // Root-Navigator, der die Sheets zeigt.
-  group('während des Speicherns', () {
-    Future<PhotoFixture> saving(
-      WidgetTester tester, {
-      ProgressPhotoFailure? failure,
-    }) async {
-      final fixture = await _pump(
-        tester,
-        home: (fixture) => CupertinoTabView(
-          builder: (_) =>
-              ProgressPhotosScreen(model: fixture.model, clock: () => _now),
-        ),
-      );
-      fixture.writer
-        ..failure = failure
-        ..gate = Completer();
-      await _tap(tester, find.byKey(const ValueKey('photos-first')));
-      await _tap(tester, _library);
-      return fixture;
+  // Jede Phase mit jedem Ereignis und jedem Ausgang. Danach gilt immer: Die
+  // Seite darunter steht noch, das Formular ist zu oder lässt sich schließen,
+  // und gespeichert ist nur, was der Nutzer nicht abgebrochen hat.
+  group('Formular', () {
+    Future<void> closeRoot(WidgetTester tester) async {
+      // Wie `CloseRootRoutes.closeAll` beim Schließen des Kontos.
+      final route = ModalRoute.of(tester.element(_library))!;
+      Navigator.of(
+        tester.element(_library),
+        rootNavigator: true,
+      ).removeRoute(route);
     }
 
-    final attempts = <String, Future<void> Function(WidgetTester tester)>{
+    final events = <String, Future<void> Function(WidgetTester tester)?>{
+      'nichts': null,
       'X': (tester) => tester.tap(find.byIcon(CupertinoIcons.xmark)),
       'Hintergrund': (tester) => tester.tapAt(const Offset(200, 100)),
       'Wischen': (tester) => tester.fling(
@@ -203,51 +195,96 @@ void main() {
         2000,
       ),
       'Zurück': (tester) => tester.binding.handlePopRoute(),
+      'Abmelden': closeRoot,
+      'Seite darüber': (tester) async => unawaited(
+        Navigator.of(tester.element(_library), rootNavigator: true).push(
+          CupertinoPageRoute<void>(
+            fullscreenDialog: true,
+            builder: (_) => const Text('Training'),
+          ),
+        ),
+      ),
     };
-    for (final MapEntry(key: way, value: close) in attempts.entries) {
-      testWidgets('schließt $way das Formular nicht, danach geht nur das '
-          'Formular zu', (tester) async {
-        final fixture = await saving(tester);
-        await close(tester);
-        await settlePhotos(tester);
-        expect(_library, findsOneWidget);
+    const byUser = {'X', 'Hintergrund', 'Wischen', 'Zurück'};
 
-        fixture.writer.gate!.complete();
-        await settlePhotos(tester);
-        expect(_library, findsNothing);
-        expect(_tile(_today, _front), findsOneWidget);
-        await tester.pump(const Duration(seconds: 5));
-      });
+    for (final saving in [false, true]) {
+      for (final MapEntry(key: event, value: act) in events.entries) {
+        for (final outcome in ['Erfolg', 'Fehler', 'Abbruch']) {
+          if (saving && outcome == 'Abbruch') continue;
+          for (final animating in [false, true]) {
+            if (animating && act == null) continue;
+            final phase = saving ? 'Speichern' : 'Auswahl';
+            testWidgets('$phase, $event, $outcome'
+                '${animating ? ', noch in Bewegung' : ''}', (tester) async {
+              // Der Navigator der Seite liegt wie in der App in einem Tab
+              // unter dem Root-Navigator, der die Sheets zeigt.
+              final fixture = await _pump(
+                tester,
+                home: (fixture) => CupertinoTabView(
+                  builder: (_) => ProgressPhotosScreen(
+                    model: fixture.model,
+                    clock: () => _now,
+                  ),
+                ),
+              );
+              final gate = Completer<void>();
+              if (saving) {
+                fixture.writer.gate = gate;
+              } else {
+                fixture.capture.gate = gate;
+              }
+              if (outcome == 'Fehler') {
+                fixture.writer.failure = ProgressPhotoFailure.storageFull;
+              }
+              if (outcome == 'Abbruch') fixture.capture.next = null;
+              await _tap(tester, find.byKey(const ValueKey('photos-first')));
+              await _tap(tester, _library);
+
+              await act?.call(tester);
+              await tester.pump();
+              if (!animating) await settlePhotos(tester);
+              gate.complete();
+              await settlePhotos(tester);
+              if (find.text('Training').evaluate().isNotEmpty) {
+                await tester.binding.handlePopRoute();
+                await settlePhotos(tester);
+              }
+
+              final cancelled =
+                  outcome == 'Abbruch' ||
+                  !saving && (byUser.contains(event) || event == 'Abmelden');
+              final saved = outcome == 'Erfolg' && !cancelled;
+              expect(fixture.stored, saved ? ['$_today front'] : isEmpty);
+              expect(find.byType(ProgressPhotosScreen), findsOneWidget);
+              final closed =
+                  saved ||
+                  event == 'Abmelden' ||
+                  !saving && byUser.contains(event);
+              expect(_library, closed ? findsNothing : findsOneWidget);
+              if (!closed) {
+                expect(
+                  find.byType(GainerErrorText),
+                  outcome == 'Fehler' ? findsOneWidget : findsNothing,
+                );
+                await _tap(tester, find.byIcon(CupertinoIcons.xmark));
+                expect(_library, findsNothing);
+              }
+              await tester.pump(const Duration(seconds: 5));
+            });
+          }
+        }
+      }
     }
+  });
 
-    testWidgets('bleibt ein späterer Fehler im Formular sichtbar', (
-      tester,
-    ) async {
-      final fixture = await saving(
-        tester,
-        failure: ProgressPhotoFailure.storageFull,
-      );
-      await attempts['Wischen']!(tester);
-      fixture.writer.gate!.complete();
-      await settlePhotos(tester);
-      expect(find.byType(GainerErrorText), findsOneWidget);
-      await _tap(tester, find.byIcon(CupertinoIcons.xmark));
-      expect(_library, findsNothing);
-    });
-
-    testWidgets('schließt Abmelden das Formular, trifft das Ende des '
-        'Speicherns keine andere Seite', (tester) async {
-      final fixture = await saving(tester);
-      // Die Route fährt noch aus, wenn das Speichern endet.
-      Navigator.of(
-        tester.element(_library),
-        rootNavigator: true,
-      ).popUntil((route) => route.isFirst);
-      await tester.pump();
-      fixture.writer.gate!.complete();
-      await settlePhotos(tester);
-      expect(find.byType(ProgressPhotosScreen), findsOneWidget);
-    });
+  testWidgets('antwortet die Mediathek nie, lässt sich das Formular trotzdem '
+      'schließen', (tester) async {
+    final fixture = await _pump(tester);
+    fixture.capture.gate = Completer();
+    await _tap(tester, find.byKey(const ValueKey('photos-first')));
+    await _tap(tester, _library);
+    await _tap(tester, find.byIcon(CupertinoIcons.xmark));
+    expect(_library, findsNothing);
   });
 
   testWidgets('Schließen der Ansicht während des Löschens trifft nur sie', (

@@ -16,10 +16,14 @@ class FakePhotoCapture implements CapturePlatform {
   /// Nächstes Bild; null heißt abgebrochen.
   Uint8List? next;
   String? errorCode;
+
+  /// Hält Kamera und Mediathek offen, bis der Test sie enden lässt.
+  Completer<void>? gate;
   int cameraCalls = 0;
   int libraryCalls = 0;
 
-  CapturedImage? _result() {
+  Future<CapturedImage?> _result() async {
+    await gate?.future;
     if (errorCode case final code?) throw PlatformException(code: code);
     final bytes = next;
     return bytes == null

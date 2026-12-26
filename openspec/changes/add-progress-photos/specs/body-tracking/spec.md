@@ -16,7 +16,7 @@ Fortschrittsfotos SHALL nur als Dateien im App-Ordner des Kontos liegen, je Tag 
 
 ### Requirement: Fortschrittsfoto hinzufügen und ersetzen
 
-„Foto hinzufügen“ SHALL Tag (nicht in der Zukunft) und Perspektive wählen lassen und das Foto aufnehmen oder aus der Mediathek holen. Liegt dort schon ein Foto, MUST die App vor der Aufnahme fragen, ob sie es ersetzt; das alte wird erst entfernt, wenn das neue gespeichert ist. Abbruch oder Fehler MUST NOT vorhandene Fotos ändern oder eine unvollständige Datei hinterlassen. Verweigerte Kamera nennt den Weg in die iOS-Einstellungen. Bis das Speichern endet, MUST das Formular offen bleiben.
+„Foto hinzufügen“ SHALL Tag (nicht in der Zukunft) und Perspektive wählen lassen und das Foto aufnehmen oder aus der Mediathek holen. Vor dem Ersetzen MUST die App fragen; das alte Foto geht erst, wenn das neue gespeichert ist. Abbruch oder Fehler MUST NOT Fotos ändern oder Reste hinterlassen. Schließen während der Auswahl bricht ab; während des Speicherns MUST der Nutzer das Formular nicht schließen können. Verweigerte Kamera nennt den Weg in die iOS-Einstellungen.
 
 #### Scenario: Leere Kachel
 - **GIVEN** am 12. Dezember gibt es nur „Vorne“
@@ -27,6 +27,11 @@ Fortschrittsfotos SHALL nur als Dateien im App-Ordner des Kontos liegen, je Tag 
 - **GIVEN** ein Foto „Vorne“ von heute und kein freier Speicher
 - **WHEN** der Nutzer es ersetzen will
 - **THEN** nennt das Formular den Grund, und das bisherige Foto bleibt
+
+#### Scenario: Mediathek antwortet nicht
+- **GIVEN** der Nutzer hat ein Foto gewählt, das iOS erst aus iCloud lädt
+- **WHEN** er das Formular vorher schließt
+- **THEN** geht es zu, und das Foto wird nicht gespeichert
 
 #### Scenario: Auswahl abgebrochen
 - **GIVEN** die Mediathek ist geöffnet
