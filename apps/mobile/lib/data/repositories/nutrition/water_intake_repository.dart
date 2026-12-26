@@ -125,7 +125,11 @@ class WaterIntakeRepository {
       final existing = await _readDay(localDate);
       final current = existing == null ? 0 : _amountOf(existing.workingCopy);
       final total = next(current);
-      if (existing != null && total == current) return current;
+      if (existing != null &&
+          total == current &&
+          !(setsTotal && _countsAsAddition(existing))) {
+        return current;
+      }
       await beforeCommitForTesting?.call();
       try {
         await _commit(
@@ -151,6 +155,12 @@ class WaterIntakeRepository {
       }
     }
   }
+
+  /// True, solange die eigene Menge eines neuen Tages als Zugabe zählt. Setzt
+  /// der Nutzer dann dieselbe Menge ausdrücklich, ist das eine Änderung: Sie
+  /// gilt danach auch gegen Stände anderer Geräte.
+  static bool _countsAsAddition(LocalAggregateEnvelope<Object?> day) =>
+      WaterOwnShare.of(day)?.setLocally == false;
 
   Future<void> _commit(
     String id,

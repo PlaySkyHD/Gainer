@@ -612,12 +612,18 @@ void main() {
   test('neuer Wassertag: jede Folge ergibt Servermenge plus eigene Zugaben '
       'oder die gesetzte Menge', () async {
     const own = ['+250', '=300'];
-    const steps = [...own, 'fremd 500', 'fremd 9900', 'pull'];
+    const steps = [...own, '=angezeigt', 'fremd 500', 'fremd 9900', 'pull'];
     final sequences = [
       for (final first in own)
         for (final second in steps)
           for (final third in steps)
-            for (final fourth in steps) [first, second, third, fourth],
+            for (final fourth in steps)
+              // Direkte Wiederholungen und ein letzter Pull ändern nichts.
+              if (first != second &&
+                  second != third &&
+                  third != fourth &&
+                  fourth != 'pull')
+                [first, second, third, fourth],
     ];
     acceptWater();
     final expected = <String, (List<String>, int)>{};
@@ -638,6 +644,11 @@ void main() {
           case '=300':
             await water.setAmount(day, 300);
             (ownMl, isSet) = (300, true);
+          case '=angezeigt':
+            // Dieselbe Menge ausdrücklich gesetzt.
+            ownMl = await water.read(day);
+            isSet = true;
+            await water.setAmount(day, ownMl);
           case 'pull':
             await sync.synchronize(now: DateTime.utc(2026, 11, 30, 10));
           default:
