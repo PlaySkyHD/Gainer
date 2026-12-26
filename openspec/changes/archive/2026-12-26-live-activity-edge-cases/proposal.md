@@ -27,6 +27,6 @@ Non-Goals: neue Funktionen auf Karte oder Uhr, Nachholen einer Pause, Tippen am 
 
 ## Impact
 
-- `apps/mobile/lib/ui/features/training/`: `workout_view_model.dart`, `active_workout_controller.dart`, `rest_timer_controller.dart`, `workout_block_card.dart`
+- `apps/mobile/lib/ui/features/training/`: `workout_view_model.dart`, `active_workout_controller.dart`, `rest_timer_controller.dart`, `workout_block_card.dart`, `exercise_editor_screen.dart`, `exercise_merge_sheet.dart`, `exercise_library_screen.dart`, `muscle_map_screen.dart`
 - `apps/mobile/lib/data/`: `training_preferences.dart`, `training_live_activity_coordinator.dart`, `watch_session_coordinator.dart`, gemeinsamer Verlaufs-Cache
 - `apps/mobile/ios/`: `GainerLiveSetCommandCenter.swift`, `GainerLiveSetActions.swift`, `GainerMobilePlatform.swift`
