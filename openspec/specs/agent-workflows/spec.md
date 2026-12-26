@@ -2558,6 +2558,19 @@ Das Backend SHALL mit `AnalysisLevel latest-recommended` und Code-Style im Build
 - **WHEN** `dotnet build Gainer.slnx` läuft
 - **THEN** bricht der Build mit IDE0005 ab, und `dotnet format style --diagnostics IDE0005` entfernt sie
 
+### Requirement: Backend baut mit der SDK-Untergrenze
+`dotnet build Gainer.slnx` SHALL mit der in `global.json` genannten SDK-Version ebenso fehlerfrei enden wie mit dem SDK der CI. Meldet nur das ältere SDK einen Code-Style-Befund, SHALL die Fundstelle so geändert werden, dass beide SDKs sie annehmen. Dafür SHALL weder die Untergrenze angehoben noch die Regel in `.editorconfig` abgeschwächt oder `EnforceCodeStyleInBuild` abgeschaltet werden. `backend.instructions.md` SHALL diese Regel nennen.
+
+#### Scenario: Build mit der Untergrenze
+- **GIVEN** auf einem Rechner ist die in `global.json` genannte Version das neueste 10.0-SDK
+- **WHEN** `dotnet build Gainer.slnx` läuft
+- **THEN** endet der Build ohne Warnung und Fehler, ohne dass Code-Style-Prüfungen abgeschaltet sind
+
+#### Scenario: Befund nur im älteren SDK
+- **GIVEN** das SDK der CI baut fehlerfrei, das ältere SDK meldet IDE0028 für eine Initialisierung mit folgenden `Add`-Aufrufen
+- **WHEN** der Agent den Befund nach `backend.instructions.md` behebt
+- **THEN** steht dort ein Sammlungsinitialisierer, beide SDKs bauen fehlerfrei, und `global.json` und `.editorconfig` sind unverändert
+
 ### Requirement: Wöchentliche Mutationstests
 `.github/workflows/mutation.yml` SHALL wöchentlich und manuell Stryker.NET mit der Konfiguration aus `tests/mutation/stryker-config.json` über `Gainer.Core` mit den Unit-Tests ausführen, den Bericht in die Job-Zusammenfassung schreiben und als Artefakt hochladen. Der Workflow SHALL keinen Pull Request blockieren.
 
