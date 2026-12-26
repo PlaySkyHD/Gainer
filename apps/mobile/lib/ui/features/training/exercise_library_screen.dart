@@ -56,15 +56,15 @@ class _ExerciseLibraryScreenState extends State<ExerciseLibraryScreen> {
   }
 
   Future<void> _openEditor(CatalogExercise? exercise) async {
-    final changed = await Navigator.of(context).push<bool>(
-      CupertinoPageRoute<bool>(
+    final changed = await Navigator.of(context).push<ExerciseEditorResult>(
+      CupertinoPageRoute<ExerciseEditorResult>(
         builder: (_) => ExerciseEditorScreen(
           repository: widget.repository,
           exercise: exercise,
         ),
       ),
     );
-    if (changed == true && mounted) await _viewModel.load();
+    if (changed != null && mounted) await _viewModel.load();
   }
 
   Future<void> _pickRegion() async {

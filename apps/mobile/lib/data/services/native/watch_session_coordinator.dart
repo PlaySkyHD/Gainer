@@ -484,9 +484,12 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
         case WatchCommandType.resume:
           await cardio.resumeFromWatch(command.sessionId);
         case WatchCommandType.adjustRest:
-          await _adjustRest(command);
+          await setCommands.run(command.sessionId, () => _adjustRest(command));
         case WatchCommandType.endRest:
-          await _restTimerFor(command.sessionId)?.close();
+          await setCommands.run(
+            command.sessionId,
+            () async => _restTimerFor(command.sessionId)?.close(),
+          );
       }
     } on Object {
       // Ein gescheiterter Befehl ändert nichts; die Uhr zeigt weiter den

@@ -382,55 +382,62 @@ class WorkoutViewModel extends ChangeNotifier {
       _baseExerciseIds.contains(exerciseId);
 
   /// Übernimmt Änderungen aus dem Übungseditor der Übung [exerciseId]. Wurde
-  /// sie zusammengeführt, gehören Training und Verlauf jetzt zur Zielübung;
-  /// Eingaben, die noch nicht gespeichert sind, ziehen mit um (#1208).
-  Future<void> refreshExercises(String exerciseId) async {
-    await _enqueue(() => _reloadAfterEditor(exerciseId));
+  /// sie in [mergedInto] zusammengeführt, gehören Training und Verlauf sofort
+  /// zur Zielübung, auch ungespeicherte Eingaben und wenn das Lesen danach
+  /// scheitert: Jedes spätere Speichern schriebe sonst die Quelle zurück (#1208).
+  Future<void> refreshExercises(String exerciseId, {String? mergedInto}) async {
+    if (mergedInto != null) {
+      Workout move(Workout workout) =>
+          _withExerciseMoved(workout, exerciseId, mergedInto);
+      _workout = switch (_workout) {
+        final current? => move(current),
+        null => null,
+      };
+      _diary = _diary.map(move).toList();
+      _notify();
+    }
+    await _enqueue(
+      () => _reloadAfterEditor(
+        mergedFrom: mergedInto == null ? null : exerciseId,
+      ),
+    );
     await _enqueueSave();
     await _loadSupportData();
   }
 
-  /// Liest Training und Verlauf zwischen zwei Speichervorgängen und zeigt
-  /// beide im selben Schritt.
-  Future<void> _reloadAfterEditor(String exerciseId) async {
+  /// Liest Training und Verlauf zwischen zwei Speichervorgängen. Steht das
+  /// gespeicherte Training noch bei der Quelle [mergedFrom], weil ein früheres
+  /// Speichern sie zurückschrieb, oder ist es nicht lesbar, gilt der Stand des
+  /// Screens und wird erneut gespeichert.
+  Future<void> _reloadAfterEditor({String? mergedFrom}) async {
+    await _tryLoad(() async {
+      final diary = await repository.readDiary();
+      if (!_disposed) _diary = diary;
+    });
+    var behind = mergedFrom != null;
     await _tryLoad(() async {
       final stored = await repository.readWorkout(workoutId);
-      final diary = await repository.readDiary();
-      final current = _workout;
-      if (_disposed || stored == null || current == null) return;
-      _workout = _hasUnsavedChanges
-          ? _withMergedExercise(current, stored, exerciseId)
-          : stored;
-      _diary = diary;
+      behind = stored != null && _usesExercise(stored, mergedFrom);
+      if (_disposed || stored == null || behind || _hasUnsavedChanges) return;
+      _workout = stored;
       _dropVanishedPending();
-      _notify();
     });
+    if (behind) _hasUnsavedChanges = true;
+    _notify();
     await activeWorkout.load();
   }
 
-  /// [current] mit der Zielübung aus [stored], falls [exerciseId] dort
-  /// zusammengeführt ist.
-  static Workout _withMergedExercise(
-    Workout current,
-    Workout stored,
-    String exerciseId,
-  ) {
-    final storedIds = {
-      for (final block in stored.exercises)
-        block.workoutExerciseId: block.sourceExerciseId,
-    };
-    String? target;
-    for (final block in current.exercises) {
-      if (block.sourceExerciseId != exerciseId) continue;
-      final storedId = storedIds[block.workoutExerciseId];
-      if (storedId != null && storedId != exerciseId) target = storedId;
-    }
-    if (target == null) return current;
-    return current.copyWith(
+  static bool _usesExercise(Workout workout, String? exerciseId) =>
+      workout.exercises.any((block) => block.sourceExerciseId == exerciseId);
+
+  /// [workout] mit allen Blöcken der Übung [from] bei der Übung [to].
+  static Workout _withExerciseMoved(Workout workout, String from, String to) {
+    if (!_usesExercise(workout, from)) return workout;
+    return workout.copyWith(
       exercises: [
-        for (final block in current.exercises)
-          block.sourceExerciseId == exerciseId
-              ? block.copyWith(sourceExerciseId: target)
+        for (final block in workout.exercises)
+          block.sourceExerciseId == from
+              ? block.copyWith(sourceExerciseId: to)
               : block,
       ],
     );

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
@@ -825,6 +827,31 @@ void main() {
 
         expect(active.restTimer!.phase, RestTimerPhase.paused);
         expect(watch.last?.rest?.pausedRemainingSeconds, paused - 15);
+      });
+
+      test('Befehle der Uhr warten auf „Beenden“ (#1208)', () async {
+        final workout = await startRest();
+        final running = active.restTimer!.state;
+        final finishing = Completer<void>();
+        final finished = active.editWithoutScreen(
+          workout.workoutId,
+          () => finishing.future,
+        );
+
+        watch.send(adjust(workout.workoutId, 15));
+        watch.send(
+          WatchCommand(
+            type: WatchCommandType.endRest,
+            sessionId: workout.workoutId,
+          ),
+        );
+        await flush();
+        expect(active.restTimer!.state, running);
+
+        finishing.complete();
+        await finished;
+        await flush();
+        expect(active.restTimer!.phase, RestTimerPhase.ready);
       });
 
       test('fremde Session-ID, falsche Verschiebung oder kein laufender '

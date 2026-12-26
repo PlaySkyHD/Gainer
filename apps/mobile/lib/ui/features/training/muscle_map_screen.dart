@@ -82,7 +82,7 @@ class _MuscleMapScreenState extends State<MuscleMapScreen> {
       repository: widget.repository,
       exerciseId: exerciseId,
     );
-    if (changed && mounted) await _viewModel.load();
+    if (changed != null && mounted) await _viewModel.load();
   }
 
   /// Übungsverwaltung mit „Nur ohne Muskeln“; danach neu laden, weil dort
