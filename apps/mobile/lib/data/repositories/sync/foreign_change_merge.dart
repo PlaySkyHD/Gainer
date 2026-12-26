@@ -103,17 +103,14 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
       await _hasOtherConflicts(database, aggregateType, aggregateId)) {
     return null;
   }
-  final waterShare = aggregateType == waterIntakeAggregateType
-      ? WaterOwnShare.of(local)
-      : null;
-  final merged = waterShare != null
-      ? _mergedNewWaterDay(waterShare, snapshot, working)
-      : threeWayMerge(
-          base: base,
-          ours: working,
-          theirs: snapshot,
-          aggregateType: aggregateType,
-        );
+  final waterShare = _newWaterShare(aggregateType, local);
+  final merged = _mergedState(
+    waterShare,
+    base: base,
+    ours: working,
+    theirs: snapshot,
+    aggregateType: aggregateType,
+  );
   if (merged == null) return null;
 
   if (waterShare == null &&
@@ -301,15 +298,35 @@ Future<LocalAggregateEnvelope<Object?>?> _mergeForeignRestSettingsChange({
   );
 }
 
-/// Neuer Wassertag: Der eigene Anteil entscheidet, ob addiert wird;
-/// [threeWayMerge] kennt ihn nicht.
-Map<String, Object?>? _mergedNewWaterDay(
-  WaterOwnShare share,
-  Object? snapshot,
-  Object? working,
-) => snapshot is Map<String, dynamic> && working is Map<String, dynamic>
-    ? share.mergedInto(snapshot, working)
-    : null;
+/// Eigener Anteil an einem hier neu angelegten Wassertag; er entscheidet, ob
+/// addiert wird. `null` bei anderen Ressourcen und Tagen mit bestätigter
+/// Basis, dann gilt [threeWayMerge].
+WaterOwnShare? _newWaterShare(
+  String aggregateType,
+  LocalAggregateEnvelope<Object?> local,
+) => aggregateType == waterIntakeAggregateType ? WaterOwnShare.of(local) : null;
+
+/// Zusammengeführter Stand: mit [share] eigener Anteil am Wassertag über dem
+/// fremden Stand, sonst [threeWayMerge].
+Map<String, Object?>? _mergedState(
+  WaterOwnShare? share, {
+  required Object? base,
+  required Object? ours,
+  required Object? theirs,
+  required String aggregateType,
+}) {
+  if (share == null) {
+    return threeWayMerge(
+      base: base,
+      ours: ours,
+      theirs: theirs,
+      aggregateType: aggregateType,
+    );
+  }
+  return theirs is Map<String, dynamic> && ours is Map<String, dynamic>
+      ? share.mergedInto(theirs, ours)
+      : null;
+}
 
 /// Hier angelegter, nie gezogener Tag mit fester ID. Jedes Gerät bildet
 /// dieselbe ID je Tag; legt ein anderes den Tag zuerst an, ist die Basis der
