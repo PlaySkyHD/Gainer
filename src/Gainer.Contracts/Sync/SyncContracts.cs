@@ -9,8 +9,11 @@ public static class SyncProtocol
     public const int PreviousVersion = 2;
 
     /// <summary>
+    /// Protocol 24 adds the body measurements.
+    /// Protocol 23 adds the breaks and earlier weekly goals of a training schedule; training schedules need it.
     /// Protocol 22 adds sets measured in time or distance (exercise types <c>duration</c>, <c>durationLoaded</c> and
     /// <c>carry</c>, duration and distance of a set); workouts and own exercises need it.
+    /// Protocol 21 adds the daily recovery values from Apple Health (sleep, resting heart rate and HRV per day).
     /// Protocol 20 adds the treadmill (activity type <c>Treadmill</c> in cardio sessions and cardio blocks, average
     /// incline of a cardio session); cardio sessions, training plans and workouts need it.
     /// Protocol 19 adds cardio interval templates (own templates with phases, synchronized and written by assistants).

@@ -450,7 +450,9 @@ void main() {
       await imported.future.timeout(const Duration(seconds: 5));
       expect((await recovery.read(today))!.sleepMinutes, 455);
 
-      // Ohne offene Typen gibt es keinen Dialog und keinen weiteren Lauf.
+      // Ohne offene Typen gibt es keinen Dialog und keinen weiteren Lauf. Der
+      // erste muss dafür fertig sein, sonst schlösse sich ein weiterer ihm an.
+      await importer.run();
       final reads = health.dailyRequests.length;
       expect(await authorization.request(), isTrue);
       await pumpEventQueue();
