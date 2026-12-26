@@ -6,7 +6,6 @@ b8ab8fc9 (PR #1056, S5899), 5ee694d1 (PR #1076, S7494) and 93735dc0 (PR #1130, S
 
 import contextlib
 import io
-import os
 import subprocess
 import sys
 import tempfile
@@ -36,7 +35,7 @@ def test_case(body):
 
 class CheckSonarPythonTest(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory(dir=os.getcwd())
+        self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.count = 0
 
