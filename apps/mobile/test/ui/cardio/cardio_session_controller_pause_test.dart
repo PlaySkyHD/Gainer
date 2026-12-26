@@ -140,28 +140,86 @@ void main() {
     },
   );
 
-  test('Beenden in der Pause endet zum Pausenbeginn ohne Erholung', () async {
-    final controller = newController();
-    await controller.start();
-    platform.samples.addAll([sample(1, 1190, 150), sample(2, 1195, 152)]);
-    platform.latestBpm = 152;
-    at(1200);
-    await controller.poll();
-    await controller.pause();
-    platform.samples.add(sample(3, 1300, 110));
-    at(1380);
-    await controller.poll();
+  group('Beenden in der Pause', () {
+    /// Läuft 20 min mit Puls 150 und 152 am Ende, dann Pause.
+    Future<CardioSessionController> pausedAfter20Minutes() async {
+      final controller = newController();
+      await controller.start();
+      platform.samples.addAll([sample(1, 1190, 150), sample(2, 1195, 152)]);
+      platform.latestBpm = 152;
+      at(1200);
+      await controller.poll();
+      await controller.pause();
+      return controller;
+    }
 
-    final session = await controller.finish();
+    test('misst die Erholung ab Pausenbeginn zu Ende', () async {
+      final controller = await pausedAfter20Minutes();
+      platform.samples.add(sample(3, 1215, 140));
+      at(1220);
+      await controller.poll();
 
-    expect(session.endedAtUtc, t0.add(const Duration(seconds: 1200)));
-    expect(session.pauses, isEmpty);
-    expect(session.duration, const Duration(minutes: 20));
-    expect(session.heartRateBpm, hasLength(240));
-    expect(controller.isRecovering, isFalse);
-    expect(platform.stopped, [session.sessionId]);
-    final saved = (await repository.readSession(session.sessionId))!;
-    expect(saved.recoveryStartBpm, isNull);
+      final session = await controller.finish();
+
+      expect(session.endedAtUtc, t0.add(const Duration(seconds: 1200)));
+      expect(session.pauses, isEmpty);
+      expect(session.duration, const Duration(minutes: 20));
+      expect(controller.isRecovering, isTrue);
+      expect(controller.recovery!.startBpm, 151);
+      expect(controller.recoveryRemaining, const Duration(seconds: 40));
+      expect(platform.stopped, isEmpty);
+
+      platform.samples.add(sample(4, 1260, 120));
+      at(1266);
+      await controller.poll();
+      expect(controller.isRecovering, isFalse);
+      expect(platform.stopped, [session.sessionId]);
+      final saved = (await repository.readSession(session.sessionId))!;
+      expect((saved.recoveryStartBpm, saved.recoveryEndBpm), (151, 120));
+    });
+
+    test('zählt Werte aus der Pause schon zum Endfenster', () async {
+      final controller = await pausedAfter20Minutes();
+      platform.samples.add(sample(3, 1257, 124));
+      at(1258);
+      final session = await controller.finish();
+      expect(controller.recoveryRemaining, const Duration(seconds: 2));
+      at(1266);
+      await controller.poll();
+      final saved = (await repository.readSession(session.sessionId))!;
+      expect(saved.recoveryEndBpm, 124);
+    });
+
+    test('wertet nach langer Pause sofort aus', () async {
+      final controller = await pausedAfter20Minutes();
+      platform.samples.add(sample(3, 1260, 120));
+      at(1262);
+      await controller.poll();
+      // Spätere Werte verdrängen das Fenster um den Pausenbeginn nicht.
+      platform.samples.add(sample(4, 1700, 90));
+      at(1800);
+      await controller.poll();
+
+      final session = await controller.finish();
+
+      expect(session.endedAtUtc, t0.add(const Duration(seconds: 1200)));
+      expect(session.heartRateBpm, hasLength(240));
+      expect(controller.isRecovering, isFalse);
+      expect(platform.stopped, [session.sessionId]);
+      final saved = (await repository.readSession(session.sessionId))!;
+      expect((saved.recoveryStartBpm, saved.recoveryEndBpm), (151, 120));
+    });
+
+    test('bleibt ohne Puls im Endfenster ohne Erholung', () async {
+      final controller = await pausedAfter20Minutes();
+      platform.samples.add(sample(3, 1300, 110));
+      at(1380);
+      final session = await controller.finish();
+      expect(controller.isRecovering, isFalse);
+      expect(platform.stopped, [session.sessionId]);
+      final saved = (await repository.readSession(session.sessionId))!;
+      expect(saved.recoveryStartBpm, isNull);
+    });
   });
 
   test('gespeicherte Einheit enthält die abgeschlossenen Pausen', () async {
