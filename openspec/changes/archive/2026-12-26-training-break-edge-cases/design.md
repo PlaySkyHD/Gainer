@@ -12,7 +12,7 @@ App und Server rechnen den Rhythmus getrennt mit derselben Fixture. Zusammengefa
 
 ## Decisions
 
-- **Fachdaten, Suche nach dem nächsten Training:** Trifft die Suche auf eine Pause, springt sie auf deren letzten Tag, ohne einen der 60 Tage zu verbrauchen. An Pausentagen gibt es kein geplantes Training. Verworfen: ein größerer Horizont; er verschiebt die Lücke und findet sehr späte Einzeltermine.
+- **Fachdaten, Suche nach dem nächsten Training:** Trifft die Suche auf eine Pause, springt sie auf deren letzten Tag, ohne einen der 60 Tage zu verbrauchen. An Pausentagen gibt es kein geplantes Training. Nach 9999-12-31, dem letzten Tag des Vertrags, endet sie ohne Treffer; der Sync begrenzt das Ende einer Pause nicht. Verworfen: ein größerer Horizont; er verschiebt die Lücke und findet sehr späte Einzeltermine.
 - **UI, Kontext-Sheet:** Es verzweigt nur noch danach, ob ein Plan dran ist, nicht nach der Pause. Die Pausenaktionen kommen wie im Menü aus `trainingBreakEntries`, und der gewählte Wert wird weitergegeben. Die Karte „Pause“ ohne Training heute behält ihr eigenes Sheet.
 - **MCP, Verschieben und Überspringen:** Status `OnBreak` wird vor den Zeitprüfungen abgelehnt. `Restore` durchläuft die Prüfung nicht.
 - **MCP, Kürzen:** Die Grenzen entfallen nur, wenn `replacesFrom` eine vorhandene Pause trifft, `from` gleich bleibt und `through` nicht später liegt. Verworfen: Grenzen ganz streichen; sie schützen neue Einträge vor Tippfehlern.
