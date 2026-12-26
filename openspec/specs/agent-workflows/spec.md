@@ -2609,6 +2609,19 @@ Vor Preflight oder Session-Start pro Issue, auch für Refinement, SHALL der Orch
 - **WHEN** der Agent den Regelpunkt befolgt
 - **THEN** zieht er `src/Gainer.Core/Training/PreviousValues.cs` und `contracts/fixtures/previous-values.json` im selben Change nach.
 
+### Requirement: Leser einer Kennzahl mit geänderter Bedeutung prüfen
+Ändert ein Diff, was ein Feld oder eine Kennzahl zählt, oder bekommt ein Enum einen neuen Wert, SHALL `backend.instructions.md`, Abschnitt „Code“, verlangen, vor dem ersten Review jeden Leser unter `src` ohne Migrationen zu prüfen, auch unveränderte und indirekte, und alte und neue Fälle gemischt zu bedenken. Leser, die danach auf eine Liste zugreifen oder auf Teilen-Seiten persönliche Werte ausblenden, SHALL einen Test mit dem neuen Fall bekommen.
+
+#### Scenario: Kennzahl zählt zusätzliche Sätze
+- **GIVEN** ein Diff lässt `BlockStatistics.SetCount` auch Sätze auf Zeit zählen, und `ShareMonthSnapshots.Lifts` ist nicht Teil des Diffs
+- **WHEN** der Agent das erste Review vorbereitet
+- **THEN** findet er `Lifts` mit dem Suchbefehl, legt das Verhalten für reine Zeitübungen fest und testet einen Monat mit einer solchen Übung
+
+#### Scenario: Neuer Enum-Wert gemischt mit alten Daten
+- **GIVEN** ein Diff gibt `ExerciseType` einen neuen Wert, und eine Übung hat Blöcke mit altem und neuem Typ
+- **WHEN** der Agent die Leser auf Teilen-Seiten durchgeht
+- **THEN** testet er, dass ohne freigegebenes Körpergewicht kein Gewichtsrekord erscheint, gleich welcher Block zuerst steht
+
 ### Requirement: Bestätigungen vor dem Batch-Start und kritischer Pfad
 Vor dem ersten Issue-Start SHALL der Orchestrator offene Nutzerbestätigungen der Auswahl in einer Nachricht vorlegen. Wartende Issues SHALL samt hart abhängigen Issues mit Wartegrund im Feld `waiting` der eigenen Batch-Datei stehen, auch bei abwesendem Nutzer, und nach der Bestätigung erneut über refine-issue geprüft werden. Die längste Kette seriell zu liefernder Issues SHALL zuerst starten, sobald ihr erstes Issue bereit ist.
 
@@ -4205,18 +4218,18 @@ Optionale PR-Bots wie Gitar SHALL dauerhaft ergänzende Hinweisgeber bleiben, un
 - **WHEN** `pr_wait.py` den Stand bewertet
 - **THEN** lautet das Verdikt `action needed`
 
-### Requirement: Leser einer Kennzahl mit geänderter Bedeutung prüfen
-Ändert ein Diff, was ein Feld oder eine Kennzahl zählt, oder bekommt ein Enum einen neuen Wert, SHALL `backend.instructions.md`, Abschnitt „Code“, verlangen, vor dem ersten Review jeden Leser unter `src` ohne Migrationen zu prüfen, auch unveränderte und indirekte, und alte und neue Fälle gemischt zu bedenken. Leser, die danach auf eine Liste zugreifen oder auf Teilen-Seiten persönliche Werte ausblenden, SHALL einen Test mit dem neuen Fall bekommen.
+### Requirement: Volltext von Studien im Refinement
+Belegt das Refinement eine Rechenregel mit einem Artikel mit PMC-Nummer, SHALL es den Volltext als XML über NCBI E-utilities (`efetch`, `db=pmc`) laden, bei Fehler oder fehlendem `<body` über Europe PMC, weil die PMC-Webseite eine reCAPTCHA-Seite mit HTTP 200 liefern kann. Nur Exit 0 und ein `<body` in der Datei SHALL als Volltext gelten; sonst SHALL es eine andere Quelle wählen. Schwellen SHALL aus dem Text des Artikels stammen, nicht aus dem Suchtreffer.
 
-#### Scenario: Kennzahl zählt zusätzliche Sätze
-- **GIVEN** ein Diff lässt `BlockStatistics.SetCount` auch Sätze auf Zeit zählen, und `ShareMonthSnapshots.Lifts` ist nicht Teil des Diffs
-- **WHEN** der Agent das erste Review vorbereitet
-- **THEN** findet er `Lifts` mit dem Suchbefehl, legt das Verhalten für reine Zeitübungen fest und testet einen Monat mit einer solchen Übung
+#### Scenario: Volltext verfügbar
+- **GIVEN** eine Rechenregel stützt sich auf `PMC7001906`
+- **WHEN** das Refinement die Schwelle belegt
+- **THEN** lädt es das XML über `efetch`, prüft Exit 0 und `<body` und zitiert die Schwelle aus dem Artikeltext
 
-#### Scenario: Neuer Enum-Wert gemischt mit alten Daten
-- **GIVEN** ein Diff gibt `ExerciseType` einen neuen Wert, und eine Übung hat Blöcke mit altem und neuem Typ
-- **WHEN** der Agent die Leser auf Teilen-Seiten durchgeht
-- **THEN** testet er, dass ohne freigegebenes Körpergewicht kein Gewichtsrekord erscheint, gleich welcher Block zuerst steht
+#### Scenario: Verlag sperrt den Volltext
+- **GIVEN** `efetch` liefert für `PMC10829124` HTTP 200 mit `<article`, aber ohne `<body`, und Europe PMC liefert ebenfalls keinen `<body`
+- **WHEN** das Refinement den Beleg prüft
+- **THEN** gilt der Volltext als nicht gelesen, und das Refinement wählt eine andere Quelle
 
 ### Requirement: Job-Log für die XCTest-Fehlerprüfung
 pr-delivery SHALL das Log des Jobs „iOS Simulator XCTest“ für die Prüfung auf Testfehler nach Ende des ganzen Laufs mit `gh run view --repo <repo> --job <job-id> --log` in eine Datei holen, nicht mit `gh api` auf `/logs`, das Antworten mit Terminal-Steuerzeichen ablehnt. Nur Exit 0 mit nicht leerer Datei SHALL als gelesenes Log gelten.
