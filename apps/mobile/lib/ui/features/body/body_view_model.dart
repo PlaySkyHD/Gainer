@@ -13,6 +13,7 @@ import '../../../domain/models/nutrition/recalculation_hint.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../nutrition/energy_calculator_view_model.dart';
 import 'measurements/body_measurements_view_model.dart';
+import 'photos/progress_photos_view_model.dart';
 
 class BodyViewModel extends ChangeNotifier {
   BodyViewModel(
@@ -22,6 +23,7 @@ class BodyViewModel extends ChangeNotifier {
     this.recoveryChanges,
     this.trainingPreferences,
     this.energyCalculator,
+    this.photos,
   }) {
     weightSync?.changes.addListener(_onWeightImported);
     recoveryChanges?.addListener(_onRecoveryImported);
@@ -44,6 +46,9 @@ class BodyViewModel extends ChangeNotifier {
       clock: repository.clock,
     ),
   );
+
+  /// Fortschrittsfotos auf diesem Gerät; ohne sie entfällt ihr Einstieg.
+  final ProgressPhotosViewModel? photos;
 
   /// Bedarfsrechner am Körperziel; ohne ihn entfallen seine Einstiege.
   final EnergyCalculatorFeature? energyCalculator;
@@ -132,6 +137,7 @@ class BodyViewModel extends ChangeNotifier {
       // Anzeige in kg ist besser als keine Anzeige.
     }
     unawaited(measurements.load());
+    unawaited(photos?.load());
     await repository.flushPendingResting();
     final loaded = await repository.read();
     if (_disposed) return;
@@ -343,6 +349,7 @@ class BodyViewModel extends ChangeNotifier {
     weightSync?.changes.removeListener(_onWeightImported);
     recoveryChanges?.removeListener(_onRecoveryImported);
     measurements.dispose();
+    photos?.dispose();
     super.dispose();
   }
 }

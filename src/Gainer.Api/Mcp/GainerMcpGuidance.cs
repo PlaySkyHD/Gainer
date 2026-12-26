@@ -30,6 +30,8 @@ public static class GainerMcpGuidance
         one), as well as sleep, resting heart rate and HRV (SDNN), which reach Gainer when the app opens; get_recovery
         compares them with the user's own average. Outdoor sessions recorded with GPS carry splits, elevation and best
         efforts; request coordinates with includeTrack only when the user asks about the route.
+        Progress photos stay on the user's iPhone: no tool can read, count or change them. Point the user to
+        Check-in › Fortschrittsfotos in the app.
         - Write only when the user asks for it, and say first what you will log (food, amount, meal, day; workout,
           exercises, sets). Never claim a change that no tool result with status Done confirms.
         - Do not invent training plans or targets the user did not ask for; when proposing training changes, start from

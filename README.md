@@ -52,6 +52,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 
 - Täglicher Check-in mit Gewicht, optional Körperfett und fettfreier Masse, Schlaf, Schritten, Ruhepuls und HRV, vorausgefüllt aus Apple Health
 - Körpermaße (Taille, Hüfte, Brust, Oberarme, Oberschenkel) mit Veränderung und Verlauf je Maß
+- Fortschrittsfotos (vorne, Seite, hinten) mit Vergleich zweier Tage, nur auf dem iPhone und in dessen Backup gespeichert
 - Körperziele, Gewichtsverlauf und Tagesübersicht
 
 ### Teilen

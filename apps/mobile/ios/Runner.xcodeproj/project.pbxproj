@@ -29,6 +29,7 @@
 		F10000000000000000000060 /* NativeTimerSounds.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000061 /* NativeTimerSounds.swift */; };
 		F1000000000000000000000A /* NativeTimerNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000E /* NativeTimerNotifications.swift */; };
 		F11520000000000000000001 /* NativeReminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11520000000000000000002 /* NativeReminders.swift */; };
+		F12160000000000000000001 /* ProgressPhotoFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = F12160000000000000000002 /* ProgressPhotoFile.swift */; };
 		F10000000000000000000010 /* NativeHealthKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000020 /* NativeHealthKit.swift */; };
 		F10000000000000000000011 /* NativeExtensionSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000021 /* NativeExtensionSnapshotStore.swift */; };
 		F10000000000000000000012 /* NativeLiveActivities.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000022 /* NativeLiveActivities.swift */; };
@@ -72,6 +73,7 @@
 		F40000000000000000000521 /* GainerWatchSetDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000520 /* GainerWatchSetDraft.swift */; };
 		F40000000000000000000522 /* GainerWatchSetDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000520 /* GainerWatchSetDraft.swift */; };
 		F40000000000000000000524 /* WatchSetDraftTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000523 /* WatchSetDraftTests.swift */; };
+		F12160000000000000000004 /* ProgressPhotoFileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F12160000000000000000003 /* ProgressPhotoFileTests.swift */; };
 		F40000000000000000000102 /* NativeWatchConnectivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000002 /* NativeWatchConnectivity.swift */; };
 		F40000000000000000000103 /* NativeHeartRateVariability.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000003 /* NativeHeartRateVariability.swift */; };
 		F40000000000000000000104 /* GainerMobilePlatform+Watch.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000004 /* GainerMobilePlatform+Watch.swift */; };
@@ -181,6 +183,7 @@
 		F10000000000000000000061 /* NativeTimerSounds.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTimerSounds.swift; sourceTree = "<group>"; };
 		F1000000000000000000000E /* NativeTimerNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTimerNotifications.swift; sourceTree = "<group>"; };
 		F11520000000000000000002 /* NativeReminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeReminders.swift; sourceTree = "<group>"; };
+		F12160000000000000000002 /* ProgressPhotoFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressPhotoFile.swift; sourceTree = "<group>"; };
 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
@@ -225,6 +228,7 @@
 		F40000000000000000000502 /* WatchScreenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchScreenTests.swift; sourceTree = "<group>"; };
 		F40000000000000000000520 /* GainerWatchSetDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GainerWatchSetDraft.swift; sourceTree = "<group>"; };
 		F40000000000000000000523 /* WatchSetDraftTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSetDraftTests.swift; sourceTree = "<group>"; };
+		F12160000000000000000003 /* ProgressPhotoFileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressPhotoFileTests.swift; sourceTree = "<group>"; };
 		F40000000000000000000002 /* NativeWatchConnectivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeWatchConnectivity.swift; sourceTree = "<group>"; };
 		F40000000000000000000003 /* NativeHeartRateVariability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeHeartRateVariability.swift; sourceTree = "<group>"; };
 		F40000000000000000000004 /* GainerMobilePlatform+Watch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GainerMobilePlatform+Watch.swift"; sourceTree = "<group>"; };
@@ -276,6 +280,7 @@
 				F40000000000000000000005 /* WatchTests.swift */,
 				F40000000000000000000502 /* WatchScreenTests.swift */,
 				F40000000000000000000523 /* WatchSetDraftTests.swift */,
+				F12160000000000000000003 /* ProgressPhotoFileTests.swift */,
 				F11880000000000000000006 /* LiveSetTests.swift */,
 				F90000000000000000000003 /* WatchRecordingTests.swift */,
 				F11500000000000000000003 /* TodaySnapshotTests.swift */,
@@ -351,6 +356,7 @@
 				D1C7A7E000000000000000A2 /* NativeDictation.swift */,
 				F1000000000000000000000E /* NativeTimerNotifications.swift */,
 				F11520000000000000000002 /* NativeReminders.swift */,
+				F12160000000000000000002 /* ProgressPhotoFile.swift */,
 				F10000000000000000000061 /* NativeTimerSounds.swift */,
 				F10000000000000000000020 /* NativeHealthKit.swift */,
 				A7C1EA000000000000000004 /* NativeHealthActivity.swift */,
@@ -630,6 +636,7 @@
 				F40000000000000000000105 /* WatchTests.swift in Sources */,
 				F40000000000000000000513 /* WatchScreenTests.swift in Sources */,
 				F40000000000000000000524 /* WatchSetDraftTests.swift in Sources */,
+				F12160000000000000000004 /* ProgressPhotoFileTests.swift in Sources */,
 				F11880000000000000000016 /* LiveSetTests.swift in Sources */,
 				F90000000000000000000105 /* WatchRecordingTests.swift in Sources */,
 				F11500000000000000000105 /* TodaySnapshotTests.swift in Sources */,
@@ -651,6 +658,7 @@
 				D1C7A7E000000000000000A1 /* NativeDictation.swift in Sources */,
 				F1000000000000000000000A /* NativeTimerNotifications.swift in Sources */,
 				F11520000000000000000001 /* NativeReminders.swift in Sources */,
+				F12160000000000000000001 /* ProgressPhotoFile.swift in Sources */,
 				F10000000000000000000060 /* NativeTimerSounds.swift in Sources */,
 				F10000000000000000000010 /* NativeHealthKit.swift in Sources */,
 				F10000000000000000000011 /* NativeExtensionSnapshotStore.swift in Sources */,
