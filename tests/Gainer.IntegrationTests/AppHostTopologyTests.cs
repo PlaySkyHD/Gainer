@@ -1,6 +1,8 @@
+using System.Reflection;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Dotnet;
 using Aspire.Hosting.Testing;
+using Microsoft.Extensions.Configuration.UserSecrets;
 
 namespace Gainer.IntegrationTests;
 
@@ -34,6 +36,15 @@ public sealed class AppHostTopologyTests
             backupStorage.Annotations.OfType<EndpointAnnotation>().Select(endpoint => endpoint.Name).ToArray());
         Assert.IsInstanceOfType<DotnetProjectResource>(resources["api"]);
         AssertHasReference(resources["api"], resources["gainer-db"]);
+    }
+
+    [TestMethod]
+    public async Task AppHostReadsLocalParametersFromUserSecrets()
+    {
+        var appHost = await DistributedApplicationTestingBuilder
+            .CreateAsync<Projects.Gainer_AppHost>(TestContext.CancellationToken);
+
+        Assert.IsNotNull(appHost.AppHostAssembly?.GetCustomAttribute<UserSecretsIdAttribute>());
     }
 
     private static void AssertHasReference(IResource source, IResource target)
