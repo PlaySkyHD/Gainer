@@ -32,6 +32,7 @@ Wir orientieren uns an den [Apple Human Interface Guidelines zur Barrierefreihei
 - **Trefferflächen:** Tippbare Elemente sind mindestens 44 × 44 pt groß.
 - **Pull-down-Menüs** liegen auf deckender Fläche: Einträge, Überschriften und Gruppenabstände sind lückenlos gefüllt, damit keine farbige Taste darunter durchscheint; Titel erreichen mindestens 4,5:1.
 - **Zahlen:** Werte sind beschriftet und deutsch formatiert, damit sie auch vorgelesen verständlich sind.
+- **Übungszeichnungen:** VoiceOver liest die Zeichnung in der Übungsansicht mit dem Namen der Übung; die Ausführung beschreibt die Anleitung als Text. Die Animation lässt sich anhalten und bleibt bei „Bewegung reduzieren“ in der ersten Position stehen. Das kleine Standbild in der Übungsauswahl ist rein visuell und wird nicht vorgelesen.
 - **Haptik und Töne** ergänzen visuelle Rückmeldungen, ersetzen sie aber nicht.
 
 ## Design „Graphit“

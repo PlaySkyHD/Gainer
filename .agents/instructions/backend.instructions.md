@@ -36,6 +36,7 @@ Stack: .NET 10, ASP.NET Core mit Controllern, EF Core mit Npgsql, ASP.NET Core I
   4. Geräte-Einstellungen ohne Sync (Darstellung, Töne, Live Activity, Werte im Widget, Pausentimer-Automatik, Aufwärmhinweis, Cardio-Ansagen, Auto-Pause und gemerkte Wahl „Strecke aufzeichnen“ bei Outdoor-Cardio, Wasser- und Cardio-Wochenziel, Pulszonen, Erinnerungen).
   5. Verknüpfen und Trennen eines Fremdkontos (Strava).
   6. Reihenfolge von Einträgen innerhalb einer Mahlzeit.
+  7. Mitgelieferte Übungszeichnungen: Gestaltung der App ohne Nutzerdaten und Kennzahlen, fest an die App-Version gebunden (#1190).
 
   Eine weitere Ausnahme braucht hier einen Eintrag mit Grund. Liegen Nutzerinhalte nur auf dem Gerät, gehören sie zuerst in den Sync. `ConnectorFlowTests.Parity` prüft jede synchronisierte Datenart (`ResourceKind`).
 
