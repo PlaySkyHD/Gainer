@@ -1,0 +1,104 @@
+// Excerpt: mergeForeignChange from apps/mobile/lib/data/repositories/sync/foreign_change_merge.dart
+// at commit c949e1b3, lines 51-152. Only parsed, never compiled.
+Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
+  required LocalDatabase database,
+  required String accountId,
+  required String aggregateType,
+  required String aggregateId,
+  required LocalAggregateEnvelope<Object?> local,
+  required Object? snapshot,
+  required int version,
+}) async {
+  if (aggregateType == userProfileAggregateType) {
+    return _mergeForeignProfileChange(
+      database: database,
+      accountId: accountId,
+      aggregateId: aggregateId,
+      local: local,
+      snapshot: snapshot,
+      version: version,
+    );
+  }
+  if (aggregateType == trainingRestSettingsAggregateType) {
+    return _mergeForeignRestSettingsChange(
+      database: database,
+      accountId: accountId,
+      aggregateId: aggregateId,
+      local: local,
+      snapshot: snapshot,
+      version: version,
+    );
+  }
+  if (!supportsThreeWayMerge(aggregateType)) return null;
+  final working = local.workingCopy;
+  final newFixedDay = _isNewFixedDay(aggregateType, local);
+  final base = newFixedDay
+      ? {'localDate': (working! as Map)['localDate']}
+      : local.serverSnapshot;
+  final baseVersion = newFixedDay ? 0 : local.serverVersion;
+  if (base == null ||
+      baseVersion == null ||
+      version <= baseVersion ||
+      working is! Map ||
+      working['deletedAtUtc'] != null) {
+    return null;
+  }
+  final rows = await _resourceRows(
+    database,
+    accountId,
+    aggregateType,
+    aggregateId,
+  );
+  if (rows.isEmpty ||
+      (rows.first.baseVersion ?? 0) != baseVersion ||
+      !rows.every(newFixedDay ? _mergeableSingletonEdit : _mergeableRow) ||
+      await _hasOtherConflicts(database, aggregateType, aggregateId)) {
+    return null;
+  }
+  final waterShare = aggregateType == waterIntakeAggregateType
+      ? WaterOwnShare.of(local)
+      : null;
+  final merged = waterShare != null
+      ? _mergedNewWaterDay(waterShare, snapshot, working)
+      : threeWayMerge(
+          base: base,
+          ours: working,
+          theirs: snapshot,
+          aggregateType: aggregateType,
+        );
+  if (merged == null) return null;
+
+  if (waterShare == null &&
+      matchesForeignState(
+        merged: merged,
+        theirs: snapshot,
+        aggregateType: aggregateType,
+      )) {
+    // Beide Seiten haben dasselbe geändert (z. B. beide archiviert): Der
+    // Serverstand enthält schon alles, es bleibt nichts zu senden.
+    await _dropWaiting(database, accountId, aggregateType, aggregateId, rows);
+    return serverEnvelope(
+      aggregateId: local.aggregateId,
+      snapshot: snapshot,
+      version: version,
+    );
+  }
+
+  await _replaceWaiting(
+    database,
+    accountId: accountId,
+    aggregateType: aggregateType,
+    aggregateId: aggregateId,
+    rows: rows,
+    version: version,
+    body: merged,
+  );
+  return LocalAggregateEnvelope(
+    aggregateId: local.aggregateId,
+    serverSnapshot: snapshot,
+    workingCopy: {...merged, ...?waterShare?.entryFor(version)},
+    serverVersion: version,
+    optimisticVersion: local.optimisticVersion + 1,
+    syncState: LocalSyncState.pending,
+  );
+}
