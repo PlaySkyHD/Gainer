@@ -182,6 +182,11 @@ NO_REVIEW_NOTICES = {
     ),
 }
 ACTIONS_APP = "github-actions"
+# GitHub's code scanning check. While an analysis is missing, its title names only that; new alerts then stand in
+# this section of its summary.
+CODE_SCANNING_APP = "github-advanced-security"
+NEW_ALERTS_HEADING = "### New alerts in code changed by this pull request\n"
+ALERT_COUNT = re.compile(r"^ \* (\d+ [a-z]+)$", re.ASCII | re.MULTILINE)
 READY, MERGED, ACTION, PENDING = "ready", "merged", "action needed", "pending"
 EXIT_CODES = {READY: 0, MERGED: 0, ACTION: 1, PENDING: 3}
 READ_ERROR = 2
@@ -409,6 +414,17 @@ def failed_checks(checks):
     ]
 
 
+def failure_text(check):
+    """The title of a failed check, else its conclusion; for code scanning with the new alerts per severity."""
+    output = check.get("output") or {}
+    title = output.get("title") or check["conclusion"]
+    if app_of(check) != CODE_SCANNING_APP:
+        return title
+    section = (output.get("summary") or "").partition(NEW_ALERTS_HEADING)[2].partition("\n#")[0]
+    alerts = ALERT_COUNT.findall(section)
+    return f"{title}; new alerts: {', '.join(alerts)}" if alerts else title
+
+
 def check_lines(snapshot, report):
     """Failed, running and missing checks. Gitar's own running checks and suites are never awaited, and its checks
     alone do not show that the head was tested."""
@@ -421,8 +437,7 @@ def check_lines(snapshot, report):
     if gitar_running:
         report.info.append("Gitar check still running, not awaited: " + ", ".join(gitar_running))
     for check in failed_checks(checks):
-        title = (check.get("output") or {}).get("title") or check["conclusion"]
-        report.blockers.append(f"failed check: {check['name']} ({title}) {url_of(check)}".rstrip())
+        report.blockers.append(f"failed check: {check['name']} ({failure_text(check)}) {url_of(check)}".rstrip())
     if running:
         report.pending.append("checks running: " + ", ".join(running))
     starting = sum(is_unfinished_suite(suite) for suite in snapshot.suites if app_of(suite) != GITAR_APP)

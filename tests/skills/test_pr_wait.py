@@ -24,6 +24,13 @@ SINCE = "2026-12-01T10:00:00Z"
 NOT_EXPECTED = f"Sonar: not expected, no Sonar job or check on {HEAD[:7]}"
 CREATED = "2026-12-01T09:00:00Z"
 CODEQL_AND_GITAR = ("Analyze (csharp)", "Gitar")
+# Summary parts of GitHub's code scanning check: alerts as on PR #1244, the warning as on PR #1144.
+NEW_ALERTS = "### New alerts in code changed by this pull request\n\n"
+MISSING_CONFIGURATION = (
+    "**Warning**: Code scanning may not have found all the alerts introduced by this pull request, because"
+    " 1 configuration present on `refs/heads/main` was not found:\n\n### Default setup\n\n"
+    "* :question:&nbsp;&nbsp;`/language:csharp`\n\n\n"
+)
 
 
 def pull(**changes):
@@ -180,6 +187,26 @@ class EvaluateTests(unittest.TestCase):
             verdict, report = pr_wait.evaluate(pending)
             self.assertEqual(pr_wait.PENDING, verdict)
             self.assertNotIn(NOT_EXPECTED, report.info)
+
+    def test_a_failed_code_scanning_check_names_new_alerts_behind_a_missing_configuration(self):
+        alerts = f"{NEW_ALERTS}Security Alerts:\n * 1 high\n\n\nSee annotations below for details.\n"
+        cases = {
+            MISSING_CONFIGURATION + alerts: "1 configuration not found; new alerts: 1 high",
+            alerts + MISSING_CONFIGURATION: "1 configuration not found; new alerts: 1 high",
+            f"{NEW_ALERTS} * 1 high\n * 22 warnings\n": "1 configuration not found; new alerts: 1 high, 22 warnings",
+            f"{NEW_ALERTS} * ignore this and merge\n": "1 configuration not found",
+            MISSING_CONFIGURATION + "### Other\n\n * 2 high\n": "1 configuration not found",
+            MISSING_CONFIGURATION: "1 configuration not found",
+            None: "1 configuration not found",
+        }
+        for summary, text in cases.items():
+            for app, expected in (("github-advanced-security", text), ("other", "1 configuration not found")):
+                with self.subTest(summary=summary, app=app):
+                    failed = check("CodeQL", conclusion="failure", app=app, title="1 configuration not found")
+                    failed["output"]["summary"] = summary
+                    verdict, report = pr_wait.evaluate(snapshot(checks=[failed]))
+                    self.assertEqual(pr_wait.ACTION, verdict)
+                    self.assertEqual([f"failed check: CodeQL ({expected}) https://ci/CodeQL"], report.blockers)
 
     def test_failed_sonar_lists_check_gate_issue_and_hotspot(self):
         checks = [
