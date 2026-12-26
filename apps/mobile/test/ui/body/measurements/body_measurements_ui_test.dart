@@ -407,18 +407,140 @@ void main() {
     expect(model.dayOf(_today)!.values[_waist], 82.5);
   });
 
-  testWidgets('Schließen mit Eingabe fragt nach', (tester) async {
-    await _pump(tester, days: _history);
-    await _openToday(tester);
-    await tester.enterText(_field(_waist), '81');
-    await tester.pump();
+  group('ersetzter Wert', () {
+    final hint = find.text('bisher 90\u00a0cm');
 
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.text('Änderungen verwerfen?'), findsOneWidget);
-    await tester.tap(find.text('Verwerfen'));
-    await tester.pumpAndSettle();
-    expect(_save, findsNothing);
+    Future<BodyMeasurementsViewModel> carry(
+      WidgetTester tester,
+      double? stored, {
+      double textScale = 1,
+      Size size = const Size(393, 1100),
+    }) async {
+      final model = await _pump(
+        tester,
+        days: {
+          _yesterday: {_waist: ?stored},
+        },
+        textScale: textScale,
+        size: size,
+      );
+      await _openToday(tester);
+      await tester.enterText(_field(_waist), '83');
+      await tester.pump();
+      expect(find.textContaining('bisher'), findsNothing);
+      await tester.tap(find.text('Gestern'));
+      await tester.pumpAndSettle();
+      return model;
+    }
+
+    testWidgets('steht vor dem Sichern am Feld, auch für VoiceOver', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final model = await carry(tester, 90);
+      expect(hint, findsOneWidget);
+      // Der Hinweis gehört zum Knoten des Eingabefelds.
+      final field = find.bySemanticsLabel(RegExp('bisher 90\u00a0cm'));
+      expect(field, findsOneWidget);
+      expect(
+        tester.getSemantics(field),
+        isSemantics(isTextField: true, value: '83'),
+      );
+
+      await tester.tap(_save);
+      await _settle(tester);
+      expect(find.text('Änderungen verwerfen?'), findsNothing);
+      expect(_save, findsNothing);
+      expect(model.dayOf(_yesterday)!.values, {_waist: 83});
+      semantics.dispose();
+    });
+
+    testWidgets('folgt jeder Eingabe und behält dabei Fokus und Tastatur', (
+      tester,
+    ) async {
+      await carry(tester, 90);
+      await tester.showKeyboard(_field(_waist));
+      for (final (text, shown) in [
+        ('90,0', false),
+        ('82', true),
+        ('', false),
+        ('8', true),
+      ]) {
+        await tester.enterText(_field(_waist), text);
+        await tester.pump();
+        expect(hint, shown ? findsOneWidget : findsNothing, reason: text);
+        expect(tester.testTextInput.isVisible, isTrue, reason: text);
+      }
+      await tester.tap(find.text('Heute'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('bisher'), findsNothing);
+    });
+
+    for (final stored in [null, 83.0]) {
+      testWidgets('fehlt bei gespeichertem Wert $stored', (tester) async {
+        await carry(tester, stored);
+        expect(_text(tester, _waist), '83');
+        expect(find.textContaining('bisher'), findsNothing);
+      });
+    }
+
+    for (final scale in [1.5, 2.0]) {
+      testWidgets('läuft bei Textgröße $scale nicht über', (tester) async {
+        await carry(tester, 90, textScale: scale, size: const Size(320, 1600));
+        // Mit Fehler stehen beide Texte da, der Fehler zuerst.
+        await tester.enterText(_field(_waist), '9');
+        await tester.pump();
+        await tester.tap(_save);
+        await tester.pumpAndSettle();
+        final error = find.textContaining('Zwischen 40 und 250');
+        expect(
+          tester.getBottomLeft(error).dy,
+          lessThanOrEqualTo(tester.getTopLeft(hint).dy),
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  group('Schließen', () {
+    final question = find.text('Änderungen verwerfen?');
+    final ways = <String, Future<void> Function(WidgetTester)>{
+      'X': (tester) => tester.tap(find.bySemanticsLabel('Schließen')),
+      'Wischen': (tester) =>
+          tester.fling(find.text('Maße'), const Offset(0, 400), 1500),
+      'Hintergrund': (tester) => tester.tapAt(const Offset(196, 20)),
+      'Zurück': (tester) => tester.binding.handlePopRoute(),
+    };
+    for (final MapEntry(key: name, value: close) in ways.entries) {
+      testWidgets('$name fragt mit Eingabe nach', (tester) async {
+        await _pump(tester, days: _history);
+        await _openToday(tester);
+        await tester.enterText(_field(_waist), '81');
+        await tester.pump();
+
+        await close(tester);
+        await tester.pumpAndSettle();
+        expect(question, findsOneWidget);
+        await tester.tap(find.text('Weiter bearbeiten'));
+        await tester.pumpAndSettle();
+        expect(_text(tester, _waist), '81');
+
+        await close(tester);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Verwerfen'));
+        await tester.pumpAndSettle();
+        expect(_save, findsNothing);
+      });
+
+      testWidgets('$name schließt ohne Eingabe sofort', (tester) async {
+        await _pump(tester, days: _history);
+        await _openToday(tester);
+        await close(tester);
+        await tester.pumpAndSettle();
+        expect(question, findsNothing);
+        expect(_save, findsNothing);
+      });
+    }
   });
 
   testWidgets('Wischen löscht nach Rückfrage, die ältere Messung gilt', (

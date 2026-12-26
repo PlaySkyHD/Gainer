@@ -177,6 +177,39 @@ void main() {
     expect(saved, 1);
   });
 
+  for (final canPop in [true, false]) {
+    testWidgets('X schließt nur, wenn ein PopScope es zulässt: $canPop', (
+      tester,
+    ) async {
+      var refused = 0;
+      await tester.pumpWidget(
+        componentHarness(
+          child: Builder(
+            builder: (context) => CupertinoButton(
+              onPressed: () => showGainerSheet<void>(
+                context: context,
+                builder: (_) => PopScope<Object?>(
+                  canPop: canPop,
+                  onPopInvokedWithResult: (didPop, _) {
+                    if (!didPop) refused++;
+                  },
+                  child: const GainerSheetHeader(title: 'Pause'),
+                ),
+              ),
+              child: const Text('Öffnen'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Öffnen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(CupertinoIcons.xmark));
+      await tester.pumpAndSettle();
+      expect(find.text('Pause'), canPop ? findsNothing : findsOneWidget);
+      expect(refused, canPop ? 0 : 1);
+    });
+  }
+
   group('Sheet-Fläche', () {
     Future<void> openSheet(
       WidgetTester tester, {

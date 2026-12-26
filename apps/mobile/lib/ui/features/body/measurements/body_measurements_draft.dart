@@ -46,6 +46,11 @@ class BodyMeasurementsDraft {
   double? coveredValue(BodyMeasure measure) =>
       _carried.contains(measure) ? _stored(measure) : null;
 
+  /// Gespeicherter Wert des Tages, den Sichern durch eine mitgenommene Eingabe
+  /// ersetzt; das Feld hat ihn nicht gezeigt.
+  double? replacedValue(BodyMeasure measure) =>
+      _isChanged(measure) ? coveredValue(measure) : null;
+
   void edit(BodyMeasure measure, String text) {
     _texts[measure] = text;
     final withdrawn = text.trim().isEmpty && _carried.contains(measure);

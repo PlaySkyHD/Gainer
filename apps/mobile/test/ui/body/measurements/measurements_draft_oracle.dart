@@ -93,5 +93,26 @@ bool expectsInput(
       (input.value == null || input.value != stored[typedOn]?[measure]);
 }
 
+/// Gespeicherter Wert, den das Formular als „bisher“ nennt: Vor dem letzten
+/// Tageswechsel gab es eine Eingabe, die mitgeht, und das Feld trägt jetzt
+/// einen anderen Wert als der gewählte Tag.
+double? expectedReplaced(
+  BodyMeasure measure,
+  String firstDay,
+  List<DraftStep> steps,
+  StoredDays stored,
+) {
+  final arrival = steps.lastIndexWhere((step) => step is DayStep);
+  if (arrival < 0 ||
+      !expectsInput(measure, firstDay, steps.sublist(0, arrival), stored)) {
+    return null;
+  }
+  final input = steps.whereType<TypeStep>().lastWhere(
+    (step) => step.measure == measure,
+  );
+  final value = stored[_dayAfter(firstDay, steps)]?[measure];
+  return input.isBlank || input.value == value ? null : value;
+}
+
 String _dayAfter(String firstDay, Iterable<DraftStep> steps) =>
     steps.whereType<DayStep>().lastOrNull?.day ?? firstDay;
