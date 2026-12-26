@@ -617,19 +617,28 @@ class Section:
     children: list = field(default_factory=list)
 
 
-# A Markdown code span within one line: equal backtick runs around it.
-CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)")
+BACKTICK_RUN = re.compile(r"(`+)")
+
+
+def escape_line(line):
+    """Escape `<` in the line's Markdown code spans: text between two backtick runs of equal length."""
+    parts = BACKTICK_RUN.split(line)  # text, run, text, run, ..., text
+    start = 1
+    while start < len(parts):
+        try:
+            end = parts.index(parts[start], start + 2)
+        except ValueError:  # no closing run: the backticks are text
+            end = start
+        for inside in range(start + 1, end):
+            parts[inside] = parts[inside].replace("<", "&lt;")
+        start = end + 2
+    return "".join(parts)
 
 
 def escape_code_spans(body):
     """Keep HTMLParser from reading inline code such as `<body` as a tag. Lines that start with a tag or an HTML
     comment stay as they are: they may open an HTML block, where Markdown knows no code spans."""
-    return "\n".join(
-        line
-        if line.lstrip(" >").startswith("<")
-        else CODE_SPAN.sub(lambda span: span.group().replace("<", "&lt;"), line)
-        for line in body.split("\n")
-    )
+    return "\n".join(line if line.lstrip(" >").startswith("<") else escape_line(line) for line in body.split("\n"))
 
 
 class SectionParser(HTMLParser):
