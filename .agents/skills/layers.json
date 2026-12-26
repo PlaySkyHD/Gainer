@@ -315,6 +315,7 @@
         "watch-pull-request"
       ],
       "scripts": [
+        "scripts/ci_test_results.py",
         "scripts/pr_wait.py"
       ]
     },
