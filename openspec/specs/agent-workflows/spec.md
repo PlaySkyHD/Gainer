@@ -976,6 +976,11 @@ Lässt sich erwartetes Fremdwerkzeug-Verhalten im Refinement nicht belegen, SHAL
 - **WHEN** die Instruction `agent-config` geladen wird
 - **THEN** nennt ihr Eintrag zu S8786/S6019 beide Formen, für paarige Begrenzer die Abhilfe `split` an ihren Läufen und das Vorbild `escape_line` in `scripts/pr_wait.py`
 
+#### Scenario: Abhilfe-Regex in einer Teilsuche
+- **GIVEN** ein Agent trennt in einem Agent-Skript per `re.search` die Einrückung vom Inhalt einer Zeile
+- **WHEN** die Instruction `agent-config` geladen wird
+- **THEN** nennt ihr Eintrag zu S8786/S6019 als Beispiel für disjunkte Klassen `^\s+(\S.*)`, das bei `match`, `fullmatch`, `search`, `sub`, `split` und `findall` keinen Befund auslöst
+
 ### Requirement: Skriptgestütztes Veröffentlichen des Issue-Bodys im Refinement
 Refinement SHALL den Issue-Body über `.agents/skills/refinement/scripts/publish_issue_body.py` mit `--body-file` und `--base-body-file` speichern. Das Skript SHALL vor dem Schreiben den aktuellen Body nach `rstrip()` mit dem Basis-Body vergleichen, bei Abweichung ohne PATCH mit Exit 2 (`conflict`) abbrechen, sonst schreiben, unabhängig zurücklesen und `updated` oder `mismatch` (Exit 1) melden. `refinement` SHALL das Skript in `direct_scripts` deklarieren.
 
