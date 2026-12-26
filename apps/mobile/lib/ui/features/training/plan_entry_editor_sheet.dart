@@ -125,7 +125,7 @@ class _PlanEntryEditorSheetState extends State<_PlanEntryEditorSheet> {
                     GainerToolbarButton(
                       icon: CupertinoIcons.xmark,
                       semanticLabel: 'Schließen',
-                      onPressed: () => Navigator.of(context).pop(),
+                      onPressed: () => Navigator.of(context).maybePop(),
                     ),
                     Expanded(
                       child: Text(
