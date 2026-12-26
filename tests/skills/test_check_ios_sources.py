@@ -49,6 +49,11 @@ class CheckIosSourcesTests(unittest.TestCase):
             "multi-line signature and body": ("func a(\n    b: Int\n) async\n{\n\n}\n", [4]),
             "empty default closure": ("func a(b: () -> Void = {}) {}", [1]),
             "default closure with code": ("\nfunc a(b: () -> Int = { 1 }) { }", [2]),
+            "bracket in a string of a default closure": ('func a(b: () -> Void = { print(")") }) {}', [1]),
+            "bracket after an escaped quote": ('func a(b: String = "\\"(") {}', [1]),
+            "bracket in a multi-line string": ('func a(b: String = """\n    "(\n    """) {}', [3]),
+            "bracket in a line comment": ("func a(\n    b: Int // 1) first\n) {}", [3]),
+            "bracket in a block comment": ("func a(b: Int /* ( */) {}", [1]),
             "operator": ("static func == (a: A, b: A) {}", [1]),
         }
         for name, (text, lines) in cases.items():
@@ -64,6 +69,7 @@ class CheckIosSourcesTests(unittest.TestCase):
             "deinit": "deinit {}",
             "closure argument": "func a() { run(done: {}) }",
             "protocol requirement": "protocol P {\n    func a()\n}\nextension Q: P {}",
+            "braces in a comment before the body": "func a() // Not {}\n{ b() }",
             "func in a comment line": "/// Replaces the func of the parent.\nextension Q: P {}",
         }
         for name, text in cases.items():

@@ -24,7 +24,9 @@ IGNORED = {"Pods", ".symlinks", "Flutter", "build", "DerivedData"}
 SOURCES_PHASE = "isa = PBXSourcesBuildPhase;"
 ENTRY_SUFFIX = ".swift in Sources */"
 GENERATED_SUFFIX = ".g.swift"
-FUNC_OR_BRACKET = re.compile(r"\bfunc\b|[(){}]")
+# Comments and strings are consumed whole, so brackets and the word func inside them do not count.
+COMMENT_OR_STRING = (r"//[^\n]*", r"/\*[\s\S]*?\*/", r'"""[\s\S]*?"""', r'"(?:\\.|[^"\\\n])*"')
+TOKEN = re.compile("|".join((*COMMENT_OR_STRING, r"\bfunc\b", r"[(){}]")))
 EMPTY_BODY = re.compile(r"\{\s*\}")
 
 
@@ -51,19 +53,15 @@ def missing_sources(ios_root, project_text):
     return [path for path in swift_files(ios_root) if path.name not in compiled]
 
 
-def in_line_comment(text, position):
-    return "//" in text[text.rfind("\n", 0, position) + 1 : position]
-
-
 def empty_function_lines(text):
     """Lines of the opening braces; braces inside the parameter list are default closures."""
     lines = []
     in_signature = False
     depth = 0
-    for token in FUNC_OR_BRACKET.finditer(text):
+    for token in TOKEN.finditer(text):
         kind = token[0]
         if kind == "func":
-            in_signature = not in_line_comment(text, token.start())
+            in_signature = True
             depth = 0
         elif not in_signature:
             continue
@@ -71,7 +69,7 @@ def empty_function_lines(text):
             depth += 1
         elif kind == ")":
             depth -= 1
-        elif depth == 0:
+        elif depth == 0 and kind in "{}":
             in_signature = False
             if EMPTY_BODY.match(text, token.start()):
                 lines.append(text.count("\n", 0, token.start()) + 1)
