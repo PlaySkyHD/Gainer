@@ -24,4 +24,5 @@ paths:
 ## HealthKit und Live Activities
 
 - HealthKit lehnt Zeiträume ab, die in der Zukunft enden. „Bis heute“ endet jetzt, nicht um Mitternacht.
+- Kommt in einem Aufruf zu bisher gelesenen HealthKit-Typen ein neuer hinzu, ist er bei Bestandsnutzern noch nicht angefragt, obwohl der Merker „schon gefragt“ gesetzt ist. `errorAuthorizationNotDetermined` und `errorNoData` dann je Typ als „keine Proben“ behandeln, damit die übrigen Typen lesbar bleiben; andere Fehler weiter melden. Vorbild: `NativeHealthActivity.meansNoSamples`.
 - Live Activities können in den iOS-Einstellungen aus sein. Nie für die ganze Sitzung aufgeben: bei Rückkehr in die App erneut prüfen und einen Hinweis mit Weg in die Einstellungen zeigen.
