@@ -971,6 +971,11 @@ Lässt sich erwartetes Fremdwerkzeug-Verhalten im Refinement nicht belegen, SHAL
 - **WHEN** die Instruction `agent-config` geladen wird
 - **THEN** nennt ihr Punkt zu `scripts/lint.sh` die von `scripts/check_sonar_python.py` geprüfte Regel S3516 mit der Abhilfe `main` ohne Wert-Rückgabe, Aufruf nur über `main()` und Subprozess-Prüfung auf Exit 0, Vorbild `main` in `.agents/hooks/stale_checkout_notice.py`, und hält fest, dass benötigte Rückgabewerte und unterschiedliche CLI-Exitcodes erhalten bleiben
 
+#### Scenario: Regex mit gleich langen Begrenzern
+- **GIVEN** ein Agent schreibt in einem Agent-Skript die Regex `(x+)(?!x).*?\1` oder ruft `re.search` mit `x+y` auf
+- **WHEN** die Instruction `agent-config` geladen wird
+- **THEN** nennt ihr Eintrag zu S8786/S6019 beide Formen, für paarige Begrenzer die Abhilfe `split` an ihren Läufen und das Vorbild `escape_line` in `scripts/pr_wait.py`
+
 ### Requirement: Skriptgestütztes Veröffentlichen des Issue-Bodys im Refinement
 Refinement SHALL den Issue-Body über `.agents/skills/refinement/scripts/publish_issue_body.py` mit `--body-file` und `--base-body-file` speichern. Das Skript SHALL vor dem Schreiben den aktuellen Body nach `rstrip()` mit dem Basis-Body vergleichen, bei Abweichung ohne PATCH mit Exit 2 (`conflict`) abbrechen, sonst schreiben, unabhängig zurücklesen und `updated` oder `mismatch` (Exit 1) melden. `refinement` SHALL das Skript in `direct_scripts` deklarieren.
 
@@ -3732,6 +3737,14 @@ Hängt ein erwartetes Ergebnis vom Verhalten einer Sonar-Regel ab, SHALL das Ref
 - **GIVEN** `api/issues/search` liefert mit `pullRequest=<n>` `total 0`
 - **WHEN** `api/project_pull_requests/list` diesen PR nicht führt
 - **THEN** gilt das Verhalten als unbelegt, nicht als „kein Befund“
+
+### Requirement: Vorgegebener Code gegen die Sonar-Liste im Refinement
+Gibt ein Design fertigen Python- oder Shell-Code vor, SHALL das Refinement ihn vor `ready` gegen die Sonar-Liste in `.agents/instructions/agent-config.instructions.md` prüfen und Verstöße im vorgegebenen Code beheben. `refinement-readiness.md` SHALL die Regel beim Punkt zu den Umsetzungsschritten nennen und auf die Liste verweisen, statt sie zu wiederholen.
+
+#### Scenario: Vorgegebene Regex verletzt S8786
+- **GIVEN** ein Design gibt für `scripts/pr_wait.py` eine Regex mit `(x+)(?!x).*?\1` als fertigen Diff vor, und Tests und Ruff sind grün
+- **WHEN** das Refinement den Code vor `ready` gegen die Sonar-Liste prüft
+- **THEN** ersetzt es die Regex im Design durch die Abhilfe der Liste, bevor es `ready` meldet
 
 ### Requirement: Duplicate-Status mit Original-Issue
 `set_issue_status.py --status Duplicate` SHALL ein offenes Issue nur mit `--duplicate-of <n>` per `closeIssue` mit `stateReason: DUPLICATE` und der Node-ID des Originals im selben Repository schließen und danach `CLOSED`, Status Duplicate und das Original bestätigen. Fehlt das Argument oder ist das Issue mit anderem Status geschlossen, SHALL es mit Exit 2 ohne Schreiben enden, bei Selbstverweis oder `--duplicate-of` mit anderem Ziel mit Exit 1. Ein bestehendes Duplikat SHALL es nur bestätigen.
