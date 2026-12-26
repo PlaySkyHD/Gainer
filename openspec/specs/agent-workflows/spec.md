@@ -3913,6 +3913,19 @@ Nennt eine Delta-Anforderung eine Regel, die auch in einer Datei unter `.agents/
 - **WHEN** `scripts/check_sonar_python.py` die Datei prüft
 - **THEN** meldet es kein `python:S3516`
 
+### Requirement: Lokale Prüfung von Sonar swift:S1186
+`scripts/check_ios_sources.py` SHALL jede `func` mit einem Rumpf nur aus Leerraum in den Swift-Dateien der iOS-App außer `*.g.swift` mit Datei, Zeile der öffnenden Klammer und Abhilfe melden und mit Exit 1 enden. Ein Kommentar im Rumpf SHALL genügen. `init`, `deinit`, Closures und Protokollanforderungen SHALL es nicht melden. `.agents/instructions/ios.instructions.md` SHALL Regel und Abhilfe nennen.
+
+#### Scenario: Leere Funktion
+- **GIVEN** eine Swift-Datei der App enthält `func a() {}`
+- **WHEN** `python3 scripts/check_ios_sources.py` läuft
+- **THEN** nennt die Ausgabe Datei, Zeile und `swift:S1186`, und der Exit-Code ist 1
+
+#### Scenario: Begründete oder ausgenommene leere Rümpfe
+- **GIVEN** eine `func` mit Kommentar im Rumpf, ein `init() {}` und eine `func` mit Code im Rumpf und `{}` als Defaultwert eines Parameters
+- **WHEN** das Skript läuft
+- **THEN** meldet es keine dieser Stellen
+
 ### Requirement: Lesender offener Nachweis im Issue-Body
 Hält `pr-delivery` einen Nachweis nach Merge als offen fest und kann ihn der Agent vollständig lesend ausführen, SHALL es den Lesebefehl zusätzlich wörtlich in den Abschnitt „Nachweis nach Merge“ des Issue-Bodys übernehmen, mit `<run-id>` als Platzhalter für die Run-ID. Ist nur ein Teil lesend ausführbar, SHALL es nichts in den Body übernehmen. Der Skill `release` SHALL Lesebefehle weiterhin nur ausführen, wenn der Issue-Body denselben Befehl nennt.
 
@@ -4205,6 +4218,19 @@ Optionale PR-Bots wie Gitar SHALL dauerhaft ergänzende Hinweisgeber bleiben, un
 - **WHEN** `pr_wait.py` den Stand bewertet
 - **THEN** lautet das Verdikt `action needed`
 
+### Requirement: Volltext von Studien im Refinement
+Belegt das Refinement eine Rechenregel mit einem Artikel mit PMC-Nummer, SHALL es den Volltext als XML über NCBI E-utilities (`efetch`, `db=pmc`) laden, bei Fehler oder fehlendem `<body` über Europe PMC, weil die PMC-Webseite eine reCAPTCHA-Seite mit HTTP 200 liefern kann. Nur Exit 0 und ein `<body` in der Datei SHALL als Volltext gelten; sonst SHALL es eine andere Quelle wählen. Schwellen SHALL aus dem Text des Artikels stammen, nicht aus dem Suchtreffer.
+
+#### Scenario: Volltext verfügbar
+- **GIVEN** eine Rechenregel stützt sich auf `PMC7001906`
+- **WHEN** das Refinement die Schwelle belegt
+- **THEN** lädt es das XML über `efetch`, prüft Exit 0 und `<body` und zitiert die Schwelle aus dem Artikeltext
+
+#### Scenario: Verlag sperrt den Volltext
+- **GIVEN** `efetch` liefert für `PMC10829124` HTTP 200 mit `<article`, aber ohne `<body`, und Europe PMC liefert ebenfalls keinen `<body`
+- **WHEN** das Refinement den Beleg prüft
+- **THEN** gilt der Volltext als nicht gelesen, und das Refinement wählt eine andere Quelle
+
 ### Requirement: Job-Log für die XCTest-Fehlerprüfung
 pr-delivery SHALL das Log des Jobs „iOS Simulator XCTest“ für die Prüfung auf Testfehler nach Ende des ganzen Laufs mit `gh run view --repo <repo> --job <job-id> --log` in eine Datei holen, nicht mit `gh api` auf `/logs`, das Antworten mit Terminal-Steuerzeichen ablehnt. Nur Exit 0 mit nicht leerer Datei SHALL als gelesenes Log gelten.
 
@@ -4231,6 +4257,19 @@ Die Sync-Instructions SHALL für ein neues optionales Feld einer bestehenden Res
 - **WHEN** der Agent die Sync-Instructions liest
 - **THEN** darf der Codec für einen älteren Stand ohne das Feld einen leeren Wert senden
 
+### Requirement: Bisheriges Mindestprotokoll in den Hauptspecs
+Steigt das Mindestprotokoll eines bestehenden Typs, SHALL die Sync-Instructions vor dem Archivieren eine Suche in den Hauptspecs nach dessen bisheriger Nummer und Konstante verlangen und den Befehl nennen. Jede Anforderung, die diese Angabe für den Typ trägt, SHALL als MODIFIED mit der neuen Konstante in den Delta kommen, bei einer Nummer im Titel zusätzlich als RENAMED. Angaben zu anderen Typen SHALL unverändert bleiben.
+
+#### Scenario: Bisherige Nummer
+- **GIVEN** ein Change hebt das Mindestprotokoll des Rhythmus von 11 auf 23, und `offline-sync` nennt „`TrainingSchedule` 11“
+- **WHEN** der Agent vor dem Archivieren die Sync-Instructions liest
+- **THEN** findet er die Stelle mit dem Befehl und nimmt die Anforderung als MODIFIED mit der neuen Konstante in den Delta auf
+
+#### Scenario: Konstante gilt für mehrere Typen
+- **GIVEN** eine Anforderung nennt `SyncProtocol.TreadmillVersion` für `CardioSession`, `TrainingPlan` und `Workout`, und ein Change hebt nur das Mindestprotokoll von `Workout`
+- **WHEN** der Agent die Anforderung anpasst
+- **THEN** ändert er nur die Angabe für `Workout`
+
 ### Requirement: Neuer HealthKit-Typ in den iOS-Instructions
 `.agents/instructions/ios.instructions.md` SHALL im Abschnitt „HealthKit und Live Activities“ verlangen: Kommt in einem Aufruf zu bisher gelesenen HealthKit-Typen ein neuer hinzu, gelten `errorAuthorizationNotDetermined` und `errorNoData` je Typ als „keine Proben“, und andere Fehler werden weiter gemeldet. Die Regel SHALL ein Vorbild nennen, das auf `main` existiert.
 
@@ -4239,15 +4278,25 @@ Die Sync-Instructions SHALL für ein neues optionales Feld einer bestehenden Res
 - **WHEN** er die iOS-Instructions befolgt
 - **THEN** führt `errorAuthorizationNotDetermined` für den neuen Typ zu einer leeren Liste für diesen Typ, und die übrigen Typen bleiben lesbar
 
-### Requirement: Lokale Prüfung von Sonar swift:S1186
-`scripts/check_ios_sources.py` SHALL jede `func` mit einem Rumpf nur aus Leerraum in den Swift-Dateien der iOS-App außer `*.g.swift` mit Datei, Zeile der öffnenden Klammer und Abhilfe melden und mit Exit 1 enden. Ein Kommentar im Rumpf SHALL genügen. `init`, `deinit`, Closures und Protokollanforderungen SHALL es nicht melden. `.agents/instructions/ios.instructions.md` SHALL Regel und Abhilfe nennen.
+### Requirement: CI und Sonar vor der dritten Review-Runde
+Gibt es einen PR, SHALL die dritte `code-review`-Runde erst an einem Head ohne Konflikt, mit grüner CI und erledigten Sonar-Befunden starten. Eine erwartete, fehlende oder wegen eines roten Jobs übersprungene Sonar-Analyse SHALL als offen gelten. Bei Ursachen außerhalb des Diffs SHALL nach höchstens einem Rerun ein Blocker folgen, keine Runde. Ist nur „iOS Simulator XCTest“ auch im Rerun am Job-Limit ohne Testfehler rot, SHALL die Runde vor Merge-Freigabe oder Blocker starten.
 
-#### Scenario: Leere Funktion
-- **GIVEN** eine Swift-Datei der App enthält `func a() {}`
-- **WHEN** `python3 scripts/check_ios_sources.py` läuft
-- **THEN** nennt die Ausgabe Datei, Zeile und `swift:S1186`, und der Exit-Code ist 1
+#### Scenario: Shard rot, Sonar übersprungen, dritte Runde steht an
+- **GIVEN** ein PR hatte zwei Review-Runden, am neuen Head ist ein Flutter-Shard rot, und „App analysis“ wurde deshalb übersprungen
+- **WHEN** die dritte Runde ansteht
+- **THEN** behebt der Workflow zuerst den Shard, wartet am neuen Head auf CI und Sonar, behebt deren Befunde und startet erst dann die dritte Runde
 
-#### Scenario: Begründete oder ausgenommene leere Rümpfe
-- **GIVEN** eine `func` mit Kommentar im Rumpf, ein `init() {}` und eine `func` mit Code im Rumpf und `{}` als Defaultwert eines Parameters
-- **WHEN** das Skript läuft
-- **THEN** meldet es keine dieser Stellen
+#### Scenario: Ursache außerhalb des Diffs
+- **GIVEN** vor der dritten Runde liefert Sonar wegen einer Störung des Dienstes auch nach einem Rerun keine Analyse
+- **WHEN** der Workflow über das weitere Vorgehen entscheidet
+- **THEN** meldet er einen Blocker mit Run-URL und Meldung, startet die Runde nicht und wartet nicht weiter
+
+#### Scenario: Nur XCTest am Job-Limit
+- **GIVEN** vor der dritten Runde ist allein „iOS Simulator XCTest“ rot, auch im Rerun nur am Job-Limit ohne Testfehler
+- **WHEN** die dritte Runde ansteht
+- **THEN** startet sie an diesem Head, und die Merge-Freigabe oder der Blocker nach pr-delivery folgt erst nach ihrem Ergebnis
+
+#### Scenario: Dritte Runde vor dem Push
+- **GIVEN** es gibt noch keinen PR, und zwei Runden vor dem Push sind gelaufen
+- **WHEN** die dritte Runde ansteht
+- **THEN** startet sie ohne Warten auf CI und Sonar
