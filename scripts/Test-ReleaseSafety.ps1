@@ -12,6 +12,23 @@ function Get-RepositoryRelativePath([string] $Path) {
     return $Path.Substring($repositoryRoot.Length).TrimStart([char[]]@([char]92, [char]47))
 }
 
+function Get-RepositoryFiles([string[]] $Extensions) {
+    # Git schreibt UTF-8; sonst fehlten unter Windows Dateien mit Umlauten.
+    [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    # Git liefert die Pfade relativ zur Wurzel, mit "/" und bei -z ohne Quoting.
+    $output = & git -C $repositoryRoot ls-files -z --cached --others --exclude-standard
+    if ($LASTEXITCODE -ne 0) {
+        throw "git ls-files failed with exit code $LASTEXITCODE; repository policy was not checked."
+    }
+
+    # Gelöschte, noch im Index stehende Dateien fehlen im Arbeitsverzeichnis.
+    return @(($output -join "`n") -split "`0" | Where-Object {
+        $_ -and [System.IO.Path]::GetExtension($_) -in $Extensions
+    } | Where-Object {
+        Test-Path -LiteralPath (Join-Path $repositoryRoot $_) -PathType Leaf
+    })
+}
+
 function Add-Matches {
     param(
         [Parameter(Mandatory)] [string] $Path,
@@ -47,23 +64,14 @@ foreach ($artifactPath in ($ArtifactPaths | ForEach-Object { $_ -split ',' })) {
 }
 
 if ($CheckRepositoryPolicy) {
-    $policyFiles = Get-ChildItem -LiteralPath $repositoryRoot -Recurse -File | Where-Object {
-        $_.FullName -notmatch '[\\/](node_modules|bin|obj|out|artifacts|\.git)[\\/]' -and
-        $_.Extension -in @(".csproj", ".props", ".json", ".lock")
-    }
-    foreach ($file in $policyFiles) {
-        if (Select-String -LiteralPath $file.FullName -Pattern '(?i)pgvector|ragflow|langchain' -Quiet) {
-            $relative = Get-RepositoryRelativePath $file.FullName
+    foreach ($relative in Get-RepositoryFiles @(".csproj", ".props", ".json", ".lock")) {
+        $path = Join-Path $repositoryRoot $relative
+        if (Select-String -LiteralPath $path -Pattern '(?i)pgvector|ragflow|langchain' -Quiet) {
             $violations.Add("Forbidden MVP RAG/vector dependency in $relative")
         }
     }
 
-    $media = Get-ChildItem -LiteralPath $repositoryRoot -Recurse -File | Where-Object {
-        $_.FullName -notmatch '[\\/](node_modules|bin|obj|out|artifacts|\.git)[\\/]' -and
-        $_.Extension -in @(".gif", ".jpg", ".jpeg", ".mp4", ".webm", ".mov")
-    }
-    foreach ($file in $media) {
-        $relative = Get-RepositoryRelativePath $file.FullName
+    foreach ($relative in Get-RepositoryFiles @(".gif", ".jpg", ".jpeg", ".mp4", ".webm", ".mov")) {
         $violations.Add("Unapproved exercise/media asset in $relative")
     }
 
