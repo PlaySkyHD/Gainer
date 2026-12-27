@@ -278,6 +278,15 @@ Der Edge SHALL unter `/datenschutz` eine deutsche Datenschutzerklärung als `tex
 - **WHEN** ein Browser `GET /datenschutz` aufruft
 - **THEN** enthält die Seite genau diese Werte statt `[nicht konfiguriert]`
 
+### Requirement: Datenschutzseite nennt ihren Stand
+
+Die Seite `/datenschutz` MUST „Stand: <Tag>. <Monat> <Jahr>“ mit dem Datum der letzten inhaltlichen Änderung ihres Textes nennen.
+
+#### Scenario: Stand nach den Nutzungssummen
+- **GIVEN** der Text wurde zuletzt am 27. Dezember 2026 inhaltlich geändert
+- **WHEN** ein Browser `GET /datenschutz` aufruft
+- **THEN** zeigt die Seite „Stand: 27. Dezember 2026“
+
 ### Requirement: Datenschutz unter Mehr
 
 Die App SHALL unter „Mehr“ in der Gruppe „Rechtliches“ die Zeile „Datenschutz“ zeigen; ein Tipp MUST die Unterseite „Datenschutz“ öffnen. Deren Zeile „Datenschutzerklärung“ MUST `MobileAppConfiguration.privacyPolicyUri` über `openExternalUrl` in einem Safari-View-Controller öffnen; die Gruppe „KI-Auswertung“ MUST den KI-Schalter mit einem auch bei Textgröße 2 lesbaren Fußtext zeigen. Die native Seite MUST nur `https` öffnen; Fehler erscheinen als Hinweis ohne Absturz.
