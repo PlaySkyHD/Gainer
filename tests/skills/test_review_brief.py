@@ -87,6 +87,7 @@ def acceptance_of(test, brief, issue):
     sections = brief.split("\n## ")
     test.assertTrue(sections[3].startswith("Akzeptanzkriterien\n"), sections[3])
     test.assertIn(f"`gh issue view {issue} --json body,comments`", sections[3])
+    test.assertIn("code-review.instructions.md`, Abschnitt „Schweregrade“", sections[3])
     report = brief.split("## Berichtsformat", 1)[1].split("\n## ", 1)[0]
     test.assertIn(ACCEPTANCE_REPORT, report)
     return sections[3]
