@@ -487,7 +487,23 @@ loki.write "logs" {
 
 Checks from the API host: a `POST` to the push URL without credentials returns `401`, with credentials and a valid test stream `204`. Any other path on the proxy returns `404`. In Grafana, **Explore** with `{service_name="gainer-api"}` then shows the API logs.
 
-Dashboard: import `deploy/grafana/gainer-api.json` under **Dashboards → New → Import** and choose the Loki data source. Its charts and tables read only the request completion line (method, route template, status, duration), never group by account, correlation or trace id, and exclude `/health/live` and `/health/ready`. The panel „Letzte Warnungen und Fehler“ shows only level, category and event id of `warn`/`fail`/`crit` lines, never the message, because messages can carry account ids or Strava response excerpts; read the full line in **Explore**. It fits a 1080p screen in kiosk mode without scrolling. For a wall monitor add it to a playlist under **Dashboards → Playlists** and start the playlist in **Kiosk** mode (or append `?kiosk` to the dashboard URL).
+Dashboards: import both files under **Dashboards → New → Import** and choose the Loki data source. Importing a file again replaces the older version.
+
+- `deploy/grafana/gainer-api.json` („Gainer API“, last 24 hours) shows load, errors and response times. Its request panels read the request completion line (method, route template, status, duration) and exclude `/health/live` and `/health/ready`. „Fehlerhafte Endpunkte“ leaves out 401, because every app renews its expired access token that way. „Letzter API-Start“ reads the start line of the host and says „nicht im Zeitraum“ when the API started earlier. „Letzte Warnungen und Fehler“ and „Meldungen je Kategorie“ show only level, category, event id and counts, never the message, because messages can carry account ids or Strava response excerpts; read the full line in **Explore**.
+- `deploy/grafana/gainer-usage.json` („Gainer Nutzung“, last 7 days) shows active users, used functions, AI calls with tokens and Strava exports.
+
+No panel groups by account, correlation or trace id. Both fit a 1080p screen in kiosk mode without scrolling. For a wall monitor add them to a playlist under **Dashboards → Playlists** and start it in **Kiosk** mode (or append `?kiosk` to the dashboard URL).
+
+The usage numbers come from two lines the API writes one minute after its start and then every 15 minutes:
+
+```text
+Usage accounts: total 14; new_30d 2; active_24h 8; active_7d 11; active_30d 13; app_24h 8; app_7d 11; assistant_24h 2; assistant_7d 4
+Usage counter: mcp get_overview ok; count 12; total_ms 2004
+```
+
+- An account is active when the app or a connected assistant signed in or renewed its access within the window; access tokens last 15 minutes. Disabled accounts and open invitations do not count. Signing in deletes the account's ended sessions, so an assistant that was disconnected can drop out of the numbers before its window ends. The database computes the 30 days, so they are right although Loki keeps 7.
+- Counters are sums since the previous report (`mcp` tool calls, `sync` stored or rejected changes, `strava` finished exports). A normal stop writes the open ones; a crash loses at most 15 minutes. Names a client sent that the server does not know appear as `unknown`.
+- Never add an account id or entered values to these lines: the privacy page promises sums only. The dashboard parses their wording, so change both together.
 
 SQL command logs (`Microsoft.EntityFrameworkCore.Database.Command`) are at `Warning` in production (`appsettings.Production.json`), so Loki receives no line per query. Other categories keep their levels from `appsettings.json`. Production also writes every console entry on a single line (`Logging:Console:FormatterOptions:SingleLine`), so a warning or error reaches Loki as one entry with its message and exception instead of a bare `warn:`/`fail:` header.
 
