@@ -13,6 +13,7 @@ SCRIPT = "scripts/Test-ReleaseSafety.ps1"
 FORBIDDEN = '{"dependency": "langchain"}\n'
 DEPENDENCY_LABEL = "Forbidden MVP RAG/vector dependency in"
 MEDIA_LABEL = "Unapproved exercise/media asset in"
+LINUX_NAMES = "needs file names that are not UTF-8 or differ only in case"
 
 
 def clean_env() -> dict[str, str]:
@@ -98,7 +99,7 @@ class ReleaseSafetyTest(unittest.TestCase):
                 self.assert_policy_reports(label)
                 path.unlink()
 
-    @unittest.skipUnless(sys.platform == "linux", "only Linux allows file names that are not UTF-8")
+    @unittest.skipUnless(sys.platform == "linux", LINUX_NAMES)
     def test_undecodable_file_name_fails_the_check(self) -> None:
         self.git("init", "-q")
         self.write(os.fsdecode(b"a\xffb.json"), FORBIDDEN)
@@ -111,6 +112,18 @@ class ReleaseSafetyTest(unittest.TestCase):
         self.git("add", "gone.json")
         path.unlink()
         self.assert_policy_passes()
+
+    @unittest.skipUnless(sys.platform == "linux", LINUX_NAMES)
+    def test_deleted_files_are_told_apart_by_their_exact_name(self) -> None:
+        self.git("init", "-q")
+        undecodable = self.write(os.fsdecode(b"gone\xff.json"))
+        upper_case = self.write("Case.json")
+        self.git("add", "-A")
+        undecodable.unlink()
+        upper_case.unlink()
+        self.assert_policy_passes()
+        self.write("case.json", FORBIDDEN)
+        self.assert_policy_reports(f"{DEPENDENCY_LABEL} case.json")
 
     def test_failing_git_fails_the_check(self) -> None:
         self.assert_policy_reports("git ls-files failed with exit code 128")
