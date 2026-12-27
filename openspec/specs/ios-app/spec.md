@@ -541,6 +541,15 @@ Der Abschnitt „Rechtsgrundlagen“ auf `/datenschutz` MUST für Betriebsprotok
 - **THEN** enthält „Rechtsgrundlagen“ einen Punkt „Betriebsprotokolle: Art. 6 Abs. 1 lit. f DSGVO“
 - **AND** die Seite enthält „mit allen Daten aus der Gainer-Datenbank“ und nicht mehr „mit allen Daten auf dem Gainer-Server“
 
+### Requirement: Datenschutzseite nennt Nutzungssummen
+
+Die Seite `/datenschutz` MUST nennen, dass die API alle 15 Minuten Summen zu Konten, aktiven Konten und genutzten Funktionen ins Betriebsprotokoll schreibt und dass diese weder Konto-ID noch eingetragene Werte enthalten. Die Rechtsgrundlage der Betriebsprotokolle MUST die Weiterentwicklung von Gainer als weiteres Interesse nennen.
+
+#### Scenario: Summen und Zweck genannt
+
+- **WHEN** ein Browser `GET /datenschutz` aufruft
+- **THEN** enthält die Seite „Diese Summen enthalten weder Konto-ID noch eingetragene Werte.“ und „welche Funktionen genutzt werden, um Gainer weiterzuentwickeln“
+
 ### Requirement: Standort in der Info.plist der Watch-App
 
 Die `Info.plist` der Watch-App MUST `NSLocationWhenInUseUsageDescription` „Gainer zeichnet während einer Outdoor-Einheit auf der Uhr deine Strecke auf, für Distanz, Tempo und Splits.“ und `UIBackgroundModes` mit `location` neben `WKBackgroundModes` `workout-processing` enthalten. Eine Freigabe „Immer“ MUST NOT angefragt werden.
