@@ -115,6 +115,7 @@ class Exceptions {
 const clipboardFile = 'lib/ui/core/components/gainer_clipboard.dart';
 const hapticsFile = 'lib/ui/core/components/gainer_haptics.dart';
 const animatedSizeFile = 'lib/ui/core/components/gainer_animated_size.dart';
+const _animatedSize = 'AnimatedSize';
 
 /// Drift getters of the tables the sync owns.
 const syncedTables = {
@@ -374,12 +375,8 @@ class _RuleVisitor extends RecursiveAstVisitor<void> {
         'haptic_feedback',
         'HapticFeedback; GainerHaptics verwenden.',
       );
-    } else if (name == 'AnimatedSize' && file.path != animatedSizeFile) {
-      _report(
-        node,
-        'animated_size',
-        'AnimatedSize; GainerAnimatedSize verwenden.',
-      );
+    } else if (name == _animatedSize) {
+      _reportAnimatedSize(node);
     } else if (name == 'setData' &&
         file.path != clipboardFile &&
         _qualifier(node.parent, node) == 'Clipboard') {
@@ -400,6 +397,23 @@ class _RuleVisitor extends RecursiveAstVisitor<void> {
       );
     }
     super.visitSimpleIdentifier(node);
+  }
+
+  /// With `const` or `new`, in `extends` and as a type the name is no
+  /// [SimpleIdentifier].
+  @override
+  void visitNamedType(NamedType node) {
+    if (node.name.lexeme == _animatedSize) _reportAnimatedSize(node);
+    super.visitNamedType(node);
+  }
+
+  void _reportAnimatedSize(AstNode node) {
+    if (file.path == animatedSizeFile) return;
+    _report(
+      node,
+      'animated_size',
+      'AnimatedSize; GainerAnimatedSize verwenden.',
+    );
   }
 
   @override
