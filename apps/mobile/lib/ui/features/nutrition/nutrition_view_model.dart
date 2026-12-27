@@ -1440,15 +1440,21 @@ class NutritionViewModel extends ChangeNotifier {
     } catch (error) {
       if (!abandoned()) _recordFailure(error, operation);
     } finally {
-      if (saving) {
-        isSaving = false;
-      } else if (!abandoned()) {
-        _reading = false;
-        isOnlineOperation = false;
-      }
-      _notify();
+      _release(saving: saving, abandoned: abandoned());
     }
     return succeeded && !_disposed;
+  }
+
+  /// Gibt die Sperre von [_run] frei. Ein aufgegebener Vorgang hält keine
+  /// mehr; sie gehört womöglich schon dem nächsten.
+  void _release({required bool saving, required bool abandoned}) {
+    if (saving) {
+      isSaving = false;
+    } else if (!abandoned) {
+      _reading = false;
+      isOnlineOperation = false;
+    }
+    _notify();
   }
 
   /// Die umliegenden Tage dienen nur der Koffeinkurve. Lassen sie sich
