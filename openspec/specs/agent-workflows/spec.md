@@ -2069,6 +2069,20 @@ Scheitert ein Check der App `github-advanced-security`, SHALL `scripts/pr_wait.p
 - **WHEN** `pr_wait.py` den Stand bewertet
 - **THEN** lautet die Meldung unverändert `failed check: CodeQL (1 configuration not found)`
 
+### Requirement: Geprüfter API-Pfad vor dem Start von gh
+
+`gh_api` in `scripts/pr_wait.py` SHALL nur den Pfad `user` und Pfade unter `repos/` aus Wortzeichen und `. / ? & = + @ # % : , -` an `gh api` übergeben. Jeden anderen Pfad SHALL die Funktion mit `ValueError` ablehnen, bevor `gh` startet. Das gilt für alle Skripte, die sie nutzen.
+
+#### Scenario: Option statt Pfad
+- **GIVEN** ein Aufrufer übergibt `--hostname=evil.example`, eine URL oder einen Pfad mit Leerzeichen
+- **WHEN** `gh_api` ihn erhält
+- **THEN** wirft die Funktion `ValueError`, und `gh` startet nicht
+
+#### Scenario: Zeitstempel in der Abfrage
+- **GIVEN** der Pfad `repos/o/r/issues/comments?since=2026-12-01T12:00:00Z&per_page=100`
+- **WHEN** `gh_api` ihn erhält
+- **THEN** startet `gh api` mit genau diesem Pfad
+
 ### Requirement: Gitar-Nutzungshinweise sind kein Handlungsbedarf
 
 `scripts/pr_wait.py` SHALL im Top-Level-Kommentar von `gitar-bot[bot]` außerhalb der Abschnitte den Hochvolumen-Hinweis und den Trial-Hinweis samt ihren Markern `> [!NOTE]`, `> [!IMPORTANT]` und `---` als harmlos werten, wenn ihr Text bis auf Datum, Tageszahl und Link-Parameter dem bekannten Wortlaut entspricht. Jeder andere Text und jeder offene Befund SHALL Handlung bleiben.
