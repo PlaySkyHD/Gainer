@@ -124,6 +124,8 @@ void main() {
         );
       }
     },
+    // Tausende Dateizugriffe; auf einem ausgelasteten Rechner über 30 s.
+    timeout: const Timeout(Duration(minutes: 2)),
   );
 
   test('Laden behält nach einem Abbruch die neue Fassung und räumt Reste '

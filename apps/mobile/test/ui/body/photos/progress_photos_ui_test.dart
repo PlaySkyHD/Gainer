@@ -13,6 +13,7 @@ import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/body/body_screen.dart';
 import 'package:gainer_mobile/ui/features/body/body_view_model.dart';
 import 'package:gainer_mobile/ui/features/body/photos/compare_progress_photos_screen.dart';
+import 'package:gainer_mobile/ui/features/body/photos/progress_photo_sheets.dart';
 import 'package:gainer_mobile/ui/features/body/photos/progress_photo_viewer.dart';
 import 'package:gainer_mobile/ui/features/body/photos/progress_photos_screen.dart';
 
@@ -140,7 +141,8 @@ void main() {
     final old = PhotoFixture();
     final gate = Completer<void>();
     old.beforeAccess = () => gate.future;
-    unawaited(old.model.load());
+    var oldLoaded = false;
+    unawaited(old.model.load().whenComplete(() => oldLoaded = true));
     await tester.pump();
 
     final fixture = PhotoFixture();
@@ -152,6 +154,12 @@ void main() {
       settlePhotos(tester, limit: const Duration(milliseconds: 100)),
       throwsA(isA<TestFailure>()),
     );
+    for (var i = 0; i < 1000 && !oldLoaded; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 3)),
+      );
+      await tester.pump(Duration.zero);
+    }
     expect(old.model.photos, isEmpty);
   });
 
@@ -193,6 +201,96 @@ void main() {
     expect(fixture.capture.cameraCalls, 1);
     expect(fixture.stored, ['$_today front']);
     expect(fixture.model.at(_today, _front)!.stamp, greaterThan(1));
+  });
+
+  testWidgets(
+    'lässt sich die Liste nach dem Speichern nicht lesen, geht nichts '
+    'ohne sie weiter',
+    (tester) async {
+      final fixture = await _pump(tester, photos: [(_yesterday, _front)]);
+      await _tap(tester, find.byKey(const ValueKey('photos-add')));
+      // Erst nach dem Schreiben: Der Ordner ist beim Speichern noch lesbar.
+      fixture.writer.onWritten = () =>
+          fixture.beforeAccess = () async =>
+              throw const FileSystemException('busy');
+      await _tap(tester, _library);
+      expect(fixture.stored, ['$_yesterday front', '$_today front']);
+      expect(
+        find.text('Die Fotos konnten nicht geladen werden.'),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<GainerToolbarButton>(
+              find.byKey(const ValueKey('photos-add')),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      fixture.beforeAccess = null;
+      fixture.writer.onWritten = null;
+      await _tap(tester, find.text('Erneut laden'));
+      await _tap(tester, find.byKey(const ValueKey('photos-add')));
+      await _tap(tester, _library);
+      expect(find.text('Foto ersetzen?'), findsOneWidget);
+      await _tap(tester, find.text('Abbrechen'));
+      await tester.pump(const Duration(seconds: 5));
+    },
+  );
+
+  testWidgets(
+    'scheitern Speichern und Liste, liest das offene Formular sie vor '
+    'dem nächsten Versuch neu',
+    (tester) async {
+      final fixture = await _pump(tester, photos: [(_today, _front)]);
+      // Auch die Seite darunter zeigt den Fehler.
+      final error = find.descendant(
+        of: find.byType(ProgressPhotoSheet),
+        matching: find.byType(GainerErrorText),
+      );
+      Future<void> busy() async => throw const FileSystemException('busy');
+      await _tap(tester, find.byKey(const ValueKey('photos-add')));
+      await _tap(tester, _library);
+      fixture.beforeAccess = busy;
+      await _tap(tester, find.text('Ersetzen'));
+      expect(error, findsOneWidget);
+      expect(fixture.capture.libraryCalls, 1);
+
+      // Weiter unlesbar: keine Aufnahme ins Ungewisse.
+      await _tap(tester, _library);
+      expect(error, findsOneWidget);
+      expect(fixture.capture.libraryCalls, 1);
+
+      fixture.beforeAccess = null;
+      await _tap(tester, _library);
+      expect(find.text('Foto ersetzen?'), findsOneWidget);
+      await _tap(tester, find.text('Abbrechen'));
+      expect(fixture.model.at(_today, _front)!.stamp, 1);
+    },
+  );
+
+  testWidgets('ist nach dem Ändern offen, wo das Foto liegt, schließt die '
+      'Ansicht', (tester) async {
+    final fixture = await _pump(tester, photos: [(_today, _front)]);
+    await _tap(tester, _tile(_today, _front));
+    await _tap(tester, find.byKey(const ValueKey('photo-menu')));
+    await _tap(tester, find.text('Datum oder Perspektive ändern'));
+    await _tap(tester, find.text('Seite').last);
+    // Der Ordner ist nur für das Neuladen nach dem Verschieben gesperrt.
+    fixture.beforeAccess = () async {
+      if (fixture.stored.contains('$_today side')) {
+        throw const FileSystemException('busy');
+      }
+    };
+    await _tap(tester, find.byKey(const ValueKey('photo-move')));
+    expect(fixture.stored, ['$_today side']);
+    expect(find.byType(ProgressPhotoViewer), findsNothing);
+    expect(
+      find.text('Die Fotos konnten nicht geladen werden.'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('Abbruch und Fehler lassen alles, wie es war, und das Formular '

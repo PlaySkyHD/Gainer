@@ -2365,6 +2365,55 @@ void _accountRejectionTests() {
       }
     });
 
+    // Eine Anmeldung ersetzt den Checkpoint, auch eine gescheiterte.
+    for (final (name, email, password) in [
+      ('gescheiterter Anmeldung', 'a@example.test', 'falsch'),
+      ('Anmeldung mit einem anderen Konto', 'b@example.test', 'password'),
+    ]) {
+      test('scheitert ihre Löschung, holt der nächste Start sie auch nach '
+          '$name nach', () async {
+        final secure = _MemorySecureSession();
+        final databases = <String, LocalDatabase>{};
+        await leaveTwoAccounts(secure, databases, _FakeApiFactory());
+        await put(_accountA);
+        await put(_accountB);
+
+        final apiFactory = _FakeApiFactory(rejectPassword: password == 'falsch')
+          ..refreshRejection = SessionRejection.accountDeleted;
+        final first = _controller(
+          secure: secure,
+          databases: databases,
+          apiFactory: apiFactory,
+          installation: installation(),
+          photos: folders(() async => throw const FileSystemException('busy')),
+        );
+        await first.initialize();
+        expect(databases.keys, contains(_accountA));
+        apiFactory.refreshRejection = null;
+        // Die Attrappe von B ist seit dem Abmelden geschlossen.
+        databases.remove(_accountB);
+        await first.login(email, password);
+        expect(
+          first.account?.session.userId,
+          password == 'falsch' ? null : _accountB,
+        );
+        first.dispose();
+
+        final next = _controller(
+          secure: secure,
+          databases: databases,
+          apiFactory: _FakeApiFactory(),
+          installation: installation(),
+          photos: folders(),
+        );
+        await next.initialize();
+        expect(await count(_accountA), 0);
+        expect(databases.keys, isNot(contains(_accountA)));
+        expect(await count(_accountB), 1);
+        next.dispose();
+      });
+    }
+
     test('löst die Kamera erst nach der Löschung aus, entsteht kein '
         'Foto', () async {
       final capture = _PendingCapture();

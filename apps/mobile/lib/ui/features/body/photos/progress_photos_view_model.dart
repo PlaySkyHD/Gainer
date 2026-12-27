@@ -82,7 +82,9 @@ class ProgressPhotosViewModel extends ChangeNotifier {
   /// Öffnet die iOS-Einstellungen der App.
   final Future<void> Function()? openSettings;
 
-  /// null, solange nie geladen.
+  /// null, solange der Stand des Ordners unbekannt ist: vor dem ersten Laden
+  /// und nach einem gescheiterten. Eine alte Liste verschwiege sonst Fotos,
+  /// die dann ohne Rückfrage ersetzt würden.
   List<ProgressPhoto>? photos;
   bool isLoading = false;
   bool loadFailed = false;
@@ -121,6 +123,7 @@ class ProgressPhotosViewModel extends ChangeNotifier {
       loadFailed = false;
     } on Object {
       if (_disposed) return;
+      photos = null;
       loadFailed = true;
     }
     isLoading = false;

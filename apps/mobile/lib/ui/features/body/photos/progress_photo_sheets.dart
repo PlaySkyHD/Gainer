@@ -158,6 +158,7 @@ class _ProgressPhotoSheetState extends State<ProgressPhotoSheet> {
   Future<void> _add(ProgressPhotoSource source) async {
     final (localDate, pose) = (_localDate, _pose);
     _enter(_Phase.picking);
+    if (!await _isListKnown()) return;
     if (!await _mayReplace()) return _enter(_Phase.idle);
     final (:bytes, :problem) = await widget.model.pick(source);
     if (bytes == null) return _enter(_Phase.idle, problem);
@@ -169,6 +170,7 @@ class _ProgressPhotoSheetState extends State<ProgressPhotoSheet> {
   Future<void> _move(ProgressPhoto photo) async {
     final (localDate, pose) = (_localDate, _pose);
     _enter(_Phase.picking);
+    if (!await _isListKnown()) return;
     if (!await _mayReplace()) return _enter(_Phase.idle);
     await _save(
       () => widget.model.move(photo, localDate: localDate, pose: pose),
@@ -191,6 +193,16 @@ class _ProgressPhotoSheetState extends State<ProgressPhotoSheet> {
       _problem = problem;
       if (problem != null) _failures++;
     });
+  }
+
+  /// Ohne gelesene Liste ist offen, ob am Ziel schon ein Foto liegt; dann
+  /// liest sie das Sheet erneut und macht nur mit ihr weiter.
+  Future<bool> _isListKnown() async {
+    if (widget.model.photos == null) await widget.model.load();
+    if (!mounted) return false;
+    if (widget.model.photos != null) return true;
+    _enter(_Phase.idle, ProgressPhotoProblem.failed);
+    return false;
   }
 
   Future<bool> _mayReplace() async =>

@@ -58,11 +58,15 @@ class FakePhotoWriter implements ProgressPhotoWriter {
   /// Hält das Speichern an, bis der Test es weiterlaufen lässt.
   Completer<void>? gate;
 
+  /// Läuft, sobald die Datei liegt.
+  void Function()? onWritten;
+
   @override
   Future<void> write(Uint8List bytes, String path) async {
     await _access.hold(gate);
     if (failure case final failure?) throw ProgressPhotoException(failure);
     File(path).writeAsBytesSync(bytes);
+    onWritten?.call();
   }
 }
 

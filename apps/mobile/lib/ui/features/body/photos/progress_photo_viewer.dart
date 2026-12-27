@@ -58,6 +58,8 @@ class _ProgressPhotoViewerState extends State<ProgressPhotoViewer> {
       photo: _photo,
     );
     if (!mounted) return;
+    // Wo das Foto jetzt liegt, ist offen; die Seite darunter lädt neu.
+    if (widget.model.photos == null) return finishRoute(context, false);
     final moved = widget.model.photos
         ?.where((photo) => !before.contains(photo))
         .firstOrNull;
