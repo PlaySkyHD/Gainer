@@ -138,7 +138,8 @@ public static class GainerConnectorExtensions
 
     /// <summary>
     /// Counts the call by tool, without the account. A call that asks the user first is counted when the client repeats
-    /// it with the answer.
+    /// it with the answer. Logs an unexpected failure of a registered tool; a refusal (<see cref="McpException"/>) can
+    /// name values of the user and only goes to the client.
     /// </summary>
     private static async ValueTask<CallToolResult> CountAsync(
         McpRequestHandler<CallToolRequestParams, CallToolResult> next,
@@ -156,6 +157,13 @@ public static class GainerConnectorExtensions
         catch (Exception exception) when (exception is InputRequiredException or OperationCanceledException)
         {
             outcome = null;
+            throw;
+        }
+        catch (Exception exception) when (exception is not McpException && context.MatchedPrimitive is McpServerTool failed)
+        {
+            context.Services!.GetRequiredService<ILoggerFactory>()
+                .CreateLogger(typeof(GainerConnectorExtensions))
+                .ToolFailed(failed.ProtocolTool.Name, exception);
             throw;
         }
         finally
@@ -244,4 +252,11 @@ public static class GainerConnectorExtensions
 
             await next(context);
         });
+}
+
+internal static partial class GainerConnectorLog
+{
+    /// <summary>The tool is the registered one, never the name a client sent.</summary>
+    [LoggerMessage(EventId = 3203, Level = LogLevel.Error, Message = "MCP tool {Tool} failed")]
+    public static partial void ToolFailed(this ILogger logger, string tool, Exception exception);
 }

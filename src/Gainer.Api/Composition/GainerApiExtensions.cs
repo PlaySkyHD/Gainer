@@ -36,6 +36,9 @@ public static class GainerApiExtensions
         // and dates that belong to the user. CorrelationIdMiddleware logs the route template instead,
         // so this category is switched off rather than rewritten.
         builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.None);
+        // The MCP server of the SDK logs names, addresses and methods exactly as a client sent them.
+        // GainerConnectorExtensions logs unexpected failures of registered tools instead.
+        builder.Logging.AddFilter("ModelContextProtocol.Server.McpServer", LogLevel.None);
         builder.WebHost.ConfigureKestrel(options =>
             options.Limits.MaxRequestBodySize = ApiConstants.MaximumRequestBodyBytes);
         builder.Services.Configure<FormOptions>(options =>
