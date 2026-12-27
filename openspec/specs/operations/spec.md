@@ -663,6 +663,16 @@ Der Edge-Caddy SHALL `/s/*` mit denselben weitergeleiteten Headern wie `/api/v1/
 - **WHEN** das Panel „Letzte Warnungen und Fehler“ sie anzeigt
 - **THEN** zeigt es nur Stufe, Kategorie und Event-ID, nicht die Meldung
 
+### Requirement: Dashboard-Abfragen an die Quelle gebunden
+
+Jede Abfrage in `deploy/grafana/gainer-api.json` und `deploy/grafana/gainer-usage.json`, die eine bestimmte Zeile der API auswertet, MUST deren Stufe, Kategorie und Event-ID am Zeilenanfang verlangen.
+
+#### Scenario: Gefälschte Zeile
+
+- **GIVEN** eine Logzeile anderer Herkunft, deren Meldung den Text einer Request-Zeile, eines API-Starts oder einer Nutzungszeile samt Zeilenanfang nachahmt
+- **WHEN** Grafana die Abfragen ausführt
+- **THEN** ändert sie keines dieser Panels
+
 ### Requirement: SQL-Befehlslogs in Produktion ab Warning
 
 `src/Gainer.Api/appsettings.Production.json` SHALL die Kategorie `Microsoft.EntityFrameworkCore.Database.Command` auf `Warning` setzen. Andere Kategorien und `appsettings.Development.json` SHALL unverändert bleiben.

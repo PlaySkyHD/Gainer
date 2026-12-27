@@ -11,7 +11,7 @@
   "title": "Gainer API",
   "uid": "gainer-api-logs",
   "schemaVersion": 39,
-  "version": 7,
+  "version": 8,
   "editable": true,
   "graphTooltip": 1,
   "style": "dark",
@@ -54,7 +54,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({service_name=\"gainer-api\"} |= \" completed \" | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\"[$__range]))",
+          "expr": "sum(count_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Api[.]Middleware[.]CorrelationIdMiddleware\\[1000\\] HTTP ` | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\"[$__range]))",
           "queryType": "instant"
         }
       ],
@@ -113,7 +113,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "100 * (sum(count_over_time({service_name=\"gainer-api\"} |= \" completed \" | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | status=~\"5..\"[$__range])) or vector(0)) / sum(count_over_time({service_name=\"gainer-api\"} |= \" completed \" | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\"[$__range]))",
+          "expr": "100 * (sum(count_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Api[.]Middleware[.]CorrelationIdMiddleware\\[1000\\] HTTP ` | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | status=~\"5..\"[$__range])) or vector(0)) / sum(count_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Api[.]Middleware[.]CorrelationIdMiddleware\\[1000\\] HTTP ` | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\"[$__range]))",
           "queryType": "instant"
         }
       ],
@@ -180,7 +180,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({service_name=\"gainer-api\"} |= \" completed \" | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | status=~\"5..\"[$__range]))",
+          "expr": "sum(count_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Api[.]Middleware[.]CorrelationIdMiddleware\\[1000\\] HTTP ` | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | status=~\"5..\"[$__range]))",
           "queryType": "instant"
         }
       ],
@@ -243,7 +243,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "quantile_over_time(0.95, {service_name=\"gainer-api\"} |= \" completed \" | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | unwrap duration_ms | __error__=\"\"[$__range]) by (service_name)",
+          "expr": "quantile_over_time(0.95, {service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Api[.]Middleware[.]CorrelationIdMiddleware\\[1000\\] HTTP ` | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | unwrap duration_ms | __error__=\"\"[$__range]) by (service_name)",
           "queryType": "instant"
         }
       ],
@@ -373,7 +373,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "max_over_time({service_name=\"gainer-api\"} |= \"Microsoft.Hosting.Lifetime\" |= \"Application started\" | label_format started=`{{ __timestamp__ | unixEpochMillis }}` | unwrap started[$__range]) by (service_name)",
+          "expr": "max_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Microsoft[.]Hosting[.]Lifetime\\[0\\] Application started` | label_format started=`{{ __timestamp__ | unixEpochMillis }}` | unwrap started[$__range]) by (service_name)",
           "queryType": "instant"
         }
       ],
@@ -433,7 +433,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({service_name=\"gainer-api\"} |= \" completed \" | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | status=~\"[123]..\"[$__interval]))",
+          "expr": "sum(count_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Api[.]Middleware[.]CorrelationIdMiddleware\\[1000\\] HTTP ` | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | status=~\"[123]..\"[$__interval]))",
           "queryType": "range",
           "legendFormat": "OK"
         },
@@ -444,7 +444,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({service_name=\"gainer-api\"} |= \" completed \" | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | status=~\"4..\"[$__interval]))",
+          "expr": "sum(count_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Api[.]Middleware[.]CorrelationIdMiddleware\\[1000\\] HTTP ` | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | status=~\"4..\"[$__interval]))",
           "queryType": "range",
           "legendFormat": "4xx"
         },
@@ -455,7 +455,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({service_name=\"gainer-api\"} |= \" completed \" | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | status=~\"5..\"[$__interval]))",
+          "expr": "sum(count_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Api[.]Middleware[.]CorrelationIdMiddleware\\[1000\\] HTTP ` | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | status=~\"5..\"[$__interval]))",
           "queryType": "range",
           "legendFormat": "5xx"
         }
@@ -558,7 +558,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "quantile_over_time(0.95, {service_name=\"gainer-api\"} |= \" completed \" | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | unwrap duration_ms | __error__=\"\"[$__interval]) by (service_name)",
+          "expr": "quantile_over_time(0.95, {service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Api[.]Middleware[.]CorrelationIdMiddleware\\[1000\\] HTTP ` | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | unwrap duration_ms | __error__=\"\"[$__interval]) by (service_name)",
           "queryType": "range",
           "legendFormat": "p95"
         },
@@ -569,7 +569,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "quantile_over_time(0.5, {service_name=\"gainer-api\"} |= \" completed \" | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | unwrap duration_ms | __error__=\"\"[$__interval]) by (service_name)",
+          "expr": "quantile_over_time(0.5, {service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Api[.]Middleware[.]CorrelationIdMiddleware\\[1000\\] HTTP ` | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | unwrap duration_ms | __error__=\"\"[$__interval]) by (service_name)",
           "queryType": "range",
           "legendFormat": "Median"
         }
@@ -653,7 +653,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sort_desc(topk(10, sum by (method, route) (count_over_time({service_name=\"gainer-api\"} |= \" completed \" | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\"[$__range]))))",
+          "expr": "sort_desc(topk(10, sum by (method, route) (count_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Api[.]Middleware[.]CorrelationIdMiddleware\\[1000\\] HTTP ` | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\"[$__range]))))",
           "queryType": "instant"
         }
       ],
@@ -774,7 +774,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sort_desc(topk(10, quantile_over_time(0.95, {service_name=\"gainer-api\"} |= \" completed \" | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | unwrap duration_ms | __error__=\"\"[$__range]) by (method, route)))",
+          "expr": "sort_desc(topk(10, quantile_over_time(0.95, {service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Api[.]Middleware[.]CorrelationIdMiddleware\\[1000\\] HTTP ` | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | unwrap duration_ms | __error__=\"\"[$__range]) by (method, route)))",
           "queryType": "instant"
         }
       ],
@@ -918,7 +918,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sort_desc(topk(10, sum by (method, route, status) (count_over_time({service_name=\"gainer-api\"} |= \" completed \" | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | status=~\"[45]..\" | status!=\"401\"[$__range]))))",
+          "expr": "sort_desc(topk(10, sum by (method, route, status) (count_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Api[.]Middleware[.]CorrelationIdMiddleware\\[1000\\] HTTP ` | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | status=~\"[45]..\" | status!=\"401\"[$__range]))))",
           "queryType": "instant"
         }
       ],
