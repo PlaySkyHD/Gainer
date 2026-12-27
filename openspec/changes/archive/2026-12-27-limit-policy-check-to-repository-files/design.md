@@ -13,7 +13,7 @@ Das Skript listet Dateien für Abhängigkeiten und Medien je einmal rekursiv ab 
 ## Decisions
 
 - **`git ls-files --cached --others --exclude-standard` als einzige Quelle beider Dateilisten.** Verworfen: `graphify-out` in die Ausschlusslisten aufnehmen; das nächste ignorierte Verzeichnis bräche die Prüfung wieder.
-- **Ausgabe mit `-z` und als UTF-8 lesen,** damit Pfade mit Umlauten oder Leerzeichen nicht maskiert oder verfälscht werden.
+- **Git über `System.Diagnostics.Process` mit `-z` und UTF-8 lesen, Dateien über `System.IO.File` prüfen und lesen.** Verworfen: `& git` mit `Test-Path` und `Select-String`; PowerShell verändert dabei Pfade mit Wagenrücklauf oder Backslash, und die Prüfung übersähe diese Dateien.
 - **Scheitert Git, scheitert die Prüfung.** Eine leere Liste darf nicht als bestanden gelten.
 - **Im Arbeitsverzeichnis fehlende Dateien überspringen,** weil gelöschte Dateien bis zum Stagen im Index stehen.
 - UI, lokale Persistenz, Sync, API, Fachdaten, Analytics, RAG und AI-Integration sind nicht betroffen; keine neuen Dependencies.
