@@ -78,6 +78,21 @@ class ReleaseSafetyTest(unittest.TestCase):
                 # Also leaves a deleted file in the index, which the next case must survive.
                 path.unlink()
 
+    @unittest.skipIf(os.name == "nt", "Windows does not allow these file names")
+    def test_unusual_file_names_are_checked(self) -> None:
+        self.git("init", "-q")
+        cases = (
+            ("a\\b.json", FORBIDDEN, DEPENDENCY_LABEL),
+            ("a\rb.json", FORBIDDEN, DEPENDENCY_LABEL),
+            ("a\\b.MP4", "x\n", MEDIA_LABEL),
+            ("a\rb.MP4", "x\n", MEDIA_LABEL),
+        )
+        for relative, body, label in cases:
+            with self.subTest(relative):
+                path = self.write(relative, body)
+                self.assert_policy_reports(label)
+                path.unlink()
+
     def test_deleted_file_still_in_the_index_is_skipped(self) -> None:
         self.git("init", "-q")
         path = self.write("gone.json", FORBIDDEN)

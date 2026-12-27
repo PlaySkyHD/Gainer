@@ -13,19 +13,26 @@ function Get-RepositoryRelativePath([string] $Path) {
 }
 
 function Get-RepositoryFiles([string[]] $Extensions) {
-    # Git schreibt UTF-8; sonst fehlten unter Windows Dateien mit Umlauten.
-    [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-    # Git liefert die Pfade relativ zur Wurzel, mit "/" und bei -z ohne Quoting.
-    $output = & git -C $repositoryRoot ls-files -z --cached --others --exclude-standard
-    if ($LASTEXITCODE -ne 0) {
-        throw "git ls-files failed with exit code $LASTEXITCODE; repository policy was not checked."
+    # Direkt über .NET statt "& git": PowerShell zerlegt die Ausgabe sonst in Zeilen und verändert
+    # Pfade mit Wagenrücklauf. Git schreibt UTF-8, bei -z ohne Quoting.
+    $start = [System.Diagnostics.ProcessStartInfo]::new("git", "ls-files -z --cached --others --exclude-standard")
+    $start.WorkingDirectory = $repositoryRoot
+    $start.UseShellExecute = $false
+    $start.RedirectStandardOutput = $true
+    $start.StandardOutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    $process = [System.Diagnostics.Process]::Start($start)
+    $output = $process.StandardOutput.ReadToEnd()
+    $process.WaitForExit()
+    if ($process.ExitCode -ne 0) {
+        throw "git ls-files failed with exit code $($process.ExitCode); repository policy was not checked."
     }
 
-    # Gelöschte, noch im Index stehende Dateien fehlen im Arbeitsverzeichnis.
-    return @(($output -join "`n") -split "`0" | Where-Object {
+    # Gelöschte, noch im Index stehende Dateien fehlen im Arbeitsverzeichnis. [System.IO.File] statt
+    # Test-Path, weil PowerShell einen Backslash im Dateinamen auch unter Linux als Trenner liest.
+    return @($output -split "`0" | Where-Object {
         $_ -and [System.IO.Path]::GetExtension($_) -in $Extensions
     } | Where-Object {
-        Test-Path -LiteralPath (Join-Path $repositoryRoot $_) -PathType Leaf
+        [System.IO.File]::Exists([System.IO.Path]::Combine($repositoryRoot, $_))
     })
 }
 
@@ -65,8 +72,8 @@ foreach ($artifactPath in ($ArtifactPaths | ForEach-Object { $_ -split ',' })) {
 
 if ($CheckRepositoryPolicy) {
     foreach ($relative in Get-RepositoryFiles @(".csproj", ".props", ".json", ".lock")) {
-        $path = Join-Path $repositoryRoot $relative
-        if (Select-String -LiteralPath $path -Pattern '(?i)pgvector|ragflow|langchain' -Quiet) {
+        $content = [System.IO.File]::ReadAllText([System.IO.Path]::Combine($repositoryRoot, $relative))
+        if ($content -match '(?i)pgvector|ragflow|langchain') {
             $violations.Add("Forbidden MVP RAG/vector dependency in $relative")
         }
     }
