@@ -2581,6 +2581,15 @@ Jeder Job von `ci.yml` und der von ihm aufgerufenen Workflows, der für einen Pu
 - **WHEN** `dart tools/dart-complexity/lints.dart apps/mobile` läuft
 - **THEN** meldet es `duplicate_literal` mit Datei, Zeile, Wert und Anzahl 3 und endet mit Exit 1; dreimal `'style'` meldet es nicht
 
+### Requirement: AnimatedSize nur über GainerAnimatedSize
+
+`tools/dart-complexity/lints.dart` SHALL jede Verwendung von `AnimatedSize` in `apps/mobile/lib` außerhalb von `gainer_animated_size.dart` als `animated_size` mit Datei und Zeile melden und `GainerAnimatedSize` als Abhilfe nennen.
+
+#### Scenario: AnimatedSize in einem Screen
+- **GIVEN** eine Datei unter `apps/mobile/lib/ui/features` verwendet `AnimatedSize`
+- **WHEN** `dart tools/dart-complexity/lints.dart apps/mobile` läuft
+- **THEN** meldet es `animated_size` mit Datei und Zeile, nennt `GainerAnimatedSize` und endet mit Exit 1
+
 ### Requirement: Backend-Konventionen als Prüfung
 Das Backend SHALL mit `AnalysisLevel latest-recommended` und Code-Style im Build bauen; Warnungen SHALL den Build abbrechen, Ausnahmen SHALL mit Grund in `.editorconfig` stehen. `tests/Gainer.ArchitectureTests` SHALL versiegelte Klassen, S3218, nicht öffentliche `const decimal`-Felder, den privaten Setter und Query-Filter von `UserId`, Schichtabhängigkeiten, `NoStore` an Controllern und Regeln für Integrationstests prüfen und jeden Verstoß mit Typ oder Datei melden.
 
