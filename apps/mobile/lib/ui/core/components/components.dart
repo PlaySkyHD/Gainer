@@ -2,6 +2,7 @@
 library;
 
 export 'gainer_action_sheet.dart';
+export 'gainer_animated_size.dart';
 export 'gainer_calendar.dart';
 export 'gainer_calorie_arc.dart';
 export 'gainer_card.dart';

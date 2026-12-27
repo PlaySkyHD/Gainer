@@ -521,6 +521,32 @@ void main() {
   });
 
   group('GainerCalendar', () {
+    testWidgets('reduzierte Bewegung: der Pfeil neben dem Monat springt', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        componentHarness(
+          child: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: _calendar(value: DateTime(2026, 12, 1)),
+            ),
+          ),
+        ),
+      );
+      final title = find.byKey(const ValueKey('gainer-calendar-title'));
+      final arrow = find.descendant(
+        of: title,
+        matching: find.byType(RotationTransition),
+      );
+      expect(tester.widget<RotationTransition>(arrow).turns.value, 0);
+
+      await tester.tap(title);
+      await tester.pump();
+
+      expect(tester.widget<RotationTransition>(arrow).turns.value, 0.25);
+    });
+
     group('Überlauf auf 320 pt', () {
       setUpAll(loadGainerFonts);
       for (final scale in [1.3, 2.0]) {

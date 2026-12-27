@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
 import '../theme.dart';
+import 'gainer_animated_size.dart';
 import 'gainer_calendar.dart';
 import 'gainer_choice_chip.dart';
 import 'gainer_haptics.dart';
@@ -375,7 +376,6 @@ class _GainerDateRowState extends State<GainerDateRow> {
   @override
   Widget build(BuildContext context) {
     final colors = GainerDesign.colorsOf(context);
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final enabled = widget.onChanged != null;
     final open = _open && enabled;
     final suggestion =
@@ -399,10 +399,8 @@ class _GainerDateRowState extends State<GainerDateRow> {
           expanded: enabled ? open : null,
           onTap: enabled ? _toggle : null,
         ),
-        AnimatedSize(
-          duration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 220),
+        GainerAnimatedSize(
+          duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
           child: open

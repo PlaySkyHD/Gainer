@@ -4534,10 +4534,8 @@ class _EntrySheetSize extends StatelessWidget {
   Widget build(BuildContext context) {
     // Abzüglich des Griffs, den der Sheet-Rahmen über den Inhalt setzt.
     final height = gainerSheetHeight(context, 0.9) - GainerSpacing.xs - 5;
-    return AnimatedSize(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 250),
+    return GainerAnimatedSize(
+      duration: const Duration(milliseconds: 250),
       curve: Curves.easeOut,
       alignment: Alignment.bottomCenter,
       // Gleicher Baum in beiden Fällen, damit Felder ihren Zustand behalten.

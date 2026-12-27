@@ -94,10 +94,8 @@ class _RestTimerSheetState extends State<RestTimerSheet> {
                 GainerSpacing.m,
                 GainerSpacing.m,
               ),
-              child: AnimatedSize(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 220),
+              child: GainerAnimatedSize(
+                duration: const Duration(milliseconds: 220),
                 curve: Curves.easeOut,
                 alignment: Alignment.topCenter,
                 child: draft == null

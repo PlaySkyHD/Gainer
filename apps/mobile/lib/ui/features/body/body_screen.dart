@@ -1664,11 +1664,8 @@ class _BodyScreenState extends State<BodyScreen> {
   /// Zu Bett, Aufgestanden und Dauer unter der Kachel „Schlaf“, aufgeklappt
   /// in 220 ms.
   Widget _sleepRows(StateSetter rebuild, String? errorText) {
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    return AnimatedSize(
-      duration: reduceMotion
-          ? Duration.zero
-          : const Duration(milliseconds: 220),
+    return GainerAnimatedSize(
+      duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       alignment: Alignment.topCenter,
       child: _sleepRowsOpen(errorText)

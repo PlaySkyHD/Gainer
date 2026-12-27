@@ -3,6 +3,7 @@ import 'package:flutter/semantics.dart';
 
 import '../../../domain/models/timer/rest_timer_sound.dart';
 import '../../../domain/models/timer/rest_timer_state.dart';
+import '../../core/components/gainer_animated_size.dart';
 import '../../core/components/gainer_grouped_section.dart';
 import '../../core/components/gainer_list_row.dart';
 import '../../core/components/gainer_pill_button.dart';
@@ -257,10 +258,8 @@ class _ShortcutListState extends State<_ShortcutList> {
         const SizedBox(height: GainerSpacing.s),
         // „+“ klappt die Dauerwahl unter der Liste auf, statt ein weiteres
         // Sheet zu öffnen.
-        AnimatedSize(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 220),
+        GainerAnimatedSize(
+          duration: const Duration(milliseconds: 220),
           curve: Curves.easeOut,
           alignment: Alignment.topCenter,
           child: draft == null

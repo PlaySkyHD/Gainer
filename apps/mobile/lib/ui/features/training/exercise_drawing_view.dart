@@ -93,7 +93,7 @@ class ExerciseDrawingCard extends StatefulWidget {
 }
 
 class _ExerciseDrawingCardState extends State<ExerciseDrawingCard>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with SingleTickerProviderStateMixin {
   static const double _height = 220;
 
   late final AnimationController _position = AnimationController(
@@ -115,30 +115,10 @@ class _ExerciseDrawingCardState extends State<ExerciseDrawingCard>
   bool _tickerEnabled = true;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void didChangeAccessibilityFeatures() {
-    setState(_readReduceMotion);
-    _updateTimer();
-  }
-
-  /// iOS meldet „Bewegung reduzieren“ nur als `reduceMotion`; `MediaQuery`
-  /// kennt den Wert nicht und baut beim Umschalten auch nicht neu.
-  void _readReduceMotion() {
-    _reduceMotion =
-        MediaQuery.disableAnimationsOf(context) ||
-        View.of(context).platformDispatcher.accessibilityFeatures.reduceMotion;
-    if (_reduceMotion) _position.value = 0;
-  }
-
-  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _readReduceMotion();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion) _position.value = 0;
     _tickerEnabled = TickerMode.valuesOf(context).enabled;
     if (_start == null && !_failed) {
       unawaited(_load());
@@ -204,7 +184,6 @@ class _ExerciseDrawingCardState extends State<ExerciseDrawingCard>
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _position.dispose();
     super.dispose();
