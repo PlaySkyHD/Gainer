@@ -62,7 +62,7 @@
             </head>
             <body>
             <h1>Datenschutzerklärung für Gainer</h1>
-            <p>Stand: 25. Dezember 2026</p>
+            <p>Stand: 27. Dezember 2026</p>
 
             <h2>Verantwortlicher und Kontakt</h2>
             <p>Verantwortlich: {$GAINER_PRIVACY_CONTROLLER:[nicht konfiguriert]}</p>
