@@ -197,6 +197,7 @@ TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 TIME_PATTERN = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 PR_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)/?")
 REPO_NAME = re.compile(r"[\w.-]+/[\w.-]+")
+API_PATH = re.compile(r"user|repos/[\w./?&=+@#%:,-]+")
 EACH_AS_JSON = ".[] | tojson"
 PER_PAGE = "per_page=100"
 READ_FAILURES = (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError, ValueError, KeyError)
@@ -262,6 +263,9 @@ def log(message):
 
 
 def gh_api(path, jq=None, paginate=False):
+    """The path may carry CLI values of every caller, so only plain API paths reach the gh command line."""
+    if not API_PATH.fullmatch(path):
+        raise ValueError(f"{path!r} is not an allowed API path")
     args = ["gh", "api", path]
     if paginate:
         args.append("--paginate")
