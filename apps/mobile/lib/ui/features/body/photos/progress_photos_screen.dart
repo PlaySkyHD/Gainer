@@ -55,7 +55,7 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
     showAddProgressPhoto(
       context,
       model: _model,
-      today: widget.clock(),
+      clock: widget.clock,
       localDate: localDate,
       pose: pose ?? ProgressPhotoPose.front,
     ),
@@ -117,7 +117,7 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
         await showMoveProgressPhoto(
           context,
           model: _model,
-          today: today,
+          clock: widget.clock,
           photo: photo,
         );
       case _PhotoAction.delete:

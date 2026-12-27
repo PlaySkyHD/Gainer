@@ -28,6 +28,10 @@ enum ProgressPhotoProblem {
   storageFull(
     'Der Speicher des iPhones ist voll. Gib Platz frei und versuche es erneut.',
   ),
+  futureDay(
+    'Der gewählte Tag liegt jetzt in der Zukunft. Prüfe das Datum und '
+    'versuche es erneut.',
+  ),
   deviceLocked('Entsperre das iPhone und versuche es erneut.'),
   failed('Das hat nicht geklappt. Versuche es erneut.');
 

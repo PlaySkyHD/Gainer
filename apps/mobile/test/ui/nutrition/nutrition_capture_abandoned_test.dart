@@ -154,8 +154,13 @@ void main() {
     await closeTopRoute(tester);
 
     expect(viewModel.isLoading, isFalse);
+    // Eine neuere Schätzung behält ihre Meldung.
+    await viewModel.estimateMeal('Skyr');
+    final status = viewModel.statusMessage;
+    expect(status, isNotNull);
     capture.answer();
     await settle(tester);
+    expect(viewModel.statusMessage, status);
     expect(online.labels, 0);
     expect(viewModel.errorMessage, isNull);
   });
@@ -226,6 +231,21 @@ class _CountingOnline implements NutritionOnlineProvider {
   int estimates = 0;
   int labels = 0;
 
+  static MealEstimateDraft get _draft => MealEstimateDraft(
+    components: const [
+      NutritionEstimateComponent(
+        name: 'Skyr',
+        amountGrams: 250,
+        totals: NutritionTotals(kilocalories: 160),
+        confidence: 'medium',
+        dataGaps: [],
+      ),
+    ],
+    provider: 'OpenAI',
+    schemaVersion: 'meal-estimate-v2',
+    estimatedAtUtc: DateTime.utc(2026, 12, 4, 10),
+  );
+
   /// Hält die Schätzung auf dem Server an.
   Completer<void>? gate;
 
@@ -236,20 +256,7 @@ class _CountingOnline implements NutritionOnlineProvider {
   }) async {
     estimates++;
     await gate?.future;
-    return MealEstimateDraft(
-      components: const [
-        NutritionEstimateComponent(
-          name: 'Skyr',
-          amountGrams: 250,
-          totals: NutritionTotals(kilocalories: 160),
-          confidence: 'medium',
-          dataGaps: [],
-        ),
-      ],
-      provider: 'OpenAI',
-      schemaVersion: 'meal-estimate-v2',
-      estimatedAtUtc: DateTime.utc(2026, 12, 4, 10),
-    );
+    return _draft;
   }
 
   @override
@@ -268,6 +275,5 @@ class _CountingOnline implements NutritionOnlineProvider {
   Future<List<NutritionFood>> searchFoods(String query) async => const [];
 
   @override
-  Future<MealEstimateDraft> estimateMeal(String description) =>
-      throw UnimplementedError();
+  Future<MealEstimateDraft> estimateMeal(String description) async => _draft;
 }

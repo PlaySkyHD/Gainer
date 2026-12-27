@@ -1192,7 +1192,8 @@ class NutritionViewModel extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> scanLabel({
+  /// True, wenn der Scan zu Ende lief; false auch, wenn er aufgegeben wurde.
+  Future<bool> scanLabel({
     required bool photoConsentConfirmed,
     required bool uploadConsentConfirmed,
     required bool useCamera,

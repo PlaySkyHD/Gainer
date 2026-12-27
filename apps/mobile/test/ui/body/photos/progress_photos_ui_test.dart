@@ -16,6 +16,7 @@ import 'package:gainer_mobile/ui/features/body/photos/compare_progress_photos_sc
 import 'package:gainer_mobile/ui/features/body/photos/progress_photo_sheets.dart';
 import 'package:gainer_mobile/ui/features/body/photos/progress_photo_viewer.dart';
 import 'package:gainer_mobile/ui/features/body/photos/progress_photos_screen.dart';
+import 'package:gainer_mobile/ui/features/body/photos/progress_photos_view_model.dart';
 
 import '../../core/real_fonts.dart';
 import '../../training/training_test_support.dart';
@@ -205,6 +206,62 @@ void main() {
     await _tap(tester, find.text('Heute'));
     await _tap(tester, find.byKey(const ValueKey('photo-move')));
     expect(fixture.stored, ['$_today front', '$_today side']);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('geht die Uhr während der Auswahl zurück, speichert das '
+      'Formular nicht für einen künftigen Tag', (tester) async {
+    var now = _now;
+    final fixture = await _pump(
+      tester,
+      photos: [(_today, _front)],
+      home: (fixture) =>
+          ProgressPhotosScreen(model: fixture.model, clock: () => now),
+    );
+    await _tap(tester, _tile(_today, _side));
+    final gate = fixture.capture.gate = Completer<void>();
+    await _tap(tester, _library);
+    now = _now.subtract(const Duration(days: 1));
+    gate.complete();
+    await settlePhotos(tester);
+    expect(fixture.stored, ['$_today front']);
+    expect(find.text(ProgressPhotoProblem.futureDay.message), findsOneWidget);
+
+    await _tap(tester, _library);
+    expect(fixture.stored, ['$_yesterday side', '$_today front']);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('auch „Foto ändern“ legt nichts auf einen künftigen Tag, lässt '
+      'ein Foto dort aber die Perspektive wechseln', (tester) async {
+    var now = _now;
+    final fixture = await _pump(
+      tester,
+      photos: [(_yesterday, _front), (_today, _back)],
+      home: (fixture) =>
+          ProgressPhotosScreen(model: fixture.model, clock: () => now),
+    );
+    Future<void> openMove(Finder tile) async {
+      await _tap(tester, tile);
+      await _tap(tester, find.byKey(const ValueKey('photo-menu')));
+      await _tap(tester, find.text('Datum oder Perspektive ändern'));
+    }
+
+    final save = find.byKey(const ValueKey('photo-move'));
+    await openMove(_tile(_yesterday, _front));
+    await _tap(tester, find.text('Heute'));
+    now = _now.subtract(const Duration(days: 1));
+    await _tap(tester, save);
+    expect(fixture.stored, ['$_yesterday front', '$_today back']);
+    expect(find.text(ProgressPhotoProblem.futureDay.message), findsOneWidget);
+    await _tap(tester, find.bySemanticsLabel('Schließen').last);
+    tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+    await settlePhotos(tester);
+
+    await openMove(_tile(_today, _back));
+    await _tap(tester, find.text('Seite').last);
+    await _tap(tester, save);
+    expect(fixture.stored, ['$_yesterday front', '$_today side']);
     await tester.pump(const Duration(seconds: 5));
   });
 
@@ -670,6 +727,37 @@ void main() {
     }
     expect(fixture.stored, isEmpty);
     expect(find.byKey(const ValueKey('photos-first')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('„Alle Fotos löschen“ meldet, wenn eines bleibt, und zeigt es', (
+    tester,
+  ) async {
+    final fixture = await _pump(
+      tester,
+      photos: [(_yesterday, _back), (_today, _front)],
+    );
+    fixture.stuck = '${_yesterday}_back';
+    await _tap(tester, find.byKey(const ValueKey('photos-menu')));
+    await _tap(tester, find.text('Alle Fotos löschen'));
+    await tester.tap(find.text('Alle löschen'));
+    var reported = false;
+    for (var i = 0; i < 20 && !reported; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      reported = find
+          .text('Nicht alle Fotos wurden gelöscht')
+          .evaluate()
+          .isNotEmpty;
+    }
+    expect(reported, isTrue);
+    expect(find.text('Fotos gelöscht'), findsNothing);
+    await settlePhotos(tester);
+    expect(fixture.stored, ['$_yesterday back']);
+    expect(_tile(_yesterday, _back), findsOneWidget);
+    expect(_tile(_today, _front), findsNothing);
     await tester.pump(const Duration(seconds: 5));
   });
 

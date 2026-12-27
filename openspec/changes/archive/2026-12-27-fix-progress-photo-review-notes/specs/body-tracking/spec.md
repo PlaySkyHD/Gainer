@@ -32,6 +32,11 @@
 - **WHEN** der Nutzer die leere Kachel „Seite“ des 13. Dezember antippt
 - **THEN** ist der 12. Dezember vorausgewählt, und das Foto vom 13. Dezember bleibt sichtbar
 
+#### Scenario: Uhr geht während der Auswahl zurück
+- **GIVEN** am 12. Dezember wählt der Nutzer für diesen Tag ein Foto aus, das iOS noch lädt
+- **WHEN** die Uhr vor dem Eintreffen auf den 11. Dezember zurückgeht
+- **THEN** wird kein Foto gespeichert, das Formular nennt den Grund und wählt den 11. Dezember
+
 #### Scenario: Speicher voll beim Ersetzen
 - **GIVEN** ein Foto „Vorne“ von heute und kein freier Speicher
 - **WHEN** der Nutzer es ersetzen will

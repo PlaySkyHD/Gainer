@@ -7,6 +7,7 @@
 Die Angaben der Datenschutzseite zu Hosting-Anbieter und Backup-Speicher SHALL sich nur auf die Daten auf dem Gainer-Server beziehen. Sie MUST NOT sagen, dass dort alle gespeicherten Daten liegen, denn Fortschrittsfotos liegen nur auf dem iPhone.
 
 #### Scenario: Empfänger lesen
+- **GIVEN** der Edge-Container läuft
 - **WHEN** ein Browser `GET /datenschutz` aufruft
 - **THEN** nennt „Empfänger und Drittländer“ bei Hosting und Backups die Daten auf dem Gainer-Server, und die Seite enthält weder „alle gespeicherten Daten“ noch „aller gespeicherten Daten“
 
