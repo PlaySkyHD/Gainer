@@ -112,9 +112,24 @@ class ProgressPhotoStore {
     await _remove(File(photo.path));
   });
 
+  /// Entfernt alle Fotos. Lässt sich eines nicht entfernen, folgen trotzdem
+  /// die übrigen, und am Ende kommt der erste Fehler. Neuere Fassungen an
+  /// seiner Stelle bleiben, sonst erschiene die ältere wieder.
   Future<void> deleteAll() => _enqueue(() async {
+    final stuck = <(String, ProgressPhotoPose)>{};
+    (Object, StackTrace)? failure;
     for (final photo in await _files(removeOthers: true)) {
-      await _remove(File(photo.path));
+      final place = (photo.localDate, photo.pose);
+      if (stuck.contains(place)) continue;
+      try {
+        await _remove(File(photo.path));
+      } on Object catch (error, stackTrace) {
+        stuck.add(place);
+        failure ??= (error, stackTrace);
+      }
+    }
+    if (failure case (final error, final stackTrace)) {
+      Error.throwWithStackTrace(error, stackTrace);
     }
   });
 

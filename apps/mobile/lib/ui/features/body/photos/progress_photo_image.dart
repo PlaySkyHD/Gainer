@@ -12,6 +12,7 @@ class ProgressPhotoImage extends StatelessWidget {
     required this.photo,
     this.fit = BoxFit.contain,
     this.thumbnail = false,
+    this.onReadable,
     super.key,
   });
 
@@ -21,6 +22,9 @@ class ProgressPhotoImage extends StatelessWidget {
   /// Dekodiert nur so groß, wie eine Kachel es braucht. Eine Vorschaudatei
   /// gibt es nicht.
   final bool thumbnail;
+
+  /// Läuft beim Bauen, sobald feststeht, ob die Datei lesbar ist.
+  final ValueChanged<bool>? onReadable;
 
   /// Breite für eine Kachel, die auch ein Querformat scharf füllt.
   static const _thumbnailWidth = 660;
@@ -35,17 +39,24 @@ class ProgressPhotoImage extends StatelessWidget {
     fit: fit,
     excludeFromSemantics: true,
     gaplessPlayback: false,
-    errorBuilder: (context, _, _) => Center(
-      child: Padding(
-        padding: const EdgeInsets.all(GainerSpacing.xxs),
-        child: Text(
-          'Nicht lesbar',
-          textAlign: TextAlign.center,
-          style: GainerTypography.footnote.copyWith(
-            color: GainerDesign.colorsOf(context).secondaryText,
+    frameBuilder: (_, child, frame, _) {
+      if (frame != null) onReadable?.call(true);
+      return child;
+    },
+    errorBuilder: (context, _, _) {
+      onReadable?.call(false);
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(GainerSpacing.xxs),
+          child: Text(
+            'Nicht lesbar',
+            textAlign: TextAlign.center,
+            style: GainerTypography.footnote.copyWith(
+              color: GainerDesign.colorsOf(context).secondaryText,
+            ),
           ),
         ),
-      ),
-    ),
+      );
+    },
   );
 }

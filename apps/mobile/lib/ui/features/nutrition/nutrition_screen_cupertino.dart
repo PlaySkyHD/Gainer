@@ -1292,6 +1292,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     _clearManualFields();
     _addPieces.clear();
     widget.viewModel
+      ..abandonCapture()
       ..clearEstimateDraft()
       ..resetFoodSearch();
   }

@@ -159,6 +159,13 @@ class NutritionViewModel extends ChangeNotifier {
   /// Läuft eine Suche, Schätzung oder Aufnahme? Sie blockiert kein Speichern.
   bool _reading = false;
 
+  /// Zählt Suche, Schätzung und Aufnahme. Ein aufgegebener Vorgang gehört
+  /// nicht mehr zum aktuellen Stand und ändert nichts mehr.
+  int _readGeneration = 0;
+
+  /// Wartet der laufende Vorgang noch auf Kamera, Mediathek oder Scanner?
+  bool _capturing = false;
+
   /// Läuft ein Speichern, das ein Tipp starten dürfte? Sonst sind Zeilen, die
   /// speichern würden, deaktiviert.
   bool get canSave => !_disposed && !isSaving && !_dayLoading;
@@ -786,7 +793,7 @@ class NutritionViewModel extends ChangeNotifier {
       () async {
         isOnlineOperation = true;
         _forgetBarcode();
-        final barcode = (await repository.scanBarcode())?.trim();
+        final barcode = await _scanBarcode();
         if (barcode == null || barcode.isEmpty) return;
         scanned = true;
         scannedBarcode = barcode;
@@ -805,12 +812,60 @@ class NutritionViewModel extends ChangeNotifier {
   Future<String?> scanBarcodeOnly() async {
     String? scanned;
     await _run(
-      () async => scanned = (await repository.scanBarcode())?.trim(),
+      () async => scanned = await _scanBarcode(),
       saving: false,
       operation: NutritionErrorOperation.barcode,
     );
     return scanned == null || scanned!.isEmpty ? null : scanned;
   }
+
+  Future<String?> _scanBarcode() async =>
+      (await _captured(repository.scanBarcode))?.trim();
+
+  /// Stand für [abandonCapture]: Spätere Aufnahmen beginnen danach.
+  int get captureMark => _readGeneration;
+
+  /// Gibt eine Aufnahme auf, die nach [since] begann, wenn ihr Formular
+  /// schließt. iOS lädt ein Foto womöglich noch lange aus iCloud; bis dahin
+  /// wäre jede weitere Aufnahme gesperrt. Was danach noch kommt, verfällt und
+  /// wird nicht gesendet. Eine Anfrage an den Server läuft weiter.
+  void abandonCapture({int since = 0}) {
+    if (_disposed || !_capturing || _readGeneration <= since) return;
+    _readGeneration++;
+    _capturing = false;
+    _reading = false;
+    isOnlineOperation = false;
+    _notify();
+  }
+
+  /// Führt [capture] aus und endet mit [_CaptureAbandoned], wenn das
+  /// Formular inzwischen geschlossen ist; [discard] räumt dann auf.
+  Future<T> _captured<T>(
+    Future<T> Function() capture, {
+    void Function(T result)? discard,
+  }) async {
+    final generation = _readGeneration;
+    _capturing = true;
+    try {
+      final result = await capture();
+      if (generation == _readGeneration) return result;
+      discard?.call(result);
+      throw const _CaptureAbandoned();
+    } finally {
+      if (generation == _readGeneration) _capturing = false;
+    }
+  }
+
+  Future<NutritionImageReview?> _captureImage({
+    required bool photoConsentConfirmed,
+    required bool useCamera,
+  }) => _captured(
+    () => repository.captureLabelImage(
+      photoConsentConfirmed: photoConsentConfirmed,
+      useCamera: useCamera,
+    ),
+    discard: (image) => image?.clear(),
+  );
 
   Future<void> _findBarcode(String barcode) async {
     final saved = await repository.findSavedFoodByBarcode(barcode);
@@ -936,7 +991,7 @@ class NutritionViewModel extends ChangeNotifier {
     Future<bool> Function()? renewConsent,
   }) => _run(() async {
     isOnlineOperation = true;
-    final image = await repository.captureLabelImage(
+    final image = await _captureImage(
       photoConsentConfirmed: photoConsentConfirmed,
       useCamera: useCamera,
     );
@@ -1144,7 +1199,7 @@ class NutritionViewModel extends ChangeNotifier {
     Future<bool> Function()? renewConsent,
   }) => _run(() async {
     isOnlineOperation = true;
-    final image = await repository.captureLabelImage(
+    final image = await _captureImage(
       photoConsentConfirmed: photoConsentConfirmed,
       useCamera: useCamera,
     );
@@ -1361,9 +1416,12 @@ class NutritionViewModel extends ChangeNotifier {
     if (saving) {
       isSaving = true;
     } else {
+      _readGeneration++;
       _reading = true;
       isOnlineOperation = false;
     }
+    final generation = _readGeneration;
+    bool abandoned() => !saving && generation != _readGeneration;
     errorMessage = null;
     errorOperation = null;
     _status(null);
@@ -1379,11 +1437,11 @@ class NutritionViewModel extends ChangeNotifier {
         errorOperation = null;
       }
     } catch (error) {
-      _recordFailure(error, operation);
+      if (!abandoned()) _recordFailure(error, operation);
     } finally {
       if (saving) {
         isSaving = false;
-      } else {
+      } else if (!abandoned()) {
         _reading = false;
         isOnlineOperation = false;
       }
@@ -1609,4 +1667,9 @@ String localDateOf(DateTime date) =>
 /// Der Nutzer hat die erneut erfragte KI-Zustimmung abgelehnt.
 final class _AiConsentDeclined implements Exception {
   const _AiConsentDeclined();
+}
+
+/// Das Formular wurde geschlossen, während die Aufnahme noch lief.
+final class _CaptureAbandoned implements Exception {
+  const _CaptureAbandoned();
 }

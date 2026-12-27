@@ -287,13 +287,16 @@ extension _SavedFoodFlows on _NutritionScreenState {
   }) async {
     final vm = widget.viewModel;
     vm.dismissActionError();
+    final beforeForm = vm.captureMark;
     final saved = await _pushSavedFoodForm(
       title: title,
       initial: initial,
       id: id,
       showErrors: showErrors,
     );
-    vm.dismissActionError();
+    vm
+      ..abandonCapture(since: beforeForm)
+      ..dismissActionError();
     return saved;
   }
 

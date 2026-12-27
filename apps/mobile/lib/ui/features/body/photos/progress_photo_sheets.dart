@@ -25,13 +25,17 @@ Future<void> showAddProgressPhoto(
   String? localDate,
   ProgressPhotoPose pose = ProgressPhotoPose.front,
 }) async {
+  final latest = LocalDay.of(today).toIso();
   final saved = await showGainerSheet<ProgressPhotoPlace>(
     context: context,
     respectPopScope: true,
     builder: (_) => ProgressPhotoSheet(
       model: model,
       today: today,
-      localDate: localDate ?? LocalDay.of(today).toIso(),
+      // Nach einer Reise nach Westen kann es Fotos von morgen geben.
+      localDate: localDate == null || localDate.compareTo(latest) > 0
+          ? latest
+          : localDate,
       pose: pose,
     ),
   );

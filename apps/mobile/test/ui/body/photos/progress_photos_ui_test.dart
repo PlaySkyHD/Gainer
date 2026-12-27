@@ -188,6 +188,26 @@ void main() {
     expect(fixture.stored, ['$_yesterday front', '$_yesterday side']);
   });
 
+  // Nach einer Reise nach Westen oder einer zurückgestellten Uhr.
+  testWidgets('die leere Kachel eines künftigen Tages nimmt heute', (
+    tester,
+  ) async {
+    const tomorrow = '2026-12-13';
+    final fixture = await _pump(tester, photos: [(tomorrow, _front)]);
+    await _tap(tester, _tile(tomorrow, _side));
+    await _tap(tester, _library);
+    expect(fixture.stored, ['$_today side', '$tomorrow front']);
+
+    // Das vorhandene Foto bleibt sichtbar und lässt sich ändern.
+    await _tap(tester, _tile(tomorrow, _front));
+    await _tap(tester, find.byKey(const ValueKey('photo-menu')));
+    await _tap(tester, find.text('Datum oder Perspektive ändern'));
+    await _tap(tester, find.text('Heute'));
+    await _tap(tester, find.byKey(const ValueKey('photo-move')));
+    expect(fixture.stored, ['$_today front', '$_today side']);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('Ersetzen fragt vor der Aufnahme', (tester) async {
     final fixture = await _pump(tester, photos: [(_today, _front)]);
     await _tap(tester, find.byKey(const ValueKey('photos-add')));
@@ -556,6 +576,45 @@ void main() {
     expect(fixture.stored, ['$_today front']);
   });
 
+  testWidgets('VoiceOver nennt „Nicht lesbar“ an der Kachel und im Vergleich', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final fixture = await _pump(tester, photos: [(_yesterday, _front)]);
+    fixture.put(_today, _front, [1, 2, 3]);
+    await tester.runAsync(fixture.model.load);
+    await settlePhotos(tester);
+    expect(
+      find.bySemanticsLabel('Vorne, Samstag, 12. Dezember, nicht lesbar'),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel('Vorne, Freitag, 11. Dezember'),
+      findsOneWidget,
+    );
+
+    await _tap(tester, find.byKey(const ValueKey('photos-compare')));
+    expect(
+      find.bySemanticsLabel(
+        RegExp(r'^Rechts: Vorne, Samstag, 12\. Dezember\s+Nicht lesbar$'),
+      ),
+      findsOneWidget,
+    );
+    tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+    await settlePhotos(tester);
+
+    // Ein lesbares Foto an derselben Stelle nimmt den Hinweis zurück.
+    await _tap(tester, find.byKey(const ValueKey('photos-add')));
+    await _tap(tester, _library);
+    await _tap(tester, find.text('Ersetzen'));
+    expect(
+      find.bySemanticsLabel('Vorne, Samstag, 12. Dezember'),
+      findsOneWidget,
+    );
+    handle.dispose();
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('scheitert das Löschen, bleibt das Foto sichtbar', (
     tester,
   ) async {
@@ -676,6 +735,26 @@ void main() {
       expect(left, findsNothing);
       expect(find.text('1. Nov.'), findsOneWidget);
       expect(find.text('12. Dez.'), findsOneWidget);
+    });
+
+    testWidgets('nennt ein gescheitertes Neuladen und lädt erneut', (
+      tester,
+    ) async {
+      final fixture = await _pump(tester, photos: photos);
+      await _tap(tester, find.byKey(const ValueKey('photos-compare')));
+      fixture.beforeAccess = () async =>
+          throw const FileSystemException('busy');
+      await tester.runAsync(fixture.model.load);
+      await settlePhotos(tester);
+      expect(
+        find.text('Die Fotos konnten nicht geladen werden.'),
+        findsOneWidget,
+      );
+
+      fixture.beforeAccess = null;
+      await _tap(tester, find.text('Erneut laden'));
+      expect(find.byType(CompareProgressPhotosScreen), findsOneWidget);
+      expect(find.byKey(const ValueKey('compare-left')), findsOneWidget);
     });
 
     testWidgets('Bild', (tester) async {
