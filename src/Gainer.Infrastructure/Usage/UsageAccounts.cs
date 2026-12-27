@@ -17,8 +17,8 @@ internal sealed record UsageAccounts(
     int Assistant7Days)
 {
     /// <summary>
-    /// Counts enabled accounts. An account is active when one of its sessions signed in or renewed its access within
-    /// the window; access tokens last 15 minutes, so that is about how exact the time is.
+    /// Counts enabled accounts that accepted their invitation. An account is active when one of its sessions signed in or
+    /// renewed its access within the window; access tokens last 15 minutes, so that is about how exact the time is.
     /// </summary>
     public static async Task<UsageAccounts> ReadAsync(
         AppDbContext context, DateTimeOffset now, CancellationToken cancellationToken)
@@ -26,13 +26,13 @@ internal sealed record UsageAccounts(
         DateTimeOffset day = now.AddDays(-1);
         DateTimeOffset week = now.AddDays(-7);
         DateTimeOffset month = now.AddDays(-30);
-        int total = await context.Users.CountAsync(user => user.IsActive, cancellationToken);
+        int total = await context.Users.CountAsync(user => user.IsActive && user.EmailConfirmed, cancellationToken);
         int added = await context.Users.CountAsync(
-            user => user.IsActive &&
+            user => user.IsActive && user.EmailConfirmed &&
                 context.AccountInvitations.Any(item => item.UserId == user.Id && item.UsedAt >= month),
             cancellationToken);
         var sessions = await context.DeviceSessions
-            .Where(session => session.User.IsActive && session.LastUsedAt >= month)
+            .Where(session => session.User.IsActive && session.User.EmailConfirmed && session.LastUsedAt >= month)
             .GroupBy(session => new { session.UserId, session.Kind })
             .Select(group => new { group.Key.UserId, group.Key.Kind, LastUsedAt = group.Max(session => session.LastUsedAt) })
             .ToListAsync(cancellationToken);

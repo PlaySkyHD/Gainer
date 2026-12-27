@@ -42,6 +42,8 @@ public sealed class UsageReportTests
             AddAccount(context, "month", isActive: true, joined: null, (DeviceSessionKind.App, Now.AddDays(-7) - tick));
             AddAccount(context, "away", isActive: true, joined: null, (DeviceSessionKind.App, Now.AddDays(-30) - tick));
             AddAccount(context, "blocked", isActive: false, joined: Now, (DeviceSessionKind.App, Now));
+            // An admin can enable an account whose invitation is still open.
+            AddAccount(context, "invited", isActive: true, joined: null).EmailConfirmed = false;
             await context.SaveChangesAsync(TestContext.CancellationToken);
         }
 
@@ -108,14 +110,21 @@ public sealed class UsageReportTests
     private UsageReportWorker Worker(ServiceProvider services) =>
         new(services.GetRequiredService<IServiceScopeFactory>(), counters, new FixedTime(), log);
 
-    private static void AddAccount(
+    private static AppUser AddAccount(
         AppDbContext context,
         string name,
         bool isActive,
         DateTimeOffset? joined,
         params (DeviceSessionKind Kind, DateTimeOffset LastUsedAt)[] sessions)
     {
-        var user = new AppUser { Id = Guid.NewGuid(), UserName = name, NormalizedUserName = name, IsActive = isActive };
+        var user = new AppUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = name,
+            NormalizedUserName = name,
+            IsActive = isActive,
+            EmailConfirmed = true,
+        };
         context.Users.Add(user);
         if (joined is not null)
         {
@@ -147,6 +156,8 @@ public sealed class UsageReportTests
                 Version = 1,
             });
         }
+
+        return user;
     }
 
     private static byte[] Hash() => [.. Guid.NewGuid().ToByteArray(), .. Guid.NewGuid().ToByteArray()];

@@ -501,7 +501,7 @@ Usage accounts: total 14; new_30d 2; active_24h 8; active_7d 11; active_30d 13; 
 Usage counter: mcp get_overview ok; count 12; total_ms 2004
 ```
 
-- An account is active when the app or a connected assistant signed in or renewed its access within the window; access tokens last 15 minutes. Disabled accounts and open invitations do not count. The database computes the 30 days, so they are right although Loki keeps 7.
+- An account is active when the app or a connected assistant signed in or renewed its access within the window; access tokens last 15 minutes. Disabled accounts and open invitations do not count. Signing in deletes the account's ended sessions, so an assistant that was disconnected can drop out of the numbers before its window ends. The database computes the 30 days, so they are right although Loki keeps 7.
 - Counters are sums since the previous report (`mcp` tool calls, `sync` stored or rejected changes, `strava` finished exports). A normal stop writes the open ones; a crash loses at most 15 minutes. Names a client sent that the server does not know appear as `unknown`.
 - Never add an account id or entered values to these lines: the privacy page promises sums only. The dashboard parses their wording, so change both together.
 

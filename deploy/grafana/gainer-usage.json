@@ -53,7 +53,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "last_over_time({service_name=\"gainer-api\"} |= \"Usage accounts: \" | pattern `<_>Usage accounts: total <total>; new_30d <new_30d>; active_24h <active_24h>; active_7d <active_7d>; active_30d <active_30d>; app_24h <app_24h>; app_7d <app_7d>; assistant_24h <assistant_24h>; assistant_7d <assistant_7d>` | unwrap active_24h | __error__=\"\"[$__range]) by (service_name)",
+          "expr": "last_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Usage[.]UsageReportWorker\\[4000\\] Usage accounts: ` | pattern `<_>Usage accounts: total <total>; new_30d <new_30d>; active_24h <active_24h>; active_7d <active_7d>; active_30d <active_30d>; app_24h <app_24h>; app_7d <app_7d>; assistant_24h <assistant_24h>; assistant_7d <assistant_7d>` | unwrap active_24h | __error__=\"\"[$__range]) by (service_name)",
           "queryType": "instant"
         }
       ],
@@ -113,7 +113,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "last_over_time({service_name=\"gainer-api\"} |= \"Usage accounts: \" | pattern `<_>Usage accounts: total <total>; new_30d <new_30d>; active_24h <active_24h>; active_7d <active_7d>; active_30d <active_30d>; app_24h <app_24h>; app_7d <app_7d>; assistant_24h <assistant_24h>; assistant_7d <assistant_7d>` | unwrap active_7d | __error__=\"\"[$__range]) by (service_name)",
+          "expr": "last_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Usage[.]UsageReportWorker\\[4000\\] Usage accounts: ` | pattern `<_>Usage accounts: total <total>; new_30d <new_30d>; active_24h <active_24h>; active_7d <active_7d>; active_30d <active_30d>; app_24h <app_24h>; app_7d <app_7d>; assistant_24h <assistant_24h>; assistant_7d <assistant_7d>` | unwrap active_7d | __error__=\"\"[$__range]) by (service_name)",
           "queryType": "instant"
         }
       ],
@@ -173,7 +173,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "last_over_time({service_name=\"gainer-api\"} |= \"Usage accounts: \" | pattern `<_>Usage accounts: total <total>; new_30d <new_30d>; active_24h <active_24h>; active_7d <active_7d>; active_30d <active_30d>; app_24h <app_24h>; app_7d <app_7d>; assistant_24h <assistant_24h>; assistant_7d <assistant_7d>` | unwrap active_30d | __error__=\"\"[$__range]) by (service_name)",
+          "expr": "last_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Usage[.]UsageReportWorker\\[4000\\] Usage accounts: ` | pattern `<_>Usage accounts: total <total>; new_30d <new_30d>; active_24h <active_24h>; active_7d <active_7d>; active_30d <active_30d>; app_24h <app_24h>; app_7d <app_7d>; assistant_24h <assistant_24h>; assistant_7d <assistant_7d>` | unwrap active_30d | __error__=\"\"[$__range]) by (service_name)",
           "queryType": "instant"
         }
       ],
@@ -233,7 +233,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "last_over_time({service_name=\"gainer-api\"} |= \"Usage accounts: \" | pattern `<_>Usage accounts: total <total>; new_30d <new_30d>; active_24h <active_24h>; active_7d <active_7d>; active_30d <active_30d>; app_24h <app_24h>; app_7d <app_7d>; assistant_24h <assistant_24h>; assistant_7d <assistant_7d>` | unwrap assistant_7d | __error__=\"\"[$__range]) by (service_name)",
+          "expr": "last_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Usage[.]UsageReportWorker\\[4000\\] Usage accounts: ` | pattern `<_>Usage accounts: total <total>; new_30d <new_30d>; active_24h <active_24h>; active_7d <active_7d>; active_30d <active_30d>; app_24h <app_24h>; app_7d <app_7d>; assistant_24h <assistant_24h>; assistant_7d <assistant_7d>` | unwrap assistant_7d | __error__=\"\"[$__range]) by (service_name)",
           "queryType": "instant"
         }
       ],
@@ -293,7 +293,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "last_over_time({service_name=\"gainer-api\"} |= \"Usage accounts: \" | pattern `<_>Usage accounts: total <total>; new_30d <new_30d>; active_24h <active_24h>; active_7d <active_7d>; active_30d <active_30d>; app_24h <app_24h>; app_7d <app_7d>; assistant_24h <assistant_24h>; assistant_7d <assistant_7d>` | unwrap total | __error__=\"\"[$__range]) by (service_name)",
+          "expr": "last_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Usage[.]UsageReportWorker\\[4000\\] Usage accounts: ` | pattern `<_>Usage accounts: total <total>; new_30d <new_30d>; active_24h <active_24h>; active_7d <active_7d>; active_30d <active_30d>; app_24h <app_24h>; app_7d <app_7d>; assistant_24h <assistant_24h>; assistant_7d <assistant_7d>` | unwrap total | __error__=\"\"[$__range]) by (service_name)",
           "queryType": "instant"
         }
       ],
@@ -353,7 +353,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "last_over_time({service_name=\"gainer-api\"} |= \"Usage accounts: \" | pattern `<_>Usage accounts: total <total>; new_30d <new_30d>; active_24h <active_24h>; active_7d <active_7d>; active_30d <active_30d>; app_24h <app_24h>; app_7d <app_7d>; assistant_24h <assistant_24h>; assistant_7d <assistant_7d>` | unwrap new_30d | __error__=\"\"[$__range]) by (service_name)",
+          "expr": "last_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Usage[.]UsageReportWorker\\[4000\\] Usage accounts: ` | pattern `<_>Usage accounts: total <total>; new_30d <new_30d>; active_24h <active_24h>; active_7d <active_7d>; active_30d <active_30d>; app_24h <app_24h>; app_7d <app_7d>; assistant_24h <assistant_24h>; assistant_7d <assistant_7d>` | unwrap new_30d | __error__=\"\"[$__range]) by (service_name)",
           "queryType": "instant"
         }
       ],
@@ -414,7 +414,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "last_over_time({service_name=\"gainer-api\"} |= \"Usage accounts: \" | pattern `<_>Usage accounts: total <total>; new_30d <new_30d>; active_24h <active_24h>; active_7d <active_7d>; active_30d <active_30d>; app_24h <app_24h>; app_7d <app_7d>; assistant_24h <assistant_24h>; assistant_7d <assistant_7d>` | unwrap app_24h | __error__=\"\"[$__interval]) by (service_name)",
+          "expr": "last_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Usage[.]UsageReportWorker\\[4000\\] Usage accounts: ` | pattern `<_>Usage accounts: total <total>; new_30d <new_30d>; active_24h <active_24h>; active_7d <active_7d>; active_30d <active_30d>; app_24h <app_24h>; app_7d <app_7d>; assistant_24h <assistant_24h>; assistant_7d <assistant_7d>` | unwrap app_24h | __error__=\"\"[$__interval]) by (service_name)",
           "queryType": "range",
           "legendFormat": "App"
         },
@@ -425,7 +425,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "last_over_time({service_name=\"gainer-api\"} |= \"Usage accounts: \" | pattern `<_>Usage accounts: total <total>; new_30d <new_30d>; active_24h <active_24h>; active_7d <active_7d>; active_30d <active_30d>; app_24h <app_24h>; app_7d <app_7d>; assistant_24h <assistant_24h>; assistant_7d <assistant_7d>` | unwrap assistant_24h | __error__=\"\"[$__interval]) by (service_name)",
+          "expr": "last_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Usage[.]UsageReportWorker\\[4000\\] Usage accounts: ` | pattern `<_>Usage accounts: total <total>; new_30d <new_30d>; active_24h <active_24h>; active_7d <active_7d>; active_30d <active_30d>; app_24h <app_24h>; app_7d <app_7d>; assistant_24h <assistant_24h>; assistant_7d <assistant_7d>` | unwrap assistant_24h | __error__=\"\"[$__interval]) by (service_name)",
           "queryType": "range",
           "legendFormat": "KI-Assistent"
         }
@@ -512,7 +512,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum(sum_over_time({service_name=\"gainer-api\"} |= \"Usage counter: sync \" | pattern `<_>Usage counter: <area> <name> <outcome>; count <count>; total_ms <total_ms>` | unwrap count | __error__=\"\"[$__interval]))",
+          "expr": "sum(sum_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Usage[.]UsageReportWorker\\[4001\\] Usage counter: sync ` | pattern `<_>Usage counter: <area> <name> <outcome>; count <count>; total_ms <total_ms>` | outcome=`ok` | unwrap count | __error__=\"\"[$__interval]))",
           "queryType": "range",
           "legendFormat": "App"
         },
@@ -523,7 +523,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum(sum_over_time({service_name=\"gainer-api\"} |= \"Usage counter: mcp \" | pattern `<_>Usage counter: <area> <name> <outcome>; count <count>; total_ms <total_ms>` | unwrap count | __error__=\"\"[$__interval]))",
+          "expr": "sum(sum_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Usage[.]UsageReportWorker\\[4001\\] Usage counter: mcp ` | pattern `<_>Usage counter: <area> <name> <outcome>; count <count>; total_ms <total_ms>` | unwrap count | __error__=\"\"[$__interval]))",
           "queryType": "range",
           "legendFormat": "KI-Assistent"
         }
@@ -611,7 +611,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum by (name) (sum_over_time({service_name=\"gainer-api\"} |= \"Usage counter: sync \" | pattern `<_>Usage counter: <area> <name> <outcome>; count <count>; total_ms <total_ms>` | outcome=`ok` | unwrap count | __error__=\"\"[$__range]))",
+          "expr": "sum by (name) (sum_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Usage[.]UsageReportWorker\\[4001\\] Usage counter: sync ` | pattern `<_>Usage counter: <area> <name> <outcome>; count <count>; total_ms <total_ms>` | outcome=`ok` | unwrap count | __error__=\"\"[$__range]))",
           "queryType": "instant"
         },
         {
@@ -621,7 +621,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum by (name) (sum_over_time({service_name=\"gainer-api\"} |= \"Usage counter: sync \" | pattern `<_>Usage counter: <area> <name> <outcome>; count <count>; total_ms <total_ms>` | outcome!=`ok` | unwrap count | __error__=\"\"[$__range]))",
+          "expr": "sum by (name) (sum_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Usage[.]UsageReportWorker\\[4001\\] Usage counter: sync ` | pattern `<_>Usage counter: <area> <name> <outcome>; count <count>; total_ms <total_ms>` | outcome!=`ok` | unwrap count | __error__=\"\"[$__range]))",
           "queryType": "instant"
         }
       ],
@@ -764,7 +764,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum by (name) (sum_over_time({service_name=\"gainer-api\"} |= \"Usage counter: mcp \" | pattern `<_>Usage counter: <area> <name> <outcome>; count <count>; total_ms <total_ms>` | unwrap count | __error__=\"\"[$__range]))",
+          "expr": "sum by (name) (sum_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Usage[.]UsageReportWorker\\[4001\\] Usage counter: mcp ` | pattern `<_>Usage counter: <area> <name> <outcome>; count <count>; total_ms <total_ms>` | unwrap count | __error__=\"\"[$__range]))",
           "queryType": "instant"
         },
         {
@@ -774,7 +774,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum by (name) (sum_over_time({service_name=\"gainer-api\"} |= \"Usage counter: mcp \" | pattern `<_>Usage counter: <area> <name> <outcome>; count <count>; total_ms <total_ms>` | outcome!=`ok` | unwrap count | __error__=\"\"[$__range]))",
+          "expr": "sum by (name) (sum_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Usage[.]UsageReportWorker\\[4001\\] Usage counter: mcp ` | pattern `<_>Usage counter: <area> <name> <outcome>; count <count>; total_ms <total_ms>` | outcome!=`ok` | unwrap count | __error__=\"\"[$__range]))",
           "queryType": "instant"
         },
         {
@@ -784,7 +784,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum by (name) (sum_over_time({service_name=\"gainer-api\"} |= \"Usage counter: mcp \" | pattern `<_>Usage counter: <area> <name> <outcome>; count <count>; total_ms <total_ms>` | unwrap total_ms | __error__=\"\"[$__range])) / sum by (name) (sum_over_time({service_name=\"gainer-api\"} |= \"Usage counter: mcp \" | pattern `<_>Usage counter: <area> <name> <outcome>; count <count>; total_ms <total_ms>` | unwrap count | __error__=\"\"[$__range]))",
+          "expr": "sum by (name) (sum_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Usage[.]UsageReportWorker\\[4001\\] Usage counter: mcp ` | pattern `<_>Usage counter: <area> <name> <outcome>; count <count>; total_ms <total_ms>` | unwrap total_ms | __error__=\"\"[$__range])) / sum by (name) (sum_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Usage[.]UsageReportWorker\\[4001\\] Usage counter: mcp ` | pattern `<_>Usage counter: <area> <name> <outcome>; count <count>; total_ms <total_ms>` | unwrap count | __error__=\"\"[$__range]))",
           "queryType": "instant"
         }
       ],
@@ -961,7 +961,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({service_name=\"gainer-api\"} |= \"OpenAI Responses call completed\" | pattern `<_>OpenAI Responses call completed for model <model>; input tokens <input>; output tokens <output>`[$__range]))",
+          "expr": "sum(count_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Ai[.]OpenAiResponsesProvider\\[0\\] OpenAI Responses call completed ` | pattern `<_>OpenAI Responses call completed for model <model>; input tokens <input>; output tokens <output>`[$__range]))",
           "queryType": "instant"
         }
       ],
@@ -1020,7 +1020,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum(sum_over_time({service_name=\"gainer-api\"} |= \"OpenAI Responses call completed\" | pattern `<_>OpenAI Responses call completed for model <model>; input tokens <input>; output tokens <output>` | unwrap input | __error__=\"\"[$__range])) + sum(sum_over_time({service_name=\"gainer-api\"} |= \"OpenAI Responses call completed\" | pattern `<_>OpenAI Responses call completed for model <model>; input tokens <input>; output tokens <output>` | unwrap output | __error__=\"\"[$__range]))",
+          "expr": "sum(sum_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Ai[.]OpenAiResponsesProvider\\[0\\] OpenAI Responses call completed ` | pattern `<_>OpenAI Responses call completed for model <model>; input tokens <input>; output tokens <output>` | unwrap input | __error__=\"\"[$__range])) + sum(sum_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Ai[.]OpenAiResponsesProvider\\[0\\] OpenAI Responses call completed ` | pattern `<_>OpenAI Responses call completed for model <model>; input tokens <input>; output tokens <output>` | unwrap output | __error__=\"\"[$__range]))",
           "queryType": "instant"
         }
       ],
@@ -1080,7 +1080,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum(sum_over_time({service_name=\"gainer-api\"} |= \"OpenAI Responses call completed\" | pattern `<_>OpenAI Responses call completed for model <model>; input tokens <input>; output tokens <output>` | unwrap input | __error__=\"\"[$__interval]))",
+          "expr": "sum(sum_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Ai[.]OpenAiResponsesProvider\\[0\\] OpenAI Responses call completed ` | pattern `<_>OpenAI Responses call completed for model <model>; input tokens <input>; output tokens <output>` | unwrap input | __error__=\"\"[$__interval]))",
           "queryType": "range",
           "legendFormat": "Eingabe"
         },
@@ -1091,7 +1091,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum(sum_over_time({service_name=\"gainer-api\"} |= \"OpenAI Responses call completed\" | pattern `<_>OpenAI Responses call completed for model <model>; input tokens <input>; output tokens <output>` | unwrap output | __error__=\"\"[$__interval]))",
+          "expr": "sum(sum_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Ai[.]OpenAiResponsesProvider\\[0\\] OpenAI Responses call completed ` | pattern `<_>OpenAI Responses call completed for model <model>; input tokens <input>; output tokens <output>` | unwrap output | __error__=\"\"[$__interval]))",
           "queryType": "range",
           "legendFormat": "Ausgabe"
         }
@@ -1178,7 +1178,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum(sum_over_time({service_name=\"gainer-api\"} |= \"Usage counter: strava \" | pattern `<_>Usage counter: <area> <name> <outcome>; count <count>; total_ms <total_ms>` | outcome=`ok` | unwrap count | __error__=\"\"[$__range]))",
+          "expr": "sum(sum_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Usage[.]UsageReportWorker\\[4001\\] Usage counter: strava ` | pattern `<_>Usage counter: <area> <name> <outcome>; count <count>; total_ms <total_ms>` | outcome=`ok` | unwrap count | __error__=\"\"[$__range]))",
           "queryType": "instant"
         }
       ],
@@ -1237,7 +1237,7 @@
             "uid": "${DS_LOKI}"
           },
           "editorMode": "code",
-          "expr": "sum(sum_over_time({service_name=\"gainer-api\"} |= \"Usage counter: strava \" | pattern `<_>Usage counter: <area> <name> <outcome>; count <count>; total_ms <total_ms>` | outcome!=`ok` | unwrap count | __error__=\"\"[$__range]))",
+          "expr": "sum(sum_over_time({service_name=\"gainer-api\"} |~ `^[[:space:]]*info: Gainer[.]Infrastructure[.]Usage[.]UsageReportWorker\\[4001\\] Usage counter: strava ` | pattern `<_>Usage counter: <area> <name> <outcome>; count <count>; total_ms <total_ms>` | outcome!=`ok` | unwrap count | __error__=\"\"[$__range]))",
           "queryType": "instant"
         }
       ],

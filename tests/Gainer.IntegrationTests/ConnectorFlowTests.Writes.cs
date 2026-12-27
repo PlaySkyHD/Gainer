@@ -19,6 +19,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using static Gainer.IntegrationTests.ConnectorOAuthEndpointTests;
@@ -78,6 +79,7 @@ public sealed partial class ConnectorFlowTests
         Assert.IsTrue(call.IsError);
         Assert.Contains("only read", Text(call));
         await CallAsync(mcp, "get_water", []);
+        await Assert.ThrowsExactlyAsync<McpProtocolException>(() => CallAsync(mcp, "not a tool", []));
         Assert.AreSequenceEqual(
             ExpectedReadOnlyUsage,
             app.Services.GetRequiredService<UsageCounters>().Take()
