@@ -6,7 +6,7 @@
 
 ## What Changes
 
-- Die Regel nimmt „Stand: …“ in den Scope, wenn ein Issue den Text der Seite ändert. Reine Tippfehler ändern es nicht.
+- Die Regel nimmt „Stand: …“ in den Scope, wenn ein Issue den Text der Seite inhaltlich ändert. Reine Tippfehler und Umformulierungen ohne geänderte Aussage ändern es nicht.
 
 ## Capabilities
 

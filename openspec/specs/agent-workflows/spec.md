@@ -2861,7 +2861,7 @@ Müssen Paket-Issues wegen derselben zentralen Dateien oder Spec-Anforderung nac
 - **THEN** verlangt es keine `grep`-Zeilen auf den Seitentext im Schritt „Smoke-test the API edge proxy“
 
 ### Requirement: Stand der Datenschutzseite mitziehen
-Ändert ein Issue den Text der Datenschutzseite `/datenschutz`, SHALL das Refinement „Stand: …“ in `deploy/Caddyfile` mit dem Datum dieser Textänderung in den Scope nehmen. Reine Tippfehler SHALL das Datum nicht ändern.
+Ändert ein Issue den Text der Datenschutzseite `/datenschutz` inhaltlich, SHALL das Refinement „Stand: …“ in `deploy/Caddyfile` mit dem Datum dieser Textänderung in den Scope nehmen. Reine Tippfehler und Umformulierungen ohne geänderte Aussage SHALL das Datum nicht ändern.
 
 #### Scenario: Geänderter Satz
 - **GIVEN** ein Issue ändert die Aussage eines Satzes auf `/datenschutz`
