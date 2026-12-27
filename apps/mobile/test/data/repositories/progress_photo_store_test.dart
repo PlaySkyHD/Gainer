@@ -128,6 +128,33 @@ void main() {
     timeout: const Timeout(Duration(minutes: 2)),
   );
 
+  // Samoa hat den 30.12.2011 übersprungen. Die Zeitzone steht beim Start des
+  // Prozesses fest, daher liest ein eigener Prozess den Dateinamen.
+  test('Ein Foto bleibt gültig, wenn sein Tag in der Zeitzone fehlt', () async {
+    final folder = await Directory.systemTemp.createTemp('photo-zone');
+    addTearDown(() => folder.delete(recursive: true));
+    final script = File('${folder.path}/main.dart');
+    await script.writeAsString('''
+import 'package:gainer_mobile/domain/models/body/progress_photo.dart';
+
+void main() {
+  final skipped = DateTime(2011, 12, 30).day != 30;
+  final photo = ProgressPhoto.tryParse('/f/2011-12-30_front_1.jpg');
+  final invalid = ProgressPhoto.tryParse('/f/2011-02-31_front_1.jpg');
+  print('\$skipped \${photo?.localDate} \$invalid');
+}
+''');
+
+    final result = await Process.run(
+      '${Platform.environment['FLUTTER_ROOT']}/bin/cache/dart-sdk/bin/dart',
+      ['--packages=.dart_tool/package_config.json', script.path],
+      environment: {'TZ': 'Pacific/Apia'},
+    );
+
+    expect(result.stderr, isEmpty);
+    expect(result.stdout.toString().trim(), 'true 2011-12-30 null');
+  });
+
   test('Laden behält nach einem Abbruch die neue Fassung und räumt Reste '
       'weg', () async {
     final folder = Directory('${root.path}/a')..createSync();

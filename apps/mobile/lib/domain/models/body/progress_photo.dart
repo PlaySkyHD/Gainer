@@ -27,7 +27,9 @@ class ProgressPhoto {
     final match = _name.firstMatch(path.substring(slash + 1));
     if (match == null) return null;
     final localDate = match[1]!;
-    final day = DateTime.tryParse(localDate);
+    // In UTC: In der Zeitzone des Geräts kann ein Kalendertag fehlen. Das Foto
+    // gälte dann als fremde Datei und würde beim Laden gelöscht.
+    final day = DateTime.tryParse('${localDate}T00:00:00Z');
     if (day == null || !day.toIso8601String().startsWith(localDate)) {
       return null;
     }
