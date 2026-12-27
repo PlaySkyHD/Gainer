@@ -3224,6 +3224,29 @@ class MobilePlatformApi {
     return pigeonVar_replyValue as PlatformCapturedImage?;
   }
 
+  /// Kodiert ein Fortschrittsfoto neu (JPEG, höchstens 2048 px, ohne
+  /// Metadaten) und legt es atomar mit Schutzklasse „complete“ unter [path]
+  /// ab. Fehlercodes: `unsupported_image`, `storage_full`, `device_locked`,
+  /// `photo_write_failed`.
+  Future<void> writeProgressPhoto(Uint8List bytes, String path) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.writeProgressPhoto$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[bytes, path],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
   Future<void> performHaptic(String intent) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.performHaptic$pigeonVar_messageChannelSuffix';

@@ -1,6 +1,9 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../core/components/components.dart';
+import '../photos/progress_photo_format.dart';
+import '../photos/progress_photos_screen.dart';
+import '../photos/progress_photos_view_model.dart';
 import 'body_measurement_format.dart';
 import 'body_measurements_screen.dart';
 import 'body_measurements_view_model.dart';
@@ -11,15 +14,19 @@ class BodyProgressSection extends StatelessWidget {
   const BodyProgressSection({
     required this.measurements,
     required this.clock,
+    this.photos,
     super.key,
   });
 
   final BodyMeasurementsViewModel measurements;
   final DateTime Function() clock;
 
+  /// Ohne Fotoordner entfällt die Zeile.
+  final ProgressPhotosViewModel? photos;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: measurements,
+    listenable: Listenable.merge([measurements, photos]),
     builder: (context, _) => GainerGroupedSection(
       header: 'Fortschritt',
       children: [
@@ -34,6 +41,15 @@ class BodyProgressSection extends StatelessWidget {
             clock: clock,
           ),
         ),
+        if (photos case final photos?)
+          GainerListRow(
+            key: const ValueKey('body-open-photos'),
+            title: progressPhotosTitle,
+            subtitle: formatPhotoSummary(photos.days, clock()),
+            showChevron: true,
+            onTap: () =>
+                openProgressPhotos(context, model: photos, clock: clock),
+          ),
       ],
     ),
   );

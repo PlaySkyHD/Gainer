@@ -20,15 +20,19 @@ enum GainerSheetSurface {
 /// Hintergrund schließen es. Mit [heightFactor] hat es eine feste Höhe relativ
 /// zum Bildschirm, sonst passt es sich dem Inhalt an. [surface] wählt die
 /// Fläche, etwa das Anzeigefenster für den Pausentimer.
+///
+/// Mit [respectPopScope] hält ein `PopScope` im Sheet auch das Wischen auf.
 Future<T?> showGainerSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   double? heightFactor,
   GainerSheetSurface surface = GainerSheetSurface.sheet,
+  bool respectPopScope = false,
 }) {
   return showCupertinoModalPopup<T>(
     context: context,
     builder: (sheetContext) => GainerSwipeToDismiss(
+      respectPopScope: respectPopScope,
       child: GainerSheetFrame(
         heightFactor: heightFactor,
         surface: surface,

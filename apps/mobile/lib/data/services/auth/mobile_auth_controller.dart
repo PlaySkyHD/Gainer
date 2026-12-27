@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show StringExpressionOperators;
 import 'package:flutter/foundation.dart';
 
 import '../../../domain/models/access/invitation_password_policy.dart';
@@ -9,6 +10,7 @@ import '../../../domain/models/training/training_schedule.dart' show LocalDay;
 import '../../../ui/core/view_models/mobile_shell_view_model.dart';
 import '../../../ui/features/body/body_view_model.dart';
 import '../../../ui/features/body/health/health_review_view_model.dart';
+import '../../../ui/features/body/photos/progress_photos_view_model.dart';
 import '../../../ui/features/cardio/cardio_session_controller.dart';
 import '../../../ui/features/nutrition/energy_calculator_view_model.dart';
 import '../../../ui/features/nutrition/nutrition_targets_editor.dart'
@@ -23,6 +25,7 @@ import '../../models/api/api_models.dart';
 import '../../models/api/feedback_api_models.dart';
 import '../../models/local/local_mutation.dart';
 import '../../repositories/body/body_repository.dart';
+import '../../repositories/body/progress_photo_store.dart';
 import '../../repositories/cardio/cardio_repository.dart';
 import '../../repositories/cardio/watch_recording_importer.dart';
 import '../../repositories/health/cardio_health_exporter.dart';
@@ -224,6 +227,9 @@ class MobileAuthController extends ChangeNotifier
   ReminderPlatform reminderPlatform = PigeonReminderPlatform();
   final DictationPlatform dictation;
 
+  /// Fotoordner der Konten (#1216). Kein Parameter wie [reminderPlatform].
+  ProgressPhotoFolders photoFolders = ProgressPhotoFolders();
+
   /// Automatischer Import aus Apple Health; null schaltet ihn ab.
   final HealthActivityPlatform? healthActivity;
 
@@ -266,6 +272,10 @@ class MobileAuthController extends ChangeNotifier
   /// Merker für ein gesperrtes Konto in der Installationsdatenbank.
   _LockedAccountMarker get _lockedAccounts =>
       _LockedAccountMarker(_installationDatabase);
+
+  /// Gelöschte Konten, deren Daten noch auf dem Gerät liegen können.
+  _PendingAccountRemovals get _pendingRemovals =>
+      _PendingAccountRemovals(_installationDatabase);
 
   /// Installationsweiter Merker der gesehenen Release Notes; null, solange
   /// die Installationsdatenbank nicht offen ist.
@@ -310,6 +320,7 @@ class MobileAuthController extends ChangeNotifier
   Future<void> _restoreAtStartup() async {
     try {
       _installationDatabase = await installationDatabaseFactory();
+      await _retryPendingRemovals();
       final api = _newApi();
       _api = api;
       final sessions = ApiSessionService(
@@ -1016,6 +1027,8 @@ class MobileAuthController extends ChangeNotifier
   }) async {
     _restoredAccountAtStartup = restored;
     final (api, installDb) = await _readyStorage(online: online);
+    // Der Server kennt das Konto: Seine Daten bleiben.
+    if (online) await _pendingRemovals.remove(session.userId);
     final db = await accountDatabaseFactory(session.userId);
     final store = LocalSyncStore(database: db, accountId: session.userId);
     await store.ensureAccountBound();
@@ -1180,6 +1193,11 @@ class MobileAuthController extends ChangeNotifier
       weightSync: healthWeight,
       recoveryChanges: healthImport?.recoveryChanges,
       energyCalculator: energyCalculator,
+      photos: ProgressPhotosViewModel(
+        store: photoFolders.storeFor(session.userId),
+        capture: capture,
+        openSettings: nativeFeatures.openSettings,
+      ),
     );
     final nutritionViewModel = NutritionViewModel(
       repository: nutrition,
@@ -1458,9 +1476,9 @@ class MobileAuthController extends ChangeNotifier
     _showSignedOut(_accountLockedMessage);
   }
 
-  /// Gelöschtes Konto: entfernt nur dessen lokale Datenbank, dann den
-  /// Checkpoint. Scheitert das Entfernen, bleibt der Checkpoint, damit der
-  /// nächste Start es erneut versucht.
+  /// Gelöschtes Konto: entfernt nur dessen Fotos und lokale Datenbank, dann
+  /// den Checkpoint. Scheitert das Entfernen, versucht es der nächste Start
+  /// erneut, auch wenn eine Anmeldung den Checkpoint inzwischen ersetzt hat.
   Future<void> _removeDeletedAccount(
     String accountId, {
     required String apiOrigin,
@@ -1473,7 +1491,12 @@ class MobileAuthController extends ChangeNotifier
       // Das Entfernen unten versucht es trotzdem.
     }
     try {
-      await accountDatabaseDeleter(accountId);
+      await _pendingRemovals.add(accountId);
+    } catch (_) {
+      // Dann bleibt für den nächsten Start nur der Checkpoint.
+    }
+    try {
+      await _removeAccountData(accountId);
     } catch (_) {
       _showSignedOut(_accountDeletedCleanupPendingMessage);
       return;
@@ -1485,6 +1508,31 @@ class MobileAuthController extends ChangeNotifier
       // Der Merker nennt nur ein Konto, das es nicht mehr gibt.
     }
     _showSignedOut(_accountDeletedMessage);
+  }
+
+  Future<void> _removeAccountData(String accountId) async {
+    await photoFolders.deleteForAccount(accountId);
+    await accountDatabaseDeleter(accountId);
+    try {
+      await _pendingRemovals.remove(accountId);
+    } catch (_) {
+      // Der nächste Start entfernt noch einmal, was es nicht mehr gibt.
+    }
+  }
+
+  /// Vor dem Öffnen eines Kontos, damit keines der Daten offen ist.
+  Future<void> _retryPendingRemovals() async {
+    try {
+      for (final accountId in await _pendingRemovals.all()) {
+        try {
+          await _removeAccountData(accountId);
+        } catch (_) {
+          // Der Merker bleibt für den nächsten Start.
+        }
+      }
+    } catch (_) {
+      // Ohne lesbaren Merker startet die App trotzdem.
+    }
   }
 
   Future<void> _clearCheckpoint(String apiOrigin) async {
@@ -1597,6 +1645,45 @@ class _LockedAccountMarker {
     await (db.delete(
       db.installationMetadata,
     )..where((table) => table.key.equals(key))).go();
+  }
+}
+
+/// Merkt sich je gelöschtem Konto, dass seine Daten vom Gerät müssen,
+/// unabhängig von Checkpoint und Sperre, die eine Anmeldung ersetzt.
+class _PendingAccountRemovals {
+  const _PendingAccountRemovals(this.database);
+
+  static const _prefix = 'remove-account:';
+
+  final LocalDatabase? database;
+
+  Future<List<String>> all() async {
+    final db = database;
+    if (db == null) return const [];
+    final rows = await (db.select(
+      db.installationMetadata,
+    )..where((table) => table.key.like('$_prefix%'))).get();
+    return [for (final row in rows) row.value];
+  }
+
+  Future<void> add(String accountId) async {
+    final db = database;
+    if (db == null) return;
+    final id = accountId.toLowerCase();
+    await db
+        .into(db.installationMetadata)
+        .insertOnConflictUpdate(
+          InstallationMetadataCompanion.insert(key: '$_prefix$id', value: id),
+        );
+  }
+
+  Future<void> remove(String accountId) async {
+    final db = database;
+    if (db == null) return;
+    await (db.delete(db.installationMetadata)..where(
+          (table) => table.key.equals('$_prefix${accountId.toLowerCase()}'),
+        ))
+        .go();
   }
 }
 
@@ -1862,6 +1949,9 @@ class AccountScope {
   }
 
   Future<void> dispose({bool closeApi = true}) async {
+    // Zuerst: Danach entsteht kein Foto mehr, auch wenn die Kamera noch
+    // offen ist und das Konto gleich gelöscht wird.
+    await bodyViewModel.photos?.close();
     await _localCommitSubscription.cancel();
     firstSteps.dispose();
     await personalData.dispose();

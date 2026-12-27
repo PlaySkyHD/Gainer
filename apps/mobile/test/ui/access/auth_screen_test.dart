@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter/cupertino.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/api/api_models.dart';
+import 'package:gainer_mobile/data/repositories/body/progress_photo_store.dart';
 import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/data/services/auth/mobile_auth_controller.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
@@ -863,19 +865,24 @@ void _accountSignalTests() {
       tester,
     ) async {
       final deleted = <String>[];
-      final controller = MobileAuthController(
-        configuration: MobileAppConfiguration(
-          api: Uri.parse('https://api.example.test'),
-        ),
-        apiFactory: (configuration) =>
-            _RejectedRefreshApi(configuration, reason),
-        secureSessions: _StoredSession(),
-        accountDatabaseFactory: (_) async =>
-            LocalDatabase(NativeDatabase.memory()),
-        installationDatabaseFactory: () async =>
-            LocalDatabase(NativeDatabase.memory()),
-        accountDatabaseDeleter: (accountId) async => deleted.add(accountId),
-      );
+      final controller =
+          MobileAuthController(
+              configuration: MobileAppConfiguration(
+                api: Uri.parse('https://api.example.test'),
+              ),
+              apiFactory: (configuration) =>
+                  _RejectedRefreshApi(configuration, reason),
+              secureSessions: _StoredSession(),
+              accountDatabaseFactory: (_) async =>
+                  LocalDatabase(NativeDatabase.memory()),
+              installationDatabaseFactory: () async =>
+                  LocalDatabase(NativeDatabase.memory()),
+              accountDatabaseDeleter: (accountId) async =>
+                  deleted.add(accountId),
+            )
+            ..photoFolders = ProgressPhotoFolders(
+              root: () async => Directory('/gainer-test-without-photos'),
+            );
       addTearDown(controller.dispose);
       await tester.runAsync(controller.initialize);
 

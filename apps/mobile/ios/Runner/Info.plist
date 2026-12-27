@@ -29,7 +29,7 @@
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Gainer verbindet sich mit deinem Pulsgurt, um während des Cardio-Trainings deinen Puls anzuzeigen und dich zu warnen, wenn du deinen Zielbereich verlässt.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Gainer nutzt die Kamera, wenn du einen Barcode scannen oder ein Lebensmittelfoto aufnehmen möchtest.</string>
+	<string>Gainer nutzt die Kamera, wenn du einen Barcode scannst oder ein Lebensmittel- oder Fortschrittsfoto aufnimmst. Fortschrittsfotos bleiben auf dem iPhone.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Gainer nutzt das Mikrofon, wenn du eine Mahlzeit oder Feedback diktierst. Die Sprache wird auf dem iPhone erkannt und nicht gespeichert.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

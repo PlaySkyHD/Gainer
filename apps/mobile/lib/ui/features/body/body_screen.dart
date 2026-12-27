@@ -401,7 +401,11 @@ class _BodyScreenState extends State<BodyScreen> {
       ],
       GainerGroupedSection(header: 'Körperziel', children: _goalRows(model)),
       const SizedBox(height: GainerSpacing.l),
-      BodyProgressSection(measurements: model.measurements, clock: _now),
+      BodyProgressSection(
+        measurements: model.measurements,
+        photos: model.photos,
+        clock: _now,
+      ),
       if (_restingCard(model) case final card?) ...[
         const SizedBox(height: GainerSpacing.l),
         card,
