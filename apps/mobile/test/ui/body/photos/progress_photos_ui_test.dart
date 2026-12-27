@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/native.dart';
@@ -108,6 +109,30 @@ void main() {
     );
     await _tap(tester, row);
     expect(_tile(_today, _front), findsOneWidget);
+  });
+
+  testWidgets('die Tests warten auf langsame Zugriffe und melden einen, der '
+      'nie endet', (tester) async {
+    final fixture = await _pump(tester);
+    fixture.beforeAccess = () => Process.run('sleep', ['0.15']);
+    await _tap(tester, find.byKey(const ValueKey('photos-first')));
+    await _tap(tester, _camera);
+    expect(_camera, findsNothing);
+    expect(_tile(_today, _front), findsOneWidget);
+
+    final never = Completer<void>();
+    fixture.beforeAccess = () => never.future;
+    unawaited(fixture.model.load());
+    await expectLater(
+      settlePhotos(tester, limit: const Duration(milliseconds: 100)),
+      throwsA(
+        isA<TestFailure>().having(
+          (failure) => failure.message,
+          'message',
+          contains('Zugriff auf den Fotoordner'),
+        ),
+      ),
+    );
   });
 
   testWidgets('leere Seite nennt den Speicherort und nimmt das erste Foto '
