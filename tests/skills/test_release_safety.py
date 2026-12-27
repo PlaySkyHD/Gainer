@@ -3,6 +3,7 @@
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -81,17 +82,28 @@ class ReleaseSafetyTest(unittest.TestCase):
     @unittest.skipIf(os.name == "nt", "Windows does not allow these file names")
     def test_unusual_file_names_are_checked(self) -> None:
         self.git("init", "-q")
+        # Git lists new files first, so each case is the first path of the output (byte order mark).
+        self.git("add", "-A")
         cases = (
             ("a\\b.json", FORBIDDEN, DEPENDENCY_LABEL),
             ("a\rb.json", FORBIDDEN, DEPENDENCY_LABEL),
             ("a\\b.MP4", "x\n", MEDIA_LABEL),
             ("a\rb.MP4", "x\n", MEDIA_LABEL),
+            ("\ufeffa.json", FORBIDDEN, DEPENDENCY_LABEL),
+            ("\ufeffa.MP4", "x\n", MEDIA_LABEL),
         )
         for relative, body, label in cases:
-            with self.subTest(relative):
+            with self.subTest(ascii(relative)):
                 path = self.write(relative, body)
                 self.assert_policy_reports(label)
                 path.unlink()
+
+    @unittest.skipUnless(sys.platform == "linux", "only Linux allows file names that are not UTF-8")
+    def test_undecodable_file_name_fails_the_check(self) -> None:
+        self.git("init", "-q")
+        self.write(os.fsdecode(b"a\xffb.json"), FORBIDDEN)
+        code, output = self.check("-CheckRepositoryPolicy")
+        self.assertNotEqual(code, 0, output)
 
     def test_deleted_file_still_in_the_index_is_skipped(self) -> None:
         self.git("init", "-q")

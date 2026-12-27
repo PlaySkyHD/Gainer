@@ -14,18 +14,22 @@ function Get-RepositoryRelativePath([string] $Path) {
 
 function Get-RepositoryFiles([string[]] $Extensions) {
     # Direkt über .NET statt "& git": PowerShell zerlegt die Ausgabe sonst in Zeilen und verändert
-    # Pfade mit Wagenrücklauf. Git schreibt UTF-8, bei -z ohne Quoting.
+    # Pfade mit Wagenrücklauf. Bei -z schreibt Git die Pfade ohne Quoting.
     $start = [System.Diagnostics.ProcessStartInfo]::new("git", "ls-files -z --cached --others --exclude-standard")
     $start.WorkingDirectory = $repositoryRoot
     $start.UseShellExecute = $false
     $start.RedirectStandardOutput = $true
-    $start.StandardOutputEncoding = [System.Text.UTF8Encoding]::new($false)
     $process = [System.Diagnostics.Process]::Start($start)
-    $output = $process.StandardOutput.ReadToEnd()
+    $bytes = [System.IO.MemoryStream]::new()
+    $process.StandardOutput.BaseStream.CopyTo($bytes)
     $process.WaitForExit()
     if ($process.ExitCode -ne 0) {
         throw "git ls-files failed with exit code $($process.ExitCode); repository policy was not checked."
     }
+
+    # Aus den Rohbytes dekodieren: Ein StreamReader entfernte U+FEFF am Anfang des ersten Pfads.
+    # Ungültiges UTF-8 bricht die Prüfung ab, statt die Datei zu übergehen.
+    $output = [System.Text.UTF8Encoding]::new($false, $true).GetString($bytes.ToArray())
 
     # Gelöschte, noch im Index stehende Dateien fehlen im Arbeitsverzeichnis. [System.IO.File] statt
     # Test-Path, weil PowerShell einen Backslash im Dateinamen auch unter Linux als Trenner liest.
