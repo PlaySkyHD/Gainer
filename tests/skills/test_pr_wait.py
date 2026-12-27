@@ -1067,6 +1067,23 @@ class ReadTests(unittest.TestCase):
             pr_wait.gh_text("user", ".login")
         self.assertEqual(["gh", "api", "user", "--jq", ".login"], run.call_args.args[0])
 
+    def test_gh_api_accepts_a_time_in_the_query(self):
+        path = "repos/o/r/issues/comments?since=2026-12-01T12:00:00Z&per_page=100"
+        with patch.object(pr_wait.subprocess, "run") as run:
+            pr_wait.gh_api(path)
+        self.assertEqual(["gh", "api", path], run.call_args.args[0])
+
+    def test_gh_api_rejects_options_and_other_targets_before_running_gh(self):
+        paths = ("--hostname=evil.example", "-XDELETE", "", "https://evil.example/x", "repos/o/r/pulls/7 -X", "user\n")
+        for path in paths:
+            with (
+                self.subTest(path=path),
+                patch.object(pr_wait.subprocess, "run") as run,
+                self.assertRaises(ValueError),
+            ):
+                pr_wait.gh_api(path)
+            run.assert_not_called()
+
     def test_sonar_is_read_in_full_only_for_the_head(self):
         listing = {"pullRequests": [{"key": "7", "commit": {"sha": HEAD}}]}
         with (
