@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Gainer.Api.Composition;
 using Gainer.Api.Security;
@@ -6,6 +7,7 @@ using Gainer.Core.BodyTracking;
 using Gainer.Core.Security;
 using Gainer.Core.Sync;
 using Gainer.Core.Training;
+using Gainer.Core.Usage;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -15,7 +17,10 @@ namespace Gainer.Api.Controllers;
 [Authorize]
 [Route(ApiConstants.Version1Route + "/sync/mutations")]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class SyncMutationsController(ISyncMutationProcessor processor, IUserContext userContext) : ControllerBase
+public sealed class SyncMutationsController(
+    ISyncMutationProcessor processor,
+    IUserContext userContext,
+    UsageCounters usage) : ControllerBase
 {
     private static readonly JsonSerializerOptions WebJsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -24,6 +29,33 @@ public sealed class SyncMutationsController(ISyncMutationProcessor processor, IU
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<PushMutationResponse>> Push(
+        Guid mutationId,
+        PushMutationRequest request,
+        CancellationToken cancellationToken)
+    {
+        long startedAt = Stopwatch.GetTimestamp();
+        ActionResult<PushMutationResponse> result = await PushCoreAsync(mutationId, request, cancellationToken);
+        Count(request.Operation, result.Result as ObjectResult, Stopwatch.GetElapsedTime(startedAt));
+        return result;
+    }
+
+    /// <summary>Counts the operation without the account; a replayed mutation was counted when it was stored.</summary>
+    private void Count(string? operation, ObjectResult? result, TimeSpan duration)
+    {
+        if (result?.Value is PushMutationResponse { Replayed: true }) return;
+        string? outcome = result?.StatusCode switch
+        {
+            StatusCodes.Status200OK => UsageCounters.Ok,
+            StatusCodes.Status409Conflict => UsageCounters.Conflict,
+            StatusCodes.Status422UnprocessableEntity => UsageCounters.Invalid,
+            _ => null,
+        };
+        if (outcome is null) return;
+        string name = operation is not null && SyncOperations.All.Contains(operation) ? operation : UsageCounters.UnknownName;
+        usage.Add(UsageCounters.SyncArea, name, outcome, duration);
+    }
+
+    private async Task<ActionResult<PushMutationResponse>> PushCoreAsync(
         Guid mutationId,
         PushMutationRequest request,
         CancellationToken cancellationToken)

@@ -2,6 +2,7 @@ using System.Xml.Linq;
 using Gainer.Core.Integrations;
 using Gainer.Core.Security;
 using Gainer.Core.Training;
+using Gainer.Core.Usage;
 using Gainer.Infrastructure.Integrations;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
@@ -19,6 +20,7 @@ public sealed class StravaExportTests : IDisposable
     private const long Athlete = 4242;
     private static readonly DateTime Connected = DateTime.UtcNow.AddDays(-10);
     private readonly FakeStrava strava = new();
+    private readonly UsageCounters usage = new();
     private readonly MutableTime time = new(DateTime.UtcNow.AddHours(1));
     private readonly IDataProtectionProvider dataProtection = new EphemeralDataProtectionProvider();
     private readonly MemoryCache usedStates = new(new MemoryCacheOptions());
@@ -167,6 +169,7 @@ public sealed class StravaExportTests : IDisposable
             await RunAsync(db, user);
         }
         Assert.AreEqual(StravaExportStatus.Failed, (await SingleExportAsync(db, user)).Status);
+        Assert.AreEqual(new UsageCount(UsageCounters.StravaArea, UsageCounters.StravaExport, UsageCounters.Failed, 1, 0), usage.Take().Single());
         Assert.HasCount(StravaExportProcessor.MaximumAttempts, strava.Uploads);
     }
 
@@ -567,7 +570,7 @@ public sealed class StravaExportTests : IDisposable
         services.AddScoped<IUserContext>(provider => new ScopedUserContext(provider.GetRequiredService<BackgroundUserScope>()));
         services.AddScoped(provider => PostgreSqlTestFixture.CreateContext(db, provider.GetRequiredService<IUserContext>()));
         services.AddScoped(provider => new StravaExportProcessor(
-            provider.GetRequiredService<AppDbContext>(), strava, Vault(), Settings(), time, NullLogger<StravaExportProcessor>.Instance));
+            provider.GetRequiredService<AppDbContext>(), strava, Vault(), Settings(), time, NullLogger<StravaExportProcessor>.Instance, usage));
         await using ServiceProvider provider = services.BuildServiceProvider();
         var worker = new StravaExportWorker(
             provider.GetRequiredService<IServiceScopeFactory>(),
@@ -580,6 +583,7 @@ public sealed class StravaExportTests : IDisposable
 
         Assert.AreSequenceEqual(
             new[] { $"gainer-cardio-{firstSession:N}", $"gainer-cardio-{secondSession:N}" }, strava.Uploads.Select(upload => upload.ExternalId).ToArray(), SequenceOrder.InAnyOrder);
+        Assert.AreEqual(new UsageCount(UsageCounters.StravaArea, UsageCounters.StravaExport, UsageCounters.Ok, 2, 0), usage.Take().Single());
     }
 
     [TestMethod]
@@ -716,7 +720,7 @@ public sealed class StravaExportTests : IDisposable
                 Vault(),
                 Settings(),
                 time,
-                NullLogger<StravaExportProcessor>.Instance)
+                NullLogger<StravaExportProcessor>.Instance, usage)
             .RunAsync(TestContext.CancellationToken);
     }
 

@@ -27,6 +27,7 @@ using Microsoft.Extensions.Options;
 using Gainer.Core.Feedback;
 using Gainer.Infrastructure.Feedback;
 using Gainer.Core.Sharing;
+using Gainer.Core.Usage;
 using Gainer.Infrastructure.Sharing;
 
 namespace Gainer.Infrastructure.Persistence;
@@ -140,6 +141,7 @@ public static class GainerPersistenceExtensions
         builder.Services.AddHttpClient<IStravaApiClient, StravaApiClient>()
             .AddProviderResilience(static services => services.GetRequiredService<IOptions<StravaOptions>>().Value.TimeoutSeconds);
         builder.Services.TryAddSingleton<StravaExportSignal>();
+        builder.Services.TryAddSingleton<UsageCounters>();
         builder.Services.AddScoped<StravaTokenVault>();
         builder.Services.AddScoped<StravaAuthorizationState>();
         builder.Services.AddScoped<StravaIntegrationCollaborators>();
