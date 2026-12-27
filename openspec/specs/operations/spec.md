@@ -108,6 +108,19 @@ Der Entwicklungs-AppHost SHALL denselben S3-Emulator wie der Drill als Ressource
 - **WHEN** `RESTIC_REPOSITORY` und die S3-Schlüssel gesetzt werden
 - **THEN** zeigen sie auf den privaten Produktions-Bucket, nie auf den Emulator oder `gainer-dev`.
 
+### Requirement: Lokale Secrets im Entwicklungs-AppHost
+Der Entwicklungs-AppHost SHALL lokale Parameter aus den .NET-User-Secrets des Benutzers lesen. Dafür SHALL er eine feste `UserSecretsId` tragen und lokal in der Umgebung `Development` starten. Das Repository SHALL keine Werte dieser Secrets enthalten.
+
+#### Scenario: Kontaktadresse aus User-Secrets
+- **GIVEN** ein frischer Checkout, in dem `Parameters:openfoodfacts-contact-email` per `dotnet user-secrets` für den AppHost gesetzt ist
+- **WHEN** der AppHost mit `dotnet run --project src/Gainer.AppHost` startet
+- **THEN** startet die API mit dieser Adresse als `OpenFoodFacts__ContactEmail`.
+
+#### Scenario: Wiederholter Start
+- **GIVEN** der AppHost lief bereits und das Volume `gainer-postgres-data` besteht
+- **WHEN** der AppHost erneut startet
+- **THEN** gilt das gespeicherte Datenbankpasswort weiter und die API startet.
+
 ### Requirement: Prüfmodus des Migrators für ausstehende Migrationen
 Mit `--check-pending` SHALL der Migrator nichts anwenden und nichts anlegen, nur die fehlenden Migrations-IDs auf stdout ausgeben (eine pro Zeile, sonst nichts) und mit 0 (nichts ausstehend), 3 (ausstehend) oder bei Fehlern mit einem anderen Code ungleich 0 enden. Ohne Schalter SHALL er wie bisher migrieren.
 
@@ -605,6 +618,29 @@ Der Edge-Caddy SHALL `/s/*` mit denselben weitergeleiteten Headern wie `/api/v1/
 - **GIVEN** eine geänderte Datei unter `openspec/specs/` und keine CLI unter `tools/openspec/node_modules/.bin/`
 - **WHEN** der Hook läuft
 - **THEN** endet er mit Exit 1 und nennt `npm ci --ignore-scripts --prefix tools/openspec`
+
+### Requirement: Repository-Richtlinie prüft nur Repository-Dateien
+`scripts/Test-ReleaseSafety.ps1 -CheckRepositoryPolicy` SHALL verbotene Abhängigkeiten und nicht freigegebene Medien nur in Dateien suchen, die im Arbeitsverzeichnis vorhanden und von Git getrackt oder neu und nicht ignoriert sind. Kann Git diese Dateien nicht auflisten, SHALL die Prüfung mit Fehler enden. Die Prüfung der mit `-ArtifactPaths` genannten Pfade SHALL auch ignorierte Dateien erfassen.
+
+#### Scenario: Ignorierte Datei beeinflusst die Prüfung nicht
+- **GIVEN** ein von Git ignoriertes Verzeichnis mit einer JSON-Datei, die eine verbotene Abhängigkeit nennt, und einer Mediendatei
+- **WHEN** die Prüfung mit `-CheckRepositoryPolicy` läuft und die Repository-Dateien keinen Verstoß enthalten
+- **THEN** endet sie erfolgreich
+
+#### Scenario: Neue ungetrackte Datei mit Verstoß
+- **GIVEN** eine neue, nicht ignorierte Datei mit einer verbotenen Abhängigkeit oder eine neue, nicht ignorierte Mediendatei
+- **WHEN** die Prüfung mit `-CheckRepositoryPolicy` läuft
+- **THEN** endet sie mit Fehler und nennt die Datei
+
+#### Scenario: Git kann die Dateien nicht auflisten
+- **GIVEN** ein Verzeichnis ohne Git-Repository
+- **WHEN** die Prüfung mit `-CheckRepositoryPolicy` läuft
+- **THEN** endet sie mit Fehler statt mit „passed“
+
+#### Scenario: Release-Artefakt in ignoriertem Verzeichnis
+- **GIVEN** ein ignoriertes Verzeichnis `artifacts/` mit einer Datei, die ein mögliches Secret enthält
+- **WHEN** die Prüfung mit `-ArtifactPaths artifacts` läuft
+- **THEN** endet sie mit Fehler und nennt die Datei
 
 ### Requirement: Importierbares Log-Dashboard der API
 

@@ -242,7 +242,6 @@ class _TimeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final time = formatMinuteOfDay(minuteOfDay);
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -267,10 +266,8 @@ class _TimeRow extends StatelessWidget {
             ),
           ),
         ),
-        AnimatedSize(
-          duration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 220),
+        GainerAnimatedSize(
+          duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
           child: open

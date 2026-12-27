@@ -17,6 +17,7 @@ import '../platform/platform_ports.dart';
 import '../platform/watch_platform.dart';
 import 'watch_set_values.dart';
 import 'watch_value_throttle.dart';
+import 'workout_history_cache.dart';
 import 'workout_set_commands.dart';
 
 /// Wege in die App, die ein Befehl der Uhr öffnet: die Live-Ansicht der
@@ -106,9 +107,7 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
   String? _zonesFor;
   List<WatchZone> _zones = const [];
 
-  /// Tagebuch ohne das aktive Training, einmal je Training gelesen.
-  String? _historyFor;
-  List<Workout> _history = const [];
+  late final _history = WorkoutHistoryCache(training);
 
   bool _draining = false;
   bool _drainAgain = false;
@@ -237,7 +236,7 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
     }
     final workout = activeWorkout.active;
     if (workout != null && workout.isActive) {
-      await _loadHistory(workout.workoutId);
+      await _history.load(workout);
       return _strengthState(workout);
     }
     return WatchState.idle;
@@ -259,19 +258,6 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
     }
     _zonesFor = sessionId;
     return _zones;
-  }
-
-  Future<void> _loadHistory(String workoutId) async {
-    if (_historyFor == workoutId) return;
-    try {
-      _history = [
-        for (final candidate in await training.readDiary())
-          if (candidate.workoutId != workoutId) candidate,
-      ];
-    } on Object {
-      _history = const [];
-    }
-    _historyFor = workoutId;
   }
 
   WatchState _strengthState(Workout workout) {
@@ -358,7 +344,7 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
     final set = open.block.sets[index];
     final previousSets = previousValuesFor(
       workout,
-      _history,
+      _history.workouts,
     )[open.block.workoutExerciseId];
     final previous = previousSets == null || index >= previousSets.length
         ? null
@@ -486,8 +472,9 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
         case WatchCommandType.completeSet:
           // Vorwerte vorher lesen: Ab der Wahl zwischen Screen und ViewModel
           // darf der Befehl nicht mehr warten (`WorkoutSetCommands.run`).
-          if (activeWorkout.active?.workoutId == command.sessionId) {
-            await _loadHistory(command.sessionId);
+          final workout = activeWorkout.active;
+          if (workout != null && workout.workoutId == command.sessionId) {
+            await _history.load(workout);
           }
           await setCommands.run(command.sessionId, () => _completeSet(command));
         case WatchCommandType.pause:
@@ -497,9 +484,12 @@ class WatchSessionCoordinator implements WatchMeasurementLink {
         case WatchCommandType.resume:
           await cardio.resumeFromWatch(command.sessionId);
         case WatchCommandType.adjustRest:
-          await _adjustRest(command);
+          await setCommands.run(command.sessionId, () => _adjustRest(command));
         case WatchCommandType.endRest:
-          await _restTimerFor(command.sessionId)?.close();
+          await setCommands.run(
+            command.sessionId,
+            () async => _restTimerFor(command.sessionId)?.close(),
+          );
       }
     } on Object {
       // Ein gescheiterter Befehl ändert nichts; die Uhr zeigt weiter den

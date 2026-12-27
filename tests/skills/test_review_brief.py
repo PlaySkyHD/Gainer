@@ -33,6 +33,7 @@ MAIN_ONLY = "mainonly.txt"
 PRIOR = "--prior"
 LOW = "low"
 MEDIUM = "medium"
+REVIEWER = "Reviewer: Claude, Modell m, Task task-1"
 
 
 def names(paths):
@@ -53,6 +54,7 @@ def assert_role_follows_goal(test, brief):
         "keine weiteren Reviewer, Subagents oder `delegate_task`",
         "führst den Ablauf aus `code-review/SKILL.md` nicht aus",
         "keine versionierten Dateien",
+        "keine Einstellungen des Rechners oder seiner Werkzeuge",
     ):
         test.assertIn(text, sections[2])
 
@@ -85,9 +87,17 @@ def acceptance_of(test, brief, issue):
     sections = brief.split("\n## ")
     test.assertTrue(sections[3].startswith("Akzeptanzkriterien\n"), sections[3])
     test.assertIn(f"`gh issue view {issue} --json body,comments`", sections[3])
+    test.assertIn("code-review.instructions.md`, Abschnitt „Schweregrade“", sections[3])
     report = brief.split("## Berichtsformat", 1)[1].split("\n## ", 1)[0]
     test.assertIn(ACCEPTANCE_REPORT, report)
     return sections[3]
+
+
+def assert_read_in_parts(test, text, diff_command):
+    """Every brief variant asks for reading in parts, with the round's own diff command (#1206)."""
+    test.assertIn(review_brief.read_in_parts(diff_command), text)
+    test.assertIn(f"`{diff_command} -- <datei>`", text)
+    test.assertIn(f"höchstens {review_brief.READ_COMMAND_BYTES} Bytes", text)
 
 
 class InstructionMatchingTests(unittest.TestCase):
@@ -235,6 +245,12 @@ class ReviewBriefEndToEndTests(unittest.TestCase):
         self.assertIn("`CLAUDE.md`: vorhanden", brief)
         self.assertIn("höchstens 5", brief)
         self.assertIn("#736", brief)
+
+    def test_full_round_requires_reading_in_parts(self):
+        result = self.brief(self.base, self.head, LOW)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        scope = result.stdout.split("## Review-Scope", 1)[1].split("\n## ", 1)[0]
+        assert_read_in_parts(self, scope, f"git diff {self.base} {self.head}")
 
     def test_low_level_requires_reading_every_file_at_head(self):
         result = self.brief(self.base, self.head, LOW)
@@ -457,11 +473,15 @@ class MergeRecheckTests(unittest.TestCase):
         self.addCleanup(self.e2e.doCleanups)
         self.repo = self.e2e.repo
         self.prior = Path(self.e2e.temp.name) / "prior.md"
-        self.prior.write_text("Runde 1: Task task-1, Head vollständig geprüft\n")
         self.write_commit({SPEC_FILE: "# Spec\n\nA\n", "shared.txt": "".join(f"l{i}\n" for i in range(10))}, "spec")
 
     def git(self, *args):
         return self.e2e.git(*args)
+
+    def record_round(self, head, number=1, reviewer=REVIEWER):
+        """Append the section of one review round to the prior file."""
+        with self.prior.open("a", encoding="utf-8") as prior:
+            prior.write(f"## Runde {number} ({head})\n\n{reviewer}\n\n- B1: behoben\n\n")
 
     def rev(self, revision="HEAD"):
         return self.git("rev-parse", revision).strip()
@@ -516,6 +536,7 @@ class MergeRecheckTests(unittest.TestCase):
         return self.rev()
 
     def brief(self, prior_head, head="HEAD", *extra):
+        self.record_round(prior_head)
         result = self.e2e.run_script(
             *cli_args("main", head, LOW), MERGE_OF, prior_head, *extra, *(() if extra else (PRIOR, str(self.prior)))
         )
@@ -540,14 +561,15 @@ class MergeRecheckTests(unittest.TestCase):
         self.assertIn(f"- Vor-Head: `{prior_head}`", brief)
         self.assertIn("- Delta-Scope: leer", brief)
         self.assertIn(f"- `{MAIN_ONLY}`", brief)
-        self.assertIn(f"git show --remerge-diff {head}", brief)
+        section = brief.split(MERGE_SECTION, 1)[1].split("\n## ", 1)[0]
+        assert_read_in_parts(self, section, f"git show --remerge-diff {head}")
         self.assertIn(
             "- `.agents/instructions/security.instructions.md` (von main geändert, lesen und anwenden)", brief
         )
         self.assertEqual(read_commands(brief), [[SECURITY_RULES]])
         self.assertIn(RUN_COMMANDS, rules_of(brief))
         self.assertIn("- `.agents/instructions/code-review.instructions.md` (Abdeckung aus Vor-Head übernommen)", brief)
-        self.assertIn("Runde 1: Task task-1", brief)
+        self.assertIn("Modell m, Task task-1", brief)
         self.assertIn(f"Task- oder Subagent-ID der Runde am Vor-Head `{prior_head}`", brief)
         assert_role_follows_goal(self, brief)
 
@@ -671,6 +693,7 @@ class FixRecheckTests(unittest.TestCase):
         return self.merge.e2e.run_script(*cli_args("main", head, LOW), *extra)
 
     def brief(self, prior_head, head="HEAD"):
+        self.merge.record_round(prior_head)
         result = self.script(head, FIX_OF, prior_head, PRIOR, str(self.merge.prior))
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
@@ -687,10 +710,11 @@ class FixRecheckTests(unittest.TestCase):
         listing = section.split(f"Delta-Scope (`git diff {self.prior_head} {head}`):", 1)[1].split("\n\n", 2)[1]
         self.assertEqual(listing.splitlines(), [f"- `gone.txt` {DELETED_NOTE}", f"- `{OWN_FILE}`"])
         self.assertNotIn("other.txt", section)
+        assert_read_in_parts(self, section, f"git diff {self.prior_head} {head}")
         report = brief.split("- Delta-Abdeckung:", 1)[1].split("\n", 1)[0]
         self.assertIn("„im Diff geprüft“", report)
         self.assertIn(f"Task- oder Subagent-ID der Runde am Vor-Head `{self.prior_head}`", brief)
-        self.assertIn("Runde 1: Task task-1", brief)
+        self.assertIn("Modell m, Task task-1", brief)
         self.assertEqual([path for command in read_commands(brief) for path in command], existing_rules(brief))
         assert_role_follows_goal(self, brief)
 
@@ -726,6 +750,7 @@ class FixRecheckTests(unittest.TestCase):
         self.assert_full_round(self.prior_head, second_fix, "Merge-Basis weicht von der des Vor-Heads ab")
 
     def test_acceptance_follows_the_round_kind(self):
+        self.merge.record_round(self.prior_head)
         self.merge.write_commit({OWN_FILE: "fixed\n"}, "fix")
         cases = {"HEAD": True, self.prior_head: False}
         for head, delta_only in cases.items():
@@ -764,6 +789,40 @@ class FixRecheckTests(unittest.TestCase):
         brief = self.merge.brief(fixed)
         self.assertIn(MERGE_SECTION, brief)
         self.assertIn(review_brief.CHAIN_NOTE, brief)
+
+    def recheck(self, option, *rounds):
+        """Run a recheck of the prior head with a prior file of the given (head, reviewer line) rounds."""
+        self.merge.prior.write_text("", encoding="utf-8")
+        for number, (head, reviewer) in enumerate(rounds, 1):
+            self.merge.record_round(head, number, reviewer)
+        return self.script("HEAD", option, self.prior_head, PRIOR, str(self.merge.prior))
+
+    def test_prior_without_section_or_reviewer_of_the_prior_head_fails(self):
+        fixed = self.merge.write_commit({OWN_FILE: "fixed\n"}, "fix")
+        no_section = f"no section '## Runde <n> (<head>)' for prior head {self.prior_head}"
+        no_reviewer = f"section of prior head {self.prior_head} does not start with 'Reviewer: '"
+        cases = {
+            "other head": ((fixed, REVIEWER), no_section),
+            "6 characters": ((self.prior_head[:6], REVIEWER), no_section),
+            "no reviewer line": ((self.prior_head, f"- B0: offen\n{REVIEWER}"), no_reviewer),
+        }
+        for option in (FIX_OF, MERGE_OF):
+            for name, (review_round, message) in cases.items():
+                with self.subTest(option=option, case=name):
+                    result = self.recheck(option, review_round)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertEqual(result.stdout, "")
+                    self.assertIn(message, result.stderr)
+
+    def test_prior_section_is_found_by_full_or_short_sha_in_a_chain(self):
+        fixed = self.merge.write_commit({OWN_FILE: "fixed\n"}, "fix")
+        for head in (self.prior_head, self.prior_head[:7], f"`{self.prior_head}`"):
+            with self.subTest(head=head):
+                rounds = ((self.merge.e2e.head, "Reviewer: a"), (head, "Reviewer: b"), (fixed, "Reviewer: c"))
+                result = self.recheck(FIX_OF, *rounds)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                for _, reviewer in rounds:
+                    self.assertIn(reviewer, result.stdout)
 
 
 class ReadExtentTests(unittest.TestCase):

@@ -2,11 +2,11 @@
 //
 //   dart tools/dart-complexity/lints.dart [<apps/mobile directory>]
 //
-// Rules (see `rules` below): layer imports, Cupertino only, clipboard and
-// haptics only through their components, synced tables written only by the
-// sync code, Sonar S3358 (nested conditional expressions), Sonar S107 (more
-// than 7 parameters), Sonar S1192 (duplicated string literals) and lib files
-// that no entry point reaches.
+// Rules (see `rules` below): layer imports, Cupertino only, clipboard,
+// haptics and AnimatedSize only through their components, synced tables written
+// only by the sync code, Sonar S3358 (nested conditional expressions), Sonar
+// S107 (more than 7 parameters), Sonar S1192 (duplicated string literals) and
+// lib files that no entry point reaches.
 //
 // Every rule works on the parsed syntax tree, without resolution, so the check
 // needs no Flutter packages and runs in a few seconds. Generated code
@@ -32,6 +32,9 @@ const rules = {
   'cupertino_only': 'Kein package:flutter/material.dart in lib.',
   'clipboard_write': 'Kopieren nur über copyWithFeedback bzw. GainerCopyRow.',
   'haptic_feedback': 'Haptik nur über GainerHaptics.',
+  'animated_size':
+      'Größenwechsel nur über GainerAnimatedSize; AnimatedSize mit '
+      'Duration.zero wirft bei reduzierter Bewegung einen Layoutfehler.',
   'synced_table_write':
       'Synchronisierte Tabellen schreibt nur der Sync-Code; fachliche '
       'Änderungen laufen über LocalSyncStore.commitMutation.',
@@ -111,6 +114,8 @@ class Exceptions {
 
 const clipboardFile = 'lib/ui/core/components/gainer_clipboard.dart';
 const hapticsFile = 'lib/ui/core/components/gainer_haptics.dart';
+const animatedSizeFile = 'lib/ui/core/components/gainer_animated_size.dart';
+const _animatedSize = 'AnimatedSize';
 
 /// Drift getters of the tables the sync owns.
 const syncedTables = {
@@ -370,6 +375,8 @@ class _RuleVisitor extends RecursiveAstVisitor<void> {
         'haptic_feedback',
         'HapticFeedback; GainerHaptics verwenden.',
       );
+    } else if (name == _animatedSize) {
+      _reportAnimatedSize(node);
     } else if (name == 'setData' &&
         file.path != clipboardFile &&
         _qualifier(node.parent, node) == 'Clipboard') {
@@ -390,6 +397,23 @@ class _RuleVisitor extends RecursiveAstVisitor<void> {
       );
     }
     super.visitSimpleIdentifier(node);
+  }
+
+  /// With `const` or `new`, in `extends` and as a type the name is no
+  /// [SimpleIdentifier].
+  @override
+  void visitNamedType(NamedType node) {
+    if (node.name.lexeme == _animatedSize) _reportAnimatedSize(node);
+    super.visitNamedType(node);
+  }
+
+  void _reportAnimatedSize(AstNode node) {
+    if (file.path == animatedSizeFile) return;
+    _report(
+      node,
+      'animated_size',
+      'AnimatedSize; GainerAnimatedSize verwenden.',
+    );
   }
 
   @override

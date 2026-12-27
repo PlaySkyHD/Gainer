@@ -148,7 +148,7 @@ jobs:
           # Empty outside a release call, which keeps the event's default checkout.
           ref: ${{ inputs.ref }}
 
-      - name: Swift files registered in the Xcode project
+      - name: Swift files registered, no empty functions
         run: python3 scripts/check_ios_sources.py
 
       - name: Set up pinned Flutter

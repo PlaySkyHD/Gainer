@@ -515,7 +515,6 @@ public static class TrainingAnalysis
 
         public ExerciseAnalysis Analyze(int days, BodyGoalKind? goal)
         {
-            decimal weeks = days / 7m;
             List<AnalysisSession> trend = sessions.Where(item => !item.BodyweightMissing).ToList();
             Thirds e1rm = Thirds.Of(trend.Select(item => item.EstimatedOneRepMaxKg).ToArray());
             Thirds topWeight = Thirds.Of(trend.Select(item => item.TopWeightKg).ToArray());
@@ -543,8 +542,8 @@ public static class TrainingAnalysis
                 Percent(topWeight.First, topWeight.Last),
                 reps.First is { } firstReps && reps.Last is { } lastReps ? lastReps - firstReps : null,
                 Percent(volume.First, volume.Last),
-                sessions.Sum(item => item.VolumeKg) / weeks,
-                sessions.Sum(item => item.WorkingSets) / weeks,
+                sessions.Sum(item => item.VolumeKg) * 7m / days,
+                sessions.Sum(item => item.WorkingSets) * 7m / days,
                 status,
                 fatigue,
                 recommendation);

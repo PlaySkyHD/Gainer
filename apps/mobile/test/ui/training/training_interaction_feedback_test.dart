@@ -3,10 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
 import 'package:gainer_mobile/domain/models/timer/rest_timer_state.dart';
+import 'package:gainer_mobile/domain/models/training/cardio_block.dart';
 import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
+import 'package:gainer_mobile/ui/features/training/cardio_block_sheet.dart';
 import 'package:gainer_mobile/ui/features/training/exercise_editor_screen.dart';
 import 'package:gainer_mobile/ui/features/training/plan_entry_editor_sheet.dart';
 import 'package:gainer_mobile/ui/features/training/reorder_blocks_sheet.dart';
@@ -524,6 +526,188 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Langsam'), findsNothing);
       expect(result, isNull);
+    });
+
+    /// Die Wege, ein Sheet ohne Ergebnis zu schließen.
+    final closings = <String, Future<void> Function(WidgetTester tester)>{
+      'X': (tester) async {
+        final close = find.bySemanticsLabel('Schließen');
+        await tester.ensureVisible(close);
+        await tester.pumpAndSettle();
+        await tester.tap(close);
+      },
+      // Am Rand: Das Cardio-Sheet füllt fast die ganze Höhe.
+      'Hintergrund': (tester) => tester.tapAt(const Offset(2, 2)),
+      'Zurück': (tester) => tester.binding.handlePopRoute(),
+    };
+    final question = find.text('Änderungen verwerfen?');
+    final done = find.text('Fertig');
+
+    Future<void> tapInSheet(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    /// Schließt über [close], bearbeitet erst weiter und verwirft dann.
+    Future<void> expectAsksBeforeClosing(
+      WidgetTester tester,
+      Future<void> Function(WidgetTester tester) close,
+    ) async {
+      await close(tester);
+      await tester.pumpAndSettle();
+      expect(question, findsOneWidget);
+      await tester.tap(find.text('Weiter bearbeiten'));
+      await tester.pumpAndSettle();
+      expect(question, findsNothing);
+      expect(done, findsOneWidget);
+
+      await close(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Verwerfen'));
+      await tester.pumpAndSettle();
+      expect(done, findsNothing);
+    }
+
+    Future<void> expectClosesDirectly(
+      WidgetTester tester,
+      Future<void> Function(WidgetTester tester) close,
+    ) async {
+      expect(done, findsOneWidget);
+      await close(tester);
+      await tester.pumpAndSettle();
+      expect(question, findsNothing);
+      expect(done, findsNothing);
+    }
+
+    /// Öffnet den Eintrag-Editor; die Rückgabe liefert die Ergebnisse, null
+    /// für „ohne Übernahme geschlossen“.
+    Future<List<PlanEntryEdit?>> openEntry(
+      WidgetTester tester, {
+      String? supersetId,
+    }) async {
+      final results = <PlanEntryEdit?>[];
+      await openWith(tester, (context) async {
+        results.add(
+          await showPlanEntryEditor(
+            context,
+            entry: PlanEntry(
+              entryId: 'e1',
+              exerciseId: 'bench',
+              supersetId: supersetId,
+            ),
+            exerciseName: 'Bankdrücken',
+          ),
+        );
+      });
+      return results;
+    }
+
+    Future<List<CardioBlockEdit?>> openCardio(
+      WidgetTester tester, {
+      required bool isNew,
+    }) async {
+      final results = <CardioBlockEdit?>[];
+      await openWith(tester, (context) async {
+        results.add(
+          await showCardioBlockEditor(
+            context,
+            block: newPlanCardioBlock('cb-1'),
+            isNew: isNew,
+            templates: const [],
+          ),
+        );
+      });
+      return results;
+    }
+
+    for (final MapEntry(key: way, value: close) in closings.entries) {
+      testWidgets('Eintrag-Editor, $way: fragt nur nach Änderungen', (
+        tester,
+      ) async {
+        final unchanged = await openEntry(tester);
+        await expectClosesDirectly(tester, close);
+        expect(unchanged, [null]);
+
+        final changed = await openEntry(tester);
+        await tester.enterText(find.byType(CupertinoTextField), 'Langsam');
+        await tester.pumpAndSettle();
+        await expectAsksBeforeClosing(tester, close);
+        expect(changed, [null]);
+      });
+
+      for (final isNew in [true, false]) {
+        final kind = isNew ? 'neuer' : 'bestehender';
+        testWidgets('Cardio-Block, $kind, $way: fragt nur nach Änderungen', (
+          tester,
+        ) async {
+          final unchanged = await openCardio(tester, isNew: isNew);
+          await expectClosesDirectly(tester, close);
+          expect(unchanged, [null]);
+
+          final changed = await openCardio(tester, isNew: isNew);
+          await tapInSheet(tester, find.text(CardioBlockKind.cooldown.label));
+          await expectAsksBeforeClosing(tester, close);
+          expect(changed, [null]);
+        });
+      }
+    }
+
+    testWidgets('Cardio-Block: ungültiger Bereich zählt als Änderung', (
+      tester,
+    ) async {
+      final results = await openCardio(tester, isNew: true);
+      await tapInSheet(tester, find.text('Bereich'));
+      await tester.enterText(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('cardio-block-range')),
+              matching: find.byType(CupertinoTextField),
+            )
+            .first,
+        '150',
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('cardio-zone-error')), findsOneWidget);
+      await expectAsksBeforeClosing(tester, closings['X']!);
+      expect(results, [null]);
+    });
+
+    testWidgets('Übernehmen und Entfernen schließen ohne Rückfrage', (
+      tester,
+    ) async {
+      final entry = await openEntry(tester, supersetId: 's1');
+      await tester.enterText(find.byType(CupertinoTextField), 'Langsam');
+      await tapInSheet(tester, find.text('Superset lösen'));
+      expect(question, findsNothing);
+      expect(entry.single?.unlinkSuperset, isTrue);
+      expect(entry.single?.entry?.notes, 'Langsam');
+
+      final noted = await openEntry(tester);
+      await tester.enterText(find.byType(CupertinoTextField), 'Langsam');
+      await tapInSheet(tester, done);
+      expect(question, findsNothing);
+      expect(noted.single?.entry?.notes, 'Langsam');
+
+      final removedEntry = await openEntry(tester);
+      await tester.enterText(find.byType(CupertinoTextField), 'Langsam');
+      await tapInSheet(tester, find.text('Entfernen'));
+      expect(question, findsNothing);
+      expect(removedEntry, [isNotNull]);
+      expect(removedEntry.single?.entry, isNull);
+
+      final block = await openCardio(tester, isNew: true);
+      await tapInSheet(tester, done);
+      expect(question, findsNothing);
+      expect(block.single?.block, newPlanCardioBlock('cb-1'));
+
+      final removedBlock = await openCardio(tester, isNew: false);
+      await tapInSheet(tester, find.text(CardioBlockKind.cooldown.label));
+      await tapInSheet(tester, find.text('Entfernen'));
+      expect(question, findsNothing);
+      expect(removedBlock, [isNotNull]);
+      expect(removedBlock.single?.block, isNull);
     });
 
     testWidgets('Umordnen: Wischen fragt nach Änderungen nach', (tester) async {

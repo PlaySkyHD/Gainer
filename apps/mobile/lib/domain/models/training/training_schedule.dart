@@ -1248,12 +1248,31 @@ class TrainingScheduleProjection {
     for (var date = from; !date.isAfter(to); date = date.addDays(1)) day(date),
   ];
 
-  /// Nächstes offenes Training nach [after] innerhalb von [horizonDays] Tagen.
+  /// Nächstes offenes Training nach [after] innerhalb von [horizonDays] Tagen
+  /// außerhalb von Pausen; Pausentage haben keines und zählen nicht mit.
   ScheduledTraining? nextPlannedAfter(LocalDay after, {int horizonDays = 60}) {
     if (schedule == null) return null;
-    for (var offset = 1; offset <= horizonDays; offset++) {
-      final open = day(after.addDays(offset)).trainings.where((t) => t.isOpen);
+    var date = after;
+    for (var searched = 0; searched < horizonDays; searched++) {
+      final next = _nextDayOutsideBreaks(date);
+      if (next == null) return null;
+      date = next;
+      final open = day(date).trainings.where((t) => t.isOpen);
       if (open.isNotEmpty) return open.first;
+    }
+    return null;
+  }
+
+  /// Erster Tag nach [date] außerhalb jeder Pause; null, wenn bis 9999-12-31
+  /// (letzter Tag im Vertrag) keiner bleibt.
+  LocalDay? _nextDayOutsideBreaks(LocalDay date) {
+    final last = LocalDay(9999, 12, 31);
+    var current = date;
+    while (current.isBefore(last)) {
+      current = current.addDays(1);
+      final pause = breakOn(current);
+      if (pause == null) return current;
+      current = pause.through;
     }
     return null;
   }

@@ -63,7 +63,7 @@ internal static class SharePageWorkout
         string volume = workout.VolumeKg is { } kg ? ShareFormat.Kg(kg) : "keine Angabe";
         string volumeNote = "Volumen";
         if (workout.VolumeWithoutBodyweight) volumeNote = "Volumen ohne Körpergewichtsübungen";
-        if (workout.Comparison is { } comparison) volumeNote += ", vorher " + ShareFormat.Kg(comparison.PreviousVolumeKg);
+        if (workout.Comparison is { Rows.Count: > 0 } comparison) volumeNote += ", vorher " + ShareFormat.Kg(comparison.PreviousVolumeKg);
         html.Append("<ul class=\"stats\">");
         Stat(html, ShareFormat.Minutes(workout.DurationMinutes), "Dauer");
         Stat(html, volume, volumeNote);
@@ -202,7 +202,8 @@ internal static class SharePageWorkout
 
     /// <summary>
     /// The change against the previous value: other weight (missing counts as 0) the weight difference, else the
-    /// difference in distance, time or repetitions, else "gleich"; "–" when only one of both has a distance; "neu" without a previous value and "–" for warm-ups.
+    /// difference in distance, time or repetitions, else "gleich"; "–" when only one of both has a distance, or
+    /// neither has one and only one has a duration; "neu" without a previous value and "–" for warm-ups.
     /// </summary>
     internal static string Change(SharedSet set)
     {
@@ -210,7 +211,11 @@ internal static class SharePageWorkout
         if (set.Previous is not { } before) return "neu";
         decimal weight = (set.WeightKg ?? 0m) - (before.WeightKg ?? 0m);
         if (weight != 0m) return ShareFormat.Signed(weight, 2) + " kg";
-        if (set.DurationSeconds is not null || set.DistanceMeters is not null) return TimedChange(set, before);
+        if ((set.DurationSeconds ?? set.DistanceMeters ?? before.DurationSeconds ?? before.DistanceMeters) is not null)
+        {
+            return TimedChange(set, before);
+        }
+
         int reps = (set.Reps ?? 0) - (before.Reps ?? 0);
         return reps != 0 ? ShareFormat.Signed(reps, 0) + " Wdh." : "gleich";
     }
@@ -220,6 +225,7 @@ internal static class SharePageWorkout
         if (set.DistanceMeters is null != before.DistanceMeters is null) return "–";
         int distance = (set.DistanceMeters - before.DistanceMeters) ?? 0;
         if (distance != 0) return ShareFormat.Signed(distance, 0) + " m";
+        if (set.DistanceMeters is null && set.DurationSeconds is null != before.DurationSeconds is null) return "–";
         int duration = (set.DurationSeconds - before.DurationSeconds) ?? 0;
         return duration != 0 ? ShareFormat.Signed(duration, 0) + " s" : "gleich";
     }
@@ -239,12 +245,28 @@ internal static class SharePageWorkout
         _ => "–",
     };
 
+    /// <summary>
+    /// The comparison has no rows when both workouts hold only timed and carry exercises or ones left out for the
+    /// hidden body weight; then only the note about the body weight remains. Links created earlier hold such snapshots.
+    /// </summary>
     private static void Comparison(StringBuilder html, SharedComparison? comparison, string h)
     {
-        if (comparison is null) return;
+        if (comparison is null || (comparison.Rows.Count == 0 && !comparison.WithoutBodyweight)) return;
+        html.Append(CultureInfo.InvariantCulture, $"<section class=\"card wide\"><{h}>Volumen gegenüber dem letzten gleichen Training</{h}>");
+        if (comparison.Rows.Count > 0) ComparisonTable(html, comparison);
+        if (comparison.WithoutBodyweight)
+        {
+            html.Append("<p class=\"note\">Ohne Übungen mit Körpergewicht, weil das Körpergewicht ausgeblendet ist.</p>");
+        }
+
+        html.Append("</section>");
+    }
+
+    private static void ComparisonTable(StringBuilder html, SharedComparison comparison)
+    {
         string before = ShareFormat.ShortDate(DateOnly.FromDateTime(comparison.PreviousStartLocal));
-        html.Append($"<section class=\"card wide\"><{h}>Volumen gegenüber dem letzten gleichen Training</{h}>" +
-            $"<div class=\"scroll\"><table><thead><tr><th scope=\"col\">Übung</th><th scope=\"col\">{SharePage.E(before)}</th>" +
+        html.Append("<div class=\"scroll\"><table><thead><tr><th scope=\"col\">Übung</th>" +
+            $"<th scope=\"col\">{SharePage.E(before)}</th>" +
             "<th scope=\"col\">Heute</th><th scope=\"col\">Änderung</th></tr></thead><tbody>");
         foreach (SharedComparisonRow row in comparison.Rows)
         {
@@ -253,12 +275,6 @@ internal static class SharePageWorkout
 
         ComparisonRow(html, "Gesamt", comparison.PreviousVolumeKg, comparison.VolumeKg);
         html.Append("</tbody></table></div>");
-        if (comparison.WithoutBodyweight)
-        {
-            html.Append("<p class=\"note\">Ohne Übungen mit Körpergewicht, weil das Körpergewicht ausgeblendet ist.</p>");
-        }
-
-        html.Append("</section>");
     }
 
     private static void ComparisonRow(StringBuilder html, string name, decimal? before, decimal? today)

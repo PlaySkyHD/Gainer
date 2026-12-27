@@ -193,7 +193,8 @@ class CardioSessionController extends ChangeNotifier {
   CardioDraft? _active;
   CardioRecovery? _recovery;
 
-  /// Rohwerte der letzten Minute, für den Startwert der Erholung.
+  /// Rohwerte der letzten Minute und, in einer Pause, des Erholungsfensters um
+  /// den Pausenbeginn; für Start- und Endwert der Erholung.
   final List<CardioSample> _recent = [];
   HeartRateStatus _status = const HeartRateStatus();
   CardioAnalysis? _analysis;
@@ -227,6 +228,16 @@ class CardioSessionController extends ChangeNotifier {
     final left =
         CardioRecovery.duration - _clock().difference(recovery.endedAtUtc);
     return left.isNegative ? Duration.zero : left;
+  }
+
+  /// Müsste die Erholung nach dem Beenden der pausierten Einheit noch weiter
+  /// messen? Dann fragt die Live-Ansicht vorher nach. False ohne Pause, ohne
+  /// Puls vor der Pause oder wenn das Fenster seit Pausenbeginn vorbei ist.
+  bool get pausedRecoveryPending {
+    final at = _active?.pausedAtUtc;
+    return at != null &&
+        _clock().difference(at) < CardioRecovery.windowEnd &&
+        _recoveryStartBpm(at) != null;
   }
 
   /// Belegt der Controller den Gurt (Einheit oder Erholung)? Dann kann keine
@@ -927,19 +938,23 @@ class CardioSessionController extends ChangeNotifier {
 
   /// Beendet die Einheit und speichert sie. Gibt die gespeicherte Einheit
   /// zurück. Die Rückfrage bei unter 60 s (verwerfen oder speichern) stellt der
-  /// Aufrufer vor dem Aufruf, siehe [discard].
-  Future<CardioSession> finish() {
+  /// Aufrufer vor dem Aufruf, siehe [discard]. Ohne [measureRecovery] bleibt
+  /// die Einheit ohne Erholungswerte.
+  Future<CardioSession> finish({bool measureRecovery = true}) {
     _finishesQueued++;
     return _serialized(() async {
       final draft = _active;
       if (draft == null) {
         throw StateError('Es läuft keine Cardio-Einheit.');
       }
-      return _finishNow(draft);
+      return _finishNow(draft, measureRecovery: measureRecovery);
     }).whenComplete(() => _finishesQueued--);
   }
 
-  Future<CardioSession> _finishNow(CardioDraft draft) async {
+  Future<CardioSession> _finishNow(
+    CardioDraft draft, {
+    required bool measureRecovery,
+  }) async {
     _timer?.cancel();
     _timer = null;
     // Eine laufende Abfrage zuerst abwarten, dann frisch lesen. Scheitert das
@@ -956,7 +971,6 @@ class CardioSessionController extends ChangeNotifier {
     }
     // In einer Pause endet die Einheit zum Pausenbeginn; die offene Pause
     // wird nicht gespeichert.
-    final endedInPause = current.pausedAtUtc != null;
     var endedAt = current.pausedAtUtc ?? _roundToSecond(_clock());
     if (!endedAt.isAfter(current.startedAtUtc)) {
       endedAt = current.startedAtUtc.add(const Duration(seconds: 1));
@@ -980,7 +994,7 @@ class CardioSessionController extends ChangeNotifier {
         throw const CardioSessionDeletedException();
       }
       _notifySessionFinished();
-      if (await _recoverAfter(current, stored, endedInPause: endedInPause)) {
+      if (measureRecovery && await _recoverAfter(current, stored)) {
         notifyListeners();
         return stored;
       }
@@ -994,33 +1008,39 @@ class CardioSessionController extends ChangeNotifier {
     }
   }
 
-  /// Beginnt die Erholung nach dem Speichern; false ohne Erholung (Ende in
-  /// der Pause, kein Puls oder Fehler der nativen Seite).
-  Future<bool> _recoverAfter(
-    CardioDraft current,
-    CardioSession stored, {
-    required bool endedInPause,
-  }) async {
-    // Nach einer Pause ist der Puls schon gesunken: keine Erholung.
-    final startBpm = endedInPause ? null : _recoveryStartBpm(stored.endedAtUtc);
+  /// Beginnt die Erholung nach dem Speichern; false, wenn nichts mehr zu
+  /// messen ist (kein Puls, Fenster schon vorbei oder Fehler der nativen
+  /// Seite). Beim Beenden in der Pause zählt die Erholung ab Pausenbeginn: Die
+  /// Pulswerte seitdem gehören dazu; liegt er länger zurück als das Fenster,
+  /// wird sofort ausgewertet.
+  Future<bool> _recoverAfter(CardioDraft current, CardioSession stored) async {
+    final endedAt = stored.endedAtUtc;
+    final startBpm = _recoveryStartBpm(endedAt);
     if (startBpm == null) return false;
-    return _beginRecovery(
-      CardioRecovery(
+    final recovery = CardioRecovery(
+      sessionId: current.sessionId,
+      endedAtUtc: endedAt,
+      startBpm: startBpm,
+      fromBlock: current.block != null,
+      config: HeartRateMonitoringConfig(
         sessionId: current.sessionId,
-        endedAtUtc: stored.endedAtUtc,
-        startBpm: startBpm,
-        fromBlock: current.block != null,
-        config: HeartRateMonitoringConfig(
-          sessionId: current.sessionId,
-          title: current.activityType.label,
-          startedAtUtc: current.startedAtUtc,
-          soundId: trainingPreferences.timerSoundId.value,
-          // Erholung: kein Alarm, keine Zone, keine Live Activity.
-          alertsEnabled: false,
-          liveActivityEnabled: false,
-        ),
+        title: current.activityType.label,
+        startedAtUtc: current.startedAtUtc,
+        soundId: trainingPreferences.timerSoundId.value,
+        // Erholung: kein Alarm, keine Zone, keine Live Activity.
+        alertsEnabled: false,
+        liveActivityEnabled: false,
       ),
     );
+    recovery.samples.addAll(
+      _recent.where((sample) => sample.atUtc.isAfter(endedAt)),
+    );
+    if (_clock().difference(endedAt) >= CardioRecovery.windowEnd) {
+      _recent.clear();
+      await _saveRecovery(recovery);
+      return false;
+    }
+    return _beginRecovery(recovery);
   }
 
   /// Die zu speichernde Einheit und ihre Strecke (#823): Punkte nach dem
@@ -1149,9 +1169,7 @@ class CardioSessionController extends ChangeNotifier {
     }
   }
 
-  /// Schließt die Erholung ab. Der Endwert ist der Mittelwert der Rohwerte
-  /// 55–65 s nach dem Beenden; ohne Werte in diesem Fenster bleibt die Einheit
-  /// ohne Erholung.
+  /// Schließt die Erholung ab; [save] sichert den Pulsabfall.
   Future<void> _finishRecovery(
     CardioRecovery recovery, {
     required bool save,
@@ -1159,27 +1177,31 @@ class CardioSessionController extends ChangeNotifier {
     _recovery = null;
     _recent.clear();
     _syncTimer();
-    final endBpm = save
-        ? _meanBpm(
-            recovery.samples,
-            from: recovery.endedAtUtc.add(CardioRecovery.windowStart),
-            to: recovery.endedAtUtc.add(CardioRecovery.windowEnd),
-            inclusiveEnd: true,
-          )
-        : null;
-    if (endBpm != null) {
-      try {
-        await repository.saveRecovery(
-          recovery.sessionId,
-          startBpm: recovery.startBpm,
-          endBpm: endBpm,
-        );
-      } on Object {
-        // Die Einheit ist gespeichert; ohne Erholungswerte.
-      }
-    }
+    if (save) await _saveRecovery(recovery);
     await _stopNative(recovery.sessionId);
     if (!_disposed) notifyListeners();
+  }
+
+  /// Sichert den Pulsabfall. Der Endwert ist der Mittelwert der Rohwerte
+  /// 55–65 s nach dem Ende; ohne Werte in diesem Fenster bleibt die Einheit
+  /// ohne Erholung.
+  Future<void> _saveRecovery(CardioRecovery recovery) async {
+    final endBpm = _meanBpm(
+      recovery.samples,
+      from: recovery.endedAtUtc.add(CardioRecovery.windowStart),
+      to: recovery.endedAtUtc.add(CardioRecovery.windowEnd),
+      inclusiveEnd: true,
+    );
+    if (endBpm == null) return;
+    try {
+      await repository.saveRecovery(
+        recovery.sessionId,
+        startBpm: recovery.startBpm,
+        endBpm: endBpm,
+      );
+    } on Object {
+      // Die Einheit ist gespeichert; ohne Erholungswerte.
+    }
   }
 
   /// Verwirft die laufende Einheit ohne zu speichern. Wirft nicht: Scheitert
@@ -1485,7 +1507,8 @@ class CardioSessionController extends ChangeNotifier {
     }
   }
 
-  /// Merkt Rohwerte der letzten Minute (aufsteigend nach Zeit).
+  /// Merkt Rohwerte der letzten Minute (aufsteigend nach Zeit). In einer Pause
+  /// bleiben auch die Werte um den Pausenbeginn, die [_recoverAfter] braucht.
   void _remember(List<CardioSample> samples) {
     for (final sample in samples) {
       if (_recent.isEmpty || sample.atUtc.isAfter(_recent.last.atUtc)) {
@@ -1493,7 +1516,15 @@ class CardioSessionController extends ChangeNotifier {
       }
     }
     final cutoff = _clock().subtract(const Duration(minutes: 1));
-    _recent.removeWhere((sample) => sample.atUtc.isBefore(cutoff));
+    final pausedAt = _active?.pausedAtUtc;
+    final keepFrom = pausedAt?.subtract(CardioRecovery.startWindow);
+    final keepTo = pausedAt?.add(CardioRecovery.windowEnd);
+    _recent.removeWhere((sample) {
+      final at = sample.atUtc;
+      if (!at.isBefore(cutoff)) return false;
+      if (keepFrom == null || keepTo == null) return true;
+      return at.isBefore(keepFrom) || at.isAfter(keepTo);
+    });
   }
 
   void _afterUpdate() {

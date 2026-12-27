@@ -632,6 +632,34 @@ Die Backend-Instructions SHALL im Punkt zum Sonar-Gate festhalten, dass `AppHost
 - **WHEN** er `src/Gainer.AppHost/Program.cs` bearbeitet und die dafür geladenen Backend-Instructions befolgt
 - **THEN** übergibt er einen `ReferenceExpression` direkt an `WithArgs` statt eines Callbacks, und die neue Zeile zählt in Sonar als abgedeckt.
 
+### Requirement: Messung und Runner-Image bei CI-Laufzeitproblemen im Refinement
+Soll ein Issue Laufzeit oder Zuverlässigkeit eines CI-Jobs verbessern, SHALL das Refinement vor `ready` Image und Version der betroffenen Läufe samt offenen `actions/runner-images`-Meldungen nennen und die Wirkung mit mindestens drei Läufen und Kontrolllauf auf derselben Image-Version gegen eine vorab feste Messgrenze belegen, nicht nur mit Grün oder Schätzung. Wechselt die Lösung das Image, SHALL der Kontrolllauf das bisherige nutzen. Wirkt sie erst auf `main`, gilt der Nachweis nach Merge.
+
+#### Scenario: Geschätzte Wirkung
+- **GIVEN** ein Issue schätzt die Laufzeit eines CI-Jobs nach der Änderung auf 450 bis 600 s, ohne sie gemessen zu haben, und wechselt das Image nicht
+- **WHEN** das Refinement die Bereitschaft prüft
+- **THEN** ist das Issue nicht `ready`, bis drei Läufe und ein Kontrolllauf auf derselben Image-Version die festgelegte Grenze belegen
+
+#### Scenario: Offene Meldung zum Runner-Image
+- **GIVEN** die betroffenen Läufe nennen das Image `xcode-27-arm64` in Version `20261216.0451.1`, und in `actions/runner-images` ist dazu #15553 offen
+- **WHEN** das Refinement die Ursache untersucht
+- **THEN** hält es Image, Version und Meldung im Issue fest und prüft das Image mit eigenen Läufen als mögliche Ursache
+
+#### Scenario: Wirkung erst auf main
+- **GIVEN** eine Änderung wirkt nur bei `schedule`-Läufen auf `main`
+- **WHEN** das Refinement die Messung plant
+- **THEN** hält es sie als Nachweis nach Merge mit Befehl, Grenze und Vorgehen bei Fehlschlag fest
+
+#### Scenario: Lösung wechselt das Image
+- **GIVEN** die Lösung stellt `runs-on` eines Jobs auf ein anderes Image um
+- **WHEN** das Refinement die Wirkung belegt
+- **THEN** laufen mindestens drei Messläufe auf derselben Version des neuen Images und ein Kontrolllauf auf dem bisherigen, alle gegen dieselbe vorab festgelegte Grenze, und das Issue nennt Image und Version jedes Laufs
+
+#### Scenario: Image-Wechsel mit weiterer Änderung
+- **GIVEN** die Lösung wechselt das Image und ändert zusätzlich etwas, das der Wechsel nicht erfordert
+- **WHEN** das Refinement die Wirkung belegt
+- **THEN** misst es die zusätzliche Änderung getrennt mit drei Läufen und Kontrolllauf auf derselben Image-Version
+
 ### Requirement: Beleg für erwartetes Fremdwerkzeug-Verhalten im Refinement
 Hängt ein erwartetes Ergebnis oder Akzeptanzkriterium vom Verhalten eines Fremdwerkzeugs ab, etwa restic, pg_restore oder Docker Compose, SHALL das Refinement es mit einem kurzen Lauf in einem Container (Befehl, Version, Ausgabe) oder mit der zitierten Doku-Stelle samt Version belegen. Das gilt für jedes Issue, nicht nur für Bugs. Fehlt der Beleg, SHALL der Delivery-Preflight `blocked-needs-refinement` liefern, ohne selbst nachzustellen.
 
@@ -685,6 +713,19 @@ Der Abschnitt „OpenSpec“ in `.agents/instructions/code-review.instructions.m
 - **GIVEN** ein Review-Befund betrifft nur Code innerhalb bestehender Tasks
 - **WHEN** der Agent ihn behebt
 - **THEN** bleiben archivierter Change und Hauptspecs unverändert
+
+### Requirement: Neue Anforderungen stehen nicht am Ende der Hauptspec
+`implement-issue` SHALL im Archiv-Commit jede neue Anforderung, die `openspec archive` ans Ende einer Hauptspec hängt, samt Szenarien unverändert hinter eine thematisch verwandte weiter oben verschieben, nicht hinter die bisher letzte. Steht eine eigene neue Anforderung nach einem lokalen Main-Merge am Dateiende oder direkt neben einer fremden neuen, SHALL der Agent sie ebenso verschieben und das in den Merge-Commit aufnehmen. Hatte die Hauptspec vorher höchstens eine Anforderung, entfällt das.
+
+#### Scenario: Anderer PR hängt am Dateiende an
+- **GIVEN** der Archiv-Commit stellt die eigene neue Anforderung hinter eine verwandte weiter oben
+- **WHEN** ein anderer PR mit einer neuen Anforderung am Ende derselben Hauptspec zuerst gemergt wird
+- **THEN** meldet GitHub für den eigenen PR deshalb keinen Konflikt
+
+#### Scenario: Zwei PRs wählen dieselbe Stelle
+- **GIVEN** zwei parallele PRs stellen ihre neue Anforderung hinter dieselbe verwandte, und einer ist gemergt
+- **WHEN** der Agent des anderen PRs main wegen des gemeldeten Konflikts lokal merged
+- **THEN** verschiebt er seine Anforderung hinter eine andere verwandte und nimmt das per Amend in den Merge-Commit auf
 
 ### Requirement: Zielskill-Aufruf in run-with-retro
 `run-with-retro` SHALL den beauftragten Zielskill über den Skill-Mechanismus der Laufzeit mit dem Originalauftrag aufrufen. Das bloße Lesen der SKILL.md des Zielskills und das Nachbauen seiner Schritte SHALL nicht als Aufruf gelten. Die Regel SHALL ohne laufzeitspezifische Toolnamen formuliert sein.
@@ -899,6 +940,29 @@ Der Skill `release` SHALL Version, Ziel-Commit und deutschsprachige Notes mit de
 - **WHEN** der Agent den Fehler behebt
 - **THEN** führt er `tasks.md` im Archivordner in einem Commit `docs(openspec): <change> nachführen` nach, ohne Revert und ohne Änderung der Hauptspecs
 
+### Requirement: CI-Beleg für einzelne Backend-Testklassen
+Nennt das Issue oder eine Task bestimmte Backend-Tests als CI-Beleg, SHALL `pr-delivery` deren Ergebnis mit `scripts/ci_test_results.py <pr> <Klasse>` lesen. Das Skript SHALL den CI-Lauf über den Head-SHA des PRs bestimmen und je Ergebnis der Klasse nur Name und Ausgang als JSON-Zeichenkette ausgeben. Als Beleg SHALL nur Exit 0 gelten, wenn die Ausgabe den aktuellen Head und jeden genannten Test zeigt; Exit 1 ist ein Befund, Exit 2 heißt unbekannt.
+
+#### Scenario: Alle Tests der Klasse bestanden
+- **GIVEN** der CI-Lauf am PR-Head hat das Artefakt `test-reports`, und jedes Ergebnis der Klasse ist `Passed`
+- **WHEN** `python3 scripts/ci_test_results.py <pr> <Klasse>` läuft
+- **THEN** nennt es Head-SHA, Lauf, Versuch und jedes Ergebnis, bei datengetriebenen Tests je Zeile, und endet mit Exit 0
+
+#### Scenario: Übersprungener oder fehlender Test bei grünem Job
+- **GIVEN** der Job „Backend build and test“ ist grün, aber ein Test der Klasse ist `NotExecuted`, oder die Klasse hat kein Ergebnis
+- **WHEN** das Skript läuft
+- **THEN** endet es mit Exit 1, und `pr-delivery` behandelt das als Befund
+
+#### Scenario: Klassenname in zwei Projekten
+- **GIVEN** zwei Testprojekte haben Ergebnisse einer Klasse mit demselben Namen in verschiedenen Namespaces
+- **WHEN** das Skript nur mit dem Klassennamen läuft
+- **THEN** nennt es beide vollen Namen und endet mit Exit 2
+
+#### Scenario: Bericht nicht lesbar
+- **GIVEN** zum PR-Head gibt es keinen CI-Lauf, das Artefakt fehlt oder ist abgelaufen, oder ein Bericht ist kein gültiges XML oder enthält eine DOCTYPE-Angabe
+- **WHEN** das Skript läuft
+- **THEN** gibt es kein Ergebnis aus, endet mit Exit 2, und `pr-delivery` wertet den Beleg als unbekannt
+
 ### Requirement: Nicht belegbares Fremdverhalten und GitHub-Doku-Quelle im Refinement
 Lässt sich erwartetes Fremdwerkzeug-Verhalten im Refinement nicht belegen, SHALL es eine offene Frage bleiben: Das Issue SHALL nicht `ready` sein und den Beleg nicht an den Implementierer delegieren. GitHub-Doku SHALL das Refinement zuerst aus der Quelle `github/docs` über `gh api` lesen, weil gerenderte docs.github.com-Seiten beim Abruf oft abgeschnitten sind.
 
@@ -929,6 +993,16 @@ Lässt sich erwartetes Fremdwerkzeug-Verhalten im Refinement nicht belegen, SHAL
 - **GIVEN** ein Agent schreibt einen Hook, dessen `main` im Warn- und im Normalpfad denselben Wert zurückgibt und dessen Rückgabe niemand auswertet
 - **WHEN** die Instruction `agent-config` geladen wird
 - **THEN** nennt ihr Punkt zu `scripts/lint.sh` die von `scripts/check_sonar_python.py` geprüfte Regel S3516 mit der Abhilfe `main` ohne Wert-Rückgabe, Aufruf nur über `main()` und Subprozess-Prüfung auf Exit 0, Vorbild `main` in `.agents/hooks/stale_checkout_notice.py`, und hält fest, dass benötigte Rückgabewerte und unterschiedliche CLI-Exitcodes erhalten bleiben
+
+#### Scenario: Regex mit gleich langen Begrenzern
+- **GIVEN** ein Agent schreibt in einem Agent-Skript die Regex `(x+)(?!x).*?\1` oder ruft `re.search` mit `x+y` auf
+- **WHEN** die Instruction `agent-config` geladen wird
+- **THEN** nennt ihr Eintrag zu S8786/S6019 beide Formen, für paarige Begrenzer die Abhilfe `split` an ihren Läufen und das Vorbild `escape_line` in `scripts/pr_wait.py`
+
+#### Scenario: Abhilfe-Regex in einer Teilsuche
+- **GIVEN** ein Agent trennt in einem Agent-Skript per `re.search` die Einrückung vom Inhalt einer Zeile
+- **WHEN** die Instruction `agent-config` geladen wird
+- **THEN** nennt ihr Eintrag zu S8786/S6019 als Beispiel für disjunkte Klassen `^\s+(\S.*)`, das bei `match`, `fullmatch`, `search`, `sub`, `split` und `findall` keinen Befund auslöst
 
 ### Requirement: Skriptgestütztes Veröffentlichen des Issue-Bodys im Refinement
 Refinement SHALL den Issue-Body über `.agents/skills/refinement/scripts/publish_issue_body.py` mit `--body-file` und `--base-body-file` speichern. Das Skript SHALL vor dem Schreiben den aktuellen Body nach `rstrip()` mit dem Basis-Body vergleichen, bei Abweichung ohne PATCH mit Exit 2 (`conflict`) abbrechen, sonst schreiben, unabhängig zurücklesen und `updated` oder `mismatch` (Exit 1) melden. `refinement` SHALL das Skript in `direct_scripts` deklarieren.
@@ -991,6 +1065,19 @@ In T3 SHALL code-review das Claude-Review als nativen Claude-Subagent im Vorderg
 - **GIVEN** eine frühere Review-Runde lief als nativer Claude-Subagent, nach der Modellwahl oder als Fallback bei `parent_not_active`
 - **WHEN** nach Überarbeitung eine weitere Runde startet
 - **THEN** startet ein neuer nativer Subagent mit Originalbrief, bisherigen Befunden, Antworten und offenen Einwänden; der vorherige Subagent wird nicht fortgesetzt, und eine Request-ID ist nur für `delegate_task` nötig
+
+### Requirement: Review-Subagent startet trotz Vordergrund-Vorgabe im Hintergrund
+Startet das Werkzeug den nativen Review-Subagent trotz Vordergrund-Vorgabe im Hintergrund, SHALL der Aufrufer auf dessen Abschlussmeldung warten, ohne zweiten Claude-Reviewer und ohne Abfragen der Ausgabedatei. Ein Lauf mit eigenem Thread SHALL dafür seinen Turn beenden. Ein Lauf ohne eigenen Thread SHALL seinen Turn mit kurzen begrenzten Wartebefehlen offen halten und den Subagent nach 30 Minuten ohne Bericht beenden und `blocked-review` melden.
+
+#### Scenario: Lauf mit eigenem Thread
+- **GIVEN** eine Delivery-Session mit eigenem Thread startet den Review-Subagent mit Vordergrund-Vorgabe, und das Werkzeug meldet einen Hintergrundstart
+- **WHEN** sie auf den Bericht wartet
+- **THEN** beendet sie ihren Turn und setzt nach der Abschlussmeldung mit der Triage fort
+
+#### Scenario: Lauf ohne eigenen Thread
+- **GIVEN** ein delegierter Lauf ist selbst ein Subagent, und sein Review-Subagent startet im Hintergrund
+- **WHEN** er auf den Bericht wartet
+- **THEN** beendet er seinen Turn nicht, weil die Abschlussmeldung sonst an die Hauptsitzung gehen kann
 
 ### Requirement: Nachweis nach Merge im Refinement
 Ist ein Akzeptanzkriterium erst nach dem Merge prüfbar, SHALL das Refinement es als **Nachweis nach Merge** mit Befehl, erwartetem Ergebnis und Vorgehen bei Fehlschlag festhalten. Alle übrigen Kriterien SHALL vor dem Merge geprüft werden.
@@ -1438,6 +1525,19 @@ Das Repository SHALL mit `scripts/check_dart_cognitive_complexity.py` und dem ge
 - **WHEN** `Verify-Mobile.ps1 -Phase FlutterChecks` den Check mit `--all` aufruft
 - **THEN** prüft er alle nicht generierten Dart-Dateien unter `apps/mobile/lib`, und ein Verstoß oder Fehler bricht die Phase ab.
 
+### Requirement: Sonar-Zählweise für ?: in Bedingungen und when
+Die lokale S3776-Prüfung in `tools/dart-complexity` SHALL ein `?:` in der Bedingung eines `if` oder eines anderen `?:` je umschließender Bedingung eine Ebene tiefer zählen und für `when` keinen Punkt vergeben. Nicht an Sonar-Befunden beobachtete Fälle, etwa `?:` im Kopf einer Schleife oder eines `switch`, SHALL sie unverändert nach dem Paket zählen und im Code als solche nennen.
+
+#### Scenario: Regression aus PR #1296
+- **GIVEN** `mergeForeignChange` im Stand `c949e1b3` mit einem `?:` in einer `if`-Bedingung
+- **WHEN** die Werkzeugtests laufen
+- **THEN** misst der Check wie Sonar 16 und meldet einen Verstoß
+
+#### Scenario: Muster mit when
+- **GIVEN** eine Funktion mit 15 Punkten, davon keiner aus einem zusätzlichen `when`
+- **WHEN** der Check läuft
+- **THEN** bleibt sie bei 15 und wird nicht gemeldet
+
 ### Requirement: Datenschutzartefakte bei geänderter Datenverarbeitung
 Ändert ein Issue Datenkategorien, Zwecke, externe Empfänger oder Weitergaben einschließlich MCP, Speicherung oder Speicherdauer oder ändert es Required-Reason-APIs oder Tracking eines iOS-Targets, SHALL das Refinement-Design die Datenschutzerklärung in `deploy/Caddyfile` und je betroffenem iOS-Target dessen Privacy Manifest prüfen und jedes Artefakt anpassen oder seine Nichtbetroffenheit begründen. Das Review SHALL fehlende Prüfung oder falsche Angaben als Befund melden.
 
@@ -1586,7 +1686,7 @@ Während eines Batches entstehende Issues SHALL außerhalb der laufenden Auswahl
 - **THEN** startet der Orchestrator eine neue Runde mit neu eingefrorener Auswahl und neuer Lauf-ID, ohne die Issues in die abgeschlossene Runde aufzunehmen
 
 ### Requirement: Brief verbietet Turn-Ende nach Teilskill
-Jeder Brief an eine Batch-Session oder einen delegierten Delivery-Lauf SHALL die Batch-Lauf-ID nennen und festlegen, dass der Lauf seinen Turn nie nach einem Teilskill beendet, sondern erst beim Warten auf den PR-Watch oder auf einen laufenden T3-`delegate_task` oder nach dem Abschlussbericht. Nach einem Wake oder Anstoß während eines solchen Tasks SHALL der Lauf den Task per `task_status` prüfen und keinen zweiten Task derselben Runde starten.
+Jeder Brief an eine Batch-Session oder einen delegierten Delivery-Lauf SHALL die Batch-Lauf-ID nennen und ein Turn-Ende nach einem Teilskill verbieten. Erlaubt ist es nur beim Warten auf den PR-Watch, einen laufenden T3-`delegate_task` oder, mit eigenem Thread, einen im Hintergrund gestarteten Review-Subagent und nach dem Abschlussbericht. Nach einem Wake oder Anstoß während eines T3-Tasks SHALL der Lauf ihn per `task_status` prüfen und keinen zweiten Task derselben Runde starten.
 
 #### Scenario: Teilskill abgeschlossen
 - **GIVEN** eine Batch-Session hat `openspec-verify-change` abgeschlossen
@@ -1836,7 +1936,7 @@ Das Repository SHALL `.coverage` in `.gitignore` ausschließen, damit eine lokal
 - **THEN** erscheint `.coverage` nicht, und `git check-ignore -v .coverage` nennt den Eintrag in `.gitignore`
 
 ### Requirement: Sonar-Nichtbetroffenheit im PR-Bericht
-`scripts/pr_wait.py` SHALL `Sonar: not expected, no Sonar job or check on <sha7>` als Info ausgeben, wenn am Head kein Sonar-Job von `ci.yml` läuft oder ohne Überspringen lief, kein Sonar-Check existiert und keine Checks oder Suites mehr laufen oder fehlen. Die Zeile SHALL das Verdikt nicht ändern. read-sonar-issues SHALL das Verdikt `ready` mit dieser Zeile als Beleg der Nichtbetroffenheit nennen; merge-gate SHALL dafür nur auf read-sonar-issues verweisen.
+`scripts/pr_wait.py` SHALL `Sonar: not expected, no Sonar job or check on <sha7>` als Info ausgeben, wenn am Head kein Sonar-Job von `ci.yml` läuft oder ohne Überspringen lief, kein Sonar-Check existiert, kein Projekt `unknown` ist und keine Checks oder Suites laufen oder fehlen. Die Zeile SHALL das Verdikt nicht ändern. read-sonar-issues SHALL das Verdikt `ready` mit dieser Zeile als Beleg der Nichtbetroffenheit nennen; merge-gate SHALL dafür nur auf read-sonar-issues verweisen.
 
 #### Scenario: Kein Sonar-Workflow und alle Checks fertig
 - **GIVEN** ein offener PR, an dessen Head alle Checks grün abgeschlossen sind, beide Sonar-Jobs übersprungen sind oder fehlen und kein Sonar-Check existiert
@@ -1954,6 +2054,34 @@ Die Analyzer-Konfiguration der App SHALL die Lint-Regel `prefer_const_declaratio
 - **GIVEN** ein offener PR, dessen Basis ein anderer Branch als `main` ist, ohne `pull_request`-Läufe am Head
 - **WHEN** `pr_wait.py` den Stand bewertet
 - **THEN** enthält der Bericht keine Zeile zu fehlenden Läufen, weil diese Workflows nur gegen `main` laufen
+
+### Requirement: Neue Code-Scanning-Alerts im PR-Bericht
+
+Scheitert ein Check der App `github-advanced-security`, SHALL `scripts/pr_wait.py` an die Meldung `failed check` die neuen Alerts je Schweregrad aus dem Abschnitt „New alerts in code changed by this pull request“ von `output.summary` anhängen, etwa `CodeQL (1 configuration not found; new alerts: 1 high)`. Übernommen werden nur Anzahl und Schweregrad. Fehlt der Abschnitt oder eine solche Zeile, SHALL die Meldung unverändert bleiben.
+
+#### Scenario: Neuer Alert, während eine Analyse fehlt
+- **GIVEN** der Check „CodeQL“ ist gescheitert, sein Titel lautet „1 configuration not found“, und `output.summary` nennt unter „New alerts in code changed by this pull request“ die Zeile „1 high“
+- **WHEN** `python3 scripts/pr_wait.py <pr> --once` läuft
+- **THEN** enthält der Bericht `failed check: CodeQL (1 configuration not found; new alerts: 1 high)` unter `action`
+
+#### Scenario: Nur eine Konfiguration fehlt
+- **GIVEN** derselbe gescheiterte Check ohne den Abschnitt zu neuen Alerts
+- **WHEN** `pr_wait.py` den Stand bewertet
+- **THEN** lautet die Meldung unverändert `failed check: CodeQL (1 configuration not found)`
+
+### Requirement: Geprüfter API-Pfad vor dem Start von gh
+
+`gh_api` in `scripts/pr_wait.py` SHALL nur den Pfad `user` und Pfade unter `repos/` aus Wortzeichen und `. / ? & = + @ # % : , -` an `gh api` übergeben. Jeden anderen Pfad SHALL die Funktion mit `ValueError` ablehnen, bevor `gh` startet. Das gilt für alle Skripte, die sie nutzen.
+
+#### Scenario: Option statt Pfad
+- **GIVEN** ein Aufrufer übergibt `--hostname=evil.example`, eine URL oder einen Pfad mit Leerzeichen
+- **WHEN** `gh_api` ihn erhält
+- **THEN** wirft die Funktion `ValueError`, und `gh` startet nicht
+
+#### Scenario: Zeitstempel in der Abfrage
+- **GIVEN** der Pfad `repos/o/r/issues/comments?since=2026-12-01T12:00:00Z&per_page=100`
+- **WHEN** `gh_api` ihn erhält
+- **THEN** startet `gh api` mit genau diesem Pfad
 
 ### Requirement: Gitar-Nutzungshinweise sind kein Handlungsbedarf
 
@@ -2441,6 +2569,14 @@ Jeder Job von `ci.yml` und der von ihm aufgerufenen Workflows, der für einen Pu
 - **WHEN** `scripts/lint.sh` lokal läuft
 - **THEN** prüft Ruff `scripts/x.py`, aber weder die ignorierte noch die gelöschte Datei, und das Skript endet mit `Failed: ruff-check` und Exit 1
 
+### Requirement: Mypy prüft auf jedem Host wie in der CI
+`pyproject.toml` SHALL in `[tool.mypy]` `platform = "linux"` setzen, damit `scripts/lint.sh` auf jedem Betriebssystem dieselben Plattformzweige prüft wie der Job `lint`.
+
+#### Scenario: Lint unter Windows
+- **GIVEN** eine unveränderte Python-Datei, die eine nur unter POSIX vorhandene Funktion wie `os.fchmod` aufruft
+- **WHEN** `scripts/lint.sh` unter Windows läuft
+- **THEN** meldet Mypy dafür keinen Fehler
+
 ### Requirement: App-Konventionen als Prüfung
 `tools/dart-complexity/lints.dart` SHALL in `apps/mobile/lib` Importgrenzen der Schichten, Material-Importe, direktes Kopieren und direkte Haptik, Schreibzugriffe auf synchronisierte Tabellen außerhalb des Sync-Codes, Sonar S3358, S107 mit Baseline, S1192 und unerreichbare Dateien melden und mit Exit 1 enden. Ausnahmen SHALL begründet im Werkzeug stehen; eine unnötige Ausnahme SHALL scheitern. `Verify-Mobile.ps1 -Phase FlutterChecks` SHALL die Prüfung ausführen.
 
@@ -2459,6 +2595,15 @@ Jeder Job von `ci.yml` und der von ihm aufgerufenen Workflows, der für einen Pu
 - **WHEN** `dart tools/dart-complexity/lints.dart apps/mobile` läuft
 - **THEN** meldet es `duplicate_literal` mit Datei, Zeile, Wert und Anzahl 3 und endet mit Exit 1; dreimal `'style'` meldet es nicht
 
+### Requirement: AnimatedSize nur über GainerAnimatedSize
+
+`tools/dart-complexity/lints.dart` SHALL jede Verwendung von `AnimatedSize` in `apps/mobile/lib` außerhalb von `gainer_animated_size.dart` als `animated_size` mit Datei und Zeile melden und `GainerAnimatedSize` als Abhilfe nennen.
+
+#### Scenario: AnimatedSize in einem Screen
+- **GIVEN** eine Datei unter `apps/mobile/lib/ui/features` verwendet `AnimatedSize`
+- **WHEN** `dart tools/dart-complexity/lints.dart apps/mobile` läuft
+- **THEN** meldet es `animated_size` mit Datei und Zeile, nennt `GainerAnimatedSize` und endet mit Exit 1
+
 ### Requirement: Backend-Konventionen als Prüfung
 Das Backend SHALL mit `AnalysisLevel latest-recommended` und Code-Style im Build bauen; Warnungen SHALL den Build abbrechen, Ausnahmen SHALL mit Grund in `.editorconfig` stehen. `tests/Gainer.ArchitectureTests` SHALL versiegelte Klassen, S3218, nicht öffentliche `const decimal`-Felder, den privaten Setter und Query-Filter von `UserId`, Schichtabhängigkeiten, `NoStore` an Controllern und Regeln für Integrationstests prüfen und jeden Verstoß mit Typ oder Datei melden.
 
@@ -2471,6 +2616,19 @@ Das Backend SHALL mit `AnalysisLevel latest-recommended` und Code-Style im Build
 - **GIVEN** eine Datei unter `src/` außerhalb der Migrationen enthält eine ungenutzte `using`-Direktive
 - **WHEN** `dotnet build Gainer.slnx` läuft
 - **THEN** bricht der Build mit IDE0005 ab, und `dotnet format style --diagnostics IDE0005` entfernt sie
+
+### Requirement: Backend baut mit der SDK-Untergrenze
+`dotnet build Gainer.slnx` SHALL mit der in `global.json` genannten SDK-Version ebenso fehlerfrei enden wie mit dem SDK der CI. Meldet nur das ältere SDK einen Code-Style-Befund, SHALL die Fundstelle so geändert werden, dass beide SDKs sie annehmen. Dafür SHALL weder die Untergrenze angehoben noch die Regel in `.editorconfig` abgeschwächt oder `EnforceCodeStyleInBuild` abgeschaltet werden. `backend.instructions.md` SHALL diese Regel nennen.
+
+#### Scenario: Build mit der Untergrenze
+- **GIVEN** auf einem Rechner ist die in `global.json` genannte Version das neueste 10.0-SDK
+- **WHEN** `dotnet build Gainer.slnx` läuft
+- **THEN** endet der Build ohne Warnung und Fehler, ohne dass Code-Style-Prüfungen abgeschaltet sind
+
+#### Scenario: Befund nur im älteren SDK
+- **GIVEN** das SDK der CI baut fehlerfrei, das ältere SDK meldet IDE0028 für eine Initialisierung mit folgenden `Add`-Aufrufen
+- **WHEN** der Agent den Befund nach `backend.instructions.md` behebt
+- **THEN** steht dort ein Sammlungsinitialisierer, beide SDKs bauen fehlerfrei, und `global.json` und `.editorconfig` sind unverändert
 
 ### Requirement: Wöchentliche Mutationstests
 `.github/workflows/mutation.yml` SHALL wöchentlich und manuell Stryker.NET mit der Konfiguration aus `tests/mutation/stryker-config.json` über `Gainer.Core` mit den Unit-Tests ausführen, den Bericht in die Job-Zusammenfassung schreiben und als Artefakt hochladen. Der Workflow SHALL keinen Pull Request blockieren.
@@ -2505,6 +2663,14 @@ Jede Datei `tests/skills/test_*.py` SHALL im Repo-Root sowohl per `python3 -m un
 - **GIVEN** ein Agent legt eine neue Datei `tests/skills/test_<name>.py` an, die `load_script` braucht
 - **WHEN** er die Datei mit `git grep -n '^from script_module import' -- tests/skills` prüft
 - **THEN** gibt es keinen Treffer, weil der Import `from tests.skills.script_module import load_script` lautet
+
+### Requirement: Skill-Tests legen temporäre Dateien außerhalb des Repositorys an
+Skill-Tests unter `tests/skills/` SHALL temporäre Dateien außerhalb des Arbeitsbaums des Repositorys anlegen, etwa mit `tempfile.TemporaryDirectory()` ohne `dir`, damit ein gleichzeitig laufendes `scripts/lint.sh` sie nicht als neue Dateien prüft.
+
+#### Scenario: Lint läuft neben den Skill-Tests
+- **GIVEN** `tests/skills/test_check_sonar_python.py` läuft im Repo-Root
+- **WHEN** gleichzeitig `scripts/lint.sh` seine Dateien mit `git ls-files --cached --others --exclude-standard` auflistet
+- **THEN** enthält die Liste keine temporäre Datei der Tests
 
 ### Requirement: Merge-Base als Basis des Review-Briefs
 `review_brief.py` SHALL als Basis des Briefs die Merge-Base der übergebenen Basis und des Heads verwenden. Dateiliste, gelöschte Dateien, die genannte Basis-SHA und der Diff-Befehl im Brief SHALL sich auf diese Merge-Base beziehen. Haben Basis und Head keinen gemeinsamen Vorfahren, SHALL das Skript mit Exit 1 und einer Meldung auf stderr enden, ohne einen Brief auszugeben.
@@ -2578,6 +2744,29 @@ Die Datumshelfer in `apps/mobile/lib/ui/core/german_date_time.dart` SHALL ohne `
 - **WHEN** `pr_wait.py` den Stand bewertet
 - **THEN** lautet das Verdikt `action needed`
 
+#### Scenario: Freigabe als Zusatz oder vorangestellter Teilsatz
+- **GIVEN** ein sonst grüner PR mit einem Gitar-Kommentar, dessen Text mit „Keine offenen Findings; freigegeben.“ (PR #1235), „Keine offenen Findings; der Change ist freigegeben.“ (PR #1238) oder „Die Änderung wurde genehmigt; es wurden keine offenen Probleme gefunden.“ (PR #1239) endet
+- **WHEN** `pr_wait.py` den Stand bewertet
+- **THEN** lautet das Verdikt `ready`
+
+#### Scenario: Verneinte oder eingeschränkte Freigabe und fremder Teilsatz
+- **GIVEN** derselbe Kommentar, dessen Text mit „Keine offenen Findings; nicht freigegeben.“, „Keine offenen Findings; freigegeben mit Vorbehalt.“ oder „Zwei Probleme offen; es wurden keine offenen Probleme gefunden.“ endet
+- **WHEN** `pr_wait.py` den Stand bewertet
+- **THEN** lautet das Verdikt `action needed`
+
+### Requirement: Inline-Code in Gitar-Kommentaren ist Text
+`scripts/pr_wait.py` SHALL Tags und HTML-Kommentarzeichen in einem Markdown-Code-Span eines Kommentars von `gitar-bot[bot]` als Text lesen, wenn der Span innerhalb einer Zeile mit gleich vielen Backticks beginnt und endet. Zeilen, die mit einem Tag oder HTML-Kommentar beginnen, und Text ohne passendes Backtick-Paar SHALL das Skript unverändert als HTML lesen.
+
+#### Scenario: Tag in Inline-Code vor der Schlussformel
+- **GIVEN** ein sonst grüner PR mit einer Gitar-Freigabe, deren Text `` `<body` `` enthält und mit „Es wurden keine offenen Probleme gefunden.“ endet
+- **WHEN** `pr_wait.py` den Stand bewertet
+- **THEN** lautet das Verdikt `ready`
+
+#### Scenario: Offener Befund neben Inline-Code
+- **GIVEN** derselbe Kommentar mit „Es wurden zwei offene Probleme gefunden.“ am Ende, oder ein offener Befund, dessen `<summary>`-Zeile Backticks um ein Tag enthält
+- **WHEN** `pr_wait.py` den Stand bewertet
+- **THEN** lautet das Verdikt `action needed`
+
 ### Requirement: Zwischenstand der Zieldateien vor dem Issue-Start
 Vor Preflight oder Session-Start pro Issue, auch für Refinement, SHALL der Orchestrator die im Issue genannten Repository-Pfade ohne `openspec/specs/` mit `git log --oneline --first-parent --since=<createdAt> origin/main -- <pfade>` prüfen (`createdAt` aus `read_issue.py`). Treffer SHALL er mit Commit und PR als Hinweis auf ein mögliches `already-done` in Preflight und Brief übernehmen, ohne das Issue automatisch zu schließen oder zu überspringen.
 
@@ -2608,6 +2797,19 @@ Vor Preflight oder Session-Start pro Issue, auch für Refinement, SHALL der Orch
 - **GIVEN** ein Feature ändert, wie `previousValuesFor` Vorwerte ermittelt
 - **WHEN** der Agent den Regelpunkt befolgt
 - **THEN** zieht er `src/Gainer.Core/Training/PreviousValues.cs` und `contracts/fixtures/previous-values.json` im selben Change nach.
+
+### Requirement: Leser einer Kennzahl mit geänderter Bedeutung prüfen
+Ändert ein Diff, was ein Feld oder eine Kennzahl zählt, oder bekommt ein Enum einen neuen Wert, SHALL `backend.instructions.md`, Abschnitt „Code“, verlangen, vor dem ersten Review jeden Leser unter `src` ohne Migrationen zu prüfen, auch unveränderte und indirekte, und alte und neue Fälle gemischt zu bedenken. Leser, die danach auf eine Liste zugreifen oder auf Teilen-Seiten persönliche Werte ausblenden, SHALL einen Test mit dem neuen Fall bekommen.
+
+#### Scenario: Kennzahl zählt zusätzliche Sätze
+- **GIVEN** ein Diff lässt `BlockStatistics.SetCount` auch Sätze auf Zeit zählen, und `ShareMonthSnapshots.Lifts` ist nicht Teil des Diffs
+- **WHEN** der Agent das erste Review vorbereitet
+- **THEN** findet er `Lifts` mit dem Suchbefehl, legt das Verhalten für reine Zeitübungen fest und testet einen Monat mit einer solchen Übung
+
+#### Scenario: Neuer Enum-Wert gemischt mit alten Daten
+- **GIVEN** ein Diff gibt `ExerciseType` einen neuen Wert, und eine Übung hat Blöcke mit altem und neuem Typ
+- **WHEN** der Agent die Leser auf Teilen-Seiten durchgeht
+- **THEN** testet er, dass ohne freigegebenes Körpergewicht kein Gewichtsrekord erscheint, gleich welcher Block zuerst steht
 
 ### Requirement: Bestätigungen vor dem Batch-Start und kritischer Pfad
 Vor dem ersten Issue-Start SHALL der Orchestrator offene Nutzerbestätigungen der Auswahl in einer Nachricht vorlegen. Wartende Issues SHALL samt hart abhängigen Issues mit Wartegrund im Feld `waiting` der eigenen Batch-Datei stehen, auch bei abwesendem Nutzer, und nach der Bestätigung erneut über refine-issue geprüft werden. Die längste Kette seriell zu liefernder Issues SHALL zuerst starten, sobald ihr erstes Issue bereit ist.
@@ -2732,7 +2934,7 @@ Vor der ersten Produktfrage im Refinement SHALL der Agent den Bestand belegen: F
 - **THEN** lautet das Verdikt `action needed`
 
 ### Requirement: Sonar-Nichtbetroffenheit je Projekt im PR-Bericht
-`scripts/pr_wait.py` SHALL `Sonar <key>: not expected, no Sonar job or check on <sha7>` als Info je Projekt ohne Sonar-Job und -Check ausgeben, wenn ein anderes Projekt erwartet ist und keine Checks mehr laufen oder fehlen; ohne Änderung des Verdikts und ohne Zeile `Sonar: not expected`. read-sonar-issues SHALL diese Zeile als Beleg der Nichtbetroffenheit des Projekts nennen.
+`scripts/pr_wait.py` SHALL `Sonar <key>: not expected, no Sonar job or check on <sha7>` als Info je Projekt ohne Sonar-Job und -Check ausgeben, wenn es nicht `unknown` ist, ein anderes Projekt erwartet oder `unknown` ist und keine Checks mehr laufen oder fehlen; ohne Änderung des Verdikts und ohne Zeile `Sonar: not expected`. read-sonar-issues SHALL diese Zeile als Beleg der Nichtbetroffenheit des Projekts nennen.
 
 #### Scenario: Nur ein Projekt analysiert, alle Checks fertig
 - **GIVEN** ein offener PR, an dessen Head alle Checks grün abgeschlossen sind, nur der Backend-Sonar-Job lief und das Backend-Gate OK ist
@@ -2743,6 +2945,19 @@ Vor der ersten Produktfrage im Refinement SHALL der Agent den Bestand belegen: F
 - **GIVEN** ein offener PR mit nur einem erwarteten Sonar-Projekt, an dessen Head noch Checks laufen
 - **WHEN** `pr_wait.py` den Stand bewertet
 - **THEN** lautet das Verdikt `pending` und der Bericht enthält keine Zeile mit `not expected`
+
+### Requirement: Unbekannter Sonar-Stand nach gescheitertem Vorgängerjob im PR-Bericht
+Ist ein Projekt nicht erwartet, weil ein vom Sonar-Job direkt oder über den Aufrufer benötigter Job am Head nicht erfolgreich endete (auch `cancelled` oder `timed_out`), SHALL `scripts/pr_wait.py` nach Ende aller Checks als Info `Sonar <key>: unknown, not analysed on <sha7> because a needed job did not succeed: <Checks>` statt `not expected` ausgeben, ohne das Verdikt zu ändern. Je Name zählt der jüngste Check. Ein Test SHALL die benötigten Jobs gegen `ci.yml` und `mobile.yml` prüfen.
+
+#### Scenario: Shard rot, App-Analyse übersprungen
+- **GIVEN** ein offener PR mit fertigen Checks, rotem oder abgebrochenem Check „Mobile / Flutter tests (shard 1 of 4)“ und deshalb übersprungenem „Mobile / App analysis“
+- **WHEN** `python3 scripts/pr_wait.py <pr> --once` läuft
+- **THEN** lautet das Verdikt `action needed`, der Bericht nennt für `playskyhd_gainer_app` die Info `unknown` mit dem Shard und für die App keine Zeile `not expected`
+
+#### Scenario: Anderer Check rot
+- **GIVEN** ein offener PR mit grünen Shards, übersprungenem „Mobile / App analysis“ und rotem „iOS Simulator XCTest“
+- **WHEN** `pr_wait.py` den Stand bewertet
+- **THEN** bleibt für die App die Zeile `not expected`
 
 ### Requirement: App-Tests bleiben trotz Flutter-Migration analysiert
 `apps/mobile/analysis_options.yaml` SHALL `ios/**` wörtlich unter `analyzer.exclude` enthalten, sodass die `AnalysisOptionsMigration` von `flutter pub get` die Datei nicht ändert. Weil `test/analysis_options.yaml` die Muster relativ zu `test/` erbt, SHALL kein Verzeichnis unter `apps/mobile/test/` `ios` heißen; Tests zu iOS-Dateien liegen etwa unter `test/ios_privacy/`.
@@ -2792,6 +3007,19 @@ Der Upload-Block für Bilder nach `pr-assets` SHALL unter `.agents/` genau einma
 - **GIVEN** ein Basis-Ref, der sich nicht zu einem Commit auflösen lässt
 - **WHEN** der Agent das Skript mit `--base <ref>` ausführt
 - **THEN** endet es mit Exit 2 und einer Fehlermeldung, ohne einen Testbefehl auszugeben
+
+### Requirement: Reine Kommentaränderungen wählen keine Flutter-Tests
+`scripts/affected_flutter_tests.py` SHALL eine Datei, die sich gegenüber der Merge-Basis nur in Leerzeilen und in mit `//` beginnenden Zeilen unterscheidet, nicht als geändert zählen und auf stderr nennen. Neue, gelöschte oder nicht lesbare Dateien sowie Dateien, die in einer der beiden Fassungen einen mehrzeiligen String, einen Blockkommentar oder eine Zeile `// @dart` enthalten, SHALL sie weiter als geändert zählen.
+
+#### Scenario: Doc-Kommentar in zentraler Datei
+- **GIVEN** ein Diff ändert in einer Datei unter `apps/mobile/lib` nur Zeilen mit `///`
+- **WHEN** der Agent das Skript ausführt
+- **THEN** wählt es dafür keine Tests und nennt die Datei auf stderr
+
+#### Scenario: Codeänderung neben Kommentar
+- **GIVEN** ein Diff ändert in derselben Datei einen Kommentar und eine Codezeile
+- **WHEN** der Agent das Skript ausführt
+- **THEN** wählt es die Tests, die diese Datei betreffen
 
 ### Requirement: Mobile-Tests lokal in der CI-Zeitzone
 Die Mobile-Instructions MUST im Abschnitt „Prüfen“ verlangen, lokale Flutter-Testläufe mit `TZ=Europe/Berlin` zu starten, der Zeitzone des CI-Jobs `flutter-tests` in `mobile.yml`.
@@ -2934,6 +3162,19 @@ Der Review-Brief SHALL für Hauptspecs (`openspec/specs/<capability>/spec.md`) u
 - **WHEN** der Agent den Brief erzeugt
 - **THEN** tragen beide Einträge nur „(am Head gelöscht, nur im Diff prüfen)“
 
+### Requirement: Lesen in Teilen im Review-Brief
+Der Review-Brief SHALL verlangen, Diff und Dateien in Teilen von höchstens 20.000 Bytes zu lesen, den Diff je Datei und nie alles in einem Befehl, gekürzte oder ausgelagerte Ausgaben nachzulesen und eine Datei erst als gelesen zu werten, wenn jeder Teil ungekürzt vorlag. Der Diff-Befehl SHALL die SHAs der Runde enthalten: Basis und Head, in der Fix-Nachprüfung Vor-Head und Head, in der Merge-Nachprüfung den Remerge-Diff des Heads.
+
+#### Scenario: Volle Runde
+- **GIVEN** eine Basis und ein Head
+- **WHEN** der Agent den Brief einer vollen Runde erzeugt
+- **THEN** nennt der Abschnitt „Review-Scope“ die Grenze von 20.000 Bytes und `git diff <basis-sha> <head-sha> -- <datei>` mit eingesetzten SHAs
+
+#### Scenario: Fix- oder Merge-Nachprüfung
+- **GIVEN** eine gültige Fix- oder Merge-Nachprüfung
+- **WHEN** der Agent den Brief erzeugt
+- **THEN** steht dieselbe Vorgabe im Auftrag der Nachprüfung, mit dem Diff Vor-Head..Head beziehungsweise `git show --remerge-diff <head-sha>`
+
 ### Requirement: Fix aller Stellen derselben Ursache
 Vor jedem Fix eines Review-Befunds SHALL der aufrufende Workflow dieselbe Ursache an allen Stellen des Diffs suchen (jeder Aufrufer der scheiternden Operation, jeder Weg in denselben Zustand, jeder Schreiber derselben Daten, beide Grenzen eines Wertebereichs), die Fundstellen gemeinsam beheben und die geprüften Stellen in der `--prior`-Datei nennen. Der Review-Bericht SHALL je Befund die übrigen Stellen derselben Ursache im Review-Scope nennen; sie zählen als ein Befund.
 
@@ -2953,7 +3194,7 @@ Vor jedem Fix eines Review-Befunds SHALL der aufrufende Workflow dieselbe Ursach
 - **THEN** verlangt der Abschnitt „Berichtsformat“ je Befund die übrigen Stellen derselben Ursache im Review-Scope und zählt sie als einen Befund
 
 ### Requirement: Review-Stand je Runde als Datei sichern
-Direkt nach der Triage jeder Review-Runde SHALL der Aufrufer deren Befunde (Kennung, Datei/Zeile, Kurztext, Head) und seine Antworten (behoben mit Commit, belassen mit Grund) in `review-<issue>-prior.md` im Temp-Verzeichnis nach `tempfile.gettempdir()` schreiben, ohne Issue-Nummer `review-<branch>-prior.md` (`/` im Branchnamen als `-`). Runde 1 SHALL die Datei anlegen, jede weitere Runde einen Abschnitt `## Runde <n> (<head>)` anhängen. Die Datei SHALL das `--prior` der nächsten Runde sein.
+Direkt nach der Triage jeder Review-Runde SHALL der Aufrufer deren Befunde (Kennung, Datei/Zeile, Kurztext, Head) und seine Antworten (behoben mit Commit, belassen mit Grund) in `review-<issue>-prior.md` im Temp-Verzeichnis nach `tempfile.gettempdir()` schreiben, ohne Issue-Nummer `review-<branch>-prior.md` (`/` im Branchnamen als `-`). Jede Runde SHALL einen Abschnitt `## Runde <n> (<head>)` anhängen, Runde 1 dafür die Datei anlegen. Die Datei SHALL das `--prior` der nächsten Runde sein.
 
 #### Scenario: Folgerunde nach Kontext-Zusammenfassung
 - **GIVEN** der Aufrufer hat Runde 1 triagiert und Befunde und Antworten in `review-<issue>-prior.md` im Temp-Verzeichnis gesichert, danach wurde der Kontext zusammengefasst
@@ -2964,6 +3205,24 @@ Direkt nach der Triage jeder Review-Runde SHALL der Aufrufer deren Befunde (Kenn
 - **GIVEN** die Datei enthält den Stand der Runden 1 und 2
 - **WHEN** der Aufrufer Runde 3 triagiert hat
 - **THEN** hängt er einen Abschnitt `## Runde 3 (<head>)` mit deren Befunden und Antworten an, ohne die früheren Abschnitte zu ändern
+
+### Requirement: Reviewer je Runde in der Prior-Datei
+Jeder Abschnitt der Prior-Datei SHALL mit `Reviewer: ` beginnen und je Reviewer Provider, Modell und Task- oder Subagent-ID nennen, einen ausgefallenen Reviewer mit Grund. `<head>` in der Überschrift SHALL die volle SHA oder ihre ersten mindestens 7 Zeichen sein. Bei `--fix-of` und `--merge-of` SHALL `review_brief.py` mit Exit 1 enden, wenn der Abschnitt des Vor-Heads oder seine Reviewer-Zeile fehlt.
+
+#### Scenario: Kette über mehrere Runden
+- **GIVEN** die Prior-Datei enthält die Abschnitte der Runden 1 bis 3 mit je einer Reviewer-Zeile
+- **WHEN** der Agent den Brief mit `--fix-of` oder `--merge-of` und dem Head einer dieser Runden erzeugt
+- **THEN** findet das Skript den Abschnitt über die volle oder gekürzte SHA und gibt den Brief mit allen Abschnitten aus
+
+#### Scenario: Vergessene Runde
+- **GIVEN** die Prior-Datei enthält keinen Abschnitt mit der SHA des Vor-Heads
+- **WHEN** der Agent den Brief mit `--fix-of <vor-head>` oder `--merge-of <vor-head>` erzeugt
+- **THEN** endet das Skript mit Exit 1, nennt auf stderr den fehlenden Abschnitt samt Vor-Head und gibt keinen Brief aus
+
+#### Scenario: Abschnitt ohne Reviewer
+- **GIVEN** der Abschnitt des Vor-Heads beginnt direkt mit den Befunden
+- **WHEN** der Agent den Brief mit `--fix-of <vor-head>` erzeugt
+- **THEN** endet das Skript mit Exit 1 und nennt die fehlende Zeile `Reviewer: `
 
 ### Requirement: Sonar-Regeln für C# im lokalen Build
 Die Projekte unter `src/` SHALL mit dem Analyzer `SonarAnalyzer.CSharp` in einer zentral gepinnten Version bauen; Testprojekte SHALL ihn nicht einbinden. `.editorconfig` SHALL S3776, S1479, S3358, S1994 und S1144 auf `warning` setzen und jede `csharpsquid`-Ausnahme aus `ci.yml` als dateibezogenen Abschnitt mit `none` und Grund führen. Ein Test unter `tests/skills/` SHALL beide Ausnahmelisten vergleichen.
@@ -3122,6 +3381,14 @@ Die Sync-Instructions SHALL die vier Stellen mit Datei und Auslöser nennen, die
 - **WHEN** er die Sync-Instructions liest
 - **THEN** setzt er die Regel beim Speichern, beim Erzwingen und bei der Selbstheilung, bei fremden Änderungen und, falls der Typ in `_dayMerges` steht, bei der Übernahme eines Tags um und testet jede dieser Stellen
 
+### Requirement: Zweiter fremder Stand in den Sync-Instructions
+Die Sync-Instructions SHALL nennen, dass die App jede Serverversion einzeln anwendet und eine Merge-Regel für wartende Änderungen deshalb auch für den zweiten fremden Stand vor der Bestätigung der eigenen Änderung gilt. Was nur aus dem unbestätigten Stand hervorgeht, SHALL bis zur Bestätigung erhalten bleiben. Je Regel SHALL sie einen Test mit zwei fremden Ständen im selben Pull verlangen, einer davon gleich dem eigenen Stand.
+
+#### Scenario: Neue Merge-Regel
+- **GIVEN** ein Agent ändert in `mergeForeignChange` oder `adoptLocalDay` die Regel für einen Typ
+- **WHEN** er die Sync-Instructions liest
+- **THEN** testet er die Regel mit zwei fremden Ständen im selben Pull, einer davon gleich dem eigenen Stand
+
 ### Requirement: NuGet-Advisory-Fehler in pr-delivery
 Scheitert ein `dotnet restore` mit NU1901–NU1904 und ändert der Diff weder `Directory.Packages.props` noch eine `packages.lock.json`, SHALL pr-delivery den Fehler als neue Advisory behandeln: keine Paketanhebung im Issue-PR und kein Rerun. Hebt origin/main das Paket an, SHALL pr-delivery main integrieren und am neuen Head neu prüfen; sonst einen offenen Fix-PR suchen oder Advisory-ID, Paket und behobene Version als Blocker melden.
 
@@ -3272,12 +3539,17 @@ Der Prüfplan eines Designs SHALL `testing.instructions.md` folgen: Wortlaut von
 - **THEN** belegt eine `git grep`-Prüfung den Satz, und kein neuer Test vergleicht den Wortlaut.
 
 ### Requirement: Spec-Länge in der Designphase
-Legt ein Design den Wortlaut einer Spec-Anforderung fest, SHALL es die Zeichen ohne Szenarien zählen: ADDED höchstens 500; ein MODIFIED-Text über 500 SHALL nicht länger werden als bisher, sonst kommt die neue Pflicht als eigene ADDED-Anforderung ins Design.
+Legt ein Design den Wortlaut einer Spec-Anforderung fest, SHALL es die Zeichen ohne Szenarien zählen, unabhängig von der Locale und wie `openspec validate`: ADDED höchstens 500; ein MODIFIED-Text über 500 SHALL nicht länger werden als bisher, sonst kommt die neue Pflicht als eigene ADDED-Anforderung ins Design.
 
 #### Scenario: Erweiterung einer langen Anforderung
 - **GIVEN** eine bestehende Anforderung hat 480 Zeichen und das Issue ergänzt eine Pflicht von 60 Zeichen
 - **WHEN** die Designphase den Wortlaut festlegt
 - **THEN** steht die neue Pflicht als eigene ADDED-Anforderung im Design und die bestehende bleibt unverändert.
+
+#### Scenario: Umlaute und Emoji ohne UTF-8-Locale
+- **GIVEN** ein Anforderungstext mit Umlauten und Emoji und eine Shell mit `LC_ALL=C`
+- **WHEN** die Designphase ihn mit dem Befehl aus `refinement-readiness.md` zählt
+- **THEN** ist das Ergebnis dieselbe Länge, an der `openspec validate --strict` die Grenze prüft: ein Umlaut zählt 1, ein Emoji wie 🟡 zählt 2
 
 ### Requirement: Job-Timeout nach grünen Simulator-Schritten in pr-delivery
 pr-delivery SHALL `The job has exceeded the maximum execution time` im Job „iOS Simulator XCTest“ als Simulator-Infrastrukturfehler behandeln, wenn jeder Schritt vor „Run complete native XCTest suite“ erfolgreich war und dieser Schritt `success` ist oder `cancelled` ohne Testfehler im Job-Log, mit derselben Diff-Bedingung und Rerun-Grenze wie in „Simulator-Infrastrukturfehler in pr-delivery“. Die Schrittergebnisse SHALL aus der Job-API gelesen werden.
@@ -3551,7 +3823,7 @@ Die Instruction `.agents/instructions/agent-config.instructions.md` SHALL das So
 - **THEN** schreibt er ihn wie die Prior-Datei, und der Body steht wörtlich im Brief
 
 ### Requirement: Sonar-Regelquelle im Refinement
-Hängt ein erwartetes Ergebnis vom Verhalten einer Sonar-Regel ab, SHALL das Refinement es aus dem Quellcode des Analyzers belegen, nicht aus einem einzelnen Befund: Plugin-Version aus `api/plugins/installed`, Check-Klasse über die Code-Suche in `SonarSource/sonar-python`, `sonar-dotnet` oder `sonar-analyzer-commons`, zitiert mit Ref und Zeilen. Für Dart, dessen Analyzer nicht quelloffen ist, SHALL es Parameter aus `api/rules/show` lesen und unbelegtes Verhalten als offene Frage führen.
+Hängt ein erwartetes Ergebnis vom Verhalten einer Sonar-Regel ab, SHALL das Refinement es aus dem Quellcode des Analyzers belegen, nicht aus einem einzelnen Befund: Plugin-Version aus `api/plugins/installed`, Check-Klasse über die Code-Suche in `SonarSource/sonar-python`, `sonar-dotnet` oder `sonar-analyzer-commons`, zitiert mit Ref und Zeilen. Für Dart und Swift, deren Analyzer nicht quelloffen sind, SHALL es Parameter aus `api/rules/show` lesen und unbelegtes Verhalten als offene Frage führen.
 
 #### Scenario: Regex-Regel aus einem Einzelbefund abgeleitet
 - **GIVEN** ein agent-retro-Issue leitet die Regel für `python:S6395` aus einem einzelnen Befund ab
@@ -3567,6 +3839,37 @@ Hängt ein erwartetes Ergebnis vom Verhalten einer Sonar-Regel ab, SHALL das Ref
 - **GIVEN** `api/plugins/installed` liefert für `csharpenterprise` `version` `10.38 (build 16364)` und `filename` `sonar-csharp-enterprise-plugin-10.38.0.16364.jar`
 - **WHEN** das Refinement die Check-Klasse in `SonarSource/sonar-dotnet` liest
 - **THEN** nutzt es den Tag `10.38.0.16364` aus `filename` als Ref, nicht `version`
+
+#### Scenario: Swift-Regel über Befunde eines PRs
+- **GIVEN** ein Issue erwartet ein bestimmtes Verhalten von `swift:S1186`, und die Befunde bestanden nur in einem PR
+- **WHEN** das Refinement das Verhalten belegt
+- **THEN** fragt es `api/issues/search` mit `pullRequest=<n>` ab und zitiert die Befunde, auch behobene, mit Datei und Zeile
+
+#### Scenario: Leere Abfrage zu einem PR ohne Analyse
+- **GIVEN** `api/issues/search` liefert mit `pullRequest=<n>` `total 0`
+- **WHEN** `api/project_pull_requests/list` diesen PR nicht führt
+- **THEN** gilt das Verhalten als unbelegt, nicht als „kein Befund“
+
+### Requirement: Vorgegebener Code gegen die Sonar-Liste im Refinement
+Gibt ein Design fertigen Python- oder Shell-Code vor, SHALL das Refinement ihn vor `ready` gegen die Sonar-Liste in `.agents/instructions/agent-config.instructions.md` prüfen und Verstöße im vorgegebenen Code beheben. `refinement-readiness.md` SHALL die Regel beim Punkt zu den Umsetzungsschritten nennen und auf die Liste verweisen, statt sie zu wiederholen.
+
+#### Scenario: Vorgegebene Regex verletzt S8786
+- **GIVEN** ein Design gibt für `scripts/pr_wait.py` eine Regex mit `(x+)(?!x).*?\1` als fertigen Diff vor, und Tests und Ruff sind grün
+- **WHEN** das Refinement den Code vor `ready` gegen die Sonar-Liste prüft
+- **THEN** ersetzt es die Regex im Design durch die Abhilfe der Liste, bevor es `ready` meldet
+
+### Requirement: Vorgegebener Code gegen die Zusagen des Issues im Refinement
+Gibt ein Design fertigen Code vor, SHALL das Refinement vor `ready` prüfen, dass jede Zusage der Entscheidungen und Akzeptanzkriterien zum Verhalten dieses Codes eine Codestelle hat, auch für jede Ausgabe und jeden Fehlerweg einschließlich nicht abgefangener Ausnahmen. Grüne Tests SHALL diese Prüfung nicht ersetzen. `refinement-readiness.md` SHALL die Regel beim Punkt zu den Umsetzungsschritten nennen.
+
+#### Scenario: Zusage für alle Ausgaben
+- **GIVEN** ein Issue legt fest, dass ein Skript Klasse, Testname und Ausgang nur gekürzt ausgibt, und sein vorgegebener Code kürzt die Klasse in der Zusammenfassung und in einer Fehlermeldung nicht
+- **WHEN** das Refinement den Code vor `ready` gegen die Zusagen prüft
+- **THEN** kürzt es im Design auch diese Ausgaben, bevor es `ready` meldet
+
+#### Scenario: Nicht abgefangene Ausnahme
+- **GIVEN** ein Akzeptanzkriterium verlangt Exit 2 für einen nicht lesbaren Bericht und Exit 1 für einen Befund, der vorgegebene Python-Code fängt nur eine Liste von Ausnahmen ab, und seine Tests sind grün
+- **WHEN** das Refinement die Fehlerwege vor `ready` prüft
+- **THEN** erkennt es, dass jede andere Ausnahme beim Lesen mit Exit 1 endet, und ändert den Code im Design, bevor es `ready` meldet
 
 ### Requirement: Duplicate-Status mit Original-Issue
 `set_issue_status.py --status Duplicate` SHALL ein offenes Issue nur mit `--duplicate-of <n>` per `closeIssue` mit `stateReason: DUPLICATE` und der Node-ID des Originals im selben Repository schließen und danach `CLOSED`, Status Duplicate und das Original bestätigen. Fehlt das Argument oder ist das Issue mit anderem Status geschlossen, SHALL es mit Exit 2 ohne Schreiben enden, bei Selbstverweis oder `--duplicate-of` mit anderem Ziel mit Exit 1. Ein bestehendes Duplikat SHALL es nur bestätigen.
@@ -3706,6 +4009,24 @@ Schließt ein im Refinement festgelegter Prüfbefehl aus null Treffern oder leer
 - **WHEN** der Prüfbefehl ausgewertet wird
 - **THEN** gilt das Ergebnis als unbekannt, nicht als „keine Treffer“
 
+### Requirement: Lesende Prüfplan-Befehle vor ready ausführen
+Das Refinement SHALL jeden kurzen, nur lesenden Befehl des Prüfplans vor `ready` einmal ausführen und Syntax- und Optionsfehler beheben. Ein Ergebnis, das nur wegen der fehlenden Umsetzung abweicht, SHALL kein Fehler sein. Alle übrigen Befehle (schreibend, lang laufend, hier nicht verfügbar oder erst nach der Umsetzung möglich) SHALL es nicht ausführen, sondern im Prüfplan mit „nicht ausgeführt“ und Grund kennzeichnen. Regel in `refinement-readiness.md`.
+
+#### Scenario: Ungültige Option im Prüfplan
+- **GIVEN** ein Prüfplan enthält `git grep -n -x 'platform = "linux"' -- pyproject.toml`
+- **WHEN** das Refinement den Befehl vor `ready` ausführt und er mit Exit 129 und „unknown switch“ endet
+- **THEN** ersetzt es ihn durch einen gültigen Befehl wie `git grep -n -E '^platform = "linux"$' -- pyproject.toml` und führt diesen aus
+
+#### Scenario: Treffer entsteht erst durch die Umsetzung
+- **GIVEN** ein Prüfplan sucht mit `git grep` einen Text, den erst die Umsetzung einfügt
+- **WHEN** der Befehl vor `ready` mit Exit 1 ohne Fehlermeldung endet
+- **THEN** bleibt er unverändert im Prüfplan
+
+#### Scenario: Schreibender oder langer Befehl
+- **GIVEN** ein Prüfplan enthält einen Befehl, der Daten schreibt oder eine ganze Testsuite startet
+- **WHEN** das Refinement den Prüfplan abschließt
+- **THEN** führt es ihn nicht aus und kennzeichnet ihn mit „nicht ausgeführt“ und Grund
+
 ### Requirement: Codex-Wiederholung nach Nutzungslimit mit Reset-Zeit
 code-review SHALL einen Codex-Task, der mit einem Nutzungslimit samt Reset-Uhrzeit scheitert, genau einmal mit der neuen `clientRequestId` `review-<issue>-codex-round<n>-retry1` wiederholen, wenn die Uhrzeit höchstens 30 Minuten nach Abschluss des Claude-Reviews liegt, frühestens ab der Minute nach ihr, geprüft mit `date`. Liegt sie später, ohne Datum vor dem Fehlschlag oder scheitert die Wiederholung, SHALL Codex als nicht verfügbar mit Grund belegt werden.
 
@@ -3812,6 +4133,24 @@ Je Issue SHALL es höchstens drei `code-review`-Runden an verschiedenen Heads ge
 - **WHEN** der Reviewer den Diff prüft
 - **THEN** meldet er einen Befund und nennt die verletzte Anforderung
 
+### Requirement: Laut scheiternde Eingaben ohne Vorkommen sind Hinweise
+`code-review.instructions.md` SHALL einen nachgestellten Fehler, auch bei berührtem Akzeptanzkriterium, nur dann als Hinweis einstufen, wenn belegt ist: Die Eingabe fehlt im Repository und in den erwarteten Daten (Suche genannt), kein Nutzer oder fremder Client kann sie einbringen (PR-Dateien zählen nicht), und der Code scheitert laut, ohne etwas zu übersehen oder Daten zu ändern. Das Kriterium gilt dann als erfüllt. `review_brief.py --issue` und `implement-issue` SHALL darauf verweisen.
+
+#### Scenario: Unmöglicher Dateiname bricht die Prüfung ab
+- **GIVEN** ein Skript bricht bei einem Dateinamen mit ungültigem UTF-8 mit Fehler ab, und die genannte Suche findet im Repository keinen solchen Namen
+- **WHEN** der Reviewer den nachgestellten Fehler einstuft
+- **THEN** meldet er ihn als Hinweis, und das berührte Akzeptanzkriterium gilt als erfüllt
+
+#### Scenario: Prüfung übersieht die Eingabe still
+- **GIVEN** dieselbe Eingabe kommt nicht vor, aber das Skript überspringt sie ohne Meldung
+- **WHEN** der Reviewer den Fehler einstuft
+- **THEN** gilt die übliche Einstufung
+
+#### Scenario: Nutzer kann die Eingabe senden
+- **GIVEN** ein Endpunkt scheitert laut an einem Wert, den ein Client senden kann
+- **WHEN** der Reviewer den Fehler einstuft
+- **THEN** gilt die übliche Einstufung, auch wenn der Wert bisher nicht vorkam
+
 ### Requirement: Fix-Nachprüfung nach Korrektur eines Befunds
 Folgt der Head nur aus Fix-Commits ohne Merge auf einen vollständig geprüften Vor-Head bei gleicher Merge-Basis, SHALL `review_brief.py --fix-of <vor-head> --prior <datei>` das mechanisch prüfen und den Diff Vor-Head..Head als Delta-Scope nennen. Claude und Codex SHALL nur dieses Delta prüfen und die Abdeckung des Vor-Heads übernehmen; der Head gilt danach als vollständig geprüft. Ist eine Voraussetzung verletzt, SHALL der Brief die volle Runde mit Grund verlangen.
 
@@ -3888,7 +4227,7 @@ Nennt eine Delta-Anforderung eine Regel, die auch in einer Datei unter `.agents/
 - **THEN** ergänzt der Agent die Ausnahme im Delta
 
 ### Requirement: Rolle des Reviewers im Review-Brief
-`review_brief.py` SHALL in jeder Variante des Briefs direkt nach „Ziel“ einen Abschnitt „Rolle“ ausgeben: Der Empfänger ist der Reviewer dieser Runde, startet keine weiteren Reviewer, Subagents oder `delegate_task`, führt den Ablauf aus `code-review/SKILL.md` nicht aus, weil dieser den Aufrufer beschreibt, und ändert keine versionierten Dateien. Schritt 4 in `code-review/SKILL.md` SHALL den Abschnitt nennen.
+`review_brief.py` SHALL in jeder Variante des Briefs direkt nach „Ziel“ einen Abschnitt „Rolle“ ausgeben: Der Empfänger ist der Reviewer dieser Runde, startet keine weiteren Reviewer, Subagents oder `delegate_task`, führt den Ablauf aus `code-review/SKILL.md` nicht aus, weil dieser den Aufrufer beschreibt, und ändert weder versionierte Dateien noch Einstellungen des Rechners oder seiner Werkzeuge. Schritt 4 in `code-review/SKILL.md` SHALL den Abschnitt nennen.
 
 #### Scenario: Volle Runde nennt die Rolle
 - **GIVEN** eine beliebige Basis und ein beliebiger Head
@@ -3912,6 +4251,19 @@ Nennt eine Delta-Anforderung eine Regel, die auch in einer Datei unter `.agents/
 - **GIVEN** Funktionen mit `return 1` und `return 2`, mit `return` ohne Wert, mit einem `raise` im Rumpf oder mit einer verschachtelten Funktion, die als einzige einen zweiten gleichen Wert zurückgibt
 - **WHEN** `scripts/check_sonar_python.py` die Datei prüft
 - **THEN** meldet es kein `python:S3516`
+
+### Requirement: Lokale Prüfung von Sonar swift:S1186
+`scripts/check_ios_sources.py` SHALL jede `func` mit einem Rumpf nur aus Leerraum in den Swift-Dateien der iOS-App außer `*.g.swift` mit Datei, Zeile der öffnenden Klammer und Abhilfe melden und mit Exit 1 enden. Ein Kommentar im Rumpf SHALL genügen. `init`, `deinit`, Closures und Protokollanforderungen SHALL es nicht melden. `.agents/instructions/ios.instructions.md` SHALL Regel und Abhilfe nennen.
+
+#### Scenario: Leere Funktion
+- **GIVEN** eine Swift-Datei der App enthält `func a() {}`
+- **WHEN** `python3 scripts/check_ios_sources.py` läuft
+- **THEN** nennt die Ausgabe Datei, Zeile und `swift:S1186`, und der Exit-Code ist 1
+
+#### Scenario: Begründete oder ausgenommene leere Rümpfe
+- **GIVEN** eine `func` mit Kommentar im Rumpf, ein `init() {}` und eine `func` mit Code im Rumpf und `{}` als Defaultwert eines Parameters
+- **WHEN** das Skript läuft
+- **THEN** meldet es keine dieser Stellen
 
 ### Requirement: Lesender offener Nachweis im Issue-Body
 Hält `pr-delivery` einen Nachweis nach Merge als offen fest und kann ihn der Agent vollständig lesend ausführen, SHALL es den Lesebefehl zusätzlich wörtlich in den Abschnitt „Nachweis nach Merge“ des Issue-Bodys übernehmen, mit `<run-id>` als Platzhalter für die Run-ID. Ist nur ein Teil lesend ausführbar, SHALL es nichts in den Body übernehmen. Der Skill `release` SHALL Lesebefehle weiterhin nur ausführen, wenn der Issue-Body denselben Befehl nennt.
@@ -3966,7 +4318,7 @@ Mit `--issue <n>` SHALL `review_brief.py` in jeder Variante direkt nach „Rolle
 
 ### Requirement: Gitar-Nutzungshinweise ohne Review sind Info
 
-Der PR-Watch-Helfer SHALL einen Top-Level-Kommentar von `gitar-bot[bot]` ohne CI-Analyse und Review als Info mit Grund melden, wenn er den Free-Plan- oder Monatslimit-Hinweis enthält und alles Übrige bekannt und harmlos ist. Der Hinweis SHALL bis auf Link-Parameter beziehungsweise Datum dem bekannten Wortlaut entsprechen und zählt nicht als Review. Jeder andere Text und jeder offene Befund SHALL Handlung bleiben.
+Der PR-Watch-Helfer SHALL einen Top-Level-Kommentar von `gitar-bot[bot]` ohne CI-Analyse und Review als Info mit Grund melden, wenn er den Free-Plan-Hinweis oder einen Monatslimit-Hinweis (Limit nahe oder erreicht) enthält und alles Übrige bekannt und harmlos ist. Der Hinweis SHALL bis auf Link-Parameter beziehungsweise Datum dem bekannten Wortlaut entsprechen und zählt nicht als Review. Jeder andere Text und jeder offene Befund SHALL Handlung bleiben.
 
 #### Scenario: Nur Free-Plan-Hinweis
 - **GIVEN** ein sonst grüner PR mit dem Gitar-Kommentar aus PR #1157: Free-Plan-Hinweis und Fußzeile
@@ -3978,10 +4330,28 @@ Der PR-Watch-Helfer SHALL einen Top-Level-Kommentar von `gitar-bot[bot]` ohne CI
 - **WHEN** `python3 scripts/pr_wait.py <pr> --once` läuft
 - **THEN** lautet das Verdikt `ready` mit Exit 0, die Info-Zeile nennt `monthly review limit notice, no review` und der Bericht empfiehlt kein `--since`
 
+#### Scenario: Monatslimit erreicht
+- **GIVEN** ein sonst grüner PR mit dem Gitar-Kommentar aus PR #1242, der nur „Monthly PR review limit reached for this author, resets January 1. …“ enthält
+- **WHEN** `python3 scripts/pr_wait.py <pr> --once` läuft
+- **THEN** lautet das Verdikt `ready` mit Exit 0, die Info-Zeile nennt `monthly review limit reached, no review` und der Bericht empfiehlt kein `--since`
+
 #### Scenario: Geänderter Text oder offener Befund
 - **GIVEN** einer dieser Kommentare mit zusätzlichem Satz, anderer Domain oder Adresse, „1 rule failed“ oder einem Review mit offenem Befund, oder derselbe Text von einem anderen Autor oder als Inline-Kommentar
 - **WHEN** `pr_wait.py` den Stand bewertet
 - **THEN** lautet das Verdikt `action needed`
+
+### Requirement: Nicht erkannte Gitar-Texte auflisten
+`scripts/gitar_unrecognized.py` SHALL aus den Top-Level-Kommentaren von `gitar-bot[bot]` der letzten `--days` Tage jeden Text auflisten, den `scripts/pr_wait.py` nicht erkennt, mit Anzahl, Datum und URL. Kommentare mit offenem Befundzähler SHALL es auslassen. Es SHALL nur lesen, Texte als JSON-Zeichenkette ausgeben und bei Abruffehler oder null Gitar-Kommentaren mit Exit 2 enden.
+
+#### Scenario: Unbekannte Texte
+- **GIVEN** Gitar-Kommentare mit bekannter Freigabe, mit unbekannter Schlussformel, mit unbekanntem Hinweis und mit „1 closed / 2 findings“
+- **WHEN** `python3 scripts/gitar_unrecognized.py` läuft
+- **THEN** nennt es die Zahl der gelesenen Kommentare und nur die unbekannte Schlussformel und den unbekannten Hinweis, gleiche Texte zusammengefasst, und endet mit Exit 0
+
+#### Scenario: Abruf scheitert
+- **GIVEN** `gh api` scheitert, läuft länger als 60 Sekunden oder liefert keinen Gitar-Kommentar
+- **WHEN** das Skript läuft
+- **THEN** gibt es keine Liste aus und endet mit Exit 2
 
 ### Requirement: Vergleichswert für Listener ohne late-Initialisierer
 
@@ -4077,6 +4447,41 @@ Kennzahlen aus nicht endlichen Quotienten (1RM, Mittel und Prozentwerte daraus) 
 - **GIVEN** der Vergleich zeigt mehrere Abweichungen mit einer gemeinsamen Ursache
 - **WHEN** der Agent die Ursache behebt
 - **THEN** kommt ein Fall dafür in die Fixture unter `contracts/fixtures/`, und das Vergleichsskript wird nicht committet
+
+### Requirement: Kalenderende im differenziellen Vergleich
+Rechnet ein Diff, der eine gemeinsame Rechnung, Rundung oder Schwelle von App und Server ändert, mit einem gespeicherten Datum weiter, SHALL `backend.instructions.md` für den differenziellen Vergleich und die Fixture je einen Fall mit 9999-12-31 und einen wenige Tage davor verlangen, sofern der Sync diese Werte annimmt.
+
+#### Scenario: Pause bis zum letzten Datum
+- **GIVEN** ein Diff sucht in App und Server den ersten Tag nach einer gespeicherten Pause, deren Ende der Sync nicht begrenzt
+- **WHEN** der Agent das erste Review vorbereitet
+- **THEN** enthalten Vergleich und Fixture eine Pause bis 9999-12-31 und eine, die wenige Tage davor endet
+
+### Requirement: Unabhängiges Soll für Änderungsverläufe
+Hängt ein Ergebnis, das App und Server beide rechnen, von der Reihenfolge gespeicherter Änderungen ab, SHALL `backend.instructions.md` zusätzlich zum differenziellen Vergleich verlangen, im selben Skript zufällige Folgen über die echte Schreibfunktion einer Seite abzuspielen und die echte Lesefunktion mit einem Soll zu vergleichen, das nach der Spec ohne deren Code geführt wird. Die Folgen SHALL die erste Änderung überhaupt, zwei im selben Zeitraum und das Zurücknehmen enthalten.
+
+#### Scenario: Entwurfsfehler auf beiden Seiten
+- **GIVEN** App und Server behandeln ein in derselben Woche von 5 auf 3 korrigiertes erstes Wochenziel gleich falsch
+- **WHEN** der Agent vor dem ersten Review die Folgen gegen das Ziel am Ende jeder Woche prüft
+- **THEN** zeigt der Vergleich mit dem Soll eine Abweichung, obwohl beide Seiten übereinstimmen
+- **AND** die Ursache bekommt einen Fall in der gemeinsamen Fixture
+
+#### Scenario: Rechnung ohne Änderungsverlauf
+- **GIVEN** ein Diff ändert nur die Rundung eines Mittelwerts in App und Server
+- **WHEN** der Agent das erste Review vorbereitet
+- **THEN** genügt der differenzielle Vergleich
+
+### Requirement: Reihenfolgeabhängigen Formularzustand systematisch testen
+`testing.instructions.md` SHALL für neue oder geänderte Formulare, die offene Eingaben beim Wechsel von Tag oder Auswahl auf einen anderen gespeicherten Stand mitnehmen, eine reine Zustandsklasse und einen Test aller kurzen Schrittfolgen gegen ein unabhängiges Soll verlangen. `code-review` SHALL diesen Test als Teil des Fixes verlangen, wenn ein bestätigter Befund eine Zustandslogik betrifft, in der schon eine frühere Runde einen Fehler fand.
+
+#### Scenario: Zweiter Fehler in derselben Zustandslogik
+- **GIVEN** Runde 1 fand einen Fehler im Formularzustand, und Runde 2 bestätigt einen weiteren Fehler in derselben Klasse
+- **WHEN** der aufrufende Workflow den Fix vorbereitet
+- **THEN** enthält der Fix vor der nächsten Runde den systematischen Test nach `testing.instructions.md` statt nur eines weiteren Einzelfalls
+
+#### Scenario: Erster Fehler
+- **GIVEN** ein bestätigter Befund betrifft eine Zustandslogik, in der keine frühere Runde einen Fehler fand
+- **WHEN** der aufrufende Workflow den Fix vorbereitet
+- **THEN** genügt nach dieser Regel ein Bugfix-Test, der ohne den Fix fehlschlägt
 
 ### Requirement: Lesbare Vorschau bestehender Bildschirme im Refinement
 Für das heutige Aussehen bestehender Bildschirme SHALL `refinement-readiness.md` im Punkt „Bei UI-Entscheidungen …“ auf die Goldens in lesbarer Schrift hinweisen, für den Befehl auf „Lesbare Vorschau“ in `.agents/instructions/mobile.instructions.md` verlinken, statt ihn zu kopieren, und eine eigene Testkopie ausschließen. Der Hinweis SHALL direkt nach der Pflicht stehen, neue Elemente im Entwurf als neu erkennbar zu machen.
@@ -4204,3 +4609,86 @@ Optionale PR-Bots wie Gitar SHALL dauerhaft ergänzende Hinweisgeber bleiben, un
 - **GIVEN** derselbe Kommentar mit einem Review-Abschnitt mit offenem Befund
 - **WHEN** `pr_wait.py` den Stand bewertet
 - **THEN** lautet das Verdikt `action needed`
+
+### Requirement: Volltext von Studien im Refinement
+Belegt das Refinement eine Rechenregel mit einem Artikel mit PMC-Nummer, SHALL es den Volltext als XML über NCBI E-utilities (`efetch`, `db=pmc`) laden, bei Fehler oder fehlendem `<body` über Europe PMC, weil die PMC-Webseite eine reCAPTCHA-Seite mit HTTP 200 liefern kann. Nur Exit 0 und ein `<body` in der Datei SHALL als Volltext gelten; sonst SHALL es eine andere Quelle wählen. Schwellen SHALL aus dem Text des Artikels stammen, nicht aus dem Suchtreffer.
+
+#### Scenario: Volltext verfügbar
+- **GIVEN** eine Rechenregel stützt sich auf `PMC7001906`
+- **WHEN** das Refinement die Schwelle belegt
+- **THEN** lädt es das XML über `efetch`, prüft Exit 0 und `<body` und zitiert die Schwelle aus dem Artikeltext
+
+#### Scenario: Verlag sperrt den Volltext
+- **GIVEN** `efetch` liefert für `PMC10829124` HTTP 200 mit `<article`, aber ohne `<body`, und Europe PMC liefert ebenfalls keinen `<body`
+- **WHEN** das Refinement den Beleg prüft
+- **THEN** gilt der Volltext als nicht gelesen, und das Refinement wählt eine andere Quelle
+
+### Requirement: Job-Log für die XCTest-Fehlerprüfung
+pr-delivery SHALL das Log des Jobs „iOS Simulator XCTest“ für die Prüfung auf Testfehler nach Ende des ganzen Laufs mit `gh run view --repo <repo> --job <job-id> --log` in eine Datei holen, nicht mit `gh api` auf `/logs`, das Antworten mit Terminal-Steuerzeichen ablehnt. Nur Exit 0 mit nicht leerer Datei SHALL als gelesenes Log gelten.
+
+#### Scenario: Log mit Farbcodes
+- **GIVEN** ein am Job-Limit abgebrochener Job „iOS Simulator XCTest“ in einem abgeschlossenen Lauf, dessen Log Farbcodes enthält
+- **WHEN** pr-delivery das Log für die Prüfung auf Testfehler holt
+- **THEN** endet der Abruf mit Exit 0 und einer nicht leeren Datei, und die Prüfung zählt die Testfehler darin
+
+#### Scenario: Log nicht abrufbar
+- **GIVEN** der Abruf endet mit Exit ungleich 0 oder die Datei ist leer
+- **WHEN** pr-delivery den Abbruch einordnet
+- **THEN** gilt das Ergebnis als unbekannt, und pr-delivery diagnostiziert den Testschritt, statt den Lauf als Infrastrukturfehler neu zu starten
+
+### Requirement: Neue optionale Felder in den Sync-Instructions
+Die Sync-Instructions SHALL für ein neues optionales Feld einer bestehenden Ressource ohne höheres Mindestprotokoll des Typs verlangen, dass ein fehlendes Feld auf dem Server, im Modell, im Codec und im Drei-Wege-Merge „unverändert“ heißt, nie „leer“. Eine bewusste Löschung SHALL der Codec ausdrücklich senden. Je Feld SHALL sie einen Merge-Test mit einem eigenen Stand verlangen, den das neue Modell ohne das Feld gelesen und wieder geschrieben hat.
+
+#### Scenario: Wartender Stand einer älteren App-Version
+- **GIVEN** ein Agent ergänzt ein optionales Feld einer bestehenden Ressource, ohne ihr Mindestprotokoll zu erhöhen
+- **WHEN** er die Sync-Instructions liest
+- **THEN** lässt er Modell und Codec ein fehlendes Feld weglassen, ergänzt es im Merge aus der Basis und testet den Merge mit einem Stand ohne das Feld
+
+#### Scenario: Typ mit höherem Mindestprotokoll
+- **GIVEN** ein Change hebt mit dem neuen Feld das Mindestprotokoll des Typs, wie #1192 für den Rhythmus
+- **WHEN** der Agent die Sync-Instructions liest
+- **THEN** darf der Codec für einen älteren Stand ohne das Feld einen leeren Wert senden
+
+### Requirement: Bisheriges Mindestprotokoll in den Hauptspecs
+Steigt das Mindestprotokoll eines bestehenden Typs, SHALL die Sync-Instructions vor dem Archivieren eine Suche in den Hauptspecs nach dessen bisheriger Nummer und Konstante verlangen und den Befehl nennen. Jede Anforderung, die diese Angabe für den Typ trägt, SHALL als MODIFIED mit der neuen Konstante in den Delta kommen, bei einer Nummer im Titel zusätzlich als RENAMED. Angaben zu anderen Typen SHALL unverändert bleiben.
+
+#### Scenario: Bisherige Nummer
+- **GIVEN** ein Change hebt das Mindestprotokoll des Rhythmus von 11 auf 23, und `offline-sync` nennt „`TrainingSchedule` 11“
+- **WHEN** der Agent vor dem Archivieren die Sync-Instructions liest
+- **THEN** findet er die Stelle mit dem Befehl und nimmt die Anforderung als MODIFIED mit der neuen Konstante in den Delta auf
+
+#### Scenario: Konstante gilt für mehrere Typen
+- **GIVEN** eine Anforderung nennt `SyncProtocol.TreadmillVersion` für `CardioSession`, `TrainingPlan` und `Workout`, und ein Change hebt nur das Mindestprotokoll von `Workout`
+- **WHEN** der Agent die Anforderung anpasst
+- **THEN** ändert er nur die Angabe für `Workout`
+
+### Requirement: Neuer HealthKit-Typ in den iOS-Instructions
+`.agents/instructions/ios.instructions.md` SHALL im Abschnitt „HealthKit und Live Activities“ verlangen: Kommt in einem Aufruf zu bisher gelesenen HealthKit-Typen ein neuer hinzu, gelten `errorAuthorizationNotDetermined` und `errorNoData` je Typ als „keine Proben“, und andere Fehler werden weiter gemeldet. Die Regel SHALL ein Vorbild nennen, das auf `main` existiert.
+
+#### Scenario: Import liest zusätzlich einen neuen Typ
+- **GIVEN** ein Agent erweitert einen Aufruf, der schon HealthKit-Typen liest, um einen weiteren Typ
+- **WHEN** er die iOS-Instructions befolgt
+- **THEN** führt `errorAuthorizationNotDetermined` für den neuen Typ zu einer leeren Liste für diesen Typ, und die übrigen Typen bleiben lesbar
+
+### Requirement: CI und Sonar vor der dritten Review-Runde
+Gibt es einen PR, SHALL die dritte `code-review`-Runde erst an einem Head ohne Konflikt, mit grüner CI und erledigten Sonar-Befunden starten. Eine erwartete, fehlende oder wegen eines roten Jobs übersprungene Sonar-Analyse SHALL als offen gelten. Bei Ursachen außerhalb des Diffs SHALL nach höchstens einem Rerun ein Blocker folgen, keine Runde. Ist nur „iOS Simulator XCTest“ auch im Rerun am Job-Limit ohne Testfehler rot, SHALL die Runde vor Merge-Freigabe oder Blocker starten.
+
+#### Scenario: Shard rot, Sonar übersprungen, dritte Runde steht an
+- **GIVEN** ein PR hatte zwei Review-Runden, am neuen Head ist ein Flutter-Shard rot, und „App analysis“ wurde deshalb übersprungen
+- **WHEN** die dritte Runde ansteht
+- **THEN** behebt der Workflow zuerst den Shard, wartet am neuen Head auf CI und Sonar, behebt deren Befunde und startet erst dann die dritte Runde
+
+#### Scenario: Ursache außerhalb des Diffs
+- **GIVEN** vor der dritten Runde liefert Sonar wegen einer Störung des Dienstes auch nach einem Rerun keine Analyse
+- **WHEN** der Workflow über das weitere Vorgehen entscheidet
+- **THEN** meldet er einen Blocker mit Run-URL und Meldung, startet die Runde nicht und wartet nicht weiter
+
+#### Scenario: Nur XCTest am Job-Limit
+- **GIVEN** vor der dritten Runde ist allein „iOS Simulator XCTest“ rot, auch im Rerun nur am Job-Limit ohne Testfehler
+- **WHEN** die dritte Runde ansteht
+- **THEN** startet sie an diesem Head, und die Merge-Freigabe oder der Blocker nach pr-delivery folgt erst nach ihrem Ergebnis
+
+#### Scenario: Dritte Runde vor dem Push
+- **GIVEN** es gibt noch keinen PR, und zwei Runden vor dem Push sind gelaufen
+- **WHEN** die dritte Runde ansteht
+- **THEN** startet sie ohne Warten auf CI und Sonar

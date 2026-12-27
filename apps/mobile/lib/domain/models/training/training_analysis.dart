@@ -978,7 +978,6 @@ class _ExerciseCollector {
   }
 
   ExerciseAnalysis analyze(int days, BodyGoalKind? goal) {
-    final weeks = days / 7;
     final trend = [
       for (final item in _sessions)
         if (!item.bodyweightMissing) item,
@@ -1020,9 +1019,13 @@ class _ExerciseCollector {
           : null,
       volumeChangePercent: _percent(volume.first, volume.last),
       volumePerWeekKg:
-          _sessions.fold<double>(0, (sum, item) => sum + item.volumeKg) / weeks,
+          _sessions.fold<double>(0, (sum, item) => sum + item.volumeKg) *
+          7 /
+          days,
       workingSetsPerWeek:
-          _sessions.fold<int>(0, (sum, item) => sum + item.workingSets) / weeks,
+          _sessions.fold<int>(0, (sum, item) => sum + item.workingSets) *
+          7 /
+          days,
       status: status,
       fatigueSignals: fatigue,
       recommendation: _recommendation(

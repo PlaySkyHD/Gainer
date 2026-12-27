@@ -26,6 +26,9 @@ class _FakeLiveActivityPlatform implements LiveActivityPlatform {
   /// `false` simuliert deaktivierte Live Activities.
   bool available = true;
 
+  /// Uhr von iOS: Ein erreichtes Pausenende lehnt die Plattform ab.
+  DateTime Function()? clock;
+
   /// Hält `update` an, bis der Test den Completer auflöst.
   Completer<void>? gate;
   Object? error;
@@ -35,6 +38,9 @@ class _FakeLiveActivityPlatform implements LiveActivityPlatform {
     calls.add('start');
     states.add(state);
     _maybeThrow();
+    final target = state.timerTargetAtUtc;
+    final now = clock?.call();
+    if (target != null && now != null && !target.isAfter(now)) return false;
     return available;
   }
 
@@ -44,6 +50,9 @@ class _FakeLiveActivityPlatform implements LiveActivityPlatform {
     states.add(state);
     await gate?.future;
     _maybeThrow();
+    final target = state.timerTargetAtUtc;
+    final now = clock?.call();
+    if (target != null && now != null && !target.isAfter(now)) return false;
     return available;
   }
 
@@ -211,6 +220,42 @@ void main() {
     expect(state.timerPhase, RestTimerPhase.expired);
     expect(state.expired, isTrue);
     expect(state.timerTargetAtUtc, isNull);
+  });
+
+  test('Ablauf bei angehaltener App geht als abgelaufen an die Karte '
+      '(#1208)', () async {
+    platform.clock = fixture.clock.read;
+    await startTraining(blocks: [_block('Latzug')]);
+    await active.restTimer!.start();
+    await _flush();
+
+    // Der Sekundentakt stand still: Der Timer gilt noch als laufend.
+    fixture.clock.now = _now.add(const Duration(seconds: 180));
+    await coordinator.refresh();
+
+    expect(active.restTimer!.phase, RestTimerPhase.running);
+    final state = platform.states.last;
+    expect(state.expired, isTrue);
+    expect(state.timerTargetAtUtc, isNull);
+    expect(state.restDurationSeconds, isNull);
+    expect(state.staleAtUtc, fixture.clock.now.add(const Duration(hours: 8)));
+  });
+
+  test('lehnt iOS ein inzwischen erreichtes Ziel ab, folgt sofort der '
+      'aktuelle Stand (#1208)', () async {
+    platform.clock = fixture.clock.read;
+    await startTraining();
+    platform.gate = Completer<void>();
+    await active.restTimer!.start();
+    await _flush();
+    expect(platform.states.last.timerPhase, RestTimerPhase.running);
+
+    fixture.clock.now = _now.add(const Duration(seconds: 181));
+    platform.gate!.complete();
+    await _flush();
+
+    expect(platform.states.last.expired, isTrue);
+    expect(platform.calls.last, 'update');
   });
 
   test('Umschalten aus auf an sendet das detail sofort', () async {
@@ -540,6 +585,17 @@ void main() {
       await startTraining(blocks: [_block('Latzug')]);
 
       expect(platform.states.last.detail!.targetText, 'Ziel 88,18 lbs × 10');
+    });
+
+    test('nach dem Zusammenführen bleibt der Zielwert (#1208)', () async {
+      await seedPreviousWorkout([_block('Latzug', recorded: 3)]);
+      await startTraining(blocks: [_block('Latzug')]);
+
+      await harness.moveExercise('source-Latzug', 'source-Rudern');
+      await active.load();
+      await _flush();
+
+      expect(platform.states.last.detail!.targetText, 'Ziel 40 kg × 10');
     });
 
     test('ohne Vorwert gibt es keinen Zielwert', () async {

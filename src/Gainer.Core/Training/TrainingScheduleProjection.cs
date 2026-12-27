@@ -302,14 +302,32 @@ public sealed class TrainingScheduleProjection
         return days;
     }
 
-    /// <summary>Next open workout after <paramref name="after"/> within <paramref name="horizonDays"/> days.</summary>
+    /// <summary>
+    /// Next open workout after <paramref name="after"/> within <paramref name="horizonDays"/> days outside breaks; days in
+    /// a break have no open workout and do not count.
+    /// </summary>
     public ScheduledTraining? NextPlannedAfter(DateOnly after, int horizonDays = DefaultHorizonDays)
     {
         if (Schedule is null) return null;
-        for (int offset = 1; offset <= horizonDays; offset++)
+        DateOnly date = after;
+        for (int searched = 0; searched < horizonDays; searched++)
         {
-            ScheduledTraining? open = Day(after.AddDays(offset)).Trainings.FirstOrDefault(item => item.IsOpen);
+            if (NextDayOutsideBreaks(date) is not { } next) return null;
+            date = next;
+            ScheduledTraining? open = Day(date).Trainings.FirstOrDefault(item => item.IsOpen);
             if (open is not null) return open;
+        }
+        return null;
+    }
+
+    /// <summary>First day after <paramref name="date"/> outside every break; null when none is left up to 9999-12-31.</summary>
+    private DateOnly? NextDayOutsideBreaks(DateOnly date)
+    {
+        while (date < DateOnly.MaxValue)
+        {
+            date = date.AddDays(1);
+            if (BreakOn(date) is not { } pause) return date;
+            date = pause.Through;
         }
         return null;
     }

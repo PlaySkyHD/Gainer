@@ -195,6 +195,21 @@ final class LiveSetCommandTests: XCTestCase {
     XCTAssertEqual(later, .confirmed)
   }
 
+  func testOnlyTheSetOfTheRunningCommandIsLocked() async {
+    let center = makeCenter()
+    var locked: [Bool] = []
+    center.onAvailable = {
+      locked = [("w1", "s2"), ("w1", "s3"), ("w2", "s2")].map {
+        center.isCompleting(sessionId: $0.0, setId: $0.1)
+      }
+      center.take().forEach { center.finish($0.id, confirmed: false) }
+    }
+    XCTAssertFalse(center.isCompleting(sessionId: "w1", setId: "s2"))
+    _ = await center.submit(sessionId: "w1", setId: "s2", values: Self.values)
+    XCTAssertEqual(locked, [true, false, false])
+    XCTAssertFalse(center.isCompleting(sessionId: "w1", setId: "s2"))
+  }
+
   func testSignOutDropsWaitingCommands() async {
     let center = makeCenter()
     center.onAvailable = { center.cancelAll() }

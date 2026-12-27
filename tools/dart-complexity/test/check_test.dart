@@ -84,6 +84,119 @@ void main() {
     });
   });
 
+  group('Sonar corrections', () {
+    // Each body scores n; with 14 flat ifs the declaration scores 14 + n.
+    test('conditional expression in an if condition scores 2', () {
+      expect(
+        scoreOf(padded('  if (b == (c ? d : e)) print(a);'), 'padded'),
+        17,
+      );
+    });
+
+    test('conditional expression in an else if condition scores 2', () {
+      expect(
+        scoreOf(
+          padded(
+            '  if (b) {\n    print(a);\n  } else if (c ? d : e) print(a);',
+          ),
+          'padded',
+        ),
+        18,
+      );
+    });
+
+    test('conditional expression in a collection if condition scores 2', () {
+      expect(scoreOf(padded('  print([if (c ? d : e) a]);'), 'padded'), 17);
+    });
+
+    test('conditional expression in the condition of another scores 2', () {
+      expect(scoreOf(padded('  print((b ? c : d) ? 1 : 2);'), 'padded'), 17);
+    });
+
+    test('each enclosing condition adds a level', () {
+      expect(
+        scoreOf(padded('  if ((b ? c : d) ? d : e) print(a);'), 'padded'),
+        20,
+      );
+    });
+
+    test('conditional expressions outside conditions keep their score', () {
+      expect(scoreOf(padded('  if (b) print(c ? 1 : 2);\n'), 'padded'), 17);
+      expect(
+        scoreOf(padded('  print(b ? 1 : 2);\n  print(c ? 1 : 2);'), 'padded'),
+        16,
+      );
+    });
+
+    test('a when guard scores 0', () {
+      expect(
+        scoreOf(
+          padded('  if (a case final x when x > 1) print(x);\n  if (b) {}'),
+          'padded',
+        ),
+        16,
+      );
+    });
+
+    test('corrections stay with their declaration', () {
+      final source =
+          'void other(bool b, bool c) {\n  if (b ? c : b) print(1);\n}\n'
+          '${flatIfs(15)}';
+      expect(violations(source), isEmpty);
+    });
+
+    test('a documented method in a class is corrected', () {
+      final source =
+          'class A {\n  /// Doc.\n  ${padded('  if (c ? d : e) print(a);')}}\n';
+      expect(scoreOf(source, 'A.padded'), 17);
+    });
+
+    test('methods of every declaration kind are corrected', () {
+      for (final (head, name) in [
+        ('class A {', 'A'),
+        ('mixin A {', 'A'),
+        ('enum A { one;', 'A'),
+        ('extension A on int {', 'A'),
+        ('extension type A(int i) {', 'A'),
+      ]) {
+        final low = padded('  if (c ? d : e) print(a);');
+        final guard = padded(
+          '  if (a case final x when x > 1) print(x);\n  if (b) {}',
+        );
+        expect(scoreOf('$head\n$low}\n', '$name.padded'), 17, reason: head);
+        expect(scoreOf('$head\n$guard}\n', '$name.padded'), 16, reason: head);
+      }
+    });
+
+    test('constructor initializers are corrected', () {
+      final source =
+          'class A {\n  A(int a, bool b) : x = (b ? b : !b) ? 1 : 2 {\n'
+          '${List.generate(13, (i) => '    if (a == $i) print(a);').join('\n')}\n'
+          '  }\n  final int x;\n}\n';
+      expect(scoreOf(source, 'A'), 16);
+    });
+
+    test('declarations on one line keep their own corrections', () {
+      final source =
+          'void other(int a) { if (a case final x when x > 1) print(x); } '
+          '${flatIfs(16)}';
+      expect(scoreOf(source, 'flat'), 16);
+    });
+
+    test('annotations are not scored', () {
+      final source =
+          "@Deprecated((true ? false : true) ? 'a' : 'b')\n${flatIfs(15)}";
+      expect(violations(source), isEmpty);
+    });
+
+    test('mergeForeignChange at c949e1b3 scores 16', () {
+      final source = File(
+        'test/fixtures/merge_foreign_change_c949e1b3.dart.txt',
+      ).readAsStringSync();
+      expect(scoreOf(source, 'mergeForeignChange'), 16);
+    });
+  });
+
   group('regression of PR #681', () {
     test('_openAccount at 22f181c0 scores 19', () {
       final source = File('test/fixtures/open_account_22f181c0.dart.txt')

@@ -352,7 +352,7 @@ Der MCP-Server SHALL verbundenen Apps mit Schreibrecht Tools anbieten, die Ernä
 
 ### Requirement: Schreiben nur mit aktueller App
 
-Ist für das Konto ein Schreibgerät mit einem Sync-Protokoll unter 6 registriert, MUST jedes Schreib-Tool für synchronisierte Daten mit dem Hinweis ablehnen, die Gainer-App auf dem Schreibgerät zu aktualisieren. Dasselbe MUST unter Protokoll 7 für Pläne und eigene Übungen gelten, unter 8 für persönliche Daten und berechnete Ziele, unter 11 für den Rhythmus und unter 14 für beendete Trainings. Ohne Schreibgerät SHALL Schreiben möglich sein, ohne Sync-Zustand MUST es abgelehnt werden.
+Ist ein Schreibgerät mit einem Sync-Protokoll unter 6 registriert, MUST jedes Schreib-Tool für synchronisierte Daten mit dem Hinweis ablehnen, die Gainer-App auf dem Schreibgerät zu aktualisieren. Dasselbe MUST gelten: unter 7 für Pläne und eigene Übungen, unter 8 für persönliche Daten und berechnete Ziele, unter 14 für beendete Trainings, unter `SyncProtocol.TrainingBreaksVersion` für den Rhythmus. Ohne Schreibgerät SHALL Schreiben möglich sein, ohne Sync-Zustand MUST es abgelehnt werden.
 
 #### Scenario: Alte App ist Schreibgerät
 - **GIVEN** das Schreibgerät von Nutzer A ist mit Protokoll 5 registriert
@@ -1811,6 +1811,30 @@ Der MCP-Server SHALL mit `save_training_break` eine Pause anlegen oder ändern u
 - **GIVEN** Nutzer A hat am Freitag eine Pause
 - **WHEN** die verbundene App `reschedule_workout` mit Ziel Freitag aufruft
 - **THEN** lehnt das Tool ab und nennt die Pause
+
+### Requirement: Pausen über MCP kürzen und erklären
+
+`save_training_break` MUST eine vorhandene Pause mit gleichem ersten Tag immer kürzen, auch wenn sie vor mehr als 366 Tagen begann oder danach noch länger als 366 Tage ist. `reschedule_workout` MUST Verschieben und Überspringen eines Trainings, das an einem Pausentag entfällt (Status `OnBreak`), ablehnen und die Pause als Grund nennen; `Restore` holt ein dorthin verschobenes Training weiter zurück.
+
+#### Scenario: Alte lange Pause kürzen
+- **GIVEN** Nutzer A hat eine zusammengefasste Pause, die vor 400 Tagen begann und in 10 Tagen endet, Nutzer B eine eigene Pause
+- **WHEN** die verbundene App von Nutzer A sie mit `replacesFrom` und gleichem ersten Tag auf gestern enden lässt und bestätigt
+- **THEN** endet sie gestern, obwohl sie noch 400 Tage lang ist, und die Pause von Nutzer B bleibt unverändert
+
+#### Scenario: Neue oder verlängerte Pause über 366 Tage
+- **GIVEN** Nutzer A hat eine Pause von 5 Tagen ab morgen
+- **WHEN** die verbundene App eine neue Pause von 367 Tagen einträgt oder diese mit `replacesFrom` auf 367 Tage verlängert
+- **THEN** lehnt das Tool beides ab und ändert nichts
+
+#### Scenario: Training in der Pause verschieben oder überspringen
+- **GIVEN** morgen ist Pause, und der Rhythmus sieht dort Push vor
+- **WHEN** die verbundene App `reschedule_workout` für morgen mit `Move` oder `Skip` aufruft
+- **THEN** lehnt das Tool ab, nennt die Pause als Grund und ändert nichts
+
+#### Scenario: Verschobenes Training aus der Pause zurückholen
+- **GIVEN** Push von heute liegt verschoben auf morgen, und danach wurde für morgen eine Pause eingetragen
+- **WHEN** die verbundene App `reschedule_workout` für morgen mit `Restore` aufruft
+- **THEN** steht Push wieder an seinem Tag
 
 ### Requirement: Wochenserie und Pausen lesen über MCP
 

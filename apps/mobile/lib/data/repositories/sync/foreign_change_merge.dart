@@ -5,12 +5,14 @@ import 'package:drift/drift.dart';
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
 import '../../services/local/local_database.dart';
+import 'day_adoption.dart' show WaterOwnShare;
 import 'local_conflict_recovery.dart'
     show
         fixedDayAggregateTypes,
         replacementMutations,
         trainingRestSettingsAggregateType,
-        userProfileAggregateType;
+        userProfileAggregateType,
+        waterIntakeAggregateType;
 import 'local_sync_store.dart' show newUuidV4;
 import 'three_way_merge.dart';
 import 'training_rest_settings_sync.dart';
@@ -32,7 +34,10 @@ const _staleBaseVersion = 'stale_base_version';
 /// (beide Seiten haben dasselbe geändert), entfallen die wartenden Einträge
 /// und die Ressource ist synchron. Läuft in der Transaktion des Pulls. Das
 /// Profil und die Pausenvorgaben haben eigene Regeln
-/// ([_mergeForeignProfileChange], [_mergeForeignRestSettingsChange]).
+/// ([_mergeForeignProfileChange], [_mergeForeignRestSettingsChange]), ein hier
+/// neu angelegter Wassertag die der Tagesübernahme ([WaterOwnShare]). Sein
+/// Eintrag wartet auch bei gleichem Stand weiter: Im selben Pull kann ein
+/// weiterer fremder Stand folgen, gegen den die eigene Menge noch gilt.
 ///
 /// Gibt `null` zurück, wenn kein sicherer Merge möglich ist; dann bleibt das
 /// bisherige Verhalten (sichtbarer Konflikt). Kein Merge, wenn:
@@ -98,7 +103,9 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
       await _hasOtherConflicts(database, aggregateType, aggregateId)) {
     return null;
   }
-  final merged = threeWayMerge(
+  final waterShare = _newWaterShare(aggregateType, local);
+  final merged = _mergedState(
+    waterShare,
     base: base,
     ours: working,
     theirs: snapshot,
@@ -106,11 +113,12 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
   );
   if (merged == null) return null;
 
-  if (matchesForeignState(
-    merged: merged,
-    theirs: snapshot,
-    aggregateType: aggregateType,
-  )) {
+  if (waterShare == null &&
+      matchesForeignState(
+        merged: merged,
+        theirs: snapshot,
+        aggregateType: aggregateType,
+      )) {
     // Beide Seiten haben dasselbe geändert (z. B. beide archiviert): Der
     // Serverstand enthält schon alles, es bleibt nichts zu senden.
     await _dropWaiting(database, accountId, aggregateType, aggregateId, rows);
@@ -133,7 +141,7 @@ Future<LocalAggregateEnvelope<Object?>?> mergeForeignChange({
   return LocalAggregateEnvelope(
     aggregateId: local.aggregateId,
     serverSnapshot: snapshot,
-    workingCopy: merged,
+    workingCopy: {...merged, ...?waterShare?.entryFor(version)},
     serverVersion: version,
     optimisticVersion: local.optimisticVersion + 1,
     syncState: LocalSyncState.pending,
@@ -288,6 +296,36 @@ Future<LocalAggregateEnvelope<Object?>?> _mergeForeignRestSettingsChange({
     optimisticVersion: local.optimisticVersion + 1,
     syncState: LocalSyncState.pending,
   );
+}
+
+/// Eigener Anteil an einem hier neu angelegten Wassertag; er entscheidet, ob
+/// addiert wird. `null` bei anderen Ressourcen und Tagen mit bestätigter
+/// Basis, dann gilt [threeWayMerge].
+WaterOwnShare? _newWaterShare(
+  String aggregateType,
+  LocalAggregateEnvelope<Object?> local,
+) => aggregateType == waterIntakeAggregateType ? WaterOwnShare.of(local) : null;
+
+/// Zusammengeführter Stand: mit [share] eigener Anteil am Wassertag über dem
+/// fremden Stand, sonst [threeWayMerge].
+Map<String, Object?>? _mergedState(
+  WaterOwnShare? share, {
+  required Object? base,
+  required Object? ours,
+  required Object? theirs,
+  required String aggregateType,
+}) {
+  if (share == null) {
+    return threeWayMerge(
+      base: base,
+      ours: ours,
+      theirs: theirs,
+      aggregateType: aggregateType,
+    );
+  }
+  return theirs is Map<String, dynamic> && ours is Map<String, dynamic>
+      ? share.mergedInto(theirs, ours)
+      : null;
 }
 
 /// Hier angelegter, nie gezogener Tag mit fester ID. Jedes Gerät bildet

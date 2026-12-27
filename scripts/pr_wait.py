@@ -65,6 +65,12 @@ SONAR_JOBS = {
     "playskyhd_gainer_app": "Mobile / App analysis",
 }
 SONAR_CHECK = "[{key}] SonarCloud Code Analysis"
+# Jobs each Sonar job needs, directly or through its caller, as starts of their check names. When one of them does
+# not succeed, GitHub skips the Sonar job, which says nothing about whether the project is affected.
+SONAR_NEEDS = {
+    "playskyhd_gainer_backend": ("Changed areas",),
+    "playskyhd_gainer_app": ("Changed areas", "Mobile / Flutter tests (shard "),
+}
 # ci.yml, job backend: the job also runs without the Sonar token (fork and Dependabot pull requests) and then skips
 # this step, so a running job alone does not mean an analysis will come.
 SONAR_BEGIN_STEP = "Begin SonarQube Cloud analysis"
@@ -94,15 +100,19 @@ CLOSED_MARK = "✅"
 CLOSED_PREFIX = "Closed: "
 RISK_SUFFIX = " risk"
 FINDINGS_COUNTER = re.compile(r"(\d+) closed / (\d+) findings")
+# "genehmigt" or "freigegeben", alone or as a clause about the change, before or after the German core (#854, #1240).
+GERMAN_APPROVAL = r"(?:(?:die änderung|der pr|der change|der review) (?:ist|wurde) )?(?:genehmigt|freigegeben)"
+# Before adding a text, list every unrecognized one: python3 scripts/gitar_unrecognized.py
 # The closing formula of a clean review, as its own sentence or paragraph or as the last ", and" clause (#782).
 # A sentence or paragraph must start with a capital N, K, E, G, A, D or F (English and German formulas, #854);
 # any qualifier or further text keeps the comment as action.
 CLEAN_REVIEW = re.compile(
     r"(?:^|(?:\.\s+|\n[ \t]*\n)(?=(?-i:[NKEGADF]))|, and )"
-    r"(?:(?:approved; )?no (?:open )?(?:issues|findings) (?:were )?found|no open findings; approved|approved; no open findings"
-    r"|(?:(?:(?:der review ist )?genehmigt|freigegeben); )?(?:keine offenen (?:befunde|findings|punkte|probleme)(?: gefunden)?"
+    r"(?:(?:approved; )?no (?:open )?(?:issues|findings) (?:were )?found|no open findings; approved"
+    r"|(?:approved(?:;| with) )?no open findings"
+    rf"|(?:{GERMAN_APPROVAL}; )?(?:keine offenen (?:befunde|findings|punkte|probleme)(?: gefunden)?"
     r"|es wurden keine (?:offenen )?(?:befunde|findings|punkte|probleme) (?:festgestellt|gefunden))"
-    r"(?:; (?:die änderung|der pr) ist (?:genehmigt|freigegeben))?)\.$",
+    rf"(?:; {GERMAN_APPROVAL})?)\.$",
     re.IGNORECASE,
 )
 NEUTRAL_VERIFICATION = frozenset({"No rules evaluated", "Not enabled"})
@@ -140,6 +150,7 @@ GITAR_BOILERPLATE = frozenset(
         "---",
     }
 )
+# Before adding a text, list every unrecognized one: python3 scripts/gitar_unrecognized.py
 # Usage and trial notices Gitar puts outside its blocks; only the date, day count and link parameters vary.
 GITAR_NOTICES = (
     re.compile(
@@ -165,8 +176,19 @@ NO_REVIEW_NOTICES = {
         r"\[Contact sales\]\(mailto:support@gitar\.ai\) for a higher limit\.",
         re.ASCII,
     ),
+    "monthly review limit reached, no review": re.compile(
+        r"Monthly PR review limit reached for this author, resets [A-Z][a-z]+ \d{1,2}\. "
+        r"PRs already reviewed this month keep their reviews\. "
+        r"\[Contact sales\]\(mailto:support@gitar\.ai\) for a higher limit\.",
+        re.ASCII,
+    ),
 }
 ACTIONS_APP = "github-actions"
+# GitHub's code scanning check. While an analysis is missing, its title names only that; new alerts then stand in
+# this section of its summary.
+CODE_SCANNING_APP = "github-advanced-security"
+NEW_ALERTS_HEADING = "### New alerts in code changed by this pull request\n"
+ALERT_COUNT = re.compile(r"^ \* (\d+ [a-z]+)$", re.ASCII | re.MULTILINE)
 READY, MERGED, ACTION, PENDING = "ready", "merged", "action needed", "pending"
 EXIT_CODES = {READY: 0, MERGED: 0, ACTION: 1, PENDING: 3}
 READ_ERROR = 2
@@ -175,6 +197,7 @@ TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 TIME_PATTERN = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 PR_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)/?")
 REPO_NAME = re.compile(r"[\w.-]+/[\w.-]+")
+API_PATH = re.compile(r"user|repos/[\w./?&=+@#%:,-]+")
 EACH_AS_JSON = ".[] | tojson"
 PER_PAGE = "per_page=100"
 READ_FAILURES = (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError, ValueError, KeyError)
@@ -240,6 +263,9 @@ def log(message):
 
 
 def gh_api(path, jq=None, paginate=False):
+    """The path may carry CLI values of every caller, so only plain API paths reach the gh command line."""
+    if not API_PATH.fullmatch(path):
+        raise ValueError(f"{path!r} is not an allowed API path")
     args = ["gh", "api", path]
     if paginate:
         args.append("--paginate")
@@ -394,6 +420,17 @@ def failed_checks(checks):
     ]
 
 
+def failure_text(check):
+    """The title of a failed check, else its conclusion; for code scanning with the new alerts per severity."""
+    output = check.get("output") or {}
+    title = output.get("title") or check["conclusion"]
+    if app_of(check) != CODE_SCANNING_APP:
+        return title
+    section = (output.get("summary") or "").partition(NEW_ALERTS_HEADING)[2].partition("\n#")[0]
+    alerts = ALERT_COUNT.findall(section)
+    return f"{title}; new alerts: {', '.join(alerts)}" if alerts else title
+
+
 def check_lines(snapshot, report):
     """Failed, running and missing checks. Gitar's own running checks and suites are never awaited, and its checks
     alone do not show that the head was tested."""
@@ -406,8 +443,7 @@ def check_lines(snapshot, report):
     if gitar_running:
         report.info.append("Gitar check still running, not awaited: " + ", ".join(gitar_running))
     for check in failed_checks(checks):
-        title = (check.get("output") or {}).get("title") or check["conclusion"]
-        report.blockers.append(f"failed check: {check['name']} ({title}) {url_of(check)}".rstrip())
+        report.blockers.append(f"failed check: {check['name']} ({failure_text(check)}) {url_of(check)}".rstrip())
     if running:
         report.pending.append("checks running: " + ", ".join(running))
     starting = sum(is_unfinished_suite(suite) for suite in snapshot.suites if app_of(suite) != GITAR_APP)
@@ -527,18 +563,29 @@ def sonar_findings(key, state):
     return lines
 
 
+def unexpected_sonar_lines(snapshot):
+    """Why the projects outside snapshot.sonar have no analysis: not expected, or unknown because a job their
+    Sonar job needs did not succeed (failed_checks, so that job blocks the PR as well)."""
+    sha = snapshot.head[:7]
+    names = [check["name"] for check in failed_checks(snapshot.checks)]
+    absent = sorted(SONAR_JOBS.keys() - snapshot.sonar.keys())
+    causes = {key: [name for name in names if name.startswith(SONAR_NEEDS[key])] for key in absent}
+    if not snapshot.sonar and not any(causes.values()):
+        return [f"Sonar: not expected, no Sonar job or check on {sha}"]
+    return [
+        f"Sonar {key}: unknown, not analysed on {sha} because a needed job did not succeed: {', '.join(failed)}"
+        if failed
+        else f"Sonar {key}: not expected, no Sonar job or check on {sha}"
+        for key, failed in causes.items()
+    ]
+
+
 def sonar_lines(snapshot, report):
-    """Sonar state per expected project. With none expected and every check done, the head is not analysed:
-    scripts/ci_changes.py runs the backend job for every indexed file. With some expected, each other project gets
-    its own not-expected line; one with a read error or no analysis of the head stays in snapshot.sonar.
-    Runs after check_lines, which fills pending."""
-    if not snapshot.sonar and not report.pending:
-        report.info.append(f"Sonar: not expected, no Sonar job or check on {snapshot.head[:7]}")
-    elif not report.pending:
-        report.info += [
-            f"Sonar {key}: not expected, no Sonar job or check on {snapshot.head[:7]}"
-            for key in sorted(SONAR_JOBS.keys() - snapshot.sonar.keys())
-        ]
+    """Sonar state per expected project, and once every check is done a line for the projects without one:
+    scripts/ci_changes.py runs the backend job for every indexed file. A project with a read error or no analysis
+    of the head stays in snapshot.sonar. Runs after check_lines, which fills pending."""
+    if not report.pending:
+        report.info += unexpected_sonar_lines(snapshot)
     for key, state in sorted(snapshot.sonar.items()):
         if state.error:
             report.pending.append(f"Sonar {key}: not readable ({state.error})")
@@ -608,6 +655,30 @@ class Section:
     children: list = field(default_factory=list)
 
 
+BACKTICK_RUN = re.compile(r"(`+)")
+
+
+def escape_line(line):
+    """Escape `<` in the line's Markdown code spans: text between two backtick runs of equal length."""
+    parts = BACKTICK_RUN.split(line)  # text, run, text, run, ..., text
+    start = 1
+    while start < len(parts):
+        try:
+            end = parts.index(parts[start], start + 2)
+        except ValueError:  # no closing run: the backticks are text
+            end = start
+        for inside in range(start + 1, end):
+            parts[inside] = parts[inside].replace("<", "&lt;")
+        start = end + 2
+    return "".join(parts)
+
+
+def escape_code_spans(body):
+    """Keep HTMLParser from reading inline code such as `<body` as a tag. Lines that start with a tag or an HTML
+    comment stay as they are: they may open an HTML block, where Markdown knows no code spans."""
+    return "\n".join(line if line.lstrip(" >").startswith("<") else escape_line(line) for line in body.split("\n"))
+
+
 class SectionParser(HTMLParser):
     """Splits a bot comment into its nested <details> blocks; text outside them stays on the root."""
 
@@ -662,7 +733,7 @@ class SectionParser(HTMLParser):
 def parse_sections(body):
     """The comment's block tree, or None when its <details> tags do not pair up."""
     parser = SectionParser()
-    parser.feed(body)
+    parser.feed(escape_code_spans(body))
     parser.close()
     return None if parser.broken or len(parser.stack) > 1 else parser.root
 

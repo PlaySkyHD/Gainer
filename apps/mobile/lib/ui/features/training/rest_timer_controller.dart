@@ -103,7 +103,20 @@ class RestTimerController extends ChangeNotifier with WidgetsBindingObserver {
   /// Lädt den gespeicherten Zustand, die Shortcuts und die Pausenvorgaben
   /// und beobachtet danach deren Änderungen. Ein laufender Timer wird nicht
   /// neu geplant: die Benachrichtigung existiert bereits.
-  Future<void> load() async {
+  Future<void> load() => _loading = _load();
+
+  Future<void>? _loading;
+
+  /// Endet mit dem laufenden [load]; ein Fehler darin gilt als Ende.
+  Future<void> get loaded async {
+    try {
+      await _loading;
+    } catch (_) {
+      // Ohne gespeicherten Stand gilt der aktuelle.
+    }
+  }
+
+  Future<void> _load() async {
     final loaded = await store.load(workoutId, now: _clock());
     try {
       _shortcuts = await store.loadShortcuts();

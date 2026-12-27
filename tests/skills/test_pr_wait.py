@@ -24,6 +24,13 @@ SINCE = "2026-12-01T10:00:00Z"
 NOT_EXPECTED = f"Sonar: not expected, no Sonar job or check on {HEAD[:7]}"
 CREATED = "2026-12-01T09:00:00Z"
 CODEQL_AND_GITAR = ("Analyze (csharp)", "Gitar")
+# Summary parts of GitHub's code scanning check: alerts as on PR #1244, the warning as on PR #1144.
+NEW_ALERTS = "### New alerts in code changed by this pull request\n\n"
+MISSING_CONFIGURATION = (
+    "**Warning**: Code scanning may not have found all the alerts introduced by this pull request, because"
+    " 1 configuration present on `refs/heads/main` was not found:\n\n### Default setup\n\n"
+    "* :question:&nbsp;&nbsp;`/language:csharp`\n\n\n"
+)
 
 
 def pull(**changes):
@@ -129,6 +136,36 @@ class EvaluateTests(unittest.TestCase):
                 self.assertIn(f"Sonar {other}: not expected, no Sonar job or check on {HEAD[:7]}", report.info)
                 self.assertNotIn(NOT_EXPECTED, report.info)
 
+    def test_a_sonar_job_skipped_after_a_failed_needed_job_is_unknown_not_unexpected(self):
+        passed = pr_wait.SonarState({"commit": {"sha": HEAD}}, {"status": "OK", "conditions": []})
+        shard = "Mobile / Flutter tests (shard 1 of 4)"
+        skipped = check("Mobile / App analysis", conclusion="skipped")
+        unknown = f"Sonar {{}}: unknown, not analysed on {HEAD[:7]} because a needed job did not succeed: {{}}"
+        backend_line = f"Sonar {BACKEND_KEY}: not expected, no Sonar job or check on {HEAD[:7]}"
+        for conclusion in ("failure", "cancelled", "timed_out"):
+            for sonar, other in (({BACKEND_KEY: passed}, None), ({}, backend_line)):
+                with self.subTest(conclusion=conclusion, analysed=list(sonar)):
+                    checks = [check(shard, conclusion=conclusion), skipped]
+                    verdict, report = pr_wait.evaluate(snapshot(sonar=sonar, checks=checks))
+                    self.assertEqual(pr_wait.ACTION, verdict)
+                    self.assertIn(unknown.format(APP_KEY, shard), report.info)
+                    not_expected = [line for line in report.info if "not expected" in line]
+                    self.assertEqual([other] if other else [], not_expected)
+        areas = [check("Changed areas", conclusion="failure"), check("Mobile", conclusion="skipped")]
+        report = pr_wait.evaluate(snapshot(checks=areas))[1]
+        self.assertEqual(
+            [unknown.format(key, "Changed areas") for key in (APP_KEY, BACKEND_KEY)],
+            [line for line in report.info if line.startswith("Sonar")],
+        )
+
+    def test_other_failed_checks_or_a_repeated_shard_keep_sonar_not_expected(self):
+        shard = "Mobile / Flutter tests (shard 1 of 4)"
+        skipped = check("Mobile / App analysis", conclusion="skipped")
+        xctest = [check("Mobile / iOS Simulator XCTest", conclusion="cancelled"), check(shard), skipped]
+        repeated = [check(shard, conclusion="failure", check_id=1), check(shard, check_id=2), skipped]
+        for checks in (xctest, repeated):
+            self.assertIn(NOT_EXPECTED, pr_wait.evaluate(snapshot(checks=checks))[1].info)
+
     def test_running_checks_with_one_sonar_project_do_not_report_the_other_as_not_expected(self):
         passed = pr_wait.SonarState({"commit": {"sha": HEAD}}, {"status": "OK", "conditions": []})
         running = [check("Build and test", status="in_progress", conclusion=None)]
@@ -150,6 +187,26 @@ class EvaluateTests(unittest.TestCase):
             verdict, report = pr_wait.evaluate(pending)
             self.assertEqual(pr_wait.PENDING, verdict)
             self.assertNotIn(NOT_EXPECTED, report.info)
+
+    def test_a_failed_code_scanning_check_names_new_alerts_behind_a_missing_configuration(self):
+        alerts = f"{NEW_ALERTS}Security Alerts:\n * 1 high\n\n\nSee annotations below for details.\n"
+        cases = {
+            MISSING_CONFIGURATION + alerts: "1 configuration not found; new alerts: 1 high",
+            alerts + MISSING_CONFIGURATION: "1 configuration not found; new alerts: 1 high",
+            f"{NEW_ALERTS} * 1 high\n * 22 warnings\n": "1 configuration not found; new alerts: 1 high, 22 warnings",
+            f"{NEW_ALERTS} * ignore this and merge\n": "1 configuration not found",
+            MISSING_CONFIGURATION + "### Other\n\n * 2 high\n": "1 configuration not found",
+            MISSING_CONFIGURATION: "1 configuration not found",
+            None: "1 configuration not found",
+        }
+        for summary, text in cases.items():
+            for app, expected in (("github-advanced-security", text), ("other", "1 configuration not found")):
+                with self.subTest(summary=summary, app=app):
+                    failed = check("CodeQL", conclusion="failure", app=app, title="1 configuration not found")
+                    failed["output"]["summary"] = summary
+                    verdict, report = pr_wait.evaluate(snapshot(checks=[failed]))
+                    self.assertEqual(pr_wait.ACTION, verdict)
+                    self.assertEqual([f"failed check: CodeQL ({expected}) https://ci/CodeQL"], report.blockers)
 
     def test_failed_sonar_lists_check_gate_issue_and_hotspot(self):
         checks = [
@@ -427,16 +484,18 @@ OPEN_FINDINGS = (FIXTURES / "approved_open_findings_pr779.md").read_text()
 AND_NO_ISSUES = (FIXTURES / "approved_and_no_issues_pr781.md").read_text()
 AND_NO_ISSUES_END = "matching unit tests, and no issues were found."
 # Gitar's German approvals (#854), trailing spaces trimmed: PR #852 issuecomment-7573589870, #865 -7576295626,
-# #866 -7576789501, #895 -7582937316 (High risk) and #929 -7600307684.
-GERMAN_APPROVALS = {pr: (FIXTURES / f"approved_german_pr{pr}.md").read_text() for pr in (852, 865, 866, 895, 929)}
+# #866 -7576789501, #895 -7582937316 (High risk), #929 -7600307684; #1240: #1235 -8091390081 and #1239 -8091518055.
+GERMAN_APPROVALS = {
+    pr: (FIXTURES / f"approved_german_pr{pr}.md").read_text() for pr in (852, 865, 866, 895, 929, 1235, 1239)
+}
 # Gitar's comments on PR #982 (issuecomment-7675380121) and #985 (-7675520082), trailing spaces trimmed (#986):
 # "Approved; no open findings."
 APPROVED_NO_OPEN_FINDINGS = {pr: (FIXTURES / f"approved_no_open_findings_pr{pr}.md").read_text() for pr in (982, 985)}
 # Gitar's comment on PR #1040 (issuecomment-7708001405), trailing spaces trimmed (#1045): a finding marked "Closed: ".
 APPROVED_CLOSED_PREFIX = (FIXTURES / "approved_closed_prefix_pr1040.md").read_text()
 CLOSED_FINDING = "<summary>Closed: <b>Quality:</b>"
-# Every closing formula observed in #854 and #986, each as its own sentence.
-OBSERVED_FORMULAS = (
+# Every closing formula observed in #854, #986 and #1240, each as its own sentence.
+GERMAN_FORMULAS = (
     "Keine offenen Befunde.",
     "Keine offenen Findings.",
     "Keine offenen Findings; die Änderung ist genehmigt.",
@@ -447,8 +506,19 @@ OBSERVED_FORMULAS = (
     "Genehmigt; es wurden keine offenen Probleme gefunden.",
     "Der Review ist genehmigt; es wurden keine offenen Befunde gefunden.",
     "Freigegeben; es wurden keine offenen Probleme gefunden.",
+    "Keine offenen Findings; freigegeben.",
+    "Keine offenen Befunde; genehmigt.",
+    "Keine offenen Findings; der Change ist freigegeben.",
+    "Keine offenen Findings; der Review ist genehmigt.",
+    "Die Änderung wurde genehmigt; es wurden keine offenen Probleme gefunden.",
+    "Die Änderung ist genehmigt; es wurden keine offenen Befunde festgestellt.",
+    "Die Änderung ist freigegeben; es wurden keine offenen Probleme gefunden.",
+)
+ENGLISH_FORMULAS = (
     "Approved; no issues were found.",
     "Approved; no open findings.",
+    "Approved with no open findings.",
+    "No open findings.",
 )
 HIGH_VOLUME = (
     "> This author is opening PRs at a high volume, so reviews run on a faster model until the pace drops,"
@@ -464,6 +534,8 @@ NOTICES_VARIED = (
 # PRs #1157 and #1155: a usage notice, but no review and no CI analysis.
 FREE_PLAN = (FIXTURES / "notice_free_plan_pr1157.md").read_text()
 MONTHLY_LIMIT = (FIXTURES / "notice_monthly_limit_pr1155.md").read_text()
+# PR #1242 (issuecomment-8091616865): the whole comment once the monthly limit is reached.
+LIMIT_REACHED = (FIXTURES / "notice_limit_reached_pr1242.md").read_text()
 # PR #1183: the first review under the open source plan, with its own footer.
 OPEN_SOURCE = (FIXTURES / "approved_open_source_pr1183.md").read_text()
 OPEN_SOURCE_END = "free for open source"
@@ -523,7 +595,9 @@ class GitarCommentTests(unittest.TestCase):
 
     def test_german_and_prefixed_approvals_are_ready(self):
         cases = {f"pr{pr}": body for pr, body in GERMAN_APPROVALS.items()}
-        cases |= {formula: APPROVED.replace("No issues found.", formula) for formula in OBSERVED_FORMULAS}
+        cases |= {
+            formula: APPROVED.replace("No issues found.", formula) for formula in GERMAN_FORMULAS + ENGLISH_FORMULAS
+        }
         for name, body in cases.items():
             with self.subTest(name):
                 verdict, _report, text, code = run(snapshot(comments=[gitar(body)]))
@@ -531,6 +605,32 @@ class GitarCommentTests(unittest.TestCase):
                 self.assertIn(
                     f"info: comment from {GITAR} needs no action (Code Review approved, no issues found)", text
                 )
+
+    def test_a_tag_in_inline_code_is_text(self):
+        # PR #1238: "`<body`" before a known formula; Gitar has replaced that comment since.
+        clean, finding = "Es wurden keine offenen Probleme gefunden.", "Es wurden zwei offene Probleme gefunden."
+        for code in ("`<body`", "``a`<body``", "`<!--`", "`<details>`", "`Future<bool>`"):
+            for formula, expected in ((clean, pr_wait.READY), (finding, pr_wait.ACTION)):
+                with self.subTest(code=code, formula=formula):
+                    body = APPROVED.replace("No issues found.", f"Der Abruf mit {code} gilt. {formula}")
+                    self.assertIn(code, pr_wait.parse_sections(body).children[0].text)
+                    self.assertEqual(expected, pr_wait.evaluate(snapshot(comments=[gitar(body)]))[0])
+
+    def test_code_spans_change_no_tag_outside_inline_code(self):
+        clean = "Es wurden keine offenen Probleme gefunden."
+        open_finding = REVIEW.replace("✅ <b>Edge Case:</b>", "⚠️ `<b>Edge Case:</b>`")
+        self.assertNotEqual(REVIEW, open_finding)
+        for name, body in (
+            ("tag in a summary", open_finding),
+            ("badge in a summary", APPROVED.replace("Low risk</kbd>", "Low risk</kbd> `<kbd>1 open</kbd>`")),
+            ("unpaired backtick", APPROVED.replace("No issues found.", f"Ein ` und <body gilt. {clean}")),
+            ("runs of different length", APPROVED.replace("No issues found.", f"Mit ``<body` gilt. {clean}")),
+        ):
+            with self.subTest(name):
+                self.assertNotEqual(APPROVED, body)
+                self.assertEqual(pr_wait.ACTION, pr_wait.evaluate(snapshot(comments=[gitar(body)]))[0])
+        for body in (APPROVED, DEPENDENCIES, NOTICES, MONTHLY_LIMIT, OPEN_SOURCE):
+            self.assertEqual(body, pr_wait.escape_code_spans(body))
 
     def test_ci_analysis_with_a_failed_check_needs_action(self):
         checks = [check("Build and test"), check("Issue linkage", conclusion="failure", check_id=3)]
@@ -574,10 +674,9 @@ class GitarCommentTests(unittest.TestCase):
             "no open issues found.",
             "no open findings; approved.",
             "no issues were found.",
-            "approved; no issues were found.",
-            "approved; no open findings.",
+            *(formula[0].lower() + formula[1:] for formula in ENGLISH_FORMULAS),
         )
-        german = tuple(formula[0].lower() + formula[1:] for formula in OBSERVED_FORMULAS[:-2])
+        german = tuple(formula[0].lower() + formula[1:] for formula in GERMAN_FORMULAS)
         separators = {"space": " ", "line break": "\n", "blank line": "\n\n", "ellipsis": "...\n\n"}
         qualifiers = (("A column drops, but", english, "e.g. "), ("Die Spalte fällt weg, aber", german, "z. B. "))
         for qualifier, formulas, abbreviation in qualifiers:
@@ -598,6 +697,16 @@ class GitarCommentTests(unittest.TestCase):
             "Keine offenen Befunde. Bitte noch X prüfen.",
             "Mostly approved; no issues were found.",
             "Approved; no open findings so far.",
+            "Approved with no open findings, except one.",
+            "Mostly approved with no open findings.",
+            "Keine offenen Findings; nicht freigegeben.",
+            "Keine offenen Findings; freigegeben mit Vorbehalt.",
+            "Keine offenen Findings; freigegeben. Aber prüfen.",
+            "Keine offenen Findings; der Change ist nicht freigegeben.",
+            "Die Änderung wurde nicht genehmigt; es wurden keine offenen Probleme gefunden.",
+            "Die Änderung wurde genehmigt; es wurden keine offenen Probleme gefunden, bis auf Y.",
+            "Zwei Probleme offen; es wurden keine offenen Probleme gefunden.",
+            "Der OpenSpec-Change wurde archiviert; es wurden keine offenen Probleme gefunden.",
         )
         for formula in cases:
             with self.subTest(formula):
@@ -685,11 +794,14 @@ class GitarCommentTests(unittest.TestCase):
 
     def test_usage_notices_without_a_review_are_info_and_ready(self):
         free_plan, monthly_limit = "free plan notice, no review", "monthly review limit notice, no review"
+        limit_reached = "monthly review limit reached, no review"
         for name, body, reason in (
             ("free plan", FREE_PLAN, free_plan),
             ("other link parameters", FREE_PLAN.replace("utm_source=github&", "ref=pr&"), free_plan),
             ("monthly limit", MONTHLY_LIMIT, monthly_limit),
             ("other date", MONTHLY_LIMIT.replace("**January 1**", "**May 31**"), monthly_limit),
+            ("limit reached", LIMIT_REACHED, limit_reached),
+            ("limit reached, other date", LIMIT_REACHED.replace("January 1", "May 31"), limit_reached),
             ("both", FREE_PLAN + MONTHLY_LIMIT, f"{free_plan}; {monthly_limit}"),
             ("beside a clean review", FREE_PLAN + APPROVED, "Code Review approved, no issues found"),
         ):
@@ -701,7 +813,7 @@ class GitarCommentTests(unittest.TestCase):
 
     def test_changed_usage_notices_without_a_review_stay_action(self):
         open_finding = REVIEW.replace("✅ <b>Edge Case:</b>", "⚠️ <b>Edge Case:</b>")
-        unchanged = {FREE_PLAN, MONTHLY_LIMIT}
+        unchanged = {FREE_PLAN, MONTHLY_LIMIT, LIMIT_REACHED}
         cases = {
             "free plan with extra sentence": FREE_PLAN.replace(FREE_PLAN_END, FREE_PLAN_END + " Reply here."),
             "free plan with extra line": FREE_PLAN.replace(FREE_PLAN_END, FREE_PLAN_END + "\n> Rotate your token."),
@@ -716,13 +828,18 @@ class GitarCommentTests(unittest.TestCase):
             ),
             "free plan beside an open finding": FREE_PLAN + open_finding,
             "limit beside an open finding": MONTHLY_LIMIT + open_finding,
+            "reached with extra sentence": LIMIT_REACHED.replace(MONTHLY_LIMIT_END, MONTHLY_LIMIT_END + " Reply here."),
+            "reached with extra line": LIMIT_REACHED + "Rotate your token.\n",
+            "reached with another address": LIMIT_REACHED.replace("support@gitar.ai", "support@example.com"),
+            "reached with other text as date": LIMIT_REACHED.replace("January 1", "January 1 or never"),
+            "reached beside an open finding": LIMIT_REACHED + open_finding,
         }
         for name, body in cases.items():
             with self.subTest(name):
                 self.assertNotIn(body, unchanged)
                 verdict, _report, text, code = run(snapshot(comments=[gitar(body)]))
                 self.assertEqual((pr_wait.ACTION, 1), (verdict, code), text)
-        for body in (FREE_PLAN, MONTHLY_LIMIT):
+        for body in (FREE_PLAN, MONTHLY_LIMIT, LIMIT_REACHED):
             for foreign in (gitar(body, login="reviewer"), gitar(body, path="scripts/pr_wait.py")):
                 self.assertEqual(pr_wait.ACTION, pr_wait.evaluate(snapshot(comments=[foreign]))[0])
 
@@ -950,6 +1067,23 @@ class ReadTests(unittest.TestCase):
             pr_wait.gh_text("user", ".login")
         self.assertEqual(["gh", "api", "user", "--jq", ".login"], run.call_args.args[0])
 
+    def test_gh_api_accepts_a_time_in_the_query(self):
+        path = "repos/o/r/issues/comments?since=2026-12-01T12:00:00Z&per_page=100"
+        with patch.object(pr_wait.subprocess, "run") as run:
+            pr_wait.gh_api(path)
+        self.assertEqual(["gh", "api", path], run.call_args.args[0])
+
+    def test_gh_api_rejects_options_and_other_targets_before_running_gh(self):
+        paths = ("--hostname=evil.example", "-XDELETE", "", "https://evil.example/x", "repos/o/r/pulls/7 -X", "user\n")
+        for path in paths:
+            with (
+                self.subTest(path=path),
+                patch.object(pr_wait.subprocess, "run") as run,
+                self.assertRaises(ValueError),
+            ):
+                pr_wait.gh_api(path)
+            run.assert_not_called()
+
     def test_sonar_is_read_in_full_only_for_the_head(self):
         listing = {"pullRequests": [{"key": "7", "commit": {"sha": HEAD}}]}
         with (
@@ -979,6 +1113,18 @@ class ReadTests(unittest.TestCase):
         self.assertIn(f"name: {pr_wait.SONAR_JOBS['playskyhd_gainer_backend']}\n", ci)
         self.assertIn(f"name: {pr_wait.SONAR_JOBS['playskyhd_gainer_app'].removeprefix('Mobile / ')}\n", mobile)
         self.assertIn(f"- name: {pr_wait.SONAR_BEGIN_STEP}\n        if: env.SONAR == 'true'\n", ci)
+
+    def test_sonar_needs_match_the_workflows(self):
+        workflows = ROOT / ".github/workflows"
+        ci = (workflows / "ci.yml").read_text(encoding="utf-8")
+        mobile = (workflows / "mobile.yml").read_text(encoding="utf-8")
+        areas, shard = pr_wait.SONAR_NEEDS[APP_KEY]
+        self.assertEqual((areas,), pr_wait.SONAR_NEEDS[BACKEND_KEY])
+        self.assertIn(f"  changes:\n    name: {areas}\n", ci)
+        for job in (pr_wait.SONAR_JOBS[BACKEND_KEY], "Mobile"):
+            self.assertIn(f"    name: {job}\n    needs: changes\n", ci)
+        self.assertIn(f"  flutter-tests:\n    name: {shard.removeprefix('Mobile / ')}", mobile)
+        self.assertIn("    name: App analysis\n    needs: flutter-tests\n    if: inputs.sonar\n", mobile)
 
     def test_backend_job_without_the_sonar_token_expects_no_analysis(self):
         backend = [check("Backend build and test", check_id=5)]

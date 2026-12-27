@@ -92,6 +92,55 @@ public sealed partial class SharePageTests
     }
 
     [TestMethod]
+    [DataRow(null, null, 45, null, null, null, "–")]
+    [DataRow(null, null, null, null, null, 45, "–")]
+    [DataRow(32, 40, 45, 32, 40, null, "gleich")]
+    [DataRow(32, 40, null, 32, 40, 45, "gleich")]
+    [DataRow(34, null, 45, 32, null, null, "+2 kg")]
+    public void TimedChangeComparesOnlyValuesThatBothSetsHave(
+        int? weight, int? distance, int? duration, int? weightBefore, int? distanceBefore, int? durationBefore, string expected)
+    {
+        var set = new SharedSet
+        {
+            Type = "normal",
+            WeightKg = weight,
+            DistanceMeters = distance,
+            DurationSeconds = duration,
+            Previous = new SharedPreviousSet(weightBefore, null, durationBefore, distanceBefore),
+        };
+
+        Assert.AreEqual(expected, SharePageWorkout.Change(set));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void VolumeComparisonWithoutRowsShowsNoTable(bool withoutBodyweight)
+    {
+        var include = new ShareLinkInclude(false, false, false);
+        SharedWorkout workout = Workout(include);
+        workout = workout with
+        {
+            VolumeKg = 0m,
+            Comparison = workout.Comparison! with
+            {
+                PreviousVolumeKg = 0m,
+                VolumeKg = 0m,
+                WithoutBodyweight = withoutBodyweight,
+                Rows = [],
+            },
+        };
+        ShareSnapshot snapshot = WorkoutSnapshot(include) with { Workouts = [workout] };
+
+        string html = SharePage.Render(snapshot, Page(snapshot, null, null), Origin);
+
+        Assert.DoesNotContain("vorher 0 kg", html);
+        Assert.DoesNotContain("<td>Gesamt</td>", html);
+        Assert.AreEqual(withoutBodyweight, html.Contains("Volumen gegenüber dem letzten gleichen Training", StringComparison.Ordinal));
+        Assert.AreEqual(withoutBodyweight, html.Contains("Ohne Übungen mit Körpergewicht, weil", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
     public void PageNamesTheOwnerAndTheOpenEndAndEscapesText()
     {
         ShareSnapshot snapshot = WorkoutSnapshot(new ShareLinkInclude(true, true, false)) with

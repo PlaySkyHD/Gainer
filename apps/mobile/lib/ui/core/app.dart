@@ -143,6 +143,10 @@ class _GainerMobileAppState extends State<GainerMobileApp>
     setState(() => _brightness = brightness);
   }
 
+  /// `MediaQuery` baut bei `reduceMotion` nicht neu.
+  @override
+  void didChangeAccessibilityFeatures() => setState(() {});
+
   @override
   Widget build(BuildContext context) {
     final appearance = _appearance;
@@ -164,13 +168,24 @@ class _GainerMobileAppState extends State<GainerMobileApp>
       title: 'Gainer',
       navigatorObservers: [_rootRoutes],
       theme: GainerTheme.forWorld(world, brightness),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(platformBrightness: brightness),
-        child: AppearanceScope(
-          controller: appearance,
-          child: GainerDesign(colorWorld: world, child: child!),
-        ),
-      ),
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        // iOS meldet „Bewegung reduzieren“ nur als `reduceMotion`.
+        final reduceMotion = View.of(context)
+            .platformDispatcher
+            .accessibilityFeatures
+            .reduceMotion;
+        return MediaQuery(
+          data: media.copyWith(
+            platformBrightness: brightness,
+            disableAnimations: media.disableAnimations || reduceMotion,
+          ),
+          child: AppearanceScope(
+            controller: appearance,
+            child: GainerDesign(colorWorld: world, child: child!),
+          ),
+        );
+      },
       supportedLocales: const [Locale('de')],
       localizationsDelegates: const [
         GlobalWidgetsLocalizations.delegate,

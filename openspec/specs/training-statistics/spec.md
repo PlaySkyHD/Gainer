@@ -298,6 +298,15 @@ Die App SHALL im Statistikbereich einen Eintrag „Trainingsanalyse“ anbieten.
 - **WHEN** Liste und Detail erscheinen
 - **THEN** steht der Status in der Unterzeile statt als Badge und nichts läuft über
 
+### Requirement: Wochenwerte einer Übung
+
+Volumen und Arbeitssätze je Woche einer Übung MUST App und Server als Summe mal 7 durch die Tage des Zeitraums rechnen und erst das Ergebnis auf zwei Nachkommastellen runden, damit beide denselben Wert nennen.
+
+#### Scenario: Wert genau auf der Rundungsgrenze
+- **GIVEN** der Zeitraum vier Wochen am 25. November 2026 (24 Tage) und eine Übung mit 21 Arbeitssätzen und zusammen 225 kg Volumen
+- **WHEN** App und Server die Trainingsanalyse rechnen
+- **THEN** nennen beide 65,63 kg und 6,13 Arbeitssätze je Woche
+
 ### Requirement: Fortschrittsstatus einer Übung
 
 Die Trainingsanalyse MUST je Übung die Einheiten (Trainings mit mindestens einem Arbeitssatz ohne Aufwärmsätze) zählen und das geschätzte 1RM des ersten Drittels mit dem des letzten Drittels der Einheiten vergleichen (je mindestens eine Einheit). Unter drei Einheiten SHALL der Status „Zu wenig Daten“ sein, bei einer Änderung von höchstens −2,5 % „Sinkt“, bei mindestens +2,5 % und einem Bestwert in den letzten drei Einheiten „Steigt“, sonst „Stagniert“.
@@ -393,6 +402,20 @@ Die App SHALL im Statistikbereich eine Übungsliste mit aktuellem Rekord sowie j
 - **GIVEN** eine verbundene KI-App fragt über den MCP-Server die Übungsentwicklung eines Nutzers ab
 - **WHEN** das Backend die Kennzahl liefert
 - **THEN** entspricht sie dem in der App angezeigten Wert derselben Datengrundlage
+
+### Requirement: Gewählte Kennzahl mit Werten
+
+Die Übungsstatistik MUST eine gewählte Kennzahl nur behalten, solange mindestens eine gezeigte Einheit der Übung dafür einen Wert hat. Sonst, etwa nach dem Ausschalten der Aufwärmsätze, wählt sie eine Kennzahl mit Werten nach der jüngsten Einheit.
+
+#### Scenario: Aufwärmsätze ausgeschaltet
+- **GIVEN** eine Übung mit Sätzen auf Zeit und in Wiederholungen nur Aufwärmsätzen, eingeschaltete Aufwärmsätze und die gewählte Kennzahl 1RM
+- **WHEN** der Nutzer die Aufwärmsätze ausschaltet
+- **THEN** zeigt der Graph die längste Zeit mit ihren Werten
+
+#### Scenario: Kennzahl hat weiter Werte
+- **GIVEN** eine Übung mit Arbeits- und Aufwärmsätzen in Wiederholungen und die gewählte Kennzahl Volumen
+- **WHEN** der Nutzer die Aufwärmsätze aus- oder einschaltet
+- **THEN** bleibt Volumen gewählt
 
 ### Requirement: Kennzahlen ohne Sprachmodell
 

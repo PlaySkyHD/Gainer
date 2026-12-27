@@ -136,9 +136,9 @@ class ActiveWorkoutController extends ChangeNotifier {
   /// Öffnende Trainingsscreens, deren Stand noch lädt.
   final List<({String workoutId, Future<void> done})> _openingScreens = [];
 
-  /// Laufende Änderungen außerhalb eines offenen Screens: Befehle ohne Screen
-  /// ([editWithoutScreen]) und das letzte Speichern eines schon geschlossenen
-  /// ([holdUntilSaved]).
+  /// Laufende Änderungen, auf die Befehle und öffnende Screens warten: Befehle
+  /// ohne Screen und das Beenden ([editWithoutScreen]) sowie das letzte
+  /// Speichern eines schon geschlossenen Screens ([holdUntilSaved]).
   final List<({String workoutId, Future<void> done})> _detachedEdits = [];
 
   static Future<void>? _pendingIn(
@@ -194,10 +194,10 @@ class ActiveWorkoutController extends ChangeNotifier {
 
   /// Führt [edit] mit einem eigenen ViewModel aus; ein Screen, der dabei
   /// öffnet, liest erst danach. Vorher muss [readyForCommand] null sein.
-  Future<void> editWithoutScreen(
-    String workoutId,
-    Future<void> Function() edit,
-  ) {
+  ///
+  /// Auch das Beenden läuft hierüber, mit und ohne Screen: Befehle warten es
+  /// ab. Aus einem Befehl heraus gilt dieser schon als laufende Änderung.
+  Future<T> editWithoutScreen<T>(String workoutId, Future<T> Function() edit) {
     final running = edit();
     _track(_detachedEdits, workoutId, running);
     return running;

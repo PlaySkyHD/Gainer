@@ -40,6 +40,8 @@ docstring-code-format = false
 
 [tool.mypy]
 python_version = "3.12"
+# Check as in CI on every host. This skips Windows-only branches; check them with: mypy --platform win32 <file>
+platform = "linux"
 check_untyped_defs = true
 ignore_missing_imports = true
 explicit_package_bases = true

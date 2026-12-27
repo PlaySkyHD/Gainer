@@ -136,24 +136,30 @@ public sealed class NutritionApiControllerTests
         Assert.IsTrue(success.Headers.CacheControl?.Private);
         Assert.AreEqual(1, estimator.Calls);
 
-        using var missingConsent = new MultipartFormDataContent();
-        missingConsent.Add(new ByteArrayContent([0x89, 0x50, 0x4E, 0x47]), "image", "meal.png");
+        using var missingConsent = new MultipartFormDataContent
+        {
+            { new ByteArrayContent([0x89, 0x50, 0x4E, 0x47]), "image", "meal.png" }
+        };
         using HttpResponseMessage consentFailure = await client.SendAsync(MealEstimateRequest(missingConsent), TestContext.CancellationToken);
         Assert.AreEqual(HttpStatusCode.BadRequest, consentFailure.StatusCode);
         Assert.AreEqual("image_consent_required", (await consentFailure.Content.ReadFromJsonAsync<ProblemDetails>(TestContext.CancellationToken))!.Extensions["code"]?.ToString());
         Assert.AreEqual(1, estimator.Calls);
 
-        using var multipleImages = new MultipartFormDataContent();
-        multipleImages.Add(new ByteArrayContent([1]), "image", "first.png");
-        multipleImages.Add(new ByteArrayContent([2]), "otherImage", "second.png");
-        multipleImages.Add(new StringContent("true"), "imageConsent");
+        using var multipleImages = new MultipartFormDataContent
+        {
+            { new ByteArrayContent([1]), "image", "first.png" },
+            { new ByteArrayContent([2]), "otherImage", "second.png" },
+            { new StringContent("true"), "imageConsent" }
+        };
         using HttpResponseMessage multipleFailure = await client.SendAsync(MealEstimateRequest(multipleImages), TestContext.CancellationToken);
         Assert.AreEqual(HttpStatusCode.BadRequest, multipleFailure.StatusCode);
         Assert.AreEqual("too_many_images", (await multipleFailure.Content.ReadFromJsonAsync<ProblemDetails>(TestContext.CancellationToken))!.Extensions["code"]?.ToString());
 
-        using var photoSized = new MultipartFormDataContent();
-        photoSized.Add(new ByteArrayContent(new byte[3 * 1024 * 1024]), "image", "photo.png");
-        photoSized.Add(new StringContent("true"), "imageConsent");
+        using var photoSized = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(new byte[3 * 1024 * 1024]), "image", "photo.png" },
+            { new StringContent("true"), "imageConsent" }
+        };
         using HttpResponseMessage photoSizedResponse = await client.SendAsync(MealEstimateRequest(photoSized), TestContext.CancellationToken);
         Assert.AreEqual(HttpStatusCode.OK, photoSizedResponse.StatusCode, "Photos above the general 1 MiB limit must reach the estimator.");
         Assert.AreEqual(2, estimator.Calls);
@@ -163,9 +169,11 @@ public sealed class NutritionApiControllerTests
         using HttpResponseMessage generalLimit = await client.PostAsync("/api/v1/nutrition/days/2026-08-19/entries", largeJson, TestContext.CancellationToken);
         Assert.AreEqual(HttpStatusCode.RequestEntityTooLarge, generalLimit.StatusCode);
 
-        using var oversized = new MultipartFormDataContent();
-        oversized.Add(new ByteArrayContent(new byte[(8 * 1024 * 1024) + 1]), "image", "large.png");
-        oversized.Add(new StringContent("true"), "imageConsent");
+        using var oversized = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(new byte[(8 * 1024 * 1024) + 1]), "image", "large.png" },
+            { new StringContent("true"), "imageConsent" }
+        };
         using HttpResponseMessage sizeFailure = await client.SendAsync(MealEstimateRequest(oversized), TestContext.CancellationToken);
         Assert.AreEqual(HttpStatusCode.RequestEntityTooLarge, sizeFailure.StatusCode);
         Assert.AreEqual(2, estimator.Calls, "Rejected requests and returned drafts must not create persisted estimate state.");
@@ -178,8 +186,10 @@ public sealed class NutritionApiControllerTests
         await using WebApplication app = await CreateApplicationAsync(scanner: scanner);
         using HttpClient client = app.GetTestClient();
         client.BaseAddress = new Uri("https://localhost");
-        using var anonymous = new MultipartFormDataContent();
-        anonymous.Add(new ByteArrayContent([1]), "image", "label.jpg");
+        using var anonymous = new MultipartFormDataContent
+        {
+            { new ByteArrayContent([1]), "image", "label.jpg" }
+        };
         Assert.AreEqual(HttpStatusCode.Unauthorized, (await client.SendAsync(LabelScanRequest(anonymous), TestContext.CancellationToken)).StatusCode);
 
         client.DefaultRequestHeaders.Add("X-Test-User", Guid.NewGuid().ToString());
@@ -188,15 +198,19 @@ public sealed class NutritionApiControllerTests
         Assert.AreEqual(HttpStatusCode.BadRequest, missingFailure.StatusCode);
         Assert.AreEqual("invalid_input", (await missingFailure.Content.ReadFromJsonAsync<ProblemDetails>(TestContext.CancellationToken))!.Extensions["code"]?.ToString());
 
-        using var multipleImages = new MultipartFormDataContent();
-        multipleImages.Add(new ByteArrayContent([1]), "image", "first.jpg");
-        multipleImages.Add(new ByteArrayContent([2]), "otherImage", "second.jpg");
+        using var multipleImages = new MultipartFormDataContent
+        {
+            { new ByteArrayContent([1]), "image", "first.jpg" },
+            { new ByteArrayContent([2]), "otherImage", "second.jpg" }
+        };
         using HttpResponseMessage multipleFailure = await client.SendAsync(LabelScanRequest(multipleImages), TestContext.CancellationToken);
         Assert.AreEqual(HttpStatusCode.BadRequest, multipleFailure.StatusCode);
         Assert.AreEqual(0, scanner.Calls);
 
-        using var photo = new MultipartFormDataContent();
-        photo.Add(new ByteArrayContent(new byte[3 * 1024 * 1024]), "image", "label.jpg");
+        using var photo = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(new byte[3 * 1024 * 1024]), "image", "label.jpg" }
+        };
         using HttpResponseMessage success = await client.SendAsync(LabelScanRequest(photo), TestContext.CancellationToken);
         Assert.AreEqual(HttpStatusCode.OK, success.StatusCode, await success.Content.ReadAsStringAsync(TestContext.CancellationToken));
         Assert.IsTrue(success.Headers.CacheControl?.NoStore);
@@ -208,8 +222,10 @@ public sealed class NutritionApiControllerTests
         Assert.AreEqual(1, scanner.Calls);
 
         scanner.Failure = new MealEstimationException("no_nutrition_label", "none", 422);
-        using var noLabel = new MultipartFormDataContent();
-        noLabel.Add(new ByteArrayContent([1]), "image", "label.jpg");
+        using var noLabel = new MultipartFormDataContent
+        {
+            { new ByteArrayContent([1]), "image", "label.jpg" }
+        };
         using HttpResponseMessage noLabelFailure = await client.SendAsync(LabelScanRequest(noLabel), TestContext.CancellationToken);
         Assert.AreEqual(HttpStatusCode.UnprocessableEntity, noLabelFailure.StatusCode);
         Assert.AreEqual("no_nutrition_label", (await noLabelFailure.Content.ReadFromJsonAsync<ProblemDetails>(TestContext.CancellationToken))!.Extensions["code"]?.ToString());
@@ -235,9 +251,11 @@ public sealed class NutritionApiControllerTests
             Assert.AreEqual("ai_consent_required", (await estimate.Content.ReadFromJsonAsync<ProblemDetails>(TestContext.CancellationToken))!.Extensions["code"]?.ToString());
 
             // An oversized or doubled upload would fail later with 400/413; consent is checked first.
-            using var doubled = new MultipartFormDataContent();
-            doubled.Add(new ByteArrayContent([1]), "image", "first.jpg");
-            doubled.Add(new ByteArrayContent([2]), "otherImage", "second.jpg");
+            using var doubled = new MultipartFormDataContent
+            {
+                { new ByteArrayContent([1]), "image", "first.jpg" },
+                { new ByteArrayContent([2]), "otherImage", "second.jpg" }
+            };
             using HttpResponseMessage label = await client.SendAsync(LabelScanRequest(doubled), TestContext.CancellationToken);
             Assert.AreEqual(HttpStatusCode.Forbidden, label.StatusCode);
             Assert.AreEqual("ai_consent_required", (await label.Content.ReadFromJsonAsync<ProblemDetails>(TestContext.CancellationToken))!.Extensions["code"]?.ToString());

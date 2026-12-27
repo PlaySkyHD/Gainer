@@ -14,6 +14,7 @@ enum GainerLiveSetActions {
   }
 
   static func adjust(sessionId: String, setId: String, field: GainerLiveSetEntry.Field, up: Bool) async {
+    guard !commands.isCompleting(sessionId: sessionId, setId: setId) else { return }
     await NativeLiveActivities().adjust(sessionId: sessionId, setId: setId, field: field, up: up)
   }
 

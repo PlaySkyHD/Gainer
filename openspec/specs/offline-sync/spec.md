@@ -333,7 +333,7 @@ Jede Konfliktzeile SHALL den Namen der Ressource und einen deutschen Grund zeige
 
 ### Requirement: Neue Ressourcen nur für Apps, die sie kennen
 
-Jeder Ressourcentyp SHALL ein Mindestprotokoll haben; ein Pull ohne `protocolVersion` MUST als Protokoll 3 gelten. Der Server DARF einem Client keine Änderung eines Typs liefern, den dessen Protokoll nicht kennt, und MUST davor anhalten; ist davor nichts zu liefern oder registriert sich ein solcher Client bei einem Konto mit solchen Änderungen, antwortet er mit `upgrade_required`. `UserProfile` verlangt Protokoll 8, `CardioSession` 9, `DailyActivityDay` 10, `TrainingSchedule` 11.
+Jeder Ressourcentyp SHALL ein Mindestprotokoll haben; ein Pull ohne `protocolVersion` MUST als Protokoll 3 gelten. Der Server DARF einem Client keine Änderung eines Typs liefern, den dessen Protokoll nicht kennt, und MUST davor anhalten; ist davor nichts zu liefern oder registriert sich ein solcher Client bei einem Konto mit solchen Änderungen, antwortet er mit `upgrade_required`. Für `TrainingSchedule` gilt `SyncProtocol.TrainingBreaksVersion`.
 
 #### Scenario: Alte App nach dem ersten Wasser
 
@@ -373,9 +373,9 @@ Jeder Ressourcentyp SHALL ein Mindestprotokoll haben; ein Pull ohne `protocolVer
 
 #### Scenario: App mit Protokoll 10 nach einer Rhythmusänderung
 
-- **GIVEN** ein Gerät des Kontos mit Protokoll 11 hat den Rhythmus gespeichert
+- **GIVEN** ein Gerät des Kontos mit Protokoll `SyncProtocol.TrainingBreaksVersion` hat den Rhythmus gespeichert
 - **WHEN** eine App mit Protokoll 10 desselben Kontos abruft, sich registriert oder einen Rhythmus sendet
-- **THEN** antworten Pull, Registrierung und Push mit `upgrade_required`, und eine App mit Protokoll 11 erhält den Rhythmus
+- **THEN** antworten Pull, Registrierung und Push mit `upgrade_required`, und eine App mit Protokoll `SyncProtocol.TrainingBreaksVersion` erhält den Rhythmus
 
 ### Requirement: Update nötig ohne Datenverlust
 
@@ -421,7 +421,7 @@ Protokoll 5 SHALL den Ressourcentyp `ExerciseCategory` und das Feld `categoryIds
 
 ### Requirement: Fremde Änderungen zusammenführen
 
-Zieht die App eine fremde Änderung einer Ressource mit wartenden Änderungen, SHALL sie Basis, eigenen und neuen Serverstand zusammenführen: Was nur eine Seite geändert hat, gilt, und neue Einträge beider Seiten bleiben. Danach MUST genau eine wartende Änderung mit diesem Stand auf der gezogenen Version stehen und im selben Lauf gesendet werden. Bei Widerspruch oder fehlender Basis MUST es ein sichtbarer Konflikt bleiben; ein neuer Tag aus Apple Health oder mit Körpermaßen hat eine leere Basis.
+Zieht die App eine fremde Änderung einer Ressource mit wartenden Änderungen, SHALL sie Basis, eigenen und neuen Serverstand zusammenführen: Was nur eine Seite geändert hat, gilt, und neue Einträge beider Seiten bleiben. Danach MUST genau eine wartende Änderung mit diesem Stand auf der gezogenen Version stehen und im selben Lauf gesendet werden. Bei Widerspruch oder fehlender Basis MUST ein sichtbarer Konflikt bleiben; ein neuer Tag mit Health-Werten, Körpermaßen oder Wasser hat eine leere Basis.
 
 #### Scenario: Assistent und Telefon am selben Tag
 - **GIVEN** das Telefon hat am Ernährungstag (Version 3) offline den Eintrag „Banane“ hinzugefügt und der Assistent danach „Skyr“ (Version 4)
@@ -447,6 +447,40 @@ Zieht die App eine fremde Änderung einer Ressource mit wartenden Änderungen, S
 - **GIVEN** auf dem Server liegen für heute 455 Minuten Schlaf, und ein zweites Gerät hat den Tag offline mit 440 Minuten angelegt
 - **WHEN** es synchronisiert
 - **THEN** erscheint der Tag in der Konfliktliste mit lokalem und Serverstand
+
+### Requirement: Neuer Wassertag auf zwei Geräten
+
+Hat ein Gerät einen Wassertag offline angelegt, den der Server inzwischen von einem anderen Gerät oder vom Assistenten kennt, MUST die App die eigenen Zugaben zur Servermenge addieren, höchstens bis 10.000 ml. Hat der Nutzer die Menge offline gesetzt statt addiert, MUST die gesetzte Menge gelten. Bis der Server die eigene Änderung bestätigt, MUST das für jeden weiteren fremden Stand gelten, auch unter anderer ID. Ein Konflikt MUST NOT entstehen.
+
+#### Scenario: Zugaben auf beiden Geräten
+- **GIVEN** der Server hat für heute 500 ml vom ersten Gerät, und ein zweites Gerät hat den Tag offline mit 250 ml angelegt
+- **WHEN** das zweite Gerät synchronisiert
+- **THEN** stehen 750 ml auf dem Server und in der App, es wartet keine Änderung mehr, und es bleibt kein Konflikt
+
+#### Scenario: Menge offline gesetzt
+- **GIVEN** der Server hat für heute 500 ml vom ersten Gerät, und der Nutzer hat auf einem zweiten Gerät den neuen Tag offline auf 300 ml gesetzt
+- **WHEN** das zweite Gerät synchronisiert
+- **THEN** stehen 300 ml auf dem Server und in der App, und es bleibt kein Konflikt
+
+#### Scenario: Summe über der Obergrenze
+- **GIVEN** der Server hat für heute 9.900 ml vom ersten Gerät, und ein zweites Gerät hat den Tag offline mit 250 ml angelegt
+- **WHEN** das zweite Gerät synchronisiert
+- **THEN** stehen 10.000 ml auf dem Server und in der App, und es bleibt kein Konflikt
+
+#### Scenario: Erstes Gerät hat mehrmals geschrieben
+- **GIVEN** der Server hat für heute erst 300 ml und danach 800 ml vom ersten Gerät, und der Nutzer hat auf einem zweiten Gerät den neuen Tag offline auf 300 ml gesetzt
+- **WHEN** das zweite Gerät beide Stände in einem Lauf zieht
+- **THEN** stehen 300 ml auf dem Server und in der App, und es bleibt kein Konflikt
+
+#### Scenario: Assistent hat den Tag mehrmals geändert
+- **GIVEN** der Assistent hat für heute unter einer anderen ID erst 500 ml und danach 800 ml eingetragen, und der Nutzer hat auf dem Telefon den neuen Tag offline auf 300 ml gesetzt
+- **WHEN** das Telefon beide Stände in einem Lauf zieht
+- **THEN** stehen 300 ml auf dem Server und in der App, und es bleibt kein Konflikt
+
+#### Scenario: Zugabe nach einem höheren Zwischenstand
+- **GIVEN** der Assistent hat für heute unter einer anderen ID erst 9.900 ml und danach 500 ml eingetragen, und das Telefon hat den Tag offline mit 250 ml angelegt
+- **WHEN** das Telefon beide Stände in einem Lauf zieht
+- **THEN** stehen 750 ml auf dem Server und in der App, und es bleibt kein Konflikt
 
 ### Requirement: Protokoll 6 mit Zusammenführen
 
@@ -578,9 +612,9 @@ In der App SHALL das Schreibgerät „aktives Gerät“ und das Übergabepaket �
 - **WHEN** der Nutzer auf dem neuen iPhone unter „Sync & Gerät“ „Wechselcode einfügen“ wählt
 - **THEN** übernimmt die App den Code ohne einzelne Felder, und die Felder stehen nur unter „Erweitert“
 
-### Requirement: Rhythmus in Protokoll 11
+### Requirement: Rhythmus mit Reihenfolge im Sync
 
-Ab Protokoll 11 SHALL der Rhythmus den Modus Reihenfolge mit Plan „als Nächstes“, dessen Festlegungszeitpunkt und Wochenziel tragen. Beim Zusammenführen fremder Änderungen MUST Plan „als Nächstes“ samt Festlegungszeitpunkt wie die Slots als ein Wert gelten, ebenso das Wochenziel.
+Der Rhythmus SHALL den Modus Reihenfolge mit Plan „als Nächstes“, dessen Festlegungszeitpunkt und Wochenziel tragen; sein Mindestprotokoll nennt „Pausen und frühere Wochenziele im Sync“. Beim Zusammenführen fremder Änderungen MUST Plan „als Nächstes“ samt Festlegungszeitpunkt wie die Slots als ein Wert gelten, ebenso das Wochenziel.
 
 #### Scenario: Offline übersprungen
 - **GIVEN** das Gerät ist offline und in der Reihenfolge A, B, C ist B als Nächstes dran

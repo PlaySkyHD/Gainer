@@ -680,9 +680,12 @@ const dailyRecoveryAggregateType = 'daily-recovery-day';
 /// Lokaler Typ der Körpermaße (Server: `BodyMeasurementDay`, #1191).
 const bodyMeasurementAggregateType = 'body-measurement-day';
 
-/// Tageswerte, deren ID je Konto und Tag fest ist (`FixedDayRepository`), auch
-/// auf anderen Geräten.
+/// Tageswerte, deren ID je Konto und Tag fest ist (`FixedDayRepository`,
+/// `WaterIntakeRepository`), auch auf anderen Geräten. Legen zwei Geräte
+/// denselben Tag an, führt `mergeForeignChange` beide Stände zusammen; für
+/// Wasser gilt dabei `WaterOwnShare`.
 const fixedDayAggregateTypes = {
+  waterIntakeAggregateType,
   dailyActivityAggregateType,
   dailyRecoveryAggregateType,
   bodyMeasurementAggregateType,

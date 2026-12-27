@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,6 +57,25 @@ Map<String, Object?> _serverDay(
   'localDate': _day,
   'entries': entries,
   'totals': {'kilocalories': 0},
+  'createdAtUtc': '2026-11-30T06:00:00Z',
+  'updatedAtUtc': '2026-11-30T0$version:00:00Z',
+  'version': version,
+};
+
+/// ID, unter der der Assistent einen Wassertag anlegt: nicht die feste ID, die
+/// die Geräte des Kontos bilden.
+String _assistantWaterDayId(String day) => waterIntakeDayId(_clientId, day);
+
+/// Wassertag im Serverstand, ohne [id] unter der festen ID der Geräte.
+Map<String, Object?> _serverWaterDay(
+  int amountMl,
+  int version, {
+  String day = _day,
+  String? id,
+}) => {
+  'waterIntakeDayId': id ?? waterIntakeDayId(_accountId, day),
+  'localDate': day,
+  'amountMl': amountMl,
   'createdAtUtc': '2026-11-30T06:00:00Z',
   'updatedAtUtc': '2026-11-30T0$version:00:00Z',
   'version': version,
@@ -136,6 +156,9 @@ void main() {
   /// (503, die App versucht es später erneut).
   late int lostResponses;
 
+  /// False: Das Gerät zieht nur, seine Änderungen warten weiter.
+  late bool isActiveWriter;
+
   /// Läuft, während der Server einen Push bearbeitet.
   Future<void> Function()? duringPush;
 
@@ -143,6 +166,9 @@ void main() {
   late Map<String, Object?> Function(Map<String, dynamic> payload, int version)
   acceptedSnapshot;
   late String acceptedResourceType;
+
+  /// ID, unter der die Gegenseite einen Wassertag führt.
+  late String Function(String day) foreignWaterDayId;
   var counter = 0x400;
 
   void addBatch({
@@ -176,19 +202,23 @@ void main() {
     ) as Map<String, dynamic>;
     pushes.add(body);
     await duringPush?.call();
+    final payload = body['payload'] as Map<String, dynamic>;
     if (staleRejections > 0) {
       staleRejections--;
+      final waterDayId = payload['waterIntakeDayId'];
+      final isSecondWaterDay =
+          waterDayId != null &&
+          waterDayId != foreignWaterDayId(payload['localDate'] as String);
       // Fremde neuere Version: Der Server nennt sie nicht.
-      request.response.statusCode = 409;
+      request.response.statusCode = isSecondWaterDay ? 422 : 409;
       request.response.write(
         jsonEncode({
-          'code': 'stale_base_version',
+          'code': isSecondWaterDay ? 'water_day_exists' : 'stale_base_version',
           'message': 'The resource changed.',
         }),
       );
       return;
     }
-    final payload = body['payload'] as Map<String, dynamic>;
     final resource = (body['resources'] as List).single as Map;
     final version = (resource['baseVersion'] as int) + 1;
     addBatch(
@@ -243,8 +273,10 @@ void main() {
     feed = [];
     staleRejections = 0;
     lostResponses = 0;
+    isActiveWriter = true;
     duringPush = null;
     acceptedResourceType = 'NutritionDay';
+    foreignWaterDayId = (day) => waterIntakeDayId(_accountId, day);
     acceptedSnapshot = (payload, version) => _serverDay([
       for (final entry in payload['entries'] as List)
         _serverEntry(
@@ -274,7 +306,7 @@ void main() {
             'clientId': _clientId,
             'displayName': 'Gainer iPhone',
             'protocolVersion': nativeSyncProtocolVersion,
-            'isActiveWriter': true,
+            'isActiveWriter': isActiveWriter,
             'registeredAtUtc': '2026-11-30T08:00:00Z',
             'lastSeenAtUtc': '2026-11-30T08:00:00Z',
           }),
@@ -441,22 +473,14 @@ void main() {
 
   test('Wasser von beiden Seiten: 1.000 + 250 lokal + 500 fremd', () async {
     final waterId = waterIntakeDayId(_accountId, _day);
-    Map<String, Object?> waterDay(int amountMl, int version) => {
-      'waterIntakeDayId': waterId,
-      'localDate': _day,
-      'amountMl': amountMl,
-      'createdAtUtc': '2026-11-30T06:00:00Z',
-      'updatedAtUtc': '2026-11-30T0$version:00:00Z',
-      'version': version,
-    };
     acceptedResourceType = 'WaterIntakeDay';
     acceptedSnapshot = (payload, version) =>
-        waterDay(payload['amountMl'] as int, version);
+        _serverWaterDay(payload['amountMl'] as int, version);
     addBatch(
       resourceType: 'WaterIntakeDay',
       resourceId: waterId,
       version: 1,
-      snapshot: waterDay(1000, 1),
+      snapshot: _serverWaterDay(1000, 1),
     );
     await sync.synchronize(now: DateTime.utc(2026, 11, 30, 9));
     expect(await water.read(_day), 1000);
@@ -466,7 +490,7 @@ void main() {
       resourceType: 'WaterIntakeDay',
       resourceId: waterId,
       version: 2,
-      snapshot: waterDay(1500, 2),
+      snapshot: _serverWaterDay(1500, 2),
     );
     staleRejections = 1;
 
@@ -482,6 +506,281 @@ void main() {
     expect(await sync.readConflicts(), isEmpty);
     expect(await store.readOutbox(), isEmpty);
     expect(await water.read(_day), 1750);
+  });
+
+  /// Der Server nimmt Wassermengen an und liefert sie als eigenen Batch.
+  void acceptWater() {
+    acceptedResourceType = 'WaterIntakeDay';
+    acceptedSnapshot = (payload, version) => _serverWaterDay(
+      payload['amountMl'] as int,
+      version,
+      day: payload['localDate'] as String,
+      id: payload['waterIntakeDayId'] as String,
+    );
+  }
+
+  /// Die Gegenseite setzt den Wassertag auf dem Server auf [amountMl].
+  void foreignWater(int amountMl, int version, {String day = _day}) => addBatch(
+    resourceType: 'WaterIntakeDay',
+    resourceId: foreignWaterDayId(day),
+    version: version,
+    snapshot: _serverWaterDay(
+      amountMl,
+      version,
+      day: day,
+      id: foreignWaterDayId(day),
+    ),
+    origin: _id(0xd00000 + feed.length),
+  );
+
+  /// Dieses Gerät legt den heutigen Wassertag mit [change] offline an, die
+  /// Gegenseite hat ihn schon mit den Ständen [foreignMl] geschrieben. Erwartet
+  /// [expectedMl] auf beiden Seiten ohne Konflikt, auch nach einem weiteren
+  /// Lauf.
+  Future<void> expectNewWaterDay({
+    required List<int> foreignMl,
+    required Future<void> Function() change,
+    required int expectedMl,
+  }) async {
+    acceptWater();
+    await change();
+    for (final (index, amountMl) in foreignMl.indexed) {
+      foreignWater(amountMl, index + 1);
+    }
+    staleRejections = 1;
+
+    for (final hour in [10, 11]) {
+      await sync.synchronize(now: DateTime.utc(2026, 11, 30, hour));
+
+      expect(await sync.readConflicts(), isEmpty);
+      expect(await store.readOutbox(), isEmpty);
+      expect(await water.read(_day), expectedMl);
+      expect(pushes, hasLength(2));
+      expect(pushes.last['payload'], {
+        'waterIntakeDayId': foreignWaterDayId(_day),
+        'localDate': _day,
+        'baseVersion': foreignMl.length,
+        'amountMl': expectedMl,
+      });
+    }
+  }
+
+  test('neuer Wassertag auf zwei Geräten: Zugaben werden addiert', () async {
+    await expectNewWaterDay(
+      foreignMl: [500],
+      change: () => water.add(_day, 250),
+      expectedMl: 750,
+    );
+  });
+
+  test('neuer Wassertag auf zwei Geräten: die gesetzte Menge gilt', () async {
+    await expectNewWaterDay(
+      foreignMl: [500],
+      change: () => water.setAmount(_day, 300),
+      expectedMl: 300,
+    );
+  });
+
+  test('neuer Wassertag auf zwei Geräten: höchstens 10.000 ml', () async {
+    await expectNewWaterDay(
+      foreignMl: [9900],
+      change: () => water.add(_day, 250),
+      expectedMl: 10000,
+    );
+  });
+
+  test('neuer Wassertag: die gesetzte Menge gilt auch, wenn das erste Gerät '
+      'mehrmals geschrieben hat und einmal dieselbe Menge hatte', () async {
+    await expectNewWaterDay(
+      foreignMl: [300, 800],
+      change: () => water.setAmount(_day, 300),
+      expectedMl: 300,
+    );
+  });
+
+  for (final (foreignMl, setMl, expectedMl) in [
+    ([500, 800], 300, 300),
+    ([300, 800], 300, 300),
+    ([9900, 500], null, 750),
+  ]) {
+    test('neuer Wassertag unter anderer ID: fremd $foreignMl, eigen '
+        '${setMl == null ? '+250' : '=$setMl'}', () async {
+      foreignWaterDayId = _assistantWaterDayId;
+      await expectNewWaterDay(
+        foreignMl: foreignMl,
+        change: () =>
+            setMl == null ? water.add(_day, 250) : water.setAmount(_day, setMl),
+        expectedMl: expectedMl,
+      );
+    });
+  }
+
+  Future<void> expectShownAmountSet() async {
+    acceptWater();
+    // Nur ziehen: Sonst wäre die Änderung vor dem zweiten Stand bestätigt.
+    isActiveWriter = false;
+    await water.add(_day, 250);
+    foreignWater(500, 1);
+    await sync.synchronize(now: DateTime.utc(2026, 11, 30, 10));
+    expect(await water.read(_day), 750);
+    await water.setAmount(_day, 750);
+    foreignWater(9900, 2);
+    await sync.synchronize(now: DateTime.utc(2026, 11, 30, 11));
+    isActiveWriter = true;
+    await sync.synchronize(now: DateTime.utc(2026, 11, 30, 12));
+
+    expect(await sync.readConflicts(), isEmpty);
+    expect(await store.readOutbox(), isEmpty);
+    expect((pushes.single['payload'] as Map)['amountMl'], 750);
+    expect(await water.read(_day), 750);
+  }
+
+  test(
+    'neuer Wassertag: die ausdrücklich gesetzte angezeigte Menge gilt '
+    'gegen den nächsten fremden Stand',
+    expectShownAmountSet,
+  );
+
+  test('neuer Wassertag unter anderer ID: die ausdrücklich gesetzte '
+      'angezeigte Menge gilt gegen den nächsten fremden Stand', () async {
+    foreignWaterDayId = _assistantWaterDayId;
+    await expectShownAmountSet();
+  });
+
+  Future<void> expectOnlyLaterAdditionCounts() async {
+    acceptWater();
+    await water.setAmount(_day, 300);
+    foreignWater(500, 1);
+    staleRejections = 1;
+    // Der zweite Push (300 auf Version 1) kommt an, die Antwort geht verloren;
+    // währenddessen kommen lokal 100 ml dazu.
+    lostResponses = 1;
+    duringPush = () async {
+      if (pushes.length < 2) return;
+      duringPush = null;
+      await water.add(_day, 100);
+    };
+    await sync.synchronize(now: DateTime.utc(2026, 11, 30, 10));
+    // Nach der Übernahme auf eine andere ID sendet erst der nächste Lauf.
+    if (pushes.length < 2) {
+      await sync.synchronize(now: DateTime.utc(2026, 11, 30, 10, 30));
+    }
+    expect(pushes, hasLength(2));
+    expect((await store.readOutbox()).single.baseVersion, 2);
+
+    foreignWater(900, 3);
+    staleRejections = 1;
+    await sync.synchronize(now: DateTime.utc(2026, 11, 30, 11));
+
+    expect(await sync.readConflicts(), isEmpty);
+    expect(await store.readOutbox(), isEmpty);
+    expect((pushes.last['payload'] as Map)['amountMl'], 1000);
+    expect(await water.read(_day), 1000);
+  }
+
+  test(
+    'neuer Wassertag: nach der Bestätigung zählt nur noch die spätere Zugabe',
+    expectOnlyLaterAdditionCounts,
+  );
+
+  test('neuer Wassertag unter anderer ID: nach der Bestätigung zählt nur '
+      'noch die spätere Zugabe', () async {
+    foreignWaterDayId = _assistantWaterDayId;
+    await expectOnlyLaterAdditionCounts();
+  });
+
+  // Alle kurzen Folgen aus eigenen Änderungen, fremden Ständen und Pulls,
+  // solange der neue Tag wartet. Das Soll kennt nur den letzten fremden Stand
+  // und den eigenen Anteil seit der Anlage.
+  Future<void> expectEverySequence({bool onlyWithForeign = false}) async {
+    const own = ['+250', '=300'];
+    const steps = [...own, '=angezeigt', 'fremd 500', 'fremd 9900', 'pull'];
+    final sequences = [
+      for (final first in own)
+        for (final second in steps)
+          for (final third in steps)
+            for (final fourth in steps)
+              // Direkte Wiederholungen und ein letzter Pull ändern nichts.
+              if (first != second &&
+                  second != third &&
+                  third != fourth &&
+                  fourth != 'pull' &&
+                  (!onlyWithForeign ||
+                      [
+                        second,
+                        third,
+                        fourth,
+                      ].any((step) => step.startsWith('fremd'))))
+                [first, second, third, fourth],
+    ];
+    acceptWater();
+    final expected = <String, (List<String>, int)>{};
+    isActiveWriter = false;
+    for (final (index, sequence) in sequences.indexed) {
+      final day = DateTime.utc(2025)
+          .add(Duration(days: index))
+          .toIso8601String()
+          .substring(0, 10);
+      var (serverMl, version, ownMl, isSet) = (0, 0, 0, false);
+      for (final step in sequence) {
+        switch (step) {
+          case '+250':
+            // Mehr als 10.000 ml lehnt die App bei der Eingabe ab.
+            if (await water.read(day) > 9750) continue;
+            await water.add(day, 250);
+            ownMl += 250;
+          case '=300':
+            await water.setAmount(day, 300);
+            (ownMl, isSet) = (300, true);
+          case '=angezeigt':
+            // Dieselbe Menge ausdrücklich gesetzt.
+            ownMl = await water.read(day);
+            isSet = true;
+            await water.setAmount(day, ownMl);
+          case 'pull':
+            await sync.synchronize(now: DateTime.utc(2026, 11, 30, 10));
+          default:
+            serverMl = int.parse(step.split(' ').last);
+            foreignWater(serverMl, ++version, day: day);
+        }
+      }
+      expected[day] = (
+        sequence,
+        isSet ? ownMl : math.min(serverMl + ownMl, 10000),
+      );
+    }
+    // Erst alles ziehen, dann als Schreibgerät senden.
+    await sync.synchronize(now: DateTime.utc(2026, 11, 30, 11));
+    isActiveWriter = true;
+    await sync.synchronize(now: DateTime.utc(2026, 11, 30, 12));
+
+    expect(await sync.readConflicts(), isEmpty);
+    expect(await store.readOutbox(), isEmpty);
+    final serverMl = {
+      for (final batch in feed)
+        if ((batch['changes'] as List).single case {
+          'snapshot': {'localDate': final String day, 'amountMl': final int ml},
+        })
+          day: ml,
+    };
+    for (final MapEntry(key: day, value: (sequence, amountMl))
+        in expected.entries) {
+      expect(await water.read(day), amountMl, reason: '$sequence in der App');
+      expect(serverMl[day], amountMl, reason: '$sequence auf dem Server');
+    }
+  }
+
+  test(
+    'neuer Wassertag: jede Folge ergibt Servermenge plus eigene Zugaben oder '
+    'die gesetzte Menge',
+    expectEverySequence,
+  );
+
+  test('neuer Wassertag unter anderer ID: jede Folge ergibt Servermenge plus '
+      'eigene Zugaben oder die gesetzte Menge', () async {
+    foreignWaterDayId = _assistantWaterDayId;
+    // Ohne fremden Stand gibt es keine andere ID.
+    await expectEverySequence(onlyWithForeign: true);
   });
 
   test('ein eigener Batch bestätigt die Änderung wie bisher', () async {

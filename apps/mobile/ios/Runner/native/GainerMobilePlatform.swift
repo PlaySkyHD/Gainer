@@ -46,16 +46,31 @@ final class GainerMobilePlatform: MobilePlatformApi {
   /// Startet iOS die App bei gesperrtem Gerät, etwa für „Satz erledigt“ der Live-Aktivität
   /// (#1188), ist der Schlüsselbund nicht lesbar. Ein Lesefehler gälte in Dart als verlorene
   /// Sitzung, und der Nutzer landete nach dem Entsperren auf der Anmeldung. Deshalb warten.
-  private static func waitForUnlockedDevice() async {
-    guard !UIApplication.shared.isProtectedDataAvailable else { return }
-    let unlocked = NotificationCenter.default.notifications(
-      named: UIApplication.protectedDataDidBecomeAvailableNotification
-    ).map { _ in () }
-    for await _ in unlocked { return }
+  ///
+  /// Hielt iOS den Prozess an, kommt die Meldung über den Schlüsselbund womöglich nicht an. Der
+  /// Wechsel in den Vordergrund prüft deshalb selbst nach (#1208).
+  static func waitForUnlockedDevice(
+    center: NotificationCenter,
+    isAvailable: @MainActor () -> Bool
+  ) async {
+    // Erst beobachten, dann prüfen: Ein Entsperren dazwischen ginge sonst verloren.
+    let (events, signal) = AsyncStream.makeStream(of: Bool.self)
+    let observers = [
+      (UIApplication.protectedDataDidBecomeAvailableNotification, true),
+      (UIApplication.willEnterForegroundNotification, false),
+      (UIApplication.didBecomeActiveNotification, false),
+    ].map { name, unlocks in
+      center.addObserver(forName: name, object: nil, queue: nil) { _ in signal.yield(unlocks) }
+    }
+    defer { observers.forEach { center.removeObserver($0) } }
+    if isAvailable() { return }
+    for await unlocks in events where unlocks || isAvailable() { return }
   }
 
   func readSessionCheckpoint(apiOrigin: String) async throws -> FlutterStandardTypedData? {
-    await Self.waitForUnlockedDevice()
+    await Self.waitForUnlockedDevice(center: .default) {
+      UIApplication.shared.isProtectedDataAvailable
+    }
     guard let checkpoint = try sessionKeychain.readCheckpoint(apiOrigin: apiOrigin) else {
       return nil
     }

@@ -104,11 +104,11 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
 
   List<ChartMetric> _metricsOf({required bool timed}) => [
     for (final option in ChartMetric.values)
-      if (option.isTimed == timed &&
-          (!timed ||
-              sessions.any((session) => _valueFor(session, option) != null)))
-        option,
+      if (option.isTimed == timed && (!timed || _hasValues(option))) option,
   ];
+
+  bool _hasValues(ChartMetric option) =>
+      sessions.any((session) => _valueFor(session, option) != null);
 
   /// Name des Trainings für die Anzeige im Verlauf.
   String titleOf(String workoutId) => _titles[workoutId] ?? '';
@@ -176,18 +176,25 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
       _metricsOf(timed: timed).firstOrNull ?? metric;
 
   /// Vorauswahl nach der jüngsten Einheit: beim Halten die Zeit, beim Tragen
-  /// das Gewicht. Eine eigene Wahl bleibt, solange es Werte dazu gibt.
+  /// das Gewicht. Eine eigene Wahl bleibt, solange es Werte dazu gibt. Hat die
+  /// Vorauswahl keine, gilt die erste Kennzahl mit Werten.
   void _preselectMetric() {
     if (sessions.isEmpty) return;
-    if (_metricChosen && metricOptions.contains(metric)) return;
+    if (_metricChosen && _hasValues(metric)) return;
     final latest = sessions.last;
+    final ChartMetric preferred;
     if (latest.sets.isNotEmpty) {
-      metric = ChartMetric.estimatedOneRepMax;
+      preferred = ChartMetric.estimatedOneRepMax;
     } else if (latest.timedSets.last.values.measure == SetMeasure.duration) {
-      metric = ChartMetric.maxDuration;
+      preferred = ChartMetric.maxDuration;
     } else {
-      metric = _firstMetric(true);
+      preferred = _firstMetric(true);
     }
+    metric = [
+      preferred,
+      ..._metricsOf(timed: preferred.isTimed),
+      ..._metricsOf(timed: !preferred.isTimed),
+    ].firstWhere(_hasValues, orElse: () => preferred);
   }
 
   void selectPeriod(ChartPeriod value) {

@@ -214,7 +214,7 @@ class _CardioBlockSheetState extends State<_CardioBlockSheet> {
     final colors = GainerDesign.colorsOf(context);
     return GainerSheetDiscardGuard(
       listenable: _intensityController,
-      isDirty: () => widget.isNew || !_targetValid || _edited() != _opened,
+      isDirty: () => !_targetValid || _edited() != _opened,
       child: SafeArea(
         top: false,
         child: Container(
@@ -321,7 +321,7 @@ class _CardioBlockSheetState extends State<_CardioBlockSheet> {
       GainerToolbarButton(
         icon: CupertinoIcons.xmark,
         semanticLabel: 'Schließen',
-        onPressed: () => Navigator.of(context).pop(),
+        onPressed: () => Navigator.of(context).maybePop(),
       ),
       Expanded(
         child: Text(

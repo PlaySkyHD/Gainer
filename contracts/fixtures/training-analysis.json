@@ -5,7 +5,7 @@
     "Einheit (session): ein Training mit mindestens einem Arbeitssatz der Übung; mehrere Blöcke derselben Übung zählen zusammen. Chronologisch nach startedAtUtc, dann workoutId. Name und Typ aus dem letzten Block der Übung im Zeitraum. Übungen ohne Einheit (nur Aufwärm- oder unvollständige Sätze) fehlen. bodyweightMissing: Die Übung hat einen Körpergewichtsanteil, aber es gibt keinen Check-in am oder vor dem Tag (wie training-statistics.json); solche Einheiten erscheinen und zählen für Volumen, aber nicht für Trends, Bestwert, Status und Ermüdung (Trend-Einheiten).",
     "Zeit und Strecke: Misst der letzte Block mit einem Arbeitssatz einer Übung im Zeitraum auf Zeit oder beim Tragen, fehlt die Übung in exercises. Ihre Arbeitssätze (nach training-statistics.json erfasst) zählen in workingSets der Abschnitte und in den Muskelsätzen der Gründe, ihr Volumen nur aus Sätzen in Wiederholungen. Misst der letzte Block Wiederholungen, zählen ihre älteren Sätze auf Zeit ebenso nur dort.",
     "Je Einheit: estimatedOneRepMaxKg = höchstes 1RM eines Arbeitssatzes; topWeightKg = höchstes effektives Gewicht; Topsätze = Arbeitssätze mit diesem Gewicht (auf Cent gerundet verglichen); topSetMin/MaxRepetitions = kleinste/größte Wdh. der Topsätze; das eingetragene Gewicht der Topsätze (größtes) ist die Grundlage der Gewichtsvorschläge.",
-    "Trends über die Trend-Einheiten: k = max(1, Trend-Einheiten / 3) ganzzahlig. First = Mittel der ersten k, Last = Mittel der letzten k Einheiten; ab 2 Einheiten, sonst null. Änderung in % = (Last − First) / First × 100, erst auf 8, dann auf 2 Nachkommastellen (Hälfte weg von 0) gerundet, bevor sie mit einer Schwelle verglichen wird; null bei First 0. topRepetitionsChange = Last − First der größten Topsatz-Wdh. volumePerWeekKg und workingSetsPerWeek = Summe / (Tage von start bis today inklusive / 7).",
+    "Trends über die Trend-Einheiten: k = max(1, Trend-Einheiten / 3) ganzzahlig. First = Mittel der ersten k, Last = Mittel der letzten k Einheiten; ab 2 Einheiten, sonst null. Änderung in % = (Last − First) / First × 100, erst auf 8, dann auf 2 Nachkommastellen (Hälfte weg von 0) gerundet, bevor sie mit einer Schwelle verglichen wird; null bei First 0. topRepetitionsChange = Last − First der größten Topsatz-Wdh. volumePerWeekKg und workingSetsPerWeek = Summe × 7 / Tage von start bis today inklusive; erst multiplizieren, dann teilen, gerundet wird nur das Ergebnis.",
     "Status: insufficientData unter 3 Trend-Einheiten oder ohne 1RM-Änderung; regressing bei Änderung ≤ −2,5 %; progressing bei Änderung ≥ +2,5 % und weniger als 3 Einheiten seit dem Bestwert; sonst stagnating. sessionsSinceBest = Einheiten nach der ersten Einheit mit dem höchsten 1RM des Zeitraums. Körperziel erhalt oder cut: Aus stagnating wird holding.",
     "Ermüdung: decliningRepetitions, wenn in den letzten 3 Einheiten das Topgewicht nicht steigt und die größte Topsatz-Wdh. zweimal sinkt; failureOnMostSets, wenn in den letzten 2 Einheiten je mindestens 2 Arbeitssätze ein RIR haben und mehr als die Hälfte davon RIR 0; volumeAndStrengthDrop ab 3 Einheiten, wenn die letzte gegenüber dem Mittel der bis zu 3 Einheiten davor mindestens 20 % Volumen und 5 % 1RM verliert.",
     "Empfehlung (letzte Einheit): Ermüdungssignal oder regressing: deload mit 90 % des eingetragenen Gewichts, auf ein Vielfaches der Stufe abgerundet (floor in ganzzahligen Cent: Cent × 9 / (10 × Stufe) abgerundet, mal Stufe; 0 ergibt null); weightChangePercent ist die tatsächliche Änderung und steht im Text. stagnating mit mindestens 4 Einheiten seit dem Bestwert: changeStimulus. Sonst doppelte Progression im Bereich nach der größten Topsatz-Wdh.: bis 5 → 3–5, bis 12 → 6–12, darüber 13–20. Erreichen alle Topsätze das obere Ende: increaseWeight um die Stufe mit dem unteren Ende als Wdh. (Kraft, Körpergewicht mit Zusatzgewicht), bei Körpergewicht ohne Zusatz und assistiert changeStimulus mit Bereich. Liegt ein Topsatz unter dem unteren Ende: keepWeight mit dem unteren Ende. Sonst increaseReps auf kleinste Topsatz-Wdh. + 1.",
@@ -16850,6 +16850,250 @@
           "exercisesWithFatigue": 1,
           "eligibleExercises": 3,
           "fatigued": true
+        }
+      }
+    },
+    {
+      "name": "wochenwerte-rundungsgrenze",
+      "description": "21 Arbeitssätze mit zusammen 225 kg in 24 Tagen: 225 × 7 / 24 = 65,625 kg und 21 × 7 / 24 = 6,125 Sätze je Woche liegen genau auf der Rundungsgrenze und werden zu 65,63 und 6,13. Geteilt durch den gekürzten Quotienten 24 / 7 ergäben sich 65,62 und 6,12.",
+      "timeZone": "Europe/Berlin",
+      "today": "2026-11-25",
+      "period": "fourWeeks",
+      "exercises": [
+        {
+          "id": "press",
+          "exerciseType": "strength"
+        }
+      ],
+      "checkIns": [],
+      "workouts": [
+        {
+          "workoutId": "g0",
+          "title": "g0",
+          "startedAtUtc": "2026-11-10T17:00:00Z",
+          "endedAtUtc": "2026-11-10T18:00:00Z",
+          "deletedAtUtc": null,
+          "exercises": [
+            {
+              "workoutExerciseId": "g0-press",
+              "sourceExerciseId": "press",
+              "exerciseNameSnapshot": "Schulterdrücken",
+              "exerciseTypeSnapshot": "strength",
+              "sets": [
+                {
+                  "setId": "g0-press-0",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 1
+                },
+                {
+                  "setId": "g0-press-1",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 1
+                },
+                {
+                  "setId": "g0-press-2",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 1
+                },
+                {
+                  "setId": "g0-press-3",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 1
+                },
+                {
+                  "setId": "g0-press-4",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 1
+                },
+                {
+                  "setId": "g0-press-5",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 1
+                },
+                {
+                  "setId": "g0-press-6",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 1
+                },
+                {
+                  "setId": "g0-press-7",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 1
+                },
+                {
+                  "setId": "g0-press-8",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 1
+                },
+                {
+                  "setId": "g0-press-9",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 1
+                },
+                {
+                  "setId": "g0-press-10",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 1
+                },
+                {
+                  "setId": "g0-press-11",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 1
+                },
+                {
+                  "setId": "g0-press-12",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 1
+                },
+                {
+                  "setId": "g0-press-13",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 1
+                },
+                {
+                  "setId": "g0-press-14",
+                  "setType": "normal",
+                  "weightKg": 10,
+                  "repetitions": 1
+                },
+                {
+                  "setId": "g0-press-15",
+                  "setType": "normal",
+                  "weightKg": 12.5,
+                  "repetitions": 1
+                },
+                {
+                  "setId": "g0-press-16",
+                  "setType": "normal",
+                  "weightKg": 12.5,
+                  "repetitions": 1
+                },
+                {
+                  "setId": "g0-press-17",
+                  "setType": "normal",
+                  "weightKg": 12.5,
+                  "repetitions": 1
+                },
+                {
+                  "setId": "g0-press-18",
+                  "setType": "normal",
+                  "weightKg": 12.5,
+                  "repetitions": 1
+                },
+                {
+                  "setId": "g0-press-19",
+                  "setType": "normal",
+                  "weightKg": 12.5,
+                  "repetitions": 1
+                },
+                {
+                  "setId": "g0-press-20",
+                  "setType": "normal",
+                  "weightKg": 12.5,
+                  "repetitions": 1
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "algorithmVersion": "training-analysis-v4",
+        "bodyGoal": null,
+        "start": "2026-11-02",
+        "exercises": [
+          {
+            "exerciseId": "press",
+            "name": "Schulterdrücken",
+            "exerciseType": "strength",
+            "status": "insufficientData",
+            "sessions": [
+              {
+                "workoutId": "g0",
+                "day": "2026-11-10",
+                "workingSets": 21,
+                "volumeKg": 225,
+                "estimatedOneRepMaxKg": 12.5,
+                "topWeightKg": 12.5,
+                "topSetMinRepetitions": 1,
+                "topSetMaxRepetitions": 1,
+                "bodyweightMissing": false
+              }
+            ],
+            "bestEstimatedOneRepMaxKg": 12.5,
+            "sessionsSinceBest": 0,
+            "estimatedOneRepMaxFirstKg": null,
+            "estimatedOneRepMaxLastKg": null,
+            "estimatedOneRepMaxChangePercent": null,
+            "topWeightChangePercent": null,
+            "topRepetitionsChange": null,
+            "volumeChangePercent": null,
+            "volumePerWeekKg": 65.63,
+            "workingSetsPerWeek": 6.13,
+            "fatigueSignals": [],
+            "recommendation": {
+              "kind": "keepWeight",
+              "suggestedWeightKg": 12.5,
+              "suggestedRepetitions": 3,
+              "repetitionRangeLow": 3,
+              "repetitionRangeHigh": 5,
+              "weightStepKg": 2.5,
+              "weightChangePercent": null,
+              "sleepMinutes": null,
+              "recovery": null,
+              "bodyGoal": null,
+              "holdReason": null,
+              "text": "Unter 3 Wdh. im Bereich 3–5 Wdh.: 12,5 kg halten, bis alle Sätze 3 Wdh. schaffen.",
+              "alternatives": []
+            },
+            "causes": []
+          }
+        ],
+        "overall": {
+          "weeks": [
+            {
+              "start": "2026-11-02",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-11-09",
+              "complete": true,
+              "volumeKg": 225,
+              "workingSets": 21
+            },
+            {
+              "start": "2026-11-16",
+              "complete": true,
+              "volumeKg": 0,
+              "workingSets": 0
+            },
+            {
+              "start": "2026-11-23",
+              "complete": false,
+              "volumeKg": 0,
+              "workingSets": 0
+            }
+          ],
+          "weeklyVolumeChangePercent": null,
+          "exercisesWithFatigue": 0,
+          "eligibleExercises": 0,
+          "fatigued": false
         }
       }
     }

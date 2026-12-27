@@ -369,7 +369,7 @@ class WorkoutViewModel extends ChangeNotifier {
       (block) => block.copyWith(sets: [...sets, ...block.sets]),
     );
     if (sets.any((set) => isSetRecorded(set, block.exerciseTypeSnapshot))) {
-      _notifyRestTimer(RestKind.warmup);
+      _notifyRestTimer(RestKind.warmup, edited);
     }
     return edited;
   }
@@ -381,8 +381,67 @@ class WorkoutViewModel extends ChangeNotifier {
   bool isBaseExercise(String exerciseId) =>
       _baseExerciseIds.contains(exerciseId);
 
-  /// Liest Stammnotizen und Übungsdaten neu, z. B. nach dem Übungseditor.
-  Future<void> refreshExercises() => _loadSupportData();
+  /// Übernimmt Änderungen aus dem Übungseditor der Übung [exerciseId]. Wurde
+  /// sie in [mergedInto] zusammengeführt, gehören Training und Verlauf sofort
+  /// zur Zielübung, auch ungespeicherte Eingaben und wenn das Lesen danach
+  /// scheitert: Jedes spätere Speichern schriebe sonst die Quelle zurück (#1208).
+  Future<void> refreshExercises(String exerciseId, {String? mergedInto}) async {
+    if (mergedInto != null) {
+      Workout move(Workout workout) =>
+          _withExerciseMoved(workout, exerciseId, mergedInto);
+      _workout = switch (_workout) {
+        final current? => move(current),
+        null => null,
+      };
+      _diary = _diary.map(move).toList();
+      _notify();
+    }
+    await _enqueue(
+      () => _reloadAfterEditor(
+        mergedFrom: mergedInto == null ? null : exerciseId,
+      ),
+    );
+    await _enqueueSave();
+    await _loadSupportData();
+  }
+
+  /// Liest Training und Verlauf zwischen zwei Speichervorgängen. Steht das
+  /// gespeicherte Training noch bei der Quelle [mergedFrom], weil ein früheres
+  /// Speichern sie zurückschrieb, oder ist es nicht lesbar, gilt der Stand des
+  /// Screens und wird erneut gespeichert.
+  Future<void> _reloadAfterEditor({String? mergedFrom}) async {
+    await _tryLoad(() async {
+      final diary = await repository.readDiary();
+      if (!_disposed) _diary = diary;
+    });
+    var behind = mergedFrom != null;
+    await _tryLoad(() async {
+      final stored = await repository.readWorkout(workoutId);
+      behind = stored != null && _usesExercise(stored, mergedFrom);
+      if (_disposed || stored == null || behind || _hasUnsavedChanges) return;
+      _workout = stored;
+      _dropVanishedPending();
+    });
+    if (behind) _hasUnsavedChanges = true;
+    _notify();
+    await activeWorkout.load();
+  }
+
+  static bool _usesExercise(Workout workout, String? exerciseId) =>
+      workout.exercises.any((block) => block.sourceExerciseId == exerciseId);
+
+  /// [workout] mit allen Blöcken der Übung [from] bei der Übung [to].
+  static Workout _withExerciseMoved(Workout workout, String from, String to) {
+    if (!_usesExercise(workout, from)) return workout;
+    return workout.copyWith(
+      exercises: [
+        for (final block in workout.exercises)
+          block.sourceExerciseId == from
+              ? block.copyWith(sourceExerciseId: to)
+              : block,
+      ],
+    );
+  }
 
   /// Übungsstammnotiz aus dem Katalog; nur lesend.
   String? exerciseNoteFor(WorkoutBlock block) =>
@@ -1183,7 +1242,7 @@ class WorkoutViewModel extends ChangeNotifier {
     );
     if (completes && !typing) {
       if (_pending?.setId == setId) _release();
-      _record(blockId, updated);
+      _record(blockId, updated, edited);
     }
     return edited;
   }
@@ -1191,8 +1250,9 @@ class WorkoutViewModel extends ChangeNotifier {
   /// Schließt die Eingabe im Satz [setId] ab (#816): Feld verlassen, App im
   /// Hintergrund oder Screen geschlossen. War der Satz durch Tippen
   /// vollständig geworden und ist es noch, gilt er jetzt als erfasst, mit
-  /// genau einer Rückmeldung und Pausenvorwahl. Ist er inzwischen wieder
-  /// unvollständig, passiert nichts weiter.
+  /// genau einer Rückmeldung und, sobald er gespeichert ist, einer
+  /// Pausenvorwahl. Ist er inzwischen wieder unvollständig, passiert nichts
+  /// weiter.
   void settleSet(String setId) {
     final pending = _pending;
     if (pending == null || pending.setId != setId) return;
@@ -1202,7 +1262,10 @@ class WorkoutViewModel extends ChangeNotifier {
     if (block != null &&
         index >= 0 &&
         isSetRecorded(block.sets[index], block.exerciseTypeSnapshot)) {
-      _record(pending.blockId, block.sets[index]);
+      final saved = _enqueueSave();
+      // Auch das letzte Speichern eines geschlossenen Screens hält Befehle auf.
+      if (_disposed) activeWorkout.holdUntilSaved(workoutId, saved);
+      _record(pending.blockId, block.sets[index], saved);
     }
     _notify();
   }
@@ -1238,23 +1301,28 @@ class WorkoutViewModel extends ChangeNotifier {
     }
   }
 
-  /// Der Satz ist erfasst: Rückmeldung der Ansicht und Pausenvorwahl.
-  void _record(String blockId, LoggedSet set) {
+  /// Der Satz ist erfasst: Rückmeldung der Ansicht sofort, Pausenvorwahl nach
+  /// dem Speichern ([saved]).
+  void _record(String blockId, LoggedSet set, Future<bool> saved) {
     _recordedAt[set.setId] = repository.nowUtc();
     onSetRecorded?.call(blockId, set.setId);
     // Ein abgelaufener Pausentimer kehrt erst zur Trainingszeit zurück, wenn
     // ein Satz vollständig ist; Teileingaben tun das nicht.
     _notifyRestTimer(
       set.setType == SetType.warmup ? RestKind.warmup : RestKind.normal,
+      saved,
     );
   }
 
   /// Meldet einen neu erfassten Satz der Art [kind] an den Pausentimer dieses
-  /// Trainings, falls es das aktive ist.
-  void _notifyRestTimer(RestKind kind) {
+  /// Trainings, falls es das aktive ist und [saved] gelingt.
+  /// [ActiveWorkoutController.lastRestUpdate] schließt das Speichern ein.
+  void _notifyRestTimer(RestKind kind, Future<bool> saved) {
     final timer = activeWorkout.restTimer;
     if (timer != null && timer.workoutId == workoutId) {
-      unawaited(activeWorkout.lastRestUpdate = _onSetRecorded(timer, kind));
+      unawaited(
+        activeWorkout.lastRestUpdate = _onSetRecorded(timer, kind, saved),
+      );
     }
   }
 
@@ -1263,7 +1331,18 @@ class WorkoutViewModel extends ChangeNotifier {
   /// Vorgabe zurück in „bereit“; mit automatischem Start beginnt sofort die
   /// nächste Pause. Läuft oder pausiert der Timer, behält er seine Restzeit.
   /// Historische Trainings starten nie einen Timer.
-  Future<void> _onSetRecorded(RestTimerController timer, RestKind kind) async {
+  ///
+  /// Ohne gespeicherten Satz gibt es keine Pause, und ein späteres „Erneut
+  /// versuchen“ holt keine nach. Direkt nach dem App-Start lesen Einstellungen
+  /// und Timer noch ihren Stand; der erste Satz wartet darauf (#1208).
+  Future<void> _onSetRecorded(
+    RestTimerController timer,
+    RestKind kind,
+    Future<bool> saved,
+  ) async {
+    if (!await saved) return;
+    await _preferences.ensureLoaded();
+    await timer.loaded;
     await timer.selectNextKind(kind);
     await timer.onSetRecorded();
     if (isActive && _preferences.autoStartRestTimer.value) {
@@ -1324,9 +1403,18 @@ class WorkoutViewModel extends ChangeNotifier {
   }
 
   /// Beendet das Training. Mit [applyPreviousValues] füllen Vorwerte die leeren
-  /// Felder; sonst bleiben fehlende Werte leer.
+  /// Felder; sonst bleiben fehlende Werte leer. Befehle von Uhr und
+  /// Live-Aktivität warten so lange: Einer dazwischen speicherte seinen Stand
+  /// ohne Endzeit und öffnete das Training wieder (#1208).
   Future<WorkoutFinishOutcome> requestFinish({
     bool applyPreviousValues = false,
+  }) => activeWorkout.editWithoutScreen(
+    workoutId,
+    () => _finish(applyPreviousValues: applyPreviousValues),
+  );
+
+  Future<WorkoutFinishOutcome> _finish({
+    required bool applyPreviousValues,
   }) async {
     await _enqueueSave();
     if (_hasUnsavedChanges) return WorkoutFinishOutcome.failed;
@@ -1377,13 +1465,14 @@ class WorkoutViewModel extends ChangeNotifier {
   }
 
   /// Liefert true, sobald der Stand gespeichert ist; false bei einem Fehler.
-  Future<bool> _enqueueSave() {
+  Future<bool> _enqueueSave() => _enqueue(_saveIfChanged);
+
+  /// Führt [work] nach allen früheren Vorgängen aus. [work] wirft nicht.
+  Future<T> _enqueue<T>(Future<T> Function() work) {
     _openSaves++;
-    final saved = _queue
-        .then((_) => _saveIfChanged())
-        .whenComplete(() => _openSaves--);
-    _queue = saved;
-    return saved;
+    final done = _queue.then((_) => work()).whenComplete(() => _openSaves--);
+    _queue = done;
+    return done;
   }
 
   Future<bool> _saveIfChanged() async {

@@ -90,21 +90,43 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
     }
   }
 
+  static String _finishMessage(
+    bool short,
+    int elapsedSeconds, {
+    required bool askRecovery,
+  }) {
+    if (short) {
+      return 'Die Einheit läuft erst seit $elapsedSeconds s. '
+          'Verwerfen oder trotzdem speichern?';
+    }
+    if (askRecovery) {
+      return 'Die Einheit wird gespeichert. Soll der Erholungspuls noch '
+          'gemessen werden? Das dauert höchstens 1 Minute.';
+    }
+    return 'Die Einheit wird gespeichert. „Verwerfen“ beendet sie ohne '
+        'Speichern.';
+  }
+
+  /// [askRecovery]: Ende in der Pause mit offener Erholungsmessung; der Nutzer
+  /// wählt, ob sie noch läuft.
   Future<_FinishAction?> _askFinish(
     bool short,
-    int elapsedSeconds,
-  ) => showGainerStackedDialog<_FinishAction>(
+    int elapsedSeconds, {
+    required bool askRecovery,
+  }) => showGainerStackedDialog<_FinishAction>(
     context: context,
     title: short ? 'Sehr kurze Einheit' : 'Einheit beenden?',
-    message: short
-        ? 'Die Einheit läuft erst seit $elapsedSeconds s. '
-              'Verwerfen oder trotzdem speichern?'
-        : 'Die Einheit wird gespeichert. „Verwerfen“ beendet sie ohne '
-              'Speichern.',
+    message: _finishMessage(short, elapsedSeconds, askRecovery: askRecovery),
     actions: [
       if (short)
         const GainerDialogAction(label: 'Speichern', value: _FinishAction.save)
-      else
+      else if (askRecovery) ...const [
+        GainerDialogAction(label: 'Erholung messen', value: _FinishAction.save),
+        GainerDialogAction(
+          label: 'Ohne Messung beenden',
+          value: _FinishAction.saveWithoutRecovery,
+        ),
+      ] else
         const GainerDialogAction(label: 'Beenden', value: _FinishAction.save),
       // Immer anbieten: Scheitert das Speichern, bleibt so ein Ausweg.
       const GainerDialogAction(
@@ -124,7 +146,11 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
     _asking = true;
     final _FinishAction? action;
     try {
-      action = await _askFinish(short, session.elapsed.inSeconds);
+      action = await _askFinish(
+        short,
+        session.elapsed.inSeconds,
+        askRecovery: session.pausedRecoveryPending,
+      );
     } finally {
       _asking = false;
     }
@@ -144,7 +170,7 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
       _error = null;
     });
     try {
-      await _completeSession(session, discard: action == _FinishAction.discard);
+      await _completeSession(session, action);
     } on CardioSessionDeletedException {
       await _closeAfterDeleted();
     } on Object {
@@ -188,10 +214,10 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
   }
 
   Future<void> _completeSession(
-    CardioSessionController session, {
-    required bool discard,
-  }) async {
-    if (discard) {
+    CardioSessionController session,
+    _FinishAction action,
+  ) async {
+    if (action == _FinishAction.discard) {
       await session.discard();
       if (!mounted) return;
       unawaited(
@@ -204,7 +230,9 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
       Navigator.of(context).pop();
       return;
     }
-    final saved = await session.finish();
+    final saved = await session.finish(
+      measureRecovery: action != _FinishAction.saveWithoutRecovery,
+    );
     if (!mounted) return;
     _fromBlock = saved.cardioBlockId != null;
     // Aufzeichnung beendet und gespeichert: Erfolgs-Haptik und Ansage.
@@ -616,7 +644,7 @@ class _CardioLiveScreenState extends State<CardioLiveScreen> {
   }
 }
 
-enum _FinishAction { save, discard, cancel }
+enum _FinishAction { save, saveWithoutRecovery, discard, cancel }
 
 /// Hinweis „Pausiert · seit m:ss“ unter dem Titel; mit Symbol und Wort, damit
 /// der Zustand nicht nur an der Farbe hängt. Hat die Auto-Pause pausiert

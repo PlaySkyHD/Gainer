@@ -2,10 +2,11 @@ import 'package:flutter/cupertino.dart';
 
 import 'gainer_stacked_dialog.dart';
 
-/// Schützt ein Sheet mit Eingaben: Tippen auf den Hintergrund oder Zurück
-/// schließt es erst nach Rückfrage, wenn [isDirty] Änderungen meldet.
-/// „Abbrechen“ und „Fertig“ im Sheet schließen weiterhin direkt. Wischen zum
-/// Schließen fragt nur, wenn `GainerSwipeToDismiss(respectPopScope: true)`.
+/// Schützt ein Sheet mit Eingaben: Das X von `GainerSheetHeader`, Tippen auf
+/// den Hintergrund oder Zurück schließt es erst nach Rückfrage, wenn [isDirty]
+/// Änderungen meldet. Wischen fragt nur mit
+/// `GainerSwipeToDismiss(respectPopScope: true)`. Eigene Tasten im Sheet, die
+/// `Navigator.pop` rufen („Abbrechen“, „Fertig“), schließen weiterhin direkt.
 class GainerSheetDiscardGuard extends StatefulWidget {
   const GainerSheetDiscardGuard({
     required this.isDirty,

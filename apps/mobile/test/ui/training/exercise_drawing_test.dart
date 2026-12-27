@@ -120,7 +120,7 @@ void main() {
     expect(blend(tester), 0);
   });
 
-  testWidgets('„Bewegung reduzieren“ von iOS zeigt nur die erste Position, '
+  testWidgets('reduzierte Bewegung zeigt nur die erste Position, '
       'auch beim Umschalten in der offenen Ansicht', (tester) async {
     final platform = tester.platformDispatcher;
     addTearDown(platform.clearAccessibilityFeaturesTestValue);
@@ -134,9 +134,8 @@ void main() {
       greaterThanOrEqualTo(tester.getRect(drawing).right),
     );
 
-    // iOS meldet nur `reduceMotion`, nicht `disableAnimations`.
     platform.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
-      reduceMotion: true,
+      disableAnimations: true,
     );
     await tester.pumpAndSettle();
     expect(blend(tester), 0);
