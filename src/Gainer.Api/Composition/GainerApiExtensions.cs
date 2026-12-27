@@ -5,9 +5,11 @@ using Gainer.Api.Operations;
 using Gainer.Api.Security;
 using Gainer.Api.Sharing;
 using Gainer.Core.Security;
+using Gainer.Core.Usage;
 using Gainer.Infrastructure.Integrations;
 using Gainer.Infrastructure.Feedback;
 using Gainer.Infrastructure.Sharing;
+using Gainer.Infrastructure.Usage;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -112,6 +114,9 @@ public static class GainerApiExtensions
         builder.Services.AddScoped<ExerciseMuscleCorrectionRunner>();
         builder.Services.TryAddSingleton<StravaExportSignal>();
         builder.Services.AddOptions<StravaOptions>();
+        builder.Services.TryAddSingleton<UsageCounters>();
+        // Hosted services stop in reverse order: registered first, it reports what the export worker still counted.
+        builder.Services.AddHostedService<UsageReportWorker>();
         builder.Services.AddHostedService<StravaExportWorker>();
         builder.Services.AddHostedService<AccountSignalCleanupWorker>();
         builder.Services.AddHostedService<FeedbackCleanupWorker>();

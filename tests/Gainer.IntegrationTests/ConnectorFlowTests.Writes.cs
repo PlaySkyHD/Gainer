@@ -12,11 +12,13 @@ using Gainer.Contracts.Sync;
 using Gainer.Core.Mutations;
 using Gainer.Core.Nutrition;
 using Gainer.Core.Sync;
+using Gainer.Core.Usage;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using static Gainer.IntegrationTests.ConnectorOAuthEndpointTests;
@@ -75,6 +77,11 @@ public sealed partial class ConnectorFlowTests
         CallToolResult call = await CallAsync(mcp, "log_water", new() { ["addMl"] = 250 });
         Assert.IsTrue(call.IsError);
         Assert.Contains("only read", Text(call));
+        await CallAsync(mcp, "get_water", []);
+        Assert.AreSequenceEqual(
+            ExpectedReadOnlyUsage,
+            app.Services.GetRequiredService<UsageCounters>().Take()
+                .Select(item => $"{item.Area} {item.Name} {item.Outcome} {item.Count}").ToArray());
         Assert.AreEqual(0, await CountAsync<WaterIntakeDay>(await UserIdAsync(app, "owner@example.test")));
 
         List<ConnectorSessionResponse>? listed = await appClient.GetFromJsonAsync<List<ConnectorSessionResponse>>(

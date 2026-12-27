@@ -6,6 +6,7 @@ using Gainer.Api.Security;
 using Gainer.Contracts.Sync;
 using Gainer.Core.Profile;
 using Gainer.Core.Training;
+using Gainer.Core.Usage;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Identity;
@@ -21,6 +22,8 @@ public sealed class SyncClientApiTests
     private const string TestOrigin = "https://sync.gainer.test";
     private const string Email = "sync-client@example.test";
     private const string Password = "Sync-client-password-42!";
+    private static readonly string[] ExpectedUsage =
+        ["sync setWaterIntake conflict 1", "sync setWaterIntake ok 1", "sync unknown invalid 1"];
     private static readonly string[] HeightOnly = ["heightCm"];
     private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
     private string? keyRingPath;
@@ -52,6 +55,48 @@ public sealed class SyncClientApiTests
         Assert.AreEqual(clientId, response.ClientId);
         Assert.AreEqual("Integration iPhone", response.DisplayName);
         Assert.IsTrue(response.IsActiveWriter);
+    }
+
+    [TestMethod]
+    public async Task MutationsAreCountedOnceAndWithoutTextFromTheClient()
+    {
+        await using WebApplication app = await CreateApplicationAsync();
+        await CreateUserAsync(app);
+        using HttpClient client = app.GetTestClient();
+        client.BaseAddress = new Uri(TestOrigin);
+        await client.AuthenticateAsync(Email, Password);
+        Guid clientId = Guid.NewGuid();
+        using HttpResponseMessage registration = await client.PutAsJsonAsync(
+            $"/api/v1/sync/clients/{clientId}",
+            new RegisterSyncClientRequest(clientId, "iPhone", SyncProtocol.CurrentVersion, false), cancellationToken: TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.OK, registration.StatusCode);
+        Guid dayId = Guid.NewGuid();
+        PushMutationRequest Water(int sequence, string operation) => new(
+            SyncProtocol.CurrentVersion,
+            clientId,
+            sequence,
+            operation,
+            [new ResourceVersionRequest("WaterIntakeDay", dayId, 0)],
+            null,
+            JsonSerializer.SerializeToElement(
+                new { waterIntakeDayId = dayId, localDate = "2026-10-25", baseVersion = 0, amountMl = 750 }));
+        async Task PushAsync(Guid mutationId, PushMutationRequest request, HttpStatusCode expected)
+        {
+            using HttpResponseMessage response = await client.PutAsJsonAsync(
+                $"/api/v1/sync/mutations/{mutationId}", request, cancellationToken: TestContext.CancellationToken);
+            Assert.AreEqual(expected, response.StatusCode, await response.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        }
+
+        Guid stored = Guid.NewGuid();
+        await PushAsync(stored, Water(1, "setWaterIntake"), HttpStatusCode.OK);
+        await PushAsync(stored, Water(1, "setWaterIntake"), HttpStatusCode.OK);
+        await PushAsync(Guid.NewGuid(), Water(2, "setWaterIntake"), HttpStatusCode.Conflict);
+        await PushAsync(Guid.NewGuid(), Water(3, "privat"), HttpStatusCode.UnprocessableEntity);
+
+        Assert.AreSequenceEqual(
+            ExpectedUsage,
+            app.Services.GetRequiredService<UsageCounters>().Take()
+                .Select(item => $"{item.Area} {item.Name} {item.Outcome} {item.Count}").ToArray());
     }
 
     [TestMethod]

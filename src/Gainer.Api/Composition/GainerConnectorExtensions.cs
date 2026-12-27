@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Gainer.Api.Connectors;
 using Gainer.Api.Mcp;
 using Gainer.Api.Security;
+using Gainer.Core.Usage;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -112,6 +114,8 @@ public static class GainerConnectorExtensions
 
                     return result;
                 });
+                // First, so it also counts calls the next filter refuses.
+                filters.AddCallToolFilter(next => (context, cancellationToken) => CountAsync(next, context, cancellationToken));
                 filters.AddCallToolFilter(next => async (context, cancellationToken) =>
                     context.MatchedPrimitive is McpServerTool tool && !AllowedWithoutWritePermission(tool.ProtocolTool) &&
                     (context.User is not { } user || !ConnectorAuthorization.CanWrite(user))
@@ -130,6 +134,39 @@ public static class GainerConnectorExtensions
                         : await next(context, cancellationToken));
             });
         return services;
+    }
+
+    /// <summary>
+    /// Counts the call by tool, without the account. A call that asks the user first is counted when the client repeats
+    /// it with the answer.
+    /// </summary>
+    private static async ValueTask<CallToolResult> CountAsync(
+        McpRequestHandler<CallToolRequestParams, CallToolResult> next,
+        RequestContext<CallToolRequestParams> context,
+        CancellationToken cancellationToken)
+    {
+        long startedAt = Stopwatch.GetTimestamp();
+        string? outcome = UsageCounters.Error;
+        try
+        {
+            CallToolResult result = await next(context, cancellationToken);
+            if (result.IsError != true) outcome = UsageCounters.Ok;
+            return result;
+        }
+        catch (Exception exception) when (exception is InputRequiredException or OperationCanceledException)
+        {
+            outcome = null;
+            throw;
+        }
+        finally
+        {
+            if (outcome is not null)
+            {
+                string name = context.MatchedPrimitive is McpServerTool tool ? tool.ProtocolTool.Name : UsageCounters.UnknownName;
+                context.Services!.GetRequiredService<UsageCounters>()
+                    .Add(UsageCounters.AssistantArea, name, outcome, Stopwatch.GetElapsedTime(startedAt));
+            }
+        }
     }
 
     /// <summary>

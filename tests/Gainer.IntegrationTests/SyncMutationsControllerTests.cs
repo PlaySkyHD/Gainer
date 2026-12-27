@@ -4,6 +4,7 @@ using Gainer.Contracts.Sync;
 using Gainer.Core.Mutations;
 using Gainer.Core.Security;
 using Gainer.Core.Sync;
+using Gainer.Core.Usage;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -108,7 +109,7 @@ public sealed class SyncMutationsControllerTests
         Assert.AreEqual(code, problem.Extensions["code"]);
     }
 
-    private static SyncMutationsController Controller(ISyncMutationProcessor processor) => new(processor, new TestUserContext(Guid.NewGuid()))
+    private static SyncMutationsController Controller(ISyncMutationProcessor processor) => new(processor, new TestUserContext(Guid.NewGuid()), new UsageCounters())
     {
         ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
     };

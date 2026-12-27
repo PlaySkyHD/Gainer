@@ -1,6 +1,7 @@
 using Gainer.Core.Insights;
 using Gainer.Core.Integrations;
 using Gainer.Core.Training;
+using Gainer.Core.Usage;
 using Gainer.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -19,7 +20,8 @@ public sealed class StravaExportProcessor(
     StravaTokenVault tokens,
     IOptions<StravaOptions> options,
     TimeProvider timeProvider,
-    ILogger<StravaExportProcessor> logger)
+    ILogger<StravaExportProcessor> logger,
+    UsageCounters usage)
 {
     public const int MaximumAttempts = 6;
     public const int MaximumProcessingChecks = 30;
@@ -92,7 +94,17 @@ public sealed class StravaExportProcessor(
                 Fail(export, "strava_rejected");
             }
             await context.SaveChangesAsync(cancellationToken);
+            CountFinished(export);
         }
+    }
+
+    private void CountFinished(StravaExport export)
+    {
+        if (export.Status is not (StravaExportStatus.Completed or StravaExportStatus.Failed)) return;
+        usage.Add(
+            UsageCounters.StravaArea,
+            UsageCounters.StravaExport,
+            export.Status == StravaExportStatus.Completed ? UsageCounters.Ok : UsageCounters.Failed);
     }
 
     private async Task QueueAsync(StravaConnection connection, DateTime utcNow, CancellationToken cancellationToken)

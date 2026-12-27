@@ -11,7 +11,7 @@
   "title": "Gainer API",
   "uid": "gainer-api-logs",
   "schemaVersion": 39,
-  "version": 6,
+  "version": 7,
   "editable": true,
   "graphTooltip": 1,
   "style": "dark",
@@ -43,7 +43,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 6,
+        "w": 4,
         "h": 4
       },
       "targets": [
@@ -93,6 +93,73 @@
     },
     {
       "id": 2,
+      "title": "Fehlerquote (5xx)",
+      "type": "stat",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "editorMode": "code",
+          "expr": "100 * (sum(count_over_time({service_name=\"gainer-api\"} |= \" completed \" | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | status=~\"5..\"[$__range])) or vector(0)) / sum(count_over_time({service_name=\"gainer-api\"} |= \" completed \" | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\"[$__range]))",
+          "queryType": "instant"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "noValue": "0",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.5
+              },
+              {
+                "color": "red",
+                "value": 2
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
       "title": "HTTP-5xx im Zeitraum",
       "type": "stat",
       "datasource": {
@@ -100,9 +167,9 @@
         "uid": "${DS_LOKI}"
       },
       "gridPos": {
-        "x": 6,
+        "x": 8,
         "y": 0,
-        "w": 6,
+        "w": 4,
         "h": 4
       },
       "targets": [
@@ -155,7 +222,7 @@
       }
     },
     {
-      "id": 3,
+      "id": 4,
       "title": "p95-Dauer gesamt",
       "type": "stat",
       "datasource": {
@@ -165,7 +232,7 @@
       "gridPos": {
         "x": 12,
         "y": 0,
-        "w": 6,
+        "w": 4,
         "h": 4
       },
       "targets": [
@@ -222,7 +289,7 @@
       }
     },
     {
-      "id": 4,
+      "id": 5,
       "title": "Warnungen und Fehler",
       "type": "stat",
       "datasource": {
@@ -230,9 +297,9 @@
         "uid": "${DS_LOKI}"
       },
       "gridPos": {
-        "x": 18,
+        "x": 16,
         "y": 0,
-        "w": 6,
+        "w": 4,
         "h": 4
       },
       "targets": [
@@ -285,7 +352,66 @@
       }
     },
     {
-      "id": 5,
+      "id": 6,
+      "title": "Letzter API-Start",
+      "type": "stat",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "editorMode": "code",
+          "expr": "max_over_time({service_name=\"gainer-api\"} |= \"Microsoft.Hosting.Lifetime\" |= \"Application started\" | label_format started=`{{ __timestamp__ | unixEpochMillis }}` | unwrap started[$__range]) by (service_name)",
+          "queryType": "instant"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dateTimeFromNow",
+          "decimals": null,
+          "noValue": "nicht im Zeitraum",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
       "title": "Requests nach Status",
       "type": "timeseries",
       "datasource": {
@@ -296,7 +422,7 @@
         "x": 0,
         "y": 4,
         "w": 12,
-        "h": 10
+        "h": 9
       },
       "interval": "10m",
       "targets": [
@@ -410,7 +536,7 @@
       }
     },
     {
-      "id": 6,
+      "id": 8,
       "title": "Antwortzeit",
       "type": "timeseries",
       "datasource": {
@@ -421,7 +547,7 @@
         "x": 12,
         "y": 4,
         "w": 12,
-        "h": 10
+        "h": 9
       },
       "interval": "10m",
       "targets": [
@@ -506,7 +632,7 @@
       }
     },
     {
-      "id": 7,
+      "id": 9,
       "title": "Meistgenutzte Endpunkte",
       "type": "table",
       "datasource": {
@@ -515,9 +641,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 14,
-        "w": 9,
-        "h": 12
+        "y": 13,
+        "w": 8,
+        "h": 13
       },
       "targets": [
         {
@@ -627,7 +753,7 @@
       ]
     },
     {
-      "id": 8,
+      "id": 10,
       "title": "Langsamste Endpunkte (p95)",
       "type": "table",
       "datasource": {
@@ -635,10 +761,10 @@
         "uid": "${DS_LOKI}"
       },
       "gridPos": {
-        "x": 9,
-        "y": 14,
-        "w": 9,
-        "h": 12
+        "x": 8,
+        "y": 13,
+        "w": 8,
+        "h": 7
       },
       "targets": [
         {
@@ -771,7 +897,264 @@
       ]
     },
     {
-      "id": 9,
+      "id": 11,
+      "title": "Fehlerhafte Endpunkte (ohne 401)",
+      "type": "table",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 20,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "editorMode": "code",
+          "expr": "sort_desc(topk(10, sum by (method, route, status) (count_over_time({service_name=\"gainer-api\"} |= \" completed \" | pattern `<_>HTTP <method> <route> completed <status> in <duration_ms> ms; correlation <correlation_id>; trace <trace_id>` | __error__=\"\" | status!=\"\" | route!=\"/health/live\" | route!=\"/health/ready\" | status=~\"[45]..\" | status!=\"401\"[$__range]))))",
+          "queryType": "instant"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "Anzahl",
+            "desc": true
+          }
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "filterable": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Methode"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Anzahl"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "method": 0,
+              "route": 1,
+              "status": 2,
+              "Value #A": 3,
+              "Value": 4
+            },
+            "renameByName": {
+              "method": "Methode",
+              "route": "Endpunkt",
+              "status": "Status",
+              "Value #A": "Anzahl",
+              "Value": "Anzahl"
+            }
+          }
+        }
+      ],
+      "description": "401 fehlt, weil jede App ihr abgelaufenes Zugriffstoken so erneuert."
+    },
+    {
+      "id": 12,
+      "title": "Meldungen je Kategorie",
+      "type": "table",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 13,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "editorMode": "code",
+          "expr": "sort_desc(topk(10, sum by (level, category) (count_over_time({service_name=\"gainer-api\"} |~ \"^[[:space:]]*(warn|fail|crit):\" | regexp `^\\s*(?P<level>warn|fail|crit): (?P<category>[^\\[\\s]+)\\[(?P<event>\\d+)\\]` | __error__=\"\"[$__range]))))",
+          "queryType": "instant"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "Anzahl",
+            "desc": true
+          }
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "filterable": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Stufe"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Anzahl"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "level": 0,
+              "category": 1,
+              "Value #A": 2,
+              "Value": 3
+            },
+            "renameByName": {
+              "level": "Stufe",
+              "category": "Kategorie",
+              "Value #A": "Anzahl",
+              "Value": "Anzahl"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 13,
       "title": "Letzte Warnungen und Fehler",
       "type": "logs",
       "datasource": {
@@ -779,10 +1162,10 @@
         "uid": "${DS_LOKI}"
       },
       "gridPos": {
-        "x": 18,
-        "y": 14,
-        "w": 6,
-        "h": 12
+        "x": 16,
+        "y": 19,
+        "w": 8,
+        "h": 7
       },
       "targets": [
         {

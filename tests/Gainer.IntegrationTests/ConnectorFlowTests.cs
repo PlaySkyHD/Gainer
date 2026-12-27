@@ -62,6 +62,7 @@ public sealed partial class ConnectorFlowTests
         "nutrition-energy-macros", "supplement-evidence", "protein-quality-and-diets", "salt-and-hydration",
         "training-plan-builder", "personal-goal",
     ];
+    private static readonly string[] ExpectedReadOnlyUsage = ["mcp get_water ok 1", "mcp log_water error 1"];
     private static readonly decimal[] ExpectedQuartiles = [67.5m, 75m, 82.5m];
     private static readonly decimal[] OwnKilocalories = [2100m, 1700m, 2500m];
     private static readonly decimal[] ForeignKilocalories = [9999m];
