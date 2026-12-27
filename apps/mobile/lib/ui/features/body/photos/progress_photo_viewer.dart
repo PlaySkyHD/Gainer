@@ -48,22 +48,20 @@ class _ProgressPhotoViewerState extends State<ProgressPhotoViewer> {
   late ProgressPhoto _photo = widget.photo;
 
   /// Nach dem Ändern liegt dasselbe Bild unter einem neuen Namen, deshalb
-  /// folgt die Ansicht der jüngsten Fassung am gewählten Ziel.
+  /// folgt die Ansicht dem Foto an sein Ziel.
   Future<void> _move() async {
-    final before = {...?widget.model.photos};
-    await showMoveProgressPhoto(
+    final target = await showMoveProgressPhoto(
       context,
       model: widget.model,
       today: widget.clock(),
       photo: _photo,
     );
-    if (!mounted) return;
-    // Wo das Foto jetzt liegt, ist offen; die Seite darunter lädt neu.
-    if (widget.model.photos == null) return finishRoute(context, false);
-    final moved = widget.model.photos
-        ?.where((photo) => !before.contains(photo))
-        .firstOrNull;
-    if (moved != null) setState(() => _photo = moved);
+    if (target == null || !mounted) return;
+    final moved = widget.model.at(target.localDate, target.pose);
+    // Ohne gelesene Liste ist sein neuer Name offen; die Seite darunter lädt
+    // neu.
+    if (moved == null) return finishRoute(context, false);
+    setState(() => _photo = moved);
   }
 
   Future<void> _delete() async {

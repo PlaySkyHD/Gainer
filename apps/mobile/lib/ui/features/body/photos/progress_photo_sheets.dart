@@ -13,6 +13,9 @@ import 'progress_photos_view_model.dart';
 
 const addProgressPhotoLabel = 'Foto hinzufügen';
 
+/// Tag und Perspektive, unter denen ein Foto liegt.
+typedef ProgressPhotoPlace = ({String localDate, ProgressPhotoPose pose});
+
 /// Fügt ein Foto hinzu; [localDate] und [pose] sind vorausgewählt, etwa aus
 /// einer leeren Kachel.
 Future<void> showAddProgressPhoto(
@@ -22,7 +25,7 @@ Future<void> showAddProgressPhoto(
   String? localDate,
   ProgressPhotoPose pose = ProgressPhotoPose.front,
 }) async {
-  final saved = await showGainerSheet<bool>(
+  final saved = await showGainerSheet<ProgressPhotoPlace>(
     context: context,
     respectPopScope: true,
     builder: (_) => ProgressPhotoSheet(
@@ -32,19 +35,20 @@ Future<void> showAddProgressPhoto(
       pose: pose,
     ),
   );
-  if (saved == true && context.mounted) {
+  if (saved != null && context.mounted) {
     unawaited(showGainerConfirmation(context, 'Foto gesichert'));
   }
 }
 
-/// Ändert Tag oder Perspektive von [photo].
-Future<void> showMoveProgressPhoto(
+/// Ändert Tag oder Perspektive von [photo]; liefert, wo es danach liegt, oder
+/// null, wenn es blieb.
+Future<ProgressPhotoPlace?> showMoveProgressPhoto(
   BuildContext context, {
   required ProgressPhotosViewModel model,
   required DateTime today,
   required ProgressPhoto photo,
 }) async {
-  final saved = await showGainerSheet<bool>(
+  final moved = await showGainerSheet<ProgressPhotoPlace>(
     context: context,
     respectPopScope: true,
     builder: (_) => ProgressPhotoSheet(
@@ -55,9 +59,10 @@ Future<void> showMoveProgressPhoto(
       moving: photo,
     ),
   );
-  if (saved == true && context.mounted) {
+  if (moved != null && context.mounted) {
     unawaited(showGainerConfirmation(context, 'Foto geändert'));
   }
+  return moved;
 }
 
 /// Fragt nach und löscht [photo]; true, wenn es weg ist.
@@ -86,7 +91,7 @@ Future<bool> deleteProgressPhoto(
 /// Schließt genau die Route von [context] mit [result], auch wenn inzwischen
 /// eine andere darüber liegt (etwa das Training aus der Live-Aktivität). Ist
 /// sie schon geschlossen, träfe ein `pop` sonst die Route darunter.
-void finishRoute(BuildContext context, bool result) {
+void finishRoute(BuildContext context, Object result) {
   final route = ModalRoute.of(context);
   if (route == null || !route.isActive) return;
   final navigator = Navigator.of(context);
@@ -156,33 +161,48 @@ class _ProgressPhotoSheetState extends State<ProgressPhotoSheet> {
   /// Fragt vor dem Ersetzen, holt das Bild und speichert es an der Stelle,
   /// für die der Nutzer das Ersetzen erlaubt hat.
   Future<void> _add(ProgressPhotoSource source) async {
-    final (localDate, pose) = (_localDate, _pose);
+    final target = (localDate: _localDate, pose: _pose);
     _enter(_Phase.picking);
     if (!await _isListKnown()) return;
-    if (!await _mayReplace()) return _enter(_Phase.idle);
+    if (!await _mayReplace(target)) return _enter(_Phase.idle);
     final (:bytes, :problem) = await widget.model.pick(source);
     if (bytes == null) return _enter(_Phase.idle, problem);
     await _save(
-      () => widget.model.save(bytes, localDate: localDate, pose: pose),
+      target,
+      () => widget.model.save(
+        bytes,
+        localDate: target.localDate,
+        pose: target.pose,
+      ),
     );
   }
 
   Future<void> _move(ProgressPhoto photo) async {
-    final (localDate, pose) = (_localDate, _pose);
+    final target = (localDate: _localDate, pose: _pose);
     _enter(_Phase.picking);
     if (!await _isListKnown()) return;
-    if (!await _mayReplace()) return _enter(_Phase.idle);
+    if (!await _mayReplace(target)) return _enter(_Phase.idle);
     await _save(
-      () => widget.model.move(photo, localDate: localDate, pose: pose),
+      target,
+      () => widget.model.move(
+        photo,
+        localDate: target.localDate,
+        pose: target.pose,
+      ),
     );
   }
 
-  Future<void> _save(Future<ProgressPhotoProblem?> Function() action) async {
-    // Inzwischen geschlossen heißt abgebrochen, auch während es ausblendet.
-    if (!mounted || !(ModalRoute.of(context)?.isActive ?? false)) return;
+  /// Inzwischen geschlossen heißt abgebrochen, auch während es ausblendet.
+  bool get _isOpen => mounted && (ModalRoute.of(context)?.isActive ?? false);
+
+  Future<void> _save(
+    ProgressPhotoPlace target,
+    Future<ProgressPhotoProblem?> Function() action,
+  ) async {
+    if (!_isOpen) return;
     _enter(_Phase.saving);
     final problem = await action();
-    if (problem == null && mounted) return finishRoute(context, true);
+    if (problem == null && mounted) return finishRoute(context, target);
     _enter(_Phase.idle, problem);
   }
 
@@ -199,20 +219,21 @@ class _ProgressPhotoSheetState extends State<ProgressPhotoSheet> {
   /// liest sie das Sheet erneut und macht nur mit ihr weiter.
   Future<bool> _isListKnown() async {
     if (widget.model.photos == null) await widget.model.load();
-    if (!mounted) return false;
+    if (!_isOpen) return false;
     if (widget.model.photos != null) return true;
     _enter(_Phase.idle, ProgressPhotoProblem.failed);
     return false;
   }
 
-  Future<bool> _mayReplace() async =>
-      widget.model.at(_localDate, _pose) == null ||
+  /// Fragt nach genau dem [target], das danach geschrieben wird.
+  Future<bool> _mayReplace(ProgressPhotoPlace target) async =>
+      widget.model.at(target.localDate, target.pose) == null ||
       await confirmGainerDelete(
         context,
         title: 'Foto ersetzen?',
         message:
-            'Für den ${formatPhotoDate(_localDate, widget.today)} gibt es '
-            'schon ein Foto „${_pose.label}“. Es wird durch das neue ersetzt.',
+            'Für den ${formatPhotoDate(target.localDate, widget.today)} gibt es '
+            'schon ein Foto „${target.pose.label}“. Es wird durch das neue ersetzt.',
         deleteLabel: 'Ersetzen',
       );
 
@@ -260,7 +281,11 @@ class _ProgressPhotoSheetState extends State<ProgressPhotoSheet> {
                     },
                     value: _pose,
                     semanticsGroupLabel: 'Perspektive',
-                    onChanged: (pose) => setState(() => _pose = pose),
+                    // Eine schon begonnene Berührung hält IgnorePointer nicht
+                    // auf.
+                    onChanged: (pose) {
+                      if (!_busy) setState(() => _pose = pose);
+                    },
                   ),
                 ),
                 if (_problem case final problem?) ..._error(problem),

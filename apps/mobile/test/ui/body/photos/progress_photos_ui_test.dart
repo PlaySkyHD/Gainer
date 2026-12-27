@@ -293,6 +293,95 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  for (final cancel in [false, true]) {
+    testWidgets('nach gescheitertem Löschen und Laden bleibt die Ansicht beim '
+        'selben Foto, Ändern ${cancel ? 'abgebrochen' : 'gesichert'}', (
+      tester,
+    ) async {
+      final fixture = await _pump(
+        tester,
+        photos: [(_today, _front), (_yesterday, _back)],
+      );
+      Future<void> choose(String action) async {
+        await _tap(tester, find.byKey(const ValueKey('photo-menu')));
+        await _tap(tester, find.text(action));
+      }
+
+      await _tap(tester, _tile(_today, _front));
+      fixture.beforeAccess = () async =>
+          throw const FileSystemException('busy');
+      await choose('Löschen');
+      await _tap(tester, find.text('Löschen').last);
+      await tester.pump(const Duration(seconds: 5));
+      fixture.beforeAccess = null;
+
+      await choose('Datum oder Perspektive ändern');
+      if (cancel) {
+        await tester.runAsync(fixture.model.load);
+        await _tap(tester, find.byIcon(CupertinoIcons.xmark).last);
+      } else {
+        await _tap(tester, find.text('Seite').last);
+        await _tap(tester, find.byKey(const ValueKey('photo-move')));
+        await tester.pump(const Duration(seconds: 5));
+      }
+
+      await choose('Löschen');
+      await _tap(tester, find.text('Löschen').last);
+      expect(fixture.stored, ['$_yesterday back']);
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
+
+  testWidgets('wechselt die Perspektive noch während des Neuladens, gilt die '
+      'Rückfrage dem gewählten Ziel', (tester) async {
+    final fixture = await _pump(tester, photos: [(_today, _front)]);
+    await _tap(tester, find.byKey(const ValueKey('photos-add')));
+    await _tap(tester, _library);
+    fixture.beforeAccess = () async => throw const FileSystemException('busy');
+    await _tap(tester, find.text('Ersetzen'));
+
+    final gate = Completer<void>();
+    fixture.beforeAccess = () => gate.future;
+    // Ein Finger liegt schon auf „Seite“, ein zweiter startet die Auswahl.
+    final finger = await tester.startGesture(
+      tester.getCenter(find.text('Seite').last),
+    );
+    await tester.tap(_library, pointer: 7);
+    await tester.pump();
+    await finger.up();
+    await tester.pump();
+    gate.complete();
+    await settlePhotos(tester);
+    expect(find.text('Foto ersetzen?'), findsOneWidget);
+    expect(find.textContaining('schon ein Foto „Vorne“'), findsOneWidget);
+    await _tap(tester, find.text('Abbrechen'));
+    expect(fixture.model.at(_today, _front)!.stamp, 1);
+  });
+
+  testWidgets('wer das Formular während des Neuladens schließt, bekommt keine '
+      'Mediathek mehr', (tester) async {
+    final fixture = await _pump(tester, photos: [(_yesterday, _front)]);
+    await _tap(tester, find.byKey(const ValueKey('photos-add')));
+    fixture.writer.failure = ProgressPhotoFailure.other;
+    fixture.capture.gate = Completer();
+    await _tap(tester, _library);
+    fixture.beforeAccess = () async => throw const FileSystemException('busy');
+    fixture.capture.gate!.complete();
+    await settlePhotos(tester);
+    expect(fixture.capture.libraryCalls, 1);
+
+    final gate = Completer<void>();
+    fixture.beforeAccess = () => gate.future;
+    await tester.tap(_library);
+    await tester.pump();
+    await tester.tap(find.byIcon(CupertinoIcons.xmark));
+    await tester.pump();
+    gate.complete();
+    await settlePhotos(tester);
+    expect(_library, findsNothing);
+    expect(fixture.capture.libraryCalls, 1);
+  });
+
   testWidgets('Abbruch und Fehler lassen alles, wie es war, und das Formular '
       'offen', (tester) async {
     final fixture = await _pump(tester, photos: [(_yesterday, _front)]);
