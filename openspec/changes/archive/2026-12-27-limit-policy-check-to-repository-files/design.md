@@ -16,7 +16,7 @@ Das Skript listet Dateien für Abhängigkeiten und Medien je einmal rekursiv ab 
 - **Git über `System.Diagnostics.Process` mit `-z` und UTF-8 lesen, Dateien über `System.IO.File` prüfen und lesen.** Verworfen: `& git` mit `Test-Path` und `Select-String`; PowerShell verändert dabei Pfade mit Wagenrücklauf oder Backslash, und die Prüfung übersähe diese Dateien.
 - **Die Pfade streng aus den Rohbytes dekodieren:** U+FEFF am Anfang bleibt erhalten; bei ungültigem UTF-8 scheitert die Prüfung, statt die Datei zu übergehen.
 - **Scheitert Git, scheitert die Prüfung.** Eine leere Liste darf nicht als bestanden gelten.
-- **Im Arbeitsverzeichnis fehlende Dateien überspringen,** weil gelöschte Dateien bis zum Stagen im Index stehen.
+- **Im Arbeitsverzeichnis fehlende Dateien überspringen,** weil gelöschte Dateien bis zum Stagen im Index stehen. `git ls-files --deleted` nennt sie; der Vergleich läuft bytegenau vor der strengen Dekodierung, damit ein gelöschter Name mit ungültigem UTF-8 die Prüfung nicht abbricht.
 - UI, lokale Persistenz, Sync, API, Fachdaten, Analytics, RAG und AI-Integration sind nicht betroffen; keine neuen Dependencies.
 
 ## Risks / Trade-offs
