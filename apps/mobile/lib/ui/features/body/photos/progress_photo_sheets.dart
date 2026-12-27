@@ -21,17 +21,21 @@ typedef ProgressPhotoPlace = ({String localDate, ProgressPhotoPose pose});
 Future<void> showAddProgressPhoto(
   BuildContext context, {
   required ProgressPhotosViewModel model,
-  required DateTime today,
+  required DateTime Function() clock,
   String? localDate,
   ProgressPhotoPose pose = ProgressPhotoPose.front,
 }) async {
+  final latest = LocalDay.of(clock()).toIso();
   final saved = await showGainerSheet<ProgressPhotoPlace>(
     context: context,
     respectPopScope: true,
     builder: (_) => ProgressPhotoSheet(
       model: model,
-      today: today,
-      localDate: localDate ?? LocalDay.of(today).toIso(),
+      clock: clock,
+      // Nach einer Reise nach Westen kann es Fotos von morgen geben.
+      localDate: localDate == null || localDate.compareTo(latest) > 0
+          ? latest
+          : localDate,
       pose: pose,
     ),
   );
@@ -45,7 +49,7 @@ Future<void> showAddProgressPhoto(
 Future<ProgressPhotoPlace?> showMoveProgressPhoto(
   BuildContext context, {
   required ProgressPhotosViewModel model,
-  required DateTime today,
+  required DateTime Function() clock,
   required ProgressPhoto photo,
 }) async {
   final moved = await showGainerSheet<ProgressPhotoPlace>(
@@ -53,7 +57,7 @@ Future<ProgressPhotoPlace?> showMoveProgressPhoto(
     respectPopScope: true,
     builder: (_) => ProgressPhotoSheet(
       model: model,
-      today: today,
+      clock: clock,
       localDate: photo.localDate,
       pose: photo.pose,
       moving: photo,
@@ -114,7 +118,7 @@ Future<void> showProgressPhotoProblem(BuildContext context, String message) =>
 class ProgressPhotoSheet extends StatefulWidget {
   const ProgressPhotoSheet({
     required this.model,
-    required this.today,
+    required this.clock,
     required this.localDate,
     required this.pose,
     this.moving,
@@ -122,7 +126,7 @@ class ProgressPhotoSheet extends StatefulWidget {
   });
 
   final ProgressPhotosViewModel model;
-  final DateTime today;
+  final DateTime Function() clock;
   final String localDate;
   final ProgressPhotoPose pose;
   final ProgressPhoto? moving;
@@ -195,11 +199,21 @@ class _ProgressPhotoSheetState extends State<ProgressPhotoSheet> {
   /// Inzwischen geschlossen heißt abgebrochen, auch während es ausblendet.
   bool get _isOpen => mounted && (ModalRoute.of(context)?.isActive ?? false);
 
+  /// Während der Auswahl kann die Uhr zurückgehen, etwa auf einer Reise. Ein
+  /// vorhandenes Foto darf an seinem künftigen Tag bleiben.
+  bool _isFuture(String localDate) =>
+      localDate != widget.moving?.localDate &&
+      localDate.compareTo(LocalDay.of(widget.clock()).toIso()) > 0;
+
   Future<void> _save(
     ProgressPhotoPlace target,
     Future<ProgressPhotoProblem?> Function() action,
   ) async {
     if (!_isOpen) return;
+    if (_isFuture(target.localDate)) {
+      _localDate = LocalDay.of(widget.clock()).toIso();
+      return _enter(_Phase.idle, ProgressPhotoProblem.futureDay);
+    }
     _enter(_Phase.saving);
     final problem = await action();
     if (problem == null && mounted) return finishRoute(context, target);
@@ -232,7 +246,7 @@ class _ProgressPhotoSheetState extends State<ProgressPhotoSheet> {
         context,
         title: 'Foto ersetzen?',
         message:
-            'Für den ${formatPhotoDate(target.localDate, widget.today)} gibt es '
+            'Für den ${formatPhotoDate(target.localDate, widget.clock())} gibt es '
             'schon ein Foto „${target.pose.label}“. Es wird durch das neue ersetzt.',
         deleteLabel: 'Ersetzen',
       );
@@ -264,7 +278,7 @@ class _ProgressPhotoSheetState extends State<ProgressPhotoSheet> {
               children: [
                 CheckInDateChips(
                   value: DateTime.parse(_localDate),
-                  today: widget.today,
+                  today: widget.clock(),
                   onChanged: _busy
                       ? null
                       : (day) => setState(

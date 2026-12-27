@@ -53,7 +53,7 @@ class _ProgressPhotoViewerState extends State<ProgressPhotoViewer> {
     final target = await showMoveProgressPhoto(
       context,
       model: widget.model,
-      today: widget.clock(),
+      clock: widget.clock,
       photo: _photo,
     );
     if (target == null || !mounted) return;

@@ -7,6 +7,8 @@ const progressPhotosTitle = 'Fortschrittsfotos';
 String formatPhotoDate(String localDate, DateTime today) =>
     formatGermanDate(DateTime.parse(localDate), today: today);
 
+const progressPhotosLoadError = 'Die Fotos konnten nicht geladen werden.';
+
 /// Für VoiceOver: „Vorne, Samstag, 12. Dezember“. Nie Bildinhalte.
 String describePhoto(
   ProgressPhotoPose pose,

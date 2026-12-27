@@ -55,11 +55,28 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
     showAddProgressPhoto(
       context,
       model: _model,
-      today: widget.clock(),
+      clock: widget.clock,
       localDate: localDate,
       pose: pose ?? ProgressPhotoPose.front,
     ),
   );
+
+  /// Pfade der Fotos, deren Datei sich nicht lesen lässt. Ein neues Foto an
+  /// derselben Stelle hat einen neuen Pfad.
+  final _unreadable = <String>{};
+
+  /// Kommt beim Bauen der Kachel; die Beschreibung folgt im nächsten Bild.
+  void _setReadable(ProgressPhoto photo, bool readable) {
+    if (_unreadable.contains(photo.path) != readable) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(
+        () => readable
+            ? _unreadable.remove(photo.path)
+            : _unreadable.add(photo.path),
+      );
+    });
+  }
 
   Future<void> _open(ProgressPhoto photo) async {
     final deleted = await openProgressPhoto(
@@ -100,7 +117,7 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
         await showMoveProgressPhoto(
           context,
           model: _model,
-          today: today,
+          clock: widget.clock,
           photo: photo,
         );
       case _PhotoAction.delete:
@@ -184,7 +201,7 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
 
   Widget _placeholder() => _model.loadFailed
       ? GainerLoadError(
-          message: 'Die Fotos konnten nicht geladen werden.',
+          message: progressPhotosLoadError,
           isLoading: _model.isLoading,
           onRetry: _model.load,
         )
@@ -276,7 +293,11 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
     final description = describePhoto(pose, localDate, widget.clock());
     return GainerPressable(
       key: ValueKey('photo-$localDate-${pose.name}'),
-      semanticLabel: photo == null ? '$description, kein Foto' : description,
+      semanticLabel: switch (photo) {
+        null => '$description, kein Foto',
+        _ when _unreadable.contains(photo.path) => '$description, nicht lesbar',
+        _ => description,
+      },
       semanticHint: photo == null ? addProgressPhotoLabel : null,
       onTap: photo == null
           ? () => _add(localDate, pose)
@@ -301,6 +322,7 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
                         photo: photo,
                         fit: BoxFit.cover,
                         thumbnail: true,
+                        onReadable: (readable) => _setReadable(photo, readable),
                       ),
               ),
             ),

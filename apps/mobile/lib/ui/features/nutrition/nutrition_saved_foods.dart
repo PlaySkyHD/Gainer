@@ -287,13 +287,16 @@ extension _SavedFoodFlows on _NutritionScreenState {
   }) async {
     final vm = widget.viewModel;
     vm.dismissActionError();
+    final beforeForm = vm.captureMark;
     final saved = await _pushSavedFoodForm(
       title: title,
       initial: initial,
       id: id,
       showErrors: showErrors,
     );
-    vm.dismissActionError();
+    vm
+      ..abandonCapture(since: beforeForm)
+      ..dismissActionError();
     return saved;
   }
 
@@ -331,12 +334,14 @@ extension _SavedFoodFlows on _NutritionScreenState {
     }
     final useCamera = await _chooseCaptureSource();
     if (useCamera == null || !mounted) return null;
-    await vm.scanLabel(
+    final finished = await vm.scanLabel(
       photoConsentConfirmed: true,
       uploadConsentConfirmed: true,
       useCamera: useCamera,
       renewConsent: _renewConsent(vm),
     );
+    // Ein aufgegebener Scan darf die Meldung eines neueren nicht löschen.
+    if (!finished) return null;
     final draft = vm.takeLabelDraft();
     if (draft == null) return null;
     return {

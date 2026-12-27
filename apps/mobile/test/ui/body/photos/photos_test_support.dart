@@ -170,6 +170,9 @@ class PhotoFixture {
   final _access = PhotoStoreAccess();
   late final writer = FakePhotoWriter(_access);
   bool removalsFail = false;
+
+  /// Dateien, deren Name so beginnt, lassen sich nicht entfernen.
+  String? stuck;
   Completer<void>? removalGate;
   int settingsOpened = 0;
 
@@ -187,7 +190,10 @@ class PhotoFixture {
       clock: () => DateTime(2026, 12, 12, 12),
       remove: (file) async {
         await _access.hold(removalGate);
-        if (removalsFail) throw const FileSystemException('busy');
+        final name = file.uri.pathSegments.last;
+        if (removalsFail || (stuck != null && name.startsWith(stuck!))) {
+          throw const FileSystemException('busy');
+        }
         if (file.existsSync()) file.deleteSync();
       },
     ),

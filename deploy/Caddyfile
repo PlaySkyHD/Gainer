@@ -118,7 +118,7 @@
 
             <h2>Fortschrittsfotos</h2>
             <p>Fortschrittsfotos sind freiwillig und liegen nur auf deinem iPhone. Gainer lädt sie nicht hoch: Sie gehen weder an den Gainer-Server noch an KI-Dienste, verbundene Assistenten, geteilte Seiten oder Strava und stehen nicht im Datenexport. Beim Speichern entfernt die App Standort und Aufnahmedaten aus dem Bild, sie wertet die Fotos nicht aus.</p>
-            <p>Sicherst du dein iPhone, enthält dieses Backup auch die Fotos; bei einem iCloud-Backup ist Apple der Anbieter. Du löschst Fotos in der App unter Check-in → Fortschrittsfotos, einzeln oder alle. In älteren iPhone-Backups können sie noch enthalten sein. Wird dein Konto gelöscht, während du auf dem iPhone angemeldet bist, entfernt die App die Fotos, sobald sie innerhalb von 90 Tagen den Server erreicht. Danach, oder wenn du vorher abgemeldet warst, bleiben sie, bis du die App löschst.</p>
+            <p>Sicherst du dein iPhone, enthält dieses Backup auch die Fotos; bei einem iCloud-Backup ist Apple der Anbieter. Du löschst Fotos in der App unter Check-in → Fortschrittsfotos, einzeln oder alle. In älteren iPhone-Backups können sie noch enthalten sein. Wird dein Konto gelöscht, während du auf dem iPhone angemeldet bist, entfernt die App die Fotos, sobald sie innerhalb von 90 Tagen den Server erreicht. Danach, oder wenn du vorher abgemeldet warst, bleiben sie, bis du die App löschst. Wird dein Konto nur gesperrt, etwa nach einem Widerruf oder einer Löschanfrage, bleiben die Fotos auf dem iPhone, auch wenn du sie in der App nicht mehr öffnen kannst. Die App entfernt sie erst, wenn der Betreiber das Konto gelöscht hat, sie danach innerhalb von 90 Tagen den Server erreicht und du dich auf dem iPhone nicht mit einem anderen Konto angemeldet hast. Früher entfernst du sie, indem du die App löschst.</p>
 
             <h2>Wie lange Gainer Daten speichert</h2>
             <ul>
@@ -154,8 +154,8 @@
 
             <h2>Empfänger und Drittländer</h2>
             <ul>
-            <li>Hosting-Anbieter: betreibt den Server, auf dem alle gespeicherten Daten liegen.</li>
-            <li>Backup-Speicher Backblaze B2: erhält Backups aller gespeicherten Daten, verschlüsselt, bevor sie den Server verlassen.</li>
+            <li>Hosting-Anbieter: betreibt den Gainer-Server und speichert die Daten, die dort liegen.</li>
+            <li>Backup-Speicher Backblaze B2: erhält Backups der Daten auf dem Gainer-Server, verschlüsselt, bevor sie den Server verlassen.</li>
             <li>OpenAI: nur wenn du die Mahlzeit-Schätzung (Text, diktierter Text oder Foto), den Etiketten-Scan oder den Muskelvorschlag nutzt. Gesendet werden nur dein Text oder dein Foto, beim Muskelvorschlag Name, Art und Notiz der Übung sowie deine Antworten auf Rückfragen. Bei den eingebauten KI-Funktionen hängt Gainer dein Profil, deine Check-ins und deine Apple-Health-Daten nicht automatisch an. Was du selbst in einen Text oder ein Foto aufnimmst, wird mit dieser Eingabe übertragen. Fotos werden auf dem iPhone und auf dem Server neu kodiert; dabei fallen EXIF- und GPS-Daten weg. Die Anfragen werden mit store=false gesendet. OpenAI kann Anfragen bis zu 30 Tage zur Missbrauchserkennung aufbewahren. Die Websuche der Schätzung ist auf Nährwertseiten beschränkt. Vor der ersten Nutzung fragt die App nach deiner Zustimmung; du kannst sie unter Mehr → Datenschutz widerrufen.</li>
             <li>Open Food Facts: für Barcode und Produktsuche. Deine Suchbegriffe und Barcodes gehen dafür über den Gainer-Server an Open Food Facts. Gainer speichert davon nur Produktname, Marke, Barcode und Nährwerte.</li>
             <li>Strava: nur wenn du dein Strava-Konto verbindest. Gainer exportiert dann die Trainings, deren Export du einschaltest oder die du einzeln sendest, mit Strecke, wenn die Einheit eine hat, und liest keine Strava-Aktivitäten.</li>

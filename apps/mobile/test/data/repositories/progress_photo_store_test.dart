@@ -204,6 +204,55 @@ void main() {
     expect(root.listSync(), isEmpty);
   });
 
+  test('Alle löschen macht nach einem Fehler weiter und lässt nie nur die '
+      'ältere Fassung zurück', () async {
+    const names = [
+      '2026-12-10_front_10.jpg',
+      '2026-12-11_front_100.jpg',
+      '2026-12-11_front_200.jpg',
+      '2026-12-11_side_150.jpg',
+      '2026-12-12_front_300.jpg',
+    ];
+    // Jede Teilmenge der Dateien kann sich nicht entfernen lassen.
+    for (var busy = 0; busy < 1 << names.length; busy++) {
+      for (final name in names) {
+        File('${root.path}/$name').writeAsStringSync(name);
+      }
+      final stuck = {
+        for (final (i, name) in names.indexed)
+          if (busy & (1 << i) != 0) name,
+      };
+      final store = ProgressPhotoStore(
+        directory: () async => root,
+        writer: writer,
+        remove: (file) async {
+          if (stuck.contains(file.uri.pathSegments.last)) {
+            throw const FileSystemException('busy');
+          }
+          file.deleteSync();
+        },
+      );
+      final deleting = store.deleteAll();
+      await (stuck.isEmpty
+          ? deleting
+          : expectLater(deleting, throwsA(isA<FileSystemException>())));
+
+      // Hängt die ältere Fassung, bleibt die neuere davor stehen.
+      expect(
+        {for (final file in root.listSync()) file.uri.pathSegments.last},
+        {
+          ...stuck,
+          if (stuck.contains('2026-12-11_front_100.jpg'))
+            '2026-12-11_front_200.jpg',
+        },
+        reason: 'nicht entfernbar: $stuck',
+      );
+      for (final file in root.listSync()) {
+        file.deleteSync();
+      }
+    }
+  });
+
   test('Laden während des Speicherns stört es nicht', () async {
     final store = ProgressPhotoStore(
       directory: () async => root,

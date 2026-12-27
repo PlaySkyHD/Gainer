@@ -16,6 +16,7 @@ import 'package:gainer_mobile/ui/features/body/photos/compare_progress_photos_sc
 import 'package:gainer_mobile/ui/features/body/photos/progress_photo_sheets.dart';
 import 'package:gainer_mobile/ui/features/body/photos/progress_photo_viewer.dart';
 import 'package:gainer_mobile/ui/features/body/photos/progress_photos_screen.dart';
+import 'package:gainer_mobile/ui/features/body/photos/progress_photos_view_model.dart';
 
 import '../../core/real_fonts.dart';
 import '../../training/training_test_support.dart';
@@ -186,6 +187,82 @@ void main() {
     await _tap(tester, _library);
     expect(fixture.capture.libraryCalls, 1);
     expect(fixture.stored, ['$_yesterday front', '$_yesterday side']);
+  });
+
+  // Nach einer Reise nach Westen oder einer zurückgestellten Uhr.
+  testWidgets('die leere Kachel eines künftigen Tages nimmt heute', (
+    tester,
+  ) async {
+    const tomorrow = '2026-12-13';
+    final fixture = await _pump(tester, photos: [(tomorrow, _front)]);
+    await _tap(tester, _tile(tomorrow, _side));
+    await _tap(tester, _library);
+    expect(fixture.stored, ['$_today side', '$tomorrow front']);
+
+    // Das vorhandene Foto bleibt sichtbar und lässt sich ändern.
+    await _tap(tester, _tile(tomorrow, _front));
+    await _tap(tester, find.byKey(const ValueKey('photo-menu')));
+    await _tap(tester, find.text('Datum oder Perspektive ändern'));
+    await _tap(tester, find.text('Heute'));
+    await _tap(tester, find.byKey(const ValueKey('photo-move')));
+    expect(fixture.stored, ['$_today front', '$_today side']);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('geht die Uhr während der Auswahl zurück, speichert das '
+      'Formular nicht für einen künftigen Tag', (tester) async {
+    var now = _now;
+    final fixture = await _pump(
+      tester,
+      photos: [(_today, _front)],
+      home: (fixture) =>
+          ProgressPhotosScreen(model: fixture.model, clock: () => now),
+    );
+    await _tap(tester, _tile(_today, _side));
+    final gate = fixture.capture.gate = Completer<void>();
+    await _tap(tester, _library);
+    now = _now.subtract(const Duration(days: 1));
+    gate.complete();
+    await settlePhotos(tester);
+    expect(fixture.stored, ['$_today front']);
+    expect(find.text(ProgressPhotoProblem.futureDay.message), findsOneWidget);
+
+    await _tap(tester, _library);
+    expect(fixture.stored, ['$_yesterday side', '$_today front']);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('auch „Foto ändern“ legt nichts auf einen künftigen Tag, lässt '
+      'ein Foto dort aber die Perspektive wechseln', (tester) async {
+    var now = _now;
+    final fixture = await _pump(
+      tester,
+      photos: [(_yesterday, _front), (_today, _back)],
+      home: (fixture) =>
+          ProgressPhotosScreen(model: fixture.model, clock: () => now),
+    );
+    Future<void> openMove(Finder tile) async {
+      await _tap(tester, tile);
+      await _tap(tester, find.byKey(const ValueKey('photo-menu')));
+      await _tap(tester, find.text('Datum oder Perspektive ändern'));
+    }
+
+    final save = find.byKey(const ValueKey('photo-move'));
+    await openMove(_tile(_yesterday, _front));
+    await _tap(tester, find.text('Heute'));
+    now = _now.subtract(const Duration(days: 1));
+    await _tap(tester, save);
+    expect(fixture.stored, ['$_yesterday front', '$_today back']);
+    expect(find.text(ProgressPhotoProblem.futureDay.message), findsOneWidget);
+    await _tap(tester, find.bySemanticsLabel('Schließen').last);
+    tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+    await settlePhotos(tester);
+
+    await openMove(_tile(_today, _back));
+    await _tap(tester, find.text('Seite').last);
+    await _tap(tester, save);
+    expect(fixture.stored, ['$_yesterday front', '$_today side']);
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('Ersetzen fragt vor der Aufnahme', (tester) async {
@@ -556,6 +633,45 @@ void main() {
     expect(fixture.stored, ['$_today front']);
   });
 
+  testWidgets('VoiceOver nennt „Nicht lesbar“ an der Kachel und im Vergleich', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final fixture = await _pump(tester, photos: [(_yesterday, _front)]);
+    fixture.put(_today, _front, [1, 2, 3]);
+    await tester.runAsync(fixture.model.load);
+    await settlePhotos(tester);
+    expect(
+      find.bySemanticsLabel('Vorne, Samstag, 12. Dezember, nicht lesbar'),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel('Vorne, Freitag, 11. Dezember'),
+      findsOneWidget,
+    );
+
+    await _tap(tester, find.byKey(const ValueKey('photos-compare')));
+    expect(
+      find.bySemanticsLabel(
+        RegExp(r'^Rechts: Vorne, Samstag, 12\. Dezember\s+Nicht lesbar$'),
+      ),
+      findsOneWidget,
+    );
+    tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+    await settlePhotos(tester);
+
+    // Ein lesbares Foto an derselben Stelle nimmt den Hinweis zurück.
+    await _tap(tester, find.byKey(const ValueKey('photos-add')));
+    await _tap(tester, _library);
+    await _tap(tester, find.text('Ersetzen'));
+    expect(
+      find.bySemanticsLabel('Vorne, Samstag, 12. Dezember'),
+      findsOneWidget,
+    );
+    handle.dispose();
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('scheitert das Löschen, bleibt das Foto sichtbar', (
     tester,
   ) async {
@@ -611,6 +727,37 @@ void main() {
     }
     expect(fixture.stored, isEmpty);
     expect(find.byKey(const ValueKey('photos-first')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('„Alle Fotos löschen“ meldet, wenn eines bleibt, und zeigt es', (
+    tester,
+  ) async {
+    final fixture = await _pump(
+      tester,
+      photos: [(_yesterday, _back), (_today, _front)],
+    );
+    fixture.stuck = '${_yesterday}_back';
+    await _tap(tester, find.byKey(const ValueKey('photos-menu')));
+    await _tap(tester, find.text('Alle Fotos löschen'));
+    await tester.tap(find.text('Alle löschen'));
+    var reported = false;
+    for (var i = 0; i < 20 && !reported; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      reported = find
+          .text('Nicht alle Fotos wurden gelöscht')
+          .evaluate()
+          .isNotEmpty;
+    }
+    expect(reported, isTrue);
+    expect(find.text('Fotos gelöscht'), findsNothing);
+    await settlePhotos(tester);
+    expect(fixture.stored, ['$_yesterday back']);
+    expect(_tile(_yesterday, _back), findsOneWidget);
+    expect(_tile(_today, _front), findsNothing);
     await tester.pump(const Duration(seconds: 5));
   });
 
@@ -676,6 +823,26 @@ void main() {
       expect(left, findsNothing);
       expect(find.text('1. Nov.'), findsOneWidget);
       expect(find.text('12. Dez.'), findsOneWidget);
+    });
+
+    testWidgets('nennt ein gescheitertes Neuladen und lädt erneut', (
+      tester,
+    ) async {
+      final fixture = await _pump(tester, photos: photos);
+      await _tap(tester, find.byKey(const ValueKey('photos-compare')));
+      fixture.beforeAccess = () async =>
+          throw const FileSystemException('busy');
+      await tester.runAsync(fixture.model.load);
+      await settlePhotos(tester);
+      expect(
+        find.text('Die Fotos konnten nicht geladen werden.'),
+        findsOneWidget,
+      );
+
+      fixture.beforeAccess = null;
+      await _tap(tester, find.text('Erneut laden'));
+      expect(find.byType(CompareProgressPhotosScreen), findsOneWidget);
+      expect(find.byKey(const ValueKey('compare-left')), findsOneWidget);
     });
 
     testWidgets('Bild', (tester) async {

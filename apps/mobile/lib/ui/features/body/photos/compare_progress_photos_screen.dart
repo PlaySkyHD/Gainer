@@ -82,6 +82,15 @@ class _CompareProgressPhotosScreenState
   );
 
   List<Widget> _content() {
+    if (widget.model.loadFailed) {
+      return [
+        GainerLoadError(
+          message: progressPhotosLoadError,
+          isLoading: widget.model.isLoading,
+          onRetry: widget.model.load,
+        ),
+      ];
+    }
     final poses = widget.model.comparable;
     if (poses.isEmpty) return const [];
     final pose = poses.contains(_pose) ? _pose! : poses.first;
