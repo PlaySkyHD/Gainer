@@ -135,6 +135,26 @@ void main() {
     );
   });
 
+  testWidgets('ein liegen gebliebener Zugriff einer früheren Fixture stört '
+      'das Warten nicht', (tester) async {
+    final old = PhotoFixture();
+    final gate = Completer<void>();
+    old.beforeAccess = () => gate.future;
+    unawaited(old.model.load());
+    await tester.pump();
+
+    final fixture = PhotoFixture();
+    final never = Completer<void>();
+    fixture.beforeAccess = () => never.future;
+    unawaited(fixture.model.load());
+    gate.complete();
+    await expectLater(
+      settlePhotos(tester, limit: const Duration(milliseconds: 100)),
+      throwsA(isA<TestFailure>()),
+    );
+    expect(old.model.photos, isEmpty);
+  });
+
   testWidgets('leere Seite nennt den Speicherort und nimmt das erste Foto '
       'auf', (tester) async {
     final fixture = await _pump(tester);

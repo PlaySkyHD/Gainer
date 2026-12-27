@@ -50,6 +50,9 @@ class FakePhotoCapture implements CapturePlatform {
 
 /// Legt die Bytes unverändert ab; die Neukodierung prüft der XCTest.
 class FakePhotoWriter implements ProgressPhotoWriter {
+  FakePhotoWriter(this._access);
+
+  final PhotoStoreAccess _access;
   ProgressPhotoFailure? failure;
 
   /// Hält das Speichern an, bis der Test es weiterlaufen lässt.
@@ -57,7 +60,7 @@ class FakePhotoWriter implements ProgressPhotoWriter {
 
   @override
   Future<void> write(Uint8List bytes, String path) async {
-    await _StoreAccess.hold(gate);
+    await _access.hold(gate);
     if (failure case final failure?) throw ProgressPhotoException(failure);
     File(path).writeAsBytesSync(bytes);
   }
@@ -78,16 +81,18 @@ Future<Uint8List> flatImage(
 }
 
 /// Zählt offene Zugriffe des Stores, damit [settlePhotos] auf sie wartet.
-/// Zugriffe, die ein Test an einem Tor festhält, zählen nicht.
-abstract final class _StoreAccess {
-  static int _running = 0;
-  static int _held = 0;
+/// Zugriffe, die ein Test an einem Tor festhält, zählen nicht. Jede Fixture
+/// zählt für sich, damit Reste eines früheren Tests nicht stören.
+class PhotoStoreAccess {
+  /// Zugriffe der zuletzt erstellten Fixture.
+  static PhotoStoreAccess current = PhotoStoreAccess();
 
-  static bool get isBusy => _running > _held;
+  int _running = 0;
+  int _held = 0;
 
-  static void reset() => _running = _held = 0;
+  bool get isBusy => _running > _held;
 
-  static Future<T> track<T>(Future<T> Function() action) async {
+  Future<T> track<T>(Future<T> Function() action) async {
     _running++;
     try {
       return await action();
@@ -96,7 +101,7 @@ abstract final class _StoreAccess {
     }
   }
 
-  static Future<void> hold(Completer<void>? gate) async {
+  Future<void> hold(Completer<void>? gate) async {
     if (gate == null || gate.isCompleted) return;
     _held++;
     // Schon beim Öffnen, nicht erst, wenn der Zugriff weiterläuft.
@@ -106,36 +111,39 @@ abstract final class _StoreAccess {
 }
 
 class _TrackedPhotoStore extends ProgressPhotoStore {
-  _TrackedPhotoStore({
+  _TrackedPhotoStore(
+    this._access, {
     required super.directory,
     required super.writer,
     super.clock,
     super.remove,
   });
 
+  final PhotoStoreAccess _access;
+
   @override
-  Future<List<ProgressPhoto>> list() => _StoreAccess.track(super.list);
+  Future<List<ProgressPhoto>> list() => _access.track(super.list);
 
   @override
   Future<void> save(
     String localDate,
     ProgressPhotoPose pose,
     Uint8List bytes,
-  ) => _StoreAccess.track(() => super.save(localDate, pose, bytes));
+  ) => _access.track(() => super.save(localDate, pose, bytes));
 
   @override
   Future<void> move(
     ProgressPhoto photo,
     String localDate,
     ProgressPhotoPose pose,
-  ) => _StoreAccess.track(() => super.move(photo, localDate, pose));
+  ) => _access.track(() => super.move(photo, localDate, pose));
 
   @override
   Future<void> delete(ProgressPhoto photo) =>
-      _StoreAccess.track(() => super.delete(photo));
+      _access.track(() => super.delete(photo));
 
   @override
-  Future<void> deleteAll() => _StoreAccess.track(super.deleteAll);
+  Future<void> deleteAll() => _access.track(super.deleteAll);
 }
 
 /// ViewModel über einem echten temporären Ordner.
@@ -143,9 +151,9 @@ class PhotoFixture {
   PhotoFixture._(this.folder);
 
   factory PhotoFixture() {
-    _StoreAccess.reset();
     final folder = Directory.systemTemp.createTempSync('gainer-photos-');
     final fixture = PhotoFixture._(folder);
+    PhotoStoreAccess.current = fixture._access;
     addTearDown(() {
       fixture.model.dispose();
       folder.deleteSync(recursive: true);
@@ -155,7 +163,8 @@ class PhotoFixture {
 
   final Directory folder;
   final capture = FakePhotoCapture();
-  final writer = FakePhotoWriter();
+  final _access = PhotoStoreAccess();
+  late final writer = FakePhotoWriter(_access);
   bool removalsFail = false;
   Completer<void>? removalGate;
   int settingsOpened = 0;
@@ -165,6 +174,7 @@ class PhotoFixture {
 
   late final model = ProgressPhotosViewModel(
     store: _TrackedPhotoStore(
+      _access,
       directory: () async {
         await beforeAccess?.call();
         return folder;
@@ -172,7 +182,7 @@ class PhotoFixture {
       writer: writer,
       clock: () => DateTime(2026, 12, 12, 12),
       remove: (file) async {
-        await _StoreAccess.hold(removalGate);
+        await _access.hold(removalGate);
         if (removalsFail) throw const FileSystemException('busy');
         if (file.existsSync()) file.deleteSync();
       },
@@ -204,11 +214,11 @@ Future<void> settlePhotos(
   final waited = Stopwatch()..start();
   for (var i = 0; i < 30; i++) {
     await _realTime(tester);
-    while (_StoreAccess.isBusy || _isLoadingImage) {
+    while (PhotoStoreAccess.current.isBusy || _isLoadingImage) {
       if (waited.elapsed > limit) {
         fail(
           'Nach ${limit.inMilliseconds} ms noch offen: '
-          '${_StoreAccess.isBusy ? 'Zugriff auf den Fotoordner' : 'Bild'}',
+          '${PhotoStoreAccess.current.isBusy ? 'Zugriff auf den Fotoordner' : 'Bild'}',
         );
       }
       await _realTime(tester);
