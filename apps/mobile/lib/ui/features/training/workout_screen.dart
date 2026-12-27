@@ -917,8 +917,8 @@ class _WorkoutScreenState extends State<WorkoutScreen>
               children: [
                 // „Pause starten“ wird im selben Platz zur Pausenleiste:
                 // Größe und Inhalt blenden in 220 ms über (Spec 7).
-                AnimatedSize(
-                  duration: _pauseMorph(context),
+                GainerAnimatedSize(
+                  duration: _pauseMorphDuration,
                   curve: Curves.easeOutCubic,
                   alignment: Alignment.bottomCenter,
                   child: AnimatedSwitcher(
@@ -947,10 +947,12 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     );
   }
 
+  static const _pauseMorphDuration = Duration(milliseconds: 220);
+
   static Duration _pauseMorph(BuildContext context) =>
       MediaQuery.disableAnimationsOf(context)
       ? Duration.zero
-      : const Duration(milliseconds: 220);
+      : _pauseMorphDuration;
 
   /// Pausenleiste, „Pause starten“ oder nichts. Die Leiste nennt den
   /// nächsten offenen Satz; die Trainingszeit steht schon im Kopf.

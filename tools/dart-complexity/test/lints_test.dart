@@ -163,6 +163,23 @@ void main() {
     });
   });
 
+  test('animated_size reports AnimatedSize outside GainerAnimatedSize', () {
+    for (final use in [
+      'final w = AnimatedSize(duration: d);',
+      'final w = const AnimatedSize(duration: d);',
+      'final w = new AnimatedSize(duration: d);',
+      'final w = const ui.AnimatedSize(duration: d);',
+      'class A extends AnimatedSize {}',
+    ]) {
+      expect(rulesOf('lib/ui/a.dart', use), ['animated_size'], reason: use);
+      expect(rulesOf(animatedSizeFile, use), isEmpty, reason: use);
+    }
+    expect(
+      rulesOf('lib/ui/a.dart', 'final w = GainerAnimatedSize(duration: d);'),
+      isEmpty,
+    );
+  });
+
   group('synced_table_write', () {
     test('reports writes to synced tables outside the sync code', () {
       for (final statement in [

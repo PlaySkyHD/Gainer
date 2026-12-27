@@ -56,7 +56,6 @@ class _CheckInDateChipsState extends State<CheckInDateChips> {
 
   @override
   Widget build(BuildContext context) {
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final enabled = widget.onChanged != null;
     final today = _today;
     final yesterday = DateTime(today.year, today.month, today.day - 1);
@@ -99,8 +98,8 @@ class _CheckInDateChipsState extends State<CheckInDateChips> {
             ),
           ],
         ),
-        AnimatedSize(
-          duration: reduceMotion ? Duration.zero : CheckInDateChips.expand,
+        GainerAnimatedSize(
+          duration: CheckInDateChips.expand,
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
           child: open

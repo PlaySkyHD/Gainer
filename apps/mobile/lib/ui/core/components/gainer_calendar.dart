@@ -225,7 +225,11 @@ class _GainerCalendarState extends State<GainerCalendar> {
                     const SizedBox(width: GainerSpacing.xxs),
                     AnimatedRotation(
                       turns: expanded ? 0.25 : 0,
-                      duration: const Duration(milliseconds: 180),
+                      duration:
+                          (MediaQuery.maybeDisableAnimationsOf(context) ??
+                              false)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 180),
                       child: Icon(
                         CupertinoIcons.chevron_right,
                         size: 15,

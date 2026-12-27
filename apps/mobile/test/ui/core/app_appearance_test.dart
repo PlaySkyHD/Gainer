@@ -134,6 +134,51 @@ void main() {
     expect(navigator.canPop(), isTrue);
   });
 
+  testWidgets('„Bewegung reduzieren“ von iOS gilt ab dem ersten Bild und beim '
+      'Umschalten; Seite, Eingabe und Fokus bleiben', (tester) async {
+    final platform = tester.platformDispatcher;
+    addTearDown(platform.clearAccessibilityFeaturesTestValue);
+    // iOS meldet nur `reduceMotion`, nicht `disableAnimations`.
+    const reduced = FakeAccessibilityFeatures(reduceMotion: true);
+    platform.accessibilityFeaturesTestValue = reduced;
+
+    await tester.pumpWidget(const GainerMobileApp());
+    expect(MediaQuery.disableAnimationsOf(home(tester)), isTrue);
+
+    const field = ValueKey('weight');
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(
+      navigator.push(
+        CupertinoPageRoute<void>(
+          builder: (_) => const CupertinoPageScaffold(
+            child: Center(child: CupertinoTextField(key: field)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(field), '82,5');
+    await tester.pump();
+    final editable = tester.state<EditableTextState>(find.byType(EditableText));
+
+    for (final (features, disabled) in const [
+      (FakeAccessibilityFeatures(), false),
+      (reduced, true),
+    ]) {
+      platform.accessibilityFeaturesTestValue = features;
+      await tester.pump();
+
+      expect(
+        MediaQuery.disableAnimationsOf(tester.element(find.byKey(field))),
+        disabled,
+      );
+      expect(tester.state(find.byType(EditableText)), same(editable));
+      expect(editable.textEditingValue.text, '82,5');
+      expect(editable.widget.focusNode.hasFocus, isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+    }
+  });
+
   testWidgets('eine unbekannte Farbwelt fällt auf Signal', (tester) async {
     final controller = AppearanceController.inMemory(
       const AppearanceSettings(colorWorldId: 'neon'),
