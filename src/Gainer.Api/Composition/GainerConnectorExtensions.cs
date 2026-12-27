@@ -159,11 +159,11 @@ public static class GainerConnectorExtensions
             outcome = null;
             throw;
         }
-        catch (Exception exception) when (exception is not McpException && context.MatchedPrimitive is McpServerTool)
+        catch (Exception exception) when (exception is not McpException && context.MatchedPrimitive is McpServerTool failed)
         {
             context.Services!.GetRequiredService<ILoggerFactory>()
                 .CreateLogger(typeof(GainerConnectorExtensions))
-                .ToolFailed(((McpServerTool)context.MatchedPrimitive).ProtocolTool.Name, exception);
+                .ToolFailed(failed.ProtocolTool.Name, exception);
             throw;
         }
         finally
