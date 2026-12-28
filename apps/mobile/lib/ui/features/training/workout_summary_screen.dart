@@ -202,7 +202,7 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
           bodyGoals: await widget.repository.readBodyGoals(),
           dayBrakes: false,
           plans: await widget.repository.readPlans(includeArchived: true),
-          planId: workout.sourcePlanId,
+          planIds: [?workout.sourcePlanId],
         ),
       );
       final byExercise = {

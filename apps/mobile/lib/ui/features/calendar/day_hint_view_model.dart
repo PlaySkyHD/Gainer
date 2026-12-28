@@ -114,19 +114,19 @@ class DayHintViewModel extends ChangeNotifier {
             workout.isActive || localDayOfUtc(workout.startedAtUtc) == today,
       );
 
-  /// Analyse nach den Wiederholungszielen des heute offenen Plans; ohne ihn
+  /// Analyse nach den Wiederholungszielen der heute offenen Pläne; ohne sie
   /// oder ohne Vorschläge braucht der Hinweis keine.
   TrainingAnalysis? _analysisOf(
     DayHintInputs? inputs,
     TrainingScheduleProjection projection,
   ) {
-    final planId = openPlanIdOfToday(projection);
-    if (inputs == null || !inputs.suggestionsEnabled || planId == null) {
+    final planIds = openPlanIdsOfToday(projection);
+    if (inputs == null || !inputs.suggestionsEnabled || planIds.isEmpty) {
       return null;
     }
     final today = projection.today;
     final plans = projection.plans;
-    final key = _AnalysisKey(inputs, today, plans, planId);
+    final key = _AnalysisKey(inputs, today, plans, planIds);
     if (key == _analyzedKey) return _analysis;
     _analyzedKey = key;
     try {
@@ -140,7 +140,7 @@ class DayHintViewModel extends ChangeNotifier {
           bodyGoals: inputs.bodyGoals,
           recoveryDays: inputs.recoveryDays,
           plans: plans,
-          planId: planId,
+          planIds: planIds,
         ),
       );
     } catch (_) {
@@ -169,7 +169,7 @@ class DayHintViewModel extends ChangeNotifier {
 /// weil ein Zeitzonenwechsel ihn verschiebt.
 @immutable
 class _AnalysisKey {
-  _AnalysisKey(DayHintInputs inputs, this.today, this.plans, this.planId)
+  _AnalysisKey(DayHintInputs inputs, this.today, this.plans, this.planIds)
     : workouts = inputs.workouts,
       recoveryDays = inputs.recoveryDays,
       catalog = inputs.catalog,
@@ -188,7 +188,7 @@ class _AnalysisKey {
 
   final LocalDay today;
   final List<TrainingPlanModel> plans;
-  final String planId;
+  final List<String> planIds;
   final List<Workout> workouts;
   final List<DailyRecoveryDay> recoveryDays;
   final List<CatalogExercise> catalog;
@@ -200,7 +200,7 @@ class _AnalysisKey {
   bool operator ==(Object other) =>
       other is _AnalysisKey &&
       other.today == today &&
-      other.planId == planId &&
+      listEquals(other.planIds, planIds) &&
       listEquals(other.plans, plans) &&
       listEquals(other.days, days) &&
       listEquals(other.checkIns, checkIns) &&

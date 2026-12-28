@@ -431,7 +431,7 @@ void main() {
     expect(find.text('Ziel 3 × 8–10'), findsOneWidget);
   });
 
-  testWidgets('nach dem erneuten Öffnen gilt der geänderte Plan, Sätze '
+  testWidgets('ein offenes Training folgt dem geänderten Plan, Sätze '
       'bleiben', (tester) async {
     final push = await startFromPush(tester);
     await tester.runAsync(
@@ -446,11 +446,11 @@ void main() {
         ),
       ),
     );
-    final id = active.active!.workoutId;
-    await tester.pumpWidget(const SizedBox());
-    await pumpWorkoutFromHost(tester, harness, active, id);
+    await settle(tester);
 
     expect(find.text('Ziel 5 × 5–7'), findsOneWidget);
+    expect(_labelOf(tester, _hint), contains('5–7 Wdh.'));
+    final id = active.active!.workoutId;
     expect(
       (await storedWorkout(tester, harness, id))!.exercises.single.sets,
       hasLength(3),

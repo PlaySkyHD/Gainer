@@ -73,7 +73,7 @@ TrainingAnalysis computeFixtureAnalysis(Map<String, Object?> testCase) {
       ],
       recoveryDays: fixtureRecoveryDays(testCase),
       plans: fixturePlans(testCase),
-      planId: testCase['planId'] as String?,
+      planIds: [?testCase['planId'] as String?],
     ),
   );
 }

@@ -58,6 +58,7 @@ class WorkoutViewModel extends ChangeNotifier {
   }) : _preferences = repository.preferences {
     _preferences.weightUnit.addListener(_onWeightUnit);
     repository.cardio?.changes.addListener(_onCardioChanged);
+    repository.planChanges.addListener(_onPlansChanged);
     _trainingPresetsSubscription = activeWorkout.restSettings?.watch().listen(
       _onTrainingPresets,
       onError: (Object _) {},
@@ -316,7 +317,7 @@ class WorkoutViewModel extends ChangeNotifier {
           bodyGoals: _bodyGoals,
           recoveryDays: _recoveryDays,
           plans: _plans,
-          planId: workout.sourcePlanId,
+          planIds: [?workout.sourcePlanId],
         ),
       );
     } catch (_) {
@@ -647,6 +648,16 @@ class WorkoutViewModel extends ChangeNotifier {
     );
   }
 
+  /// Ein geändertes Wiederholungsziel gilt sofort, auch bei offenem Training.
+  void _onPlansChanged() {
+    unawaited(_loadPlans().then((_) => _notify(), onError: (Object _) {}));
+  }
+
+  Future<void> _loadPlans() async {
+    final plans = await repository.readPlans(includeArchived: true);
+    if (!_disposed && !listEquals(plans, _plans)) _plans = plans;
+  }
+
   /// Namen kommen aus dem lokalen Katalog-Cache; nur wenn dort Einträge des
   /// Trainings fehlen, wird der Katalog geladen.
   Future<void> _loadMobilityNames() async {
@@ -728,10 +739,7 @@ class WorkoutViewModel extends ChangeNotifier {
   /// die Einträge einen neutralen Namen, ohne Cardio-Einheiten zählt nur der
   /// Haken von Hand.
   Future<void> _loadSupportData() async {
-    await _tryLoad(() async {
-      final plans = await repository.readPlans(includeArchived: true);
-      if (!_disposed) _plans = plans;
-    });
+    await _tryLoad(_loadPlans);
     await _tryLoad(() async {
       final checkIns = await repository.readCheckIns();
       if (!_disposed) _checkIns = checkIns;
@@ -1568,6 +1576,7 @@ class WorkoutViewModel extends ChangeNotifier {
     if (pending != null) scheduleMicrotask(() => settleSet(pending.setId));
     _preferences.weightUnit.removeListener(_onWeightUnit);
     repository.cardio?.changes.removeListener(_onCardioChanged);
+    repository.planChanges.removeListener(_onPlansChanged);
     unawaited(_trainingPresetsSubscription?.cancel());
     super.dispose();
   }

@@ -143,7 +143,7 @@ const _derivedKey = 'totals';
 const _positionKey = 'position';
 
 /// Objekte, in die der Merge nicht hineinsieht.
-const _opaqueKeys = {'derivation'};
+const _opaqueKeys = {'derivation', _repetitionTarget};
 
 final class _MergeConflict implements Exception {
   const _MergeConflict();

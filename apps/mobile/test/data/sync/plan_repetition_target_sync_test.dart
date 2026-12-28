@@ -111,15 +111,28 @@ void main() {
     expect(entry, isNot(PlanEntry.fromJson(_entry(null))));
   });
 
-  test('Merge: fremdes Ziel und eigene Satzzahl gehen zusammen', () {
-    expect(_merge(_entry(null), _entry(null), _entry(_range)), _entry(_range));
+  test('Merge: Ziel der einen und Satzzahl der anderen Seite gehen '
+      'zusammen', () {
+    expect(
+      _merge(_entry(null), _entry(null, sets: 4), _entry(_range)),
+      _entry(_range, sets: 4),
+    );
+    expect(
+      _merge(_entry(null), _entry(_range), _entry(null, sets: 4)),
+      _entry(_range, sets: 4),
+    );
     // Basis und eigener Stand von vor dem Update.
     expect(_merge(_old(), _old(), _entry(_range)), _entry(_range));
   });
 
   test('Merge: eigener Stand ohne Feld behält das Ziel', () {
     expect(
-      _merge(_entry(_range), _old(sets: 4), _entry(_range)),
+      _merge(
+        _entry(_range),
+        // Vom neuen Modell gelesen und wieder geschrieben.
+        PlanEntry.fromJson(_old(sets: 4)).toJson(),
+        _entry(_range),
+      ),
       _entry(_range, sets: 4),
     );
     expect(_merge(_old(), _old(sets: 4), _entry(null)), _entry(null, sets: 4));
@@ -133,6 +146,15 @@ void main() {
         _entry(null),
         _entry(_range),
         _entry({'type': 'range', 'low': 5, 'high': 7}),
+      ),
+      isNull,
+    );
+    // „Von“ und „Bis“ sind ein Wert: Aus 8–12 und 6–10 wird nie 6–12.
+    expect(
+      _merge(
+        _entry(_range),
+        _entry({'type': 'range', 'low': 8, 'high': 12}),
+        _entry({'type': 'range', 'low': 6, 'high': 10}),
       ),
       isNull,
     );

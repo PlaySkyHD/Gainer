@@ -285,6 +285,62 @@ void main() {
     );
   });
 
+  group('zwei heute offene Trainings', () {
+    // „Pull“ ist dran, „Push“ von vorgestern liegt zusätzlich auf heute.
+    final both = _cycle(
+      ['Push', null, 'Pull'],
+      first: _today.addDays(-2),
+      exceptions: [
+        TrainingScheduleException(
+          date: _today.addDays(-2),
+          planId: 'Push',
+          movedToDate: _today,
+        ),
+      ],
+    );
+
+    test('die Übungen beider Pläne zählen', () {
+      expect(openPlanIdsOfToday(both), unorderedEquals(['Pull', 'Push']));
+      expect(
+        _hint(both, [_exercise('Bankdrücken', _deload)]),
+        isA<DeloadHint>(),
+      );
+      expect(
+        _hint(both, [_exercise('Kreuzheben', _deload)]),
+        isA<DeloadHint>(),
+      );
+    });
+
+    test('je Übung gilt das Ziel des ersten Plans mit ihr', () {
+      TrainingPlanModel plan(String id, Map<String, RepetitionRange> targets) =>
+          TrainingPlanModel(
+            planId: id,
+            name: id,
+            previousValueSource: PreviousValueSource.exercise,
+            entries: [
+              for (final MapEntry(:key, :value) in targets.entries)
+                PlanEntry(
+                  entryId: '$id-$key',
+                  exerciseId: key,
+                  repetitionTarget: value,
+                ),
+            ],
+          );
+      final plans = [
+        plan('A', {'Rudern': (low: 4, high: 6)}),
+        plan('B', {'Rudern': (low: 10, high: 12), 'Curls': (low: 8, high: 10)}),
+        plan('C', {'Curls': (low: 15, high: 20)}),
+      ];
+      PlanTarget? target(String exercise, List<String> chosen) =>
+          PlanTarget.of(exercise, plans, chosen);
+
+      expect(target('Rudern', ['A', 'B'])!.planId, 'A');
+      expect(target('Rudern', ['B', 'A'])!.range, (low: 10, high: 12));
+      expect(target('Curls', ['A', 'B'])!.planId, 'B');
+      expect(target('Curls', const []), isNull);
+    });
+  });
+
   test('laufendes oder heute beendetes Training: kein Hinweis', () {
     final deload = [_exercise('Kreuzheben', _deload)];
 

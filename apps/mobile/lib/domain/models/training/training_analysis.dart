@@ -125,7 +125,7 @@ class TrainingAnalysisOptions {
     this.recoveryDays = const [],
     this.dayBrakes = true,
     this.plans = const [],
-    this.planId,
+    this.planIds = const [],
   });
 
   /// Index des Katalogs, wenn der Aufrufer ihn schon gebaut hat.
@@ -145,8 +145,9 @@ class TrainingAnalysisOptions {
   /// Trainingspläne mit ihren Wiederholungszielen, auch archivierte.
   final List<TrainingPlanModel> plans;
 
-  /// Gewählter Plan, etwa der des laufenden Trainings; siehe [PlanTarget.of].
-  final String? planId;
+  /// Gewählter Plan, etwa der des laufenden Trainings; bei mehreren gilt je
+  /// Übung der erste mit ihr. Siehe [PlanTarget.of].
+  final List<String> planIds;
 }
 
 /// Wiederholungsziel, das bei einer Übung den geschätzten Bereich der
@@ -158,13 +159,13 @@ class PlanTarget {
     required this.ownSessionsOnly,
   });
 
-  /// Maßgeblich ist der gewählte Plan [chosenPlanId], wenn er die Übung enthält
+  /// Maßgeblich ist der erste gewählte Plan aus [chosenPlanIds] mit der Übung
   /// (auch archiviert), sonst der einzige nicht archivierte Plan mit ihr. Ohne
   /// solchen Plan oder ohne Ziel darin `null`.
   static PlanTarget? of(
     String exerciseId,
     List<TrainingPlanModel> plans,
-    String? chosenPlanId,
+    List<String> chosenPlanIds,
   ) {
     final holding = [
       for (final plan in plans)
@@ -175,7 +176,10 @@ class PlanTarget {
         if (!plan.isArchived) plan,
     ];
     final decisive =
-        holding.where((plan) => plan.planId == chosenPlanId).firstOrNull ??
+        [
+          for (final id in chosenPlanIds)
+            ...holding.where((plan) => plan.planId == id),
+        ].firstOrNull ??
         (active.length == 1 ? active.single : null);
     if (decisive == null) return null;
     final range = planRepetitionTarget(decisive, exerciseId);
@@ -749,7 +753,7 @@ class TrainingAnalysis {
           collector.analyze(
             days,
             goal,
-            PlanTarget.of(collector.exerciseId, options.plans, options.planId),
+            PlanTarget.of(collector.exerciseId, options.plans, options.planIds),
           ),
     ]..sort(_byLastSession);
     final loads = [

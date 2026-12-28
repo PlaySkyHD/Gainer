@@ -2092,7 +2092,10 @@ class AccountScope {
       SyncRunState.inactiveClient,
     }.contains(report.state)) {
       // Gezogene Einheiten anderer Geräte: Listen wie das Tagebuch laden neu.
-      if (report.pulledBatches > 0) cardio.notifyExternalChange();
+      if (report.pulledBatches > 0) {
+        cardio.notifyExternalChange();
+        training.notifyExternalPlanChange();
+      }
       // GPS-Strecken bestätigter Einheiten hochladen (#823); die Warteschlange
       // liegt in der Datenbank und übersteht Neustarts.
       unawaited(cardio.tracks.uploadPending());
