@@ -538,6 +538,20 @@ Die App SHALL unter „Mehr › Darstellung“ die Farbwelten „Graphit“ (Lim
 - **WHEN** der Nutzer „Mehr › Darstellung“ öffnet
 - **THEN** trägt nur das Panel „Graphit“ rechts das Auswahlquadrat mit Haken und die Kante in Textfarbe, und „Mitternacht“ und „Iris“ zeigen dort kein leeres Kästchen
 
+### Requirement: Eigene Farben des Jahresrückblicks
+
+Die Karten des Jahresrückblicks, seine Karte in der Übersicht und sein Teilen-Bild SHALL eigene benannte Farbrollen nutzen, die in allen Farbwelten sowie in Hell und Dunkel gleich sind, und Zahlen in Geist setzen. Das ist die einzige Ausnahme von „Farbrollen“, „Signal nur als Fläche“ und den Leitzahlen in „Typografie“. Text MUST mindestens 4,5:1 erreichen, mit „Kontrast erhöhen“ 7:1. Die Prüfseite auffälliger Sätze nutzt die normalen Rollen.
+
+#### Scenario: Farbwelt gewechselt
+- **GIVEN** der Nutzer wechselt die Farbwelt und auf Dunkel
+- **WHEN** er den Jahresrückblick öffnet
+- **THEN** haben die Karten dieselben Farben wie zuvor, die Prüfseite die der gewählten Farbwelt
+
+#### Scenario: Kontrast erhöhen
+- **GIVEN** „Kontrast erhöhen“ ist aktiv
+- **WHEN** eine Karte erscheint
+- **THEN** erreicht jeder Text mindestens 7:1 auf seiner Fläche
+
 ### Requirement: Uhrzeit- und Dauerauswahl
 
 Uhrzeiten SHALL über ein Stunden- und ein Minutenraster mit sichtbarem Umschalter „Stunde | Minute“ sowie Minus und Plus mit Schrittweite und Einheit („−5 min“) gewählt werden; nach der Minute klappt die Auswahl zu. Eine leere Uhrzeit öffnet mit einem gekennzeichneten Vorschlag („Vorschlag 23:00“); gesetzt wird erst die gewählte Zeit oder „23:00 übernehmen“. Dauern werden über Minus, Plus und Vorschläge gewählt.
