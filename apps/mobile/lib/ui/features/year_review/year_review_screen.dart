@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import 'year_review_check_page.dart';
 import 'year_review_controls.dart';
 import 'year_review_deck.dart';
+import 'year_review_double_tap.dart';
 import 'year_review_feature.dart';
 import 'year_review_view_model.dart';
 
@@ -42,6 +43,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
   /// erst mit „Weiter zum Rückblick“.
   bool? _checking;
   YearGuess? _guess;
+  final _doubleTap = YearReviewDoubleTap();
 
   /// Satz, dessen Bestätigung gerade gespeichert wird.
   String? _confirming;
@@ -55,6 +57,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
 
   @override
   void dispose() {
+    _doubleTap.dispose();
     _model.dispose();
     super.dispose();
   }
@@ -69,17 +72,20 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
   Future<void> _confirm(SetOutlier outlier) async {
     if (_confirming == outlier.set.setId) return;
     _confirming = outlier.set.setId;
+    final feedback = _feedbackContext;
     final saved = await _model.confirm(outlier);
     _confirming = null;
-    if (!mounted) return;
-    setState(() => _confirmFailures = saved ? 0 : _confirmFailures + 1);
+    if (mounted) {
+      setState(() => _confirmFailures = saved ? 0 : _confirmFailures + 1);
+    }
+    if (!feedback.mounted) return;
     if (saved) {
-      _showUndoable('Satz bestätigt', outlier);
-    } else if (_checking != true) {
+      _showUndoable(feedback, 'Satz bestätigt', outlier);
+    } else if (!mounted || _checking != true) {
       // Die Prüfseite mit ihrem Fehlertext ist schon verlassen.
       unawaited(
         showGainerConfirmation(
-          context,
+          feedback,
           'Satz nicht gespeichert',
           kind: GainerConfirmationKind.error,
         ),
@@ -87,28 +93,34 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
     }
   }
 
+  /// Rückmeldungen und „Rückgängig“ überdauern das Schließen des Rückblicks.
+  BuildContext get _feedbackContext =>
+      Navigator.of(context, rootNavigator: true).context;
+
   /// Rückmeldung mit „Rückgängig“ für die Bestätigung von [outlier].
   void _showUndoable(
+    BuildContext feedback,
     String message,
     SetOutlier outlier, {
     GainerConfirmationKind kind = GainerConfirmationKind.success,
   }) => unawaited(
     showGainerConfirmation(
-      context,
+      feedback,
       message,
       kind: kind,
       withHaptic: kind == GainerConfirmationKind.error,
       action: GainerConfirmationAction(
         label: 'Rückgängig',
-        onPressed: () => _revoke(outlier),
+        onPressed: () => _revoke(feedback, outlier),
       ),
     ),
   );
 
-  Future<bool> _revoke(SetOutlier outlier) async {
+  Future<bool> _revoke(BuildContext feedback, SetOutlier outlier) async {
     final saved = await _model.revoke(outlier);
-    if (!saved && mounted) {
+    if (!saved && feedback.mounted) {
       _showUndoable(
+        feedback,
         'Satz bleibt bestätigt',
         outlier,
         kind: GainerConfirmationKind.error,
@@ -157,6 +169,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
     review: review,
     unit: _model.weightUnit,
     guess: _guessFor(review),
+    doubleTap: _doubleTap,
     onClose: _close,
     onShare: (png) => widget.feature.share.shareImage(png, year: widget.year),
   );

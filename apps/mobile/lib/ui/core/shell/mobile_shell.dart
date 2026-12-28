@@ -162,9 +162,13 @@ class MobileShell extends StatelessWidget {
                 repository: account.training,
                 activeWorkout: account.activeWorkout,
                 cardio: _cardioOf(account, _shareLinksOf(controller, account)),
-                onOpenCalendarDay: model.openCalendarDay,
                 reviews: _reviewsOf(account),
                 shareLinks: _shareLinksOf(controller, account),
+                tab: (
+                  changes: model,
+                  isVisible: () => model.selectedIndex == area.index,
+                  openCalendarDay: model.openCalendarDay,
+                ),
               ),
               MobileArea.nutrition => NutritionScreen(
                 viewModel: account.nutritionViewModel,

@@ -27,7 +27,6 @@ class YearCardScene {
     required this.guess,
     required this.shareBoundary,
     required this.closingActions,
-    required this.onRevealed,
   });
 
   final int year;
@@ -39,9 +38,6 @@ class YearCardScene {
 
   /// Tasten der letzten Karte.
   final Widget closingActions;
-
-  /// „Auflösen“ wurde getippt; Regler und Taste sind danach weg.
-  final VoidCallback onRevealed;
 }
 
 /// Fläche der Karte (Issue-Tabelle „Karten“).
@@ -125,7 +121,6 @@ class _YearReviewCardViewState extends State<YearReviewCardView>
 
   void _reveal() {
     setState(() => widget.scene.guess.revealed = true);
-    widget.scene.onRevealed();
     if (!MediaQuery.disableAnimationsOf(context)) _count.forward(from: 0);
     final texts = _texts;
     gainerAnnounce(context, [?texts.values, ?texts.note].join(' '));

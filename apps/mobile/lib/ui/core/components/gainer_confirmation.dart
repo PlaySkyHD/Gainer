@@ -150,7 +150,10 @@ void _showHud(
   required Duration duration,
   required GainerConfirmationAction? action,
 }) {
-  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  // Der Kontext des Root-Navigators liegt über seinem Overlay.
+  final overlay =
+      Overlay.maybeOf(context, rootOverlay: true) ??
+      Navigator.maybeOf(context, rootNavigator: true)?.overlay;
   if (overlay == null) return;
   final placement = _placementFor(context);
   _activeHud?.remove();

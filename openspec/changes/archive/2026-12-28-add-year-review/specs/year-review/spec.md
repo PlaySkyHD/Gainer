@@ -139,12 +139,17 @@ Die Karten SHALL als Vollbild mit Fortschrittsbalken und × erscheinen. Tippen a
 
 ### Requirement: Bewegung und Barrierefreiheit
 
-Der Wechsel SHALL eine Wischblende von 520 ms sein; Tippen währenddessen MUST ihn sofort beenden und den nächsten starten. Mit „Bewegung reduzieren“ MUST alles sofort vollständig stehen. VoiceOver MUST jede Karte als einen vollständigen Satz lesen, „Zurück“, „Weiter“ und „Schließen“ als eigene Tasten bieten und den Wechsel ansagen. Ab Textgröße 1,3 scrollt der Inhalt; nichts DARF abgeschnitten sein oder überlappen.
+Der Wechsel SHALL eine Wischblende von 520 ms sein; Tippen währenddessen MUST ihn sofort beenden und den nächsten starten. Der zweite Tipp eines Doppeltipps auf eine Taste DARF NICHT blättern. Mit „Bewegung reduzieren“ MUST alles sofort vollständig stehen. VoiceOver MUST jede Karte als einen vollständigen Satz lesen, „Zurück“, „Weiter“ und „Schließen“ als eigene Tasten bieten und den Wechsel ansagen. Ab Textgröße 1,3 scrollt der Inhalt; nichts DARF abgeschnitten sein oder überlappen.
 
 #### Scenario: Schnelles Tippen
 - **GIVEN** ein laufender Wechsel zur zweiten Karte
 - **WHEN** der Nutzer erneut rechts tippt
 - **THEN** endet er sofort, und der Wechsel zur dritten beginnt
+
+#### Scenario: Doppeltipp auf eine Taste
+- **GIVEN** die Schätzkarte vor dem Auflösen
+- **WHEN** der Nutzer doppelt auf „Auflösen“ tippt
+- **THEN** löst sie sich auf und bleibt stehen
 
 #### Scenario: VoiceOver
 - **GIVEN** VoiceOver ist aktiv

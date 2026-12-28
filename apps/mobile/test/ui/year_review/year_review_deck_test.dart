@@ -237,6 +237,28 @@ void main() {
     expect(find.text('Dein 2026 begann am 18. März.'), findsOneWidget);
   });
 
+  testWidgets('nach „Noch mal ansehen“ zählt ein schneller Tipp anderswo', (
+    tester,
+  ) async {
+    await pumpYearReview(
+      tester,
+      yearReviewFeature(FakeYearReviewSource(fullYearInput())),
+    );
+    await goToCard(tester, 9);
+    await tester.tap(find.byKey(const ValueKey('year-review-replay')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tapNext(tester);
+    await tester.pump(const Duration(milliseconds: 100));
+    // Auch zwei schnelle Tipps auf dieselbe Stelle der Karte zählen beide.
+    await tapNext(tester);
+    await tester.pumpAndSettle();
+
+    // Weder die erste noch die zweite Karte.
+    expect(find.text('Dein 2026 begann am 18. März.'), findsNothing);
+    expect(find.text(_question), findsNothing);
+    expect(find.byType(YearReviewCardView), findsOneWidget);
+  });
+
   testWidgets('ein Fehler beim Teilen lässt den Rückblick offen', (
     tester,
   ) async {

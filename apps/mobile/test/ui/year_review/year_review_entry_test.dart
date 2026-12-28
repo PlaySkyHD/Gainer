@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
+import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
+import 'package:gainer_mobile/ui/features/training/training_home_screen.dart';
 import 'package:gainer_mobile/ui/features/training/training_statistics_section.dart';
 import 'package:gainer_mobile/ui/features/week_review/week_review_card.dart';
 import 'package:gainer_mobile/ui/features/year_review/year_review_deck.dart';
@@ -247,6 +249,71 @@ void main() {
     await settle(tester);
 
     expect(find.text('Kreuzheben'), findsOneWidget);
+  });
+
+  group('Tagebuch nach einer Korrektur', () {
+    Future<CalendarHarness> pumpHome(
+      WidgetTester tester, {
+      TrainingTab? tab,
+    }) async {
+      final harness = await _harnessOn(tester, yearReviewNow);
+      final active = ActiveWorkoutController(harness.repository);
+      addTearDown(active.dispose);
+      await tester.pumpWidget(
+        trainingTestApp(
+          home: TrainingHomeScreen(
+            repository: harness.repository,
+            activeWorkout: active,
+            reviews: (
+              week: null,
+              year: yearReviewFeature(FakeYearReviewSource(smallYearInput())),
+            ),
+            tab: tab,
+          ),
+        ),
+      );
+      await settle(tester);
+      expect(find.text('Pull'), findsNothing);
+      return harness;
+    }
+
+    Future<void> change(WidgetTester tester, CalendarHarness harness) => tester
+        .runAsync(() => harness.finishedEmpty('Pull', LocalDay(2026, 10, 7)));
+
+    testWidgets('aus der Statistik', (tester) async {
+      final harness = await pumpHome(tester);
+      await tester.tap(find.text('Statistik'));
+      await settle(tester);
+      await tester.tap(_row);
+      await settle(tester);
+      await change(tester, harness);
+      await tester.tap(_close);
+      await settle(tester);
+
+      await tester.tap(find.text('Tagebuch'));
+      await settle(tester);
+
+      expect(find.text('Pull'), findsOneWidget);
+    });
+
+    testWidgets('aus der Übersicht, sobald der Tab erscheint', (tester) async {
+      final visible = ValueNotifier(false);
+      addTearDown(visible.dispose);
+      final harness = await pumpHome(
+        tester,
+        tab: (
+          changes: visible,
+          isVisible: () => visible.value,
+          openCalendarDay: (_) {},
+        ),
+      );
+      await change(tester, harness);
+
+      visible.value = true;
+      await settle(tester);
+
+      expect(find.text('Pull'), findsOneWidget);
+    });
   });
 
   testWidgets('die Zeile steht ganzjährig und öffnet den Rückblick', (

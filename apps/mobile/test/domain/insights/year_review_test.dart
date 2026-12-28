@@ -395,11 +395,16 @@ void main() {
       );
       expect(exerciseOf([...gain('B', 2), ...gain('A', 2)])?.name, 'A');
       // Dieselbe Übung mit zwei Gewichten, sonst gleich.
-      final twoWeights = _series('A', [
-        for (final (day, count) in [(0, 9), (1, 9), (20, 11)])
-          for (final kg in [45.0, 40.0]) (day, kg, count),
-      ]);
-      expect(exerciseOf(twoWeights)?.weightKg, 45);
+      for (final weights in [
+        [45.0, 40.0],
+        [40.0, 45.0],
+      ]) {
+        final twoWeights = _series('A', [
+          for (final (day, count) in [(0, 9), (1, 9), (20, 11)])
+            for (final kg in weights) (day, kg, count),
+        ]);
+        expect(exerciseOf(twoWeights)?.weightKg, 45, reason: '$weights');
+      }
     });
 
     test('höchstens acht Stapel mit erstem und letztem', () {

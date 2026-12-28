@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
@@ -12,6 +11,7 @@ import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'year_review_card_view.dart';
 import 'year_review_controls.dart';
+import 'year_review_double_tap.dart';
 import 'year_review_share_card.dart';
 import 'year_review_view_model.dart';
 
@@ -33,6 +33,7 @@ class YearReviewDeck extends StatefulWidget {
     required this.review,
     required this.unit,
     required this.guess,
+    required this.doubleTap,
     required this.onClose,
     required this.onShare,
     super.key,
@@ -41,6 +42,7 @@ class YearReviewDeck extends StatefulWidget {
   final YearReview review;
   final WeightUnit unit;
   final YearGuess guess;
+  final YearReviewDoubleTap doubleTap;
   final VoidCallback onClose;
 
   /// Teilt das fertige PNG; endet, wenn das Teilen-Menü geschlossen ist.
@@ -60,10 +62,6 @@ class _YearReviewDeckState extends State<YearReviewDeck>
 
   int _index = 0;
 
-  /// Läuft kurz, nachdem eine Taste verschwand: Der zweite Tipp eines
-  /// Doppeltipps trifft dann die Karte und soll sie nicht blättern.
-  Timer? _afterKey;
-
   /// Karte unter der laufenden Wischblende, sonst null.
   int? _previous;
   bool _forward = true;
@@ -80,18 +78,6 @@ class _YearReviewDeckState extends State<YearReviewDeck>
   bool get _isLast => _index == _cards.length - 1;
 
   @override
-  void initState() {
-    super.initState();
-    // „Weiter zum Rückblick“ und die Einstiege stehen an derselben Stelle.
-    _guardDoubleTap();
-  }
-
-  void _guardDoubleTap() {
-    _afterKey?.cancel();
-    _afterKey = Timer(kDoubleTapTimeout, () {});
-  }
-
-  @override
   void didUpdateWidget(YearReviewDeck oldWidget) {
     super.didUpdateWidget(oldWidget);
     // „Rückgängig“ nach der Prüfseite kann Karten entfernen.
@@ -103,7 +89,6 @@ class _YearReviewDeckState extends State<YearReviewDeck>
 
   @override
   void dispose() {
-    _afterKey?.cancel();
     _wipe.dispose();
     super.dispose();
   }
@@ -116,10 +101,7 @@ class _YearReviewDeckState extends State<YearReviewDeck>
     if (!_isFirst) _goTo(_index - 1, forward: false, animate: false);
   }
 
-  void _replay() {
-    _guardDoubleTap();
-    _goTo(0, forward: false, animate: true);
-  }
+  void _replay() => _goTo(0, forward: false, animate: true);
 
   void _goTo(int index, {required bool forward, required bool animate}) {
     if (index == _index) return;
@@ -139,7 +121,7 @@ class _YearReviewDeckState extends State<YearReviewDeck>
   }
 
   void _onTapUp(TapUpDetails details) {
-    if (_afterKey?.isActive ?? false) return;
+    if (widget.doubleTap.takeCardTap()) return;
     final width = context.size?.width ?? 0;
     details.localPosition.dx < width * _backShare ? _back() : _next();
   }
@@ -239,7 +221,6 @@ class _YearReviewDeckState extends State<YearReviewDeck>
                   guess: widget.guess,
                   shareBoundary: _shareBoundary,
                   closingActions: _closingActions(surface),
-                  onRevealed: _guardDoubleTap,
                 ),
               ),
             ),

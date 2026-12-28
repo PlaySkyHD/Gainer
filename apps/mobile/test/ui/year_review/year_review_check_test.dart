@@ -6,7 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/year_review/year_review_check_page.dart';
 import 'package:gainer_mobile/ui/features/year_review/year_review_deck.dart';
+import 'package:gainer_mobile/ui/features/year_review/year_review_feature.dart';
+import 'package:gainer_mobile/ui/features/year_review/year_review_screen.dart';
 
+import '../core/components/display_harness.dart';
 import 'year_review_ui_test_support.dart';
 
 Finder _set(int index) => find.byKey(ValueKey('year-review-set-odd-$index'));
@@ -26,6 +29,25 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
 /// Lässt die Bestätigung mit „Rückgängig“ ablaufen.
 Future<void> _finishConfirmation(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 6));
+  await tester.pumpAndSettle();
+}
+
+/// Öffnet den Rückblick über einer Seite, damit er sich schließen lässt.
+Future<void> _openOnRoute(
+  WidgetTester tester,
+  FakeYearReviewSource source,
+) async {
+  await tester.pumpWidget(
+    displayHarness(
+      child: Builder(
+        builder: (context) => CupertinoButton(
+          onPressed: () => openYearReview(context, yearReviewFeature(source)),
+          child: const Text('Öffnen'),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('Öffnen'));
   await tester.pumpAndSettle();
 }
 
@@ -159,6 +181,69 @@ void main() {
     await tester.pumpAndSettle();
     expect(source.confirmed, isEmpty);
     await _finishConfirmation(tester);
+  });
+
+  testWidgets('nach dem Schließen meldet „Rückgängig“ seinen Fehler', (
+    tester,
+  ) async {
+    final source = FakeYearReviewSource(fullYearInput(oddRepetitions: [101]));
+    await _openOnRoute(tester, source);
+    await _tapVisible(tester, _button(0, 'Stimmt so'));
+    await tester.tap(find.byKey(const ValueKey('year-review-close')));
+    await tester.pumpAndSettle();
+    expect(find.byType(YearReviewScreen), findsNothing);
+
+    source.failWrites = true;
+    await tester.tap(find.byKey(gainerConfirmationActionKey));
+    await tester.pumpAndSettle();
+    expect(find.text('Satz bleibt bestätigt'), findsOneWidget);
+
+    source.failWrites = false;
+    await tester.tap(find.byKey(gainerConfirmationActionKey));
+    await tester.pumpAndSettle();
+    expect(source.confirmed, isEmpty);
+    await _finishConfirmation(tester);
+  });
+
+  testWidgets('scheitert „Stimmt so“ nach dem Schließen, wird es gemeldet', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    final source = FakeYearReviewSource(fullYearInput(oddRepetitions: [101]))
+      ..writeGate = gate.future
+      ..failWrites = true;
+    await _openOnRoute(tester, source);
+    await _tapVisible(tester, _button(0, 'Stimmt so'));
+    await tester.tap(find.byKey(const ValueKey('year-review-close')));
+    await tester.pumpAndSettle();
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Satz nicht gespeichert'), findsOneWidget);
+    await _finishConfirmation(tester);
+  });
+
+  testWidgets('ein Doppeltipp auf „Rückgängig“ blättert nicht', (tester) async {
+    await pumpYearReview(
+      tester,
+      yearReviewFeature(
+        FakeYearReviewSource(fullYearInput(oddRepetitions: [101])),
+      ),
+    );
+    await _tapVisible(tester, _button(0, 'Stimmt so'));
+    await _tapVisible(tester, _continue);
+    await passDoubleTap(tester);
+    final position = tester.getCenter(find.byKey(gainerConfirmationActionKey));
+
+    await tester.tapAt(position);
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 55));
+    }
+    expect(find.byKey(gainerConfirmationActionKey), findsNothing);
+    await tester.tapAt(position);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dein 2026 begann am 18. März.'), findsOneWidget);
   });
 
   testWidgets('ein Doppeltipp auf „Weiter“ überspringt keine Karte', (
