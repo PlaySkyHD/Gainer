@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/insights/year_review_source.dart';
@@ -18,7 +20,9 @@ class YearGuess {
 /// Geöffneter Jahresrückblick: lädt, prüft Sätze und rechnet die Karten. Die
 /// offenen Sätze zählen nie mit.
 class YearReviewViewModel extends ChangeNotifier {
-  YearReviewViewModel({required this.source, required this.year});
+  YearReviewViewModel({required this.source, required this.year}) {
+    source.confirmationChanges.addListener(_onConfirmationsChanged);
+  }
 
   final YearReviewSource source;
   final int year;
@@ -29,6 +33,10 @@ class YearReviewViewModel extends ChangeNotifier {
   bool _hasError = false;
   bool _disposed = false;
   int _loads = 0;
+  bool _reading = false;
+
+  /// Eigene laufende Änderungen; deren Ergebnis zeigt [_changeConfirmed].
+  int _changing = 0;
 
   bool get isLoading => _data == null && !_hasError;
   bool get hasError => _hasError;
@@ -49,6 +57,7 @@ class YearReviewViewModel extends ChangeNotifier {
       _data = null;
       notifyListeners();
     }
+    _reading = true;
     YearReviewData? data;
     try {
       data = await source.read(year);
@@ -56,6 +65,7 @@ class YearReviewViewModel extends ChangeNotifier {
       data = null;
     }
     if (_disposed || load != _loads) return;
+    _reading = false;
     _hasError = data == null;
     _show(data);
   }
@@ -73,13 +83,25 @@ class YearReviewViewModel extends ChangeNotifier {
     Future<Set<SetConfirmation>> Function() change,
   ) async {
     final Set<SetConfirmation> confirmed;
+    _changing++;
     try {
       confirmed = await change();
     } on Object {
       return false;
+    } finally {
+      _changing--;
     }
-    if (!_disposed) _show(_data?.withConfirmed(confirmed));
+    if (_disposed) return true;
+    // Ein laufendes Laden kann noch die alten Bestätigungen gelesen haben.
+    if (_reading) unawaited(load());
+    _show(_data?.withConfirmed(confirmed));
     return true;
+  }
+
+  /// „Rückgängig“ oder eine späte Bestätigung aus einem schon geschlossenen
+  /// Rückblick.
+  void _onConfirmationsChanged() {
+    if (_changing == 0) unawaited(load());
   }
 
   void _show(YearReviewData? data) {
@@ -92,6 +114,7 @@ class YearReviewViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    source.confirmationChanges.removeListener(_onConfirmationsChanged);
     super.dispose();
   }
 }
@@ -99,7 +122,9 @@ class YearReviewViewModel extends ChangeNotifier {
 /// Karte „Dein Jahr“ der Übersicht: rechnet nur im Januar und nur, solange
 /// die Karte nicht ausgeblendet ist.
 class YearReviewEntryViewModel extends ChangeNotifier {
-  YearReviewEntryViewModel({required this.source, required this.clock});
+  YearReviewEntryViewModel({required this.source, required this.clock}) {
+    source.confirmationChanges.addListener(_onConfirmationsChanged);
+  }
 
   final YearReviewSource source;
   final DateTime Function() clock;
@@ -127,6 +152,12 @@ class YearReviewEntryViewModel extends ChangeNotifier {
     _today = today;
     _review = review;
     notifyListeners();
+  }
+
+  /// Ob die Karte steht, hängt nicht an Bestätigungen; fehlt sie, etwa nach
+  /// ×, bleibt sie weg.
+  void _onConfirmationsChanged() {
+    if (_today == null || _review != null) unawaited(load());
   }
 
   Future<YearReview?> _read(LocalDay today) async {
@@ -157,6 +188,7 @@ class YearReviewEntryViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    source.confirmationChanges.removeListener(_onConfirmationsChanged);
     super.dispose();
   }
 }

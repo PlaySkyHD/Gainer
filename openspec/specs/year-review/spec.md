@@ -67,6 +67,20 @@ Ist ein auffälliger Satz offen, SHALL beim Öffnen zuerst „Stimmen diese Sät
 - **WHEN** er auf 111 geändert wird
 - **THEN** meldet die App ihn wieder
 
+### Requirement: Rückmeldung zur Bestätigung
+
+Scheitert das Speichern, SHALL der Fehler am betroffenen Satz stehen, nach dem Verlassen der Prüfseite als kurze Meldung. Eine Änderung nach dem Schließen, etwa „Rückgängig“, MUST die Übersichtskarte und einen neu geöffneten Rückblick aktualisieren.
+
+#### Scenario: Fehler in langer Liste
+- **GIVEN** zehn offene Sätze und ein Gerät, das nicht speichern kann
+- **WHEN** der Nutzer beim ersten Satz „Stimmt so“ tippt
+- **THEN** steht der Fehler an diesem Satz und wird angesagt
+
+#### Scenario: Rückgängig nach dem Schließen
+- **GIVEN** ein bestätigter Satz und ein geschlossener und neu geöffneter Rückblick
+- **WHEN** der Nutzer in der ersten Meldung „Rückgängig“ tippt
+- **THEN** zählt der Satz weder im offenen Rückblick noch auf der Übersichtskarte mit
+
 ### Requirement: Karten mit Bedingung
 
 Der Rückblick SHALL bis zu zehn Karten in fester Reihenfolge zeigen: Trainingstage, Schätzfrage zum Volumen, Zeit, Reihenfolge, Muskeln, mehr Gewicht, eine Übung, besondere Tage, Körpergewicht, Abschluss. Die erste und letzte MUST immer erscheinen, jede andere nur mit genügend Daten. Sätze MUST wie in der Statistik zählen, einschließlich der Einstellung für Aufwärmsätze. Muskeln, Gewichts- und Übungsvergleich zählen nie Aufwärmsätze.
@@ -94,6 +108,15 @@ Die Schätzfrage SHALL einen Regler in Tonnen und nach „Auflösen“ das Volum
 - **GIVEN** 310 t und eine Schätzung von 250 t
 - **WHEN** der Nutzer „Auflösen“ tippt
 - **THEN** steht dort „Du hast 250 t getippt, also 60 t zu wenig.“
+
+### Requirement: Unvollständiges Volumen
+
+Fehlt ohne Check-in Körpergewicht in der Summe, SHALL die aufgelöste Schätzkarte darauf hinweisen. Abschlusskarte und geteiltes Bild MUST die Tonnen dann weglassen.
+
+#### Scenario: Körpergewicht fehlt
+- **GIVEN** ein Volumen über 6 t und Liegestütze vor dem ersten Check-in
+- **WHEN** der Nutzer „Auflösen“ tippt
+- **THEN** steht dort zusätzlich „Ohne Check-in fehlt dein Körpergewicht in der Summe.“, und auf dem geteilten Bild fehlen die Tonnen
 
 ### Requirement: Karten zu Reihenfolge und Muskeln
 

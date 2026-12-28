@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../../domain/models/insights/year_review.dart';
 import '../../../domain/models/training/set_outliers.dart';
 import '../../../domain/models/training/training_schedule.dart';
@@ -72,6 +74,10 @@ class YearReviewData {
 /// Liest die Daten des Jahresrückblicks und merkt sich Bestätigungen und die
 /// ausgeblendete Karte.
 abstract interface class YearReviewSource {
+  /// Meldet jede gespeicherte Änderung der Bestätigungen, auch eine nach dem
+  /// Schließen des Rückblicks.
+  Listenable get confirmationChanges;
+
   Future<YearReviewData> read(int year);
 
   /// Trainingstage des Jahres, ohne den übrigen Rückblick zu lesen.
@@ -88,7 +94,9 @@ abstract interface class YearReviewSource {
   Future<Set<SetConfirmation>> revoke(int year, SetConfirmation set);
 }
 
-/// Jahresrückblick aus den lokalen Repositories, also auch offline.
+/// Jahresrückblick aus den lokalen Repositories, also auch offline. Je Konto
+/// gibt es eine Quelle, damit Übersicht, Statistik und Rückblick dieselben
+/// Änderungen sehen.
 class LocalYearReviewSource implements YearReviewSource {
   LocalYearReviewSource({required this.training, this.cardio});
 
@@ -98,6 +106,11 @@ class LocalYearReviewSource implements YearReviewSource {
   /// Letzter Schreibvorgang; der nächste beginnt erst danach, sonst ginge bei
   /// schnellem Tippen eine Bestätigung verloren.
   Future<void> _lastWrite = Future.value();
+
+  final _confirmationChanges = ValueNotifier(0);
+
+  @override
+  Listenable get confirmationChanges => _confirmationChanges;
 
   LocalSyncStore get _store => training.store;
 
@@ -148,6 +161,7 @@ class LocalYearReviewSource implements YearReviewSource {
       for (final (:setId, :weightKg, :repetitions) in changed)
         {'setId': setId, 'weightKg': weightKg, 'repetitions': repetitions},
     ]);
+    _confirmationChanges.value++;
     return changed;
   });
 

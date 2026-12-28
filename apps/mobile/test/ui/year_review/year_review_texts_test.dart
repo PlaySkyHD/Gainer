@@ -36,6 +36,17 @@ void main() {
     expect(note(3100), endsWith('Genau getroffen.'));
   });
 
+  test('fehlendes Körpergewicht steht erst nach dem Auflösen dabei', () {
+    const card = YearVolumeCard(volumeKg: 310000, bodyweightMissing: true);
+    const hint = 'Ohne Check-in fehlt dein Körpergewicht in der Summe.';
+
+    expect(_texts(card).spoken, isNot(contains(hint)));
+    expect(
+      _texts(card, guess: YearGuess(3100)..revealed = true).note,
+      endsWith('Genau getroffen. $hint'),
+    );
+  });
+
   test('vor dem Auflösen verrät kein Text das Volumen', () {
     final texts = _texts(const YearVolumeCard(volumeKg: 310000));
 

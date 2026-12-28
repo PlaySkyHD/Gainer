@@ -140,9 +140,15 @@ enum YearVolumeObject {
 /// Karte 2: bewegtes Volumen als Schätzfrage. Tonnen stehen in ganzen
 /// Zehnteln, damit Anzeige und Abweichung zusammenpassen.
 class YearVolumeCard extends YearReviewCard {
-  const YearVolumeCard({required this.volumeKg});
+  const YearVolumeCard({
+    required this.volumeKg,
+    this.bodyweightMissing = false,
+  });
 
   final double volumeKg;
+
+  /// Ob ohne Check-in Körpergewicht in der Summe fehlt.
+  final bool bodyweightMissing;
 
   static const _limits = [16, 80, 160, 400, 800, 1600, 4000, 8000, 16000];
   static const _steps = 160;
@@ -488,7 +494,12 @@ YearVolumeCard? _volumeCard(_YearData data) {
   );
   return compareStatisticsValues(volume, _minVolumeKg) < 0
       ? null
-      : YearVolumeCard(volumeKg: volume);
+      : YearVolumeCard(
+          volumeKg: volume,
+          bodyweightMissing: data.strength.any(
+            (unit) => unit.stats.any((stat) => stat.bodyweightMissing),
+          ),
+        );
 }
 
 YearTimeCard? _timeCard(_YearData data) {
@@ -824,7 +835,9 @@ List<YearFigure> _figures(
   YearFigure figure(YearFigureKind kind, int value, [int? total]) =>
       (kind: kind, value: value, total: total);
   return [
-    if (volume != null) figure(YearFigureKind.tonnes, volume.shownTenths),
+    // Ohne Platz für einen Hinweis bleibt eine unvollständige Summe weg.
+    if (volume != null && !volume.bodyweightMissing)
+      figure(YearFigureKind.tonnes, volume.shownTenths),
     if (time != null) figure(YearFigureKind.hours, time.hours),
     if (weeks >= 2) figure(YearFigureKind.weeksInARow, weeks),
     if (order != null)

@@ -106,6 +106,18 @@ void main() {
     expect((await onlyOpen(reviews)).set.repetitions, 111);
   });
 
+  test('meldet gespeicherte Änderungen der Bestätigungen', () async {
+    final reviews = source();
+    var changes = 0;
+    reviews.confirmationChanges.addListener(() => changes++);
+    final set = confirmationOf(reps(100, id: testId(1)));
+
+    await reviews.confirm(2026, set);
+    expect(changes, 1);
+    await reviews.revoke(2026, set);
+    expect(changes, 2);
+  });
+
   test('parallele Bestätigungen gehen nicht verloren', () async {
     final reviews = source();
 

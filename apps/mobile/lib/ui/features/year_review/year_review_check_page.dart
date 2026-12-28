@@ -39,8 +39,9 @@ class YearReviewCheckPage extends StatelessWidget {
   final DateTime today;
   final YearCheckActions actions;
 
-  /// Fehlgeschlagene Versuche zu speichern; 0 ohne sichtbaren Fehler.
-  final int failures;
+  /// Fehlgeschlagene Versuche zu speichern je Satz-ID; der Fehler steht am
+  /// Satz selbst, damit er auch in langen Listen sichtbar ist.
+  final Map<String, int> failures;
 
   @override
   Widget build(BuildContext context) {
@@ -68,16 +69,11 @@ class YearReviewCheckPage extends StatelessWidget {
             outlier: outlier,
             unit: unit,
             today: today,
+            failures: failures[outlier.set.setId] ?? 0,
             actions: actions,
           ),
           const SizedBox(height: GainerSpacing.panelGap),
         ],
-        if (failures > 0)
-          GainerErrorText(
-            yearReviewConfirmError,
-            occurrence: failures,
-            padding: const EdgeInsets.only(top: GainerSpacing.xxs),
-          ),
         const SizedBox(height: GainerSpacing.m),
         GainerPillButton(
           key: const ValueKey('year-review-continue'),
@@ -105,6 +101,7 @@ class _OutlierCard extends StatelessWidget {
     required this.outlier,
     required this.unit,
     required this.today,
+    required this.failures,
     required this.actions,
     super.key,
   });
@@ -112,6 +109,7 @@ class _OutlierCard extends StatelessWidget {
   final SetOutlier outlier;
   final WeightUnit unit;
   final DateTime today;
+  final int failures;
   final YearCheckActions actions;
 
   @override
@@ -151,6 +149,13 @@ class _OutlierCard extends StatelessWidget {
               ],
             ),
           ),
+          // Über den Tasten: Dort hat der Nutzer gerade getippt.
+          if (failures > 0)
+            GainerErrorText(
+              yearReviewConfirmError,
+              occurrence: failures,
+              padding: const EdgeInsets.only(top: GainerSpacing.xs),
+            ),
           const SizedBox(height: GainerSpacing.s),
           _buttons(context),
         ],

@@ -6,7 +6,6 @@ import '../../../data/repositories/health/health_body_composition_sync.dart';
 import '../../../data/repositories/health/health_steps_sync.dart';
 import '../../../data/repositories/insights/week_review_source.dart';
 import '../../../data/repositories/insights/year_review_share_service.dart';
-import '../../../data/repositories/insights/year_review_source.dart';
 import '../../../data/repositories/profile/personal_data.dart';
 import '../../../data/repositories/strava/strava_service.dart';
 import '../../../data/repositories/sync/data_export_service.dart';
@@ -265,10 +264,7 @@ WeekReviewSource _weekReviewOf(AccountScope account) => LocalWeekReviewSource(
 
 /// Jahresrückblick aus den lokalen Daten des Kontos.
 YearReviewFeature _yearReviewOf(AccountScope account) => YearReviewFeature(
-  source: LocalYearReviewSource(
-    training: account.training,
-    cardio: account.cardio,
-  ),
+  source: account.yearReview,
   share: YearReviewShareService(),
   clock: () => account.training.nowUtc().toLocal(),
   openWorkout: (context, workoutId) => openWorkoutScreen(

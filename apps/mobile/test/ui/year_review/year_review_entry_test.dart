@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/data/repositories/insights/year_review_source.dart';
+import 'package:gainer_mobile/domain/models/insights/year_review.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training/training_home_screen.dart';
@@ -7,6 +9,7 @@ import 'package:gainer_mobile/ui/features/training/training_statistics_section.d
 import 'package:gainer_mobile/ui/features/week_review/week_review_card.dart';
 import 'package:gainer_mobile/ui/features/year_review/year_review_deck.dart';
 
+import '../../domain/insights/year_review_test_support.dart';
 import '../calendar/calendar_test_support.dart';
 import '../training/training_plans_test_support.dart';
 import '../training/training_test_support.dart';
@@ -249,6 +252,45 @@ void main() {
     await settle(tester);
 
     expect(find.text('Kreuzheben'), findsOneWidget);
+  });
+
+  testWidgets('spätes „Rückgängig“ aktualisiert die Karte der Übersicht', (
+    tester,
+  ) async {
+    // Nur mit dem auffälligen Satz erreicht das Jahr 6 t.
+    final source = FakeYearReviewSource(
+      YearReviewInput(
+        year: 2026,
+        workouts: [
+          for (var i = 0; i < 5; i++)
+            workout(
+              noon(20 + i),
+              minutes: 10,
+              blocks: [
+                block('Rudern', [
+                  reps(10, kg: 45),
+                  reps(10, kg: 45),
+                  if (i == 4) reps(100, kg: 45, id: 'odd'),
+                ]),
+              ],
+            ),
+        ],
+      ),
+    );
+    final open = (await source.read(2026)).openSets.single;
+    await source.confirm(2026, confirmationOf(open.set));
+    await _pumpCalendarOn(tester, yearReviewNow, source);
+    expect(find.text('5 Trainingstage, drei Karten.'), findsOneWidget);
+
+    await source.revoke(2026, confirmationOf(open.set));
+    await settle(tester);
+    expect(find.text('5 Trainingstage, zwei Karten.'), findsOneWidget);
+
+    // Nach × bringt eine Änderung die Karte nicht zurück.
+    await tester.tap(find.byKey(const ValueKey('year-review-dismiss')));
+    await source.confirm(2026, confirmationOf(open.set));
+    await settle(tester);
+    expect(_card, findsNothing);
   });
 
   group('Tagebuch nach einer Korrektur', () {

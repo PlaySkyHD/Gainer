@@ -112,7 +112,12 @@ YearCardTexts _volumeTexts(YearVolumeCard card, YearGuess guess) {
   return YearCardTexts(
     headline: question,
     values: '${formatTonnes(card.shownTenths)} Tonnen.',
-    note: '${_comparison(card)} ${_deviation(card, guess.tenths)}',
+    note: [
+      _comparison(card),
+      _deviation(card, guess.tenths),
+      if (card.bodyweightMissing)
+        'Ohne Check-in fehlt dein Körpergewicht in der Summe.',
+    ].join(' '),
   );
 }
 

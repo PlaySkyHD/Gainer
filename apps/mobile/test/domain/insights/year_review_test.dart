@@ -98,6 +98,43 @@ void main() {
   });
 
   group('Volumen', () {
+    test('ohne Check-in ist die Summe mit Liegestützen unvollständig', () {
+      YearReview withCheckIns(List<LocalDay> days) => review(
+        workouts: [
+          ..._withVolume(9000),
+          workout(
+            noon(50),
+            blocks: [
+              block('Liegestütze', [
+                reps(10),
+              ], kind: ExerciseKind.bodyweightLoaded),
+            ],
+          ),
+        ],
+        checkIns: [for (final day in days) checkIn(day, 80)],
+      );
+      bool hasTonnes(YearReview review) => review
+          .card<YearClosingCard>()!
+          .figures
+          .any((figure) => figure.kind == YearFigureKind.tonnes);
+
+      for (final missing in [
+        withCheckIns([]),
+        // Ein späterer Check-in gilt nicht rückwirkend.
+        withCheckIns([LocalDay(2026, 6, 1)]),
+      ]) {
+        final card = missing.card<YearVolumeCard>()!;
+        expect(card.volumeKg, 9000);
+        expect(card.bodyweightMissing, isTrue);
+        expect(hasTonnes(missing), isFalse);
+      }
+
+      final complete = withCheckIns([LocalDay(2026, 1, 2)]);
+      expect(complete.card<YearVolumeCard>()!.volumeKg, 9800);
+      expect(complete.card<YearVolumeCard>()!.bodyweightMissing, isFalse);
+      expect(hasTonnes(complete), isTrue);
+    });
+
     test('ab 6 t und fünf Krafttrainings', () {
       expect(
         review(workouts: _withVolume(6000)).card<YearVolumeCard>(),

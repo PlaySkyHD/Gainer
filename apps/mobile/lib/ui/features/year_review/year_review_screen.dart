@@ -47,7 +47,9 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
 
   /// Satz, dessen Bestätigung gerade gespeichert wird.
   String? _confirming;
-  int _confirmFailures = 0;
+
+  /// Fehlgeschlagene Bestätigungen je Satz-ID.
+  final _confirmFailures = <String, int>{};
 
   @override
   void initState() {
@@ -66,7 +68,9 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
 
   Future<void> _correct(SetOutlier outlier) async {
     await widget.feature.openWorkout(context, outlier.workoutId);
-    if (mounted) await _model.load();
+    if (!mounted) return;
+    setState(_confirmFailures.clear);
+    await _model.load();
   }
 
   Future<void> _confirm(SetOutlier outlier) async {
@@ -76,7 +80,12 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
     final saved = await _model.confirm(outlier);
     _confirming = null;
     if (mounted) {
-      setState(() => _confirmFailures = saved ? 0 : _confirmFailures + 1);
+      final setId = outlier.set.setId;
+      setState(
+        () => saved
+            ? _confirmFailures.remove(setId)
+            : _confirmFailures.update(setId, (n) => n + 1, ifAbsent: () => 1),
+      );
     }
     if (!feedback.mounted) return;
     if (saved) {

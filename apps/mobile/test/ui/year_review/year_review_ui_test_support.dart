@@ -104,6 +104,10 @@ class FakeYearReviewSource implements YearReviewSource {
   int reads = 0;
   int? dismissedYear;
   final confirmed = <SetConfirmation>{};
+  final _changes = ValueNotifier(0);
+
+  @override
+  Listenable get confirmationChanges => _changes;
 
   void _check(bool failing) {
     if (failing) throw StateError('nicht lesbar');
@@ -137,6 +141,7 @@ class FakeYearReviewSource implements YearReviewSource {
     await writeGate;
     _check(failWrites);
     confirmed.add(set);
+    _changes.value++;
     return {...confirmed};
   }
 
@@ -144,6 +149,7 @@ class FakeYearReviewSource implements YearReviewSource {
   Future<Set<SetConfirmation>> revoke(int year, SetConfirmation set) async {
     _check(failWrites);
     confirmed.remove(set);
+    _changes.value++;
     return {...confirmed};
   }
 }

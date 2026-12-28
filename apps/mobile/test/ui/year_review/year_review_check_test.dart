@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/insights/year_review.dart';
 import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/features/year_review/year_review_check_page.dart';
 import 'package:gainer_mobile/ui/features/year_review/year_review_deck.dart';
@@ -142,6 +143,55 @@ void main() {
     await _tapVisible(tester, _button(0, 'Stimmt so'));
     expect(_set(0), findsNothing);
     expect(find.text(yearReviewConfirmError), findsNothing);
+    await _finishConfirmation(tester);
+  });
+
+  testWidgets('in einer langen Liste steht der Fehler am Satz', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final source = FakeYearReviewSource(
+      fullYearInput(oddRepetitions: [for (var i = 0; i < 10; i++) 101 + i]),
+    )..failWrites = true;
+    await pumpYearReview(tester, yearReviewFeature(source));
+    tester.takeAnnouncements();
+
+    await _tapVisible(tester, _button(0, 'Stimmt so'));
+
+    final error = find.descendant(
+      of: _set(0),
+      matching: find.text(yearReviewConfirmError),
+    );
+    expect(error.hitTestable(), findsOneWidget);
+    expect(find.text(yearReviewConfirmError), findsOneWidget);
+    expect(
+      tester.takeAnnouncements().map((a) => a.message),
+      contains(yearReviewConfirmError),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('„Rückgängig“ erreicht einen neu geöffneten Rückblick', (
+    tester,
+  ) async {
+    final source = FakeYearReviewSource(fullYearInput(oddRepetitions: [101]));
+    await _openOnRoute(tester, source);
+    await _tapVisible(tester, _button(0, 'Stimmt so'));
+    await tester.tap(find.byKey(const ValueKey('year-review-close')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Öffnen'));
+    await tester.pumpAndSettle();
+    double volume() => tester
+        .widget<YearReviewDeck>(find.byType(YearReviewDeck))
+        .review
+        .cards
+        .whereType<YearVolumeCard>()
+        .single
+        .volumeKg;
+    final confirmed = volume();
+
+    await tester.tap(find.byKey(gainerConfirmationActionKey));
+    await tester.pumpAndSettle();
+
+    expect(volume(), closeTo(confirmed - 101 * 45, 1e-6));
     await _finishConfirmation(tester);
   });
 
