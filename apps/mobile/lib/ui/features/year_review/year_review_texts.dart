@@ -221,6 +221,7 @@ YearCardTexts _exerciseTexts(YearExerciseCard card, WeightUnit unit) =>
           '${card.name} mit ${formatReviewWeight(card.weightKg, unit)} '
           '${unit.label}. Erst ${_count(card.repetitions.first)} Mal, '
           'jetzt ${_count(card.repetitions.last)}.',
+      values: 'Je Training ${card.repetitions.map(_count).join(', ')}.',
       note: 'Ein Stapel je Training, eine Scheibe je Wiederholung.',
     );
 

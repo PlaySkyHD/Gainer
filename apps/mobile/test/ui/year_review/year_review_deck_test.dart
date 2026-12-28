@@ -1,7 +1,8 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/ui/features/year_review/year_review_card_view.dart';
 import 'package:gainer_mobile/ui/features/year_review/year_review_deck.dart';
@@ -83,6 +84,7 @@ void main() {
         await tester.tap(_reveal);
         await tester.pump();
         expect(tester.hasRunningAnimations, isFalse);
+        await passDoubleTap(tester);
       }
     }
   });
@@ -155,6 +157,14 @@ void main() {
 
     final slider = find.semantics.byLabel('Schätzung');
     final value = slider.evaluate().single.value;
+    final guess = tester.widget<CupertinoSlider>(_slider).value;
+    tester.semantics.customAction(
+      slider,
+      const CustomSemanticsAction(label: 'Einen Schritt mehr'),
+    );
+    await tester.pumpAndSettle();
+    // 400 t in 160 Schritten.
+    expect(tester.widget<CupertinoSlider>(_slider).value, guess + 25);
     expect(value, endsWith('Tonnen'));
     tester.semantics.increase(slider);
     await tester.pumpAndSettle();
@@ -193,6 +203,38 @@ void main() {
     int at(int x, int y) => pixels!.getUint32((y * 1080 + x) * 4);
     expect({at(0, 0), at(1079, 0), at(0, 1919), at(1079, 1919)}, {0xCCF82FFF});
     image.dispose();
+  });
+
+  testWidgets('ein Doppeltipp auf eine Taste blättert nicht', (tester) async {
+    Future<void> doubleTapAt(Offset position) async {
+      await tester.tapAt(position);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tapAt(position);
+      await tester.pumpAndSettle();
+      await passDoubleTap(tester);
+    }
+
+    final share = FakeYearReviewShare();
+    await pumpYearReview(
+      tester,
+      yearReviewFeature(FakeYearReviewSource(fullYearInput()), share: share),
+    );
+    await goToCard(tester, 1);
+    await doubleTapAt(tester.getCenter(_reveal));
+    expect(find.textContaining('getippt'), findsOneWidget);
+
+    await goToCard(tester, 8);
+    final left = tester.getRect(_share).centerLeft + const Offset(20, 0);
+    await tester.tapAt(left);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(left);
+    await _untilShared(tester, share);
+    expect(find.text('Bis nächstes Jahr.'), findsOneWidget);
+
+    await doubleTapAt(
+      tester.getCenter(find.byKey(const ValueKey('year-review-replay'))),
+    );
+    expect(find.text('Dein 2026 begann am 18. März.'), findsOneWidget);
   });
 
   testWidgets('ein Fehler beim Teilen lässt den Rückblick offen', (
@@ -251,6 +293,11 @@ void main() {
           await tester.tap(_reveal);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'aufgelöst');
+          expect(_graphicHeights(tester).reduce(math.max), greaterThan(159));
+          await passDoubleTap(tester);
+        }
+        if (i == 6 || i == 8) {
+          expect(_graphicHeights(tester).reduce(math.max), greaterThan(159));
         }
         if (i == 9) {
           await tester.ensureVisible(_share);
@@ -286,6 +333,16 @@ void main() {
     expect(find.byKey(const ValueKey('year-review-close')), findsOneWidget);
   });
 }
+
+/// Höhen der gezeichneten Grafiken der aktuellen Karte.
+Iterable<double> _graphicHeights(WidgetTester tester) => tester
+    .renderObjectList<RenderCustomPaint>(
+      find.descendant(
+        of: find.byType(YearReviewCardView),
+        matching: find.byType(CustomPaint),
+      ),
+    )
+    .map((box) => box.size.height);
 
 /// `toImage` läuft außerhalb der Testuhr.
 Future<void> _untilShared(

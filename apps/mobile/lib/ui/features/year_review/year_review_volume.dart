@@ -1,9 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../../domain/models/insights/year_review.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
 import 'year_review_controls.dart';
+import 'year_review_graphics.dart';
 import 'year_review_objects.dart';
 import 'year_review_texts.dart';
 import 'year_review_view_model.dart';
@@ -32,6 +36,8 @@ class YearVolumeGraphic extends StatelessWidget {
     const surface = YearReviewSurface.lime;
     final color = surface.foregroundOf(context);
     final eased = Curves.easeOutCubic.transform(count);
+    // Auch die Zeichnung allein unterschreitet die Mindesthöhe nicht.
+    final drawing = math.max(minYearGraphicHeight, height * 0.6);
     return ConstrainedBox(
       // Vor dem Auflösen steht die Zahl allein in der Mitte.
       constraints: BoxConstraints(minHeight: height * 0.7),
@@ -59,7 +65,7 @@ class YearVolumeGraphic extends StatelessWidget {
             Opacity(
               opacity: eased,
               child: SizedBox(
-                height: height * 0.6,
+                height: drawing,
                 width: double.infinity,
                 child: CustomPaint(
                   painter: YearObjectPainter(
@@ -104,7 +110,8 @@ class YearVolumeControls extends StatelessWidget {
   final ValueChanged<int> onChanged;
   final VoidCallback onReveal;
 
-  /// Schritte je Wischen mit VoiceOver, sonst wären es 158.
+  /// Schritte je Wischen mit VoiceOver, sonst wären es 158. Einzelne
+  /// Schritte gibt es als eigene Aktionen.
   static const _stepsPerAction = 8;
 
   int _moved(int steps) => (guess.tenths + steps * card.stepTenths).clamp(
@@ -132,6 +139,12 @@ class YearVolumeControls extends StatelessWidget {
           decreasedValue: _spoken(less),
           onIncrease: () => onChanged(more),
           onDecrease: () => onChanged(less),
+          customSemanticsActions: {
+            const CustomSemanticsAction(label: 'Einen Schritt mehr'): () =>
+                onChanged(_moved(1)),
+            const CustomSemanticsAction(label: 'Einen Schritt weniger'): () =>
+                onChanged(_moved(-1)),
+          },
           excludeSemantics: true,
           // Ein Tipp auf den Regler darf nicht weiterblättern.
           child: GestureDetector(

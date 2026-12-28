@@ -5,11 +5,18 @@ import 'package:flutter/cupertino.dart';
 import '../../../domain/models/insights/year_review.dart';
 import '../../core/theme.dart';
 
+/// So hoch bleibt eine Grafik auch bei großer Schrift.
+const minYearGraphicHeight = 160.0;
+
 /// Anteil des Teils [index] von [count] am Aufbau [progress]: Die Teile
-/// beginnen nacheinander und stehen am Ende alle.
+/// beginnen nacheinander, höchstens 80 ms versetzt, und stehen am Ende alle.
 double staggered(double progress, int index, int count) {
   const part = 1 / 3;
-  final start = count < 2 ? 0.0 : index / (count - 1) * (1 - part);
+  // 80 ms von 900 ms Aufbau.
+  const maxStep = 80 / 900;
+  final start = count < 2
+      ? 0.0
+      : index * math.min(maxStep, (1 - part) / (count - 1));
   return Curves.easeOutCubic.transform(
     ((progress - start) / part).clamp(0.0, 1.0),
   );

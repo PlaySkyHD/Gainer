@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -119,6 +121,64 @@ void main() {
     expect(_set(0), findsNothing);
     expect(find.text(yearReviewConfirmError), findsNothing);
     await _finishConfirmation(tester);
+  });
+
+  testWidgets('ein Fehler nach dem Weitergehen wird gemeldet', (tester) async {
+    final gate = Completer<void>();
+    final source = FakeYearReviewSource(fullYearInput(oddRepetitions: [101]))
+      ..writeGate = gate.future
+      ..failWrites = true;
+    await pumpYearReview(tester, yearReviewFeature(source));
+
+    await _tapVisible(tester, _button(0, 'Stimmt so'));
+    await _tapVisible(tester, _continue);
+    gate.complete();
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Satz nicht gespeichert'), findsOneWidget);
+    await _finishConfirmation(tester);
+  });
+
+  testWidgets('scheitert „Rückgängig“, bleibt es für einen neuen Versuch', (
+    tester,
+  ) async {
+    final source = FakeYearReviewSource(fullYearInput(oddRepetitions: [101]));
+    await pumpYearReview(tester, yearReviewFeature(source));
+    await _tapVisible(tester, _button(0, 'Stimmt so'));
+    await _tapVisible(tester, _continue);
+
+    source.failWrites = true;
+    await tester.tap(find.byKey(gainerConfirmationActionKey));
+    await tester.pumpAndSettle();
+    expect(find.text('Satz bleibt bestätigt'), findsOneWidget);
+    expect(source.confirmed, hasLength(1));
+
+    source.failWrites = false;
+    await tester.tap(find.byKey(gainerConfirmationActionKey));
+    await tester.pumpAndSettle();
+    expect(source.confirmed, isEmpty);
+    await _finishConfirmation(tester);
+  });
+
+  testWidgets('ein Doppeltipp auf „Weiter“ überspringt keine Karte', (
+    tester,
+  ) async {
+    await pumpYearReview(
+      tester,
+      yearReviewFeature(
+        FakeYearReviewSource(fullYearInput(oddRepetitions: [101])),
+      ),
+    );
+    await tester.ensureVisible(_continue);
+    final position = tester.getCenter(_continue);
+
+    await tester.tapAt(position);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(position);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dein 2026 begann am 18. März.'), findsOneWidget);
   });
 
   testWidgets('offene Sätze fragen beim nächsten Öffnen erneut', (

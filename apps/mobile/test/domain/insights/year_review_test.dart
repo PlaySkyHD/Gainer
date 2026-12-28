@@ -250,6 +250,20 @@ void main() {
       expect((card.matching, card.pairs), (10, 10));
     });
 
+    test('bei gleichem Ende entscheidet die ID', () {
+      YearOrderCard? withIds(String first, String second) => review(
+        workouts: [
+          ...fromPlans('abcabcabcab'),
+          workout(noon(20), minutes: 10, planId: 'c', id: first),
+          workout(noon(20), minutes: 10, planId: 'a', id: second),
+        ],
+        schedule: sequence(['a', 'b', 'c']),
+      ).card<YearOrderCard>();
+
+      expect(withIds('1', '2')?.matching, 12);
+      expect(withIds('2', '1')?.matching, 10);
+    });
+
     test('nur im Modus Reihenfolge', () {
       expect(
         review(workouts: fromPlans('abcabcabcab')).card<YearOrderCard>(),
@@ -380,6 +394,12 @@ void main() {
         'B',
       );
       expect(exerciseOf([...gain('B', 2), ...gain('A', 2)])?.name, 'A');
+      // Dieselbe Übung mit zwei Gewichten, sonst gleich.
+      final twoWeights = _series('A', [
+        for (final (day, count) in [(0, 9), (1, 9), (20, 11)])
+          for (final kg in [45.0, 40.0]) (day, kg, count),
+      ]);
+      expect(exerciseOf(twoWeights)?.weightKg, 45);
     });
 
     test('höchstens acht Stapel mit erstem und letztem', () {

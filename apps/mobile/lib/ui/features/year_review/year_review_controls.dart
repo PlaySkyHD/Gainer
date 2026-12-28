@@ -49,7 +49,8 @@ class YearReviewButton extends StatelessWidget {
   final String label;
   final YearReviewSurface surface;
 
-  /// null sperrt die Taste, ohne ihr Aussehen zu ändern.
+  /// null sperrt die Taste, ohne ihr Aussehen zu ändern. Sie nimmt Tipps
+  /// weiter an, damit sie nicht die Karte darunter blättern.
   final VoidCallback? onPressed;
   final bool filled;
 
@@ -60,7 +61,7 @@ class YearReviewButton extends StatelessWidget {
     final filledText = surface.isDark
         ? YearReviewSurface.lime.foregroundOf(context)
         : surface.background;
-    return GainerPressable(
+    final button = GainerPressable(
       effect: GainerPressEffect.press,
       semanticLabel: label,
       onTap: onPressed,
@@ -83,6 +84,12 @@ class YearReviewButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: () {},
+      child: button,
     );
   }
 }

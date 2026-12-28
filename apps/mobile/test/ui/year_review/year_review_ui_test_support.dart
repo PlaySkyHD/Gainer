@@ -98,6 +98,9 @@ class FakeYearReviewSource implements YearReviewSource {
   YearReviewInput input;
   bool failReads = false;
   bool failWrites = false;
+
+  /// Hält Schreibvorgänge auf, bis er fertig ist.
+  Future<void>? writeGate;
   int reads = 0;
   int? dismissedYear;
   final confirmed = <SetConfirmation>{};
@@ -131,6 +134,7 @@ class FakeYearReviewSource implements YearReviewSource {
 
   @override
   Future<Set<SetConfirmation>> confirm(int year, SetConfirmation set) async {
+    await writeGate;
     _check(failWrites);
     confirmed.add(set);
     return {...confirmed};
@@ -194,7 +198,12 @@ Future<void> pumpYearReview(
     ),
   );
   await tester.pumpAndSettle();
+  await passDoubleTap(tester);
 }
+
+/// Danach zählt ein Tipp nicht mehr zu einem Doppeltipp.
+Future<void> passDoubleTap(WidgetTester tester) =>
+    tester.pump(const Duration(milliseconds: 400));
 
 /// Tippt auf den rechten bzw. linken Rand der Karte.
 Future<void> tapNext(WidgetTester tester) =>

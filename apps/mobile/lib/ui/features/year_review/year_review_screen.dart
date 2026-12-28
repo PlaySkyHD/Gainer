@@ -73,24 +73,46 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
     _confirming = null;
     if (!mounted) return;
     setState(() => _confirmFailures = saved ? 0 : _confirmFailures + 1);
-    if (!saved) return;
-    unawaited(
-      showGainerConfirmation(
-        context,
-        'Satz bestätigt',
-        withHaptic: false,
-        action: GainerConfirmationAction(
-          label: 'Rückgängig',
-          onPressed: () => _revoke(outlier),
+    if (saved) {
+      _showUndoable('Satz bestätigt', outlier);
+    } else if (_checking != true) {
+      // Die Prüfseite mit ihrem Fehlertext ist schon verlassen.
+      unawaited(
+        showGainerConfirmation(
+          context,
+          'Satz nicht gespeichert',
+          kind: GainerConfirmationKind.error,
         ),
-      ),
-    );
+      );
+    }
   }
+
+  /// Rückmeldung mit „Rückgängig“ für die Bestätigung von [outlier].
+  void _showUndoable(
+    String message,
+    SetOutlier outlier, {
+    GainerConfirmationKind kind = GainerConfirmationKind.success,
+  }) => unawaited(
+    showGainerConfirmation(
+      context,
+      message,
+      kind: kind,
+      withHaptic: kind == GainerConfirmationKind.error,
+      action: GainerConfirmationAction(
+        label: 'Rückgängig',
+        onPressed: () => _revoke(outlier),
+      ),
+    ),
+  );
 
   Future<bool> _revoke(SetOutlier outlier) async {
     final saved = await _model.revoke(outlier);
     if (!saved && mounted) {
-      setState(() => _confirmFailures++);
+      _showUndoable(
+        'Satz bleibt bestätigt',
+        outlier,
+        kind: GainerConfirmationKind.error,
+      );
     }
     return saved;
   }

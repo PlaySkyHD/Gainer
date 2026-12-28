@@ -40,9 +40,11 @@ Future<void> _pumpStatistics(
   WidgetTester tester,
   FakeYearReviewSource source, {
   DateTime? now,
+  DateTime Function()? clock,
+  CalendarHarness? existing,
 }) async {
   final today = now ?? yearReviewNow;
-  final harness = await _harnessOn(tester, today);
+  final harness = existing ?? await _harnessOn(tester, today);
   await tester.pumpWidget(
     trainingTestApp(
       home: CupertinoPageScaffold(
@@ -51,7 +53,7 @@ Future<void> _pumpStatistics(
             repository: harness.repository,
             reviews: (
               week: null,
-              year: yearReviewFeature(source, clock: () => today),
+              year: yearReviewFeature(source, clock: clock ?? () => today),
             ),
           ),
         ),
@@ -174,6 +176,77 @@ void main() {
       expect(_row, findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     }
+  });
+
+  testWidgets('die Karte folgt der Mitternacht bei offener Übersicht', (
+    tester,
+  ) async {
+    var now = DateTime(2026, 12, 31, 12);
+    final harness = await _harnessOn(tester, now);
+    await pumpCalendar(
+      tester,
+      harness,
+      clock: () => now,
+      yearReview: yearReviewFeature(
+        FakeYearReviewSource(smallYearInput()),
+        clock: () => now,
+      ),
+    );
+
+    Future<void> nextDay(DateTime to) async {
+      now = to;
+      harness.training.now = to;
+      await tester.pump(const Duration(hours: 25));
+      await settle(tester);
+    }
+
+    expect(_card, findsNothing);
+    await nextDay(DateTime(2027, 1, 1, 12));
+    expect(_card, findsOneWidget);
+    await nextDay(DateTime(2027, 1, 2, 12));
+    expect(_card, findsOneWidget);
+    await nextDay(DateTime(2027, 2, 1, 12));
+    expect(_card, findsNothing);
+  });
+
+  testWidgets('die Zeile wechselt an Neujahr das Jahr', (tester) async {
+    var now = DateTime(2027, 12, 31, 12);
+    await _pumpStatistics(
+      tester,
+      FakeYearReviewSource(smallYearInput()),
+      now: now,
+      clock: () => now,
+    );
+    expect(find.text('Dein 2026'), findsOneWidget);
+
+    // Für 2027 gibt es keine Trainings.
+    now = DateTime(2028, 1, 1, 12);
+    await tester.pump(const Duration(hours: 13));
+    await settle(tester);
+
+    expect(_row, findsNothing);
+  });
+
+  testWidgets('nach dem Rückblick liest auch die übrige Statistik neu', (
+    tester,
+  ) async {
+    final harness = await _harnessOn(tester, yearReviewNow);
+    await _pumpStatistics(
+      tester,
+      FakeYearReviewSource(smallYearInput()),
+      existing: harness,
+    );
+    expect(find.text('Kreuzheben'), findsNothing);
+    await tester.tap(_row);
+    await settle(tester);
+    await tester.runAsync(
+      () => harness.finishedEmpty('Pull', LocalDay(2026, 10, 7)),
+    );
+
+    await tester.tap(_close);
+    await settle(tester);
+
+    expect(find.text('Kreuzheben'), findsOneWidget);
   });
 
   testWidgets('die Zeile steht ganzjährig und öffnet den Rückblick', (

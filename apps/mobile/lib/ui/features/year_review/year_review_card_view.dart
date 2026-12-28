@@ -16,8 +16,6 @@ import 'year_review_volume.dart';
 /// Ab dieser Textgröße schrumpft die Grafik, und der Inhalt scrollt.
 const _largeTextFrom = 1.3;
 
-const _minGraphicHeight = 160.0;
-
 /// Neigung der Teilen-Karte auf der letzten Karte.
 const _shareCardTilt = -0.055;
 
@@ -29,6 +27,7 @@ class YearCardScene {
     required this.guess,
     required this.shareBoundary,
     required this.closingActions,
+    required this.onRevealed,
   });
 
   final int year;
@@ -40,6 +39,9 @@ class YearCardScene {
 
   /// Tasten der letzten Karte.
   final Widget closingActions;
+
+  /// „Auflösen“ wurde getippt; Regler und Taste sind danach weg.
+  final VoidCallback onRevealed;
 }
 
 /// Fläche der Karte (Issue-Tabelle „Karten“).
@@ -123,6 +125,7 @@ class _YearReviewCardViewState extends State<YearReviewCardView>
 
   void _reveal() {
     setState(() => widget.scene.guess.revealed = true);
+    widget.scene.onRevealed();
     if (!MediaQuery.disableAnimationsOf(context)) _count.forward(from: 0);
     final texts = _texts;
     gainerAnnounce(context, [?texts.values, ?texts.note].join(' '));
@@ -138,7 +141,7 @@ class _YearReviewCardViewState extends State<YearReviewCardView>
         final large =
             MediaQuery.textScalerOf(context).scale(17) / 17 >= _largeTextFrom;
         final graphicHeight = math.max(
-          _minGraphicHeight,
+          minYearGraphicHeight,
           height * _graphicShare(large: large),
         );
         return SingleChildScrollView(
@@ -251,7 +254,7 @@ class _YearReviewCardViewState extends State<YearReviewCardView>
       ),
       final YearMusclesCard card => YearMusclesGraphic(
         card: card,
-        mapHeight: math.max(_minGraphicHeight, height * 0.78),
+        mapHeight: math.max(minYearGraphicHeight, height * 0.78),
         progress: progress,
       ),
       final YearWeightsCard card => YearWeightsGraphic(
@@ -262,7 +265,7 @@ class _YearReviewCardViewState extends State<YearReviewCardView>
       ),
       final YearExerciseCard card => YearExerciseGraphic(
         card: card,
-        height: height * 0.9,
+        height: math.max(minYearGraphicHeight, height * 0.9),
         color: color,
         progress: progress,
       ),
@@ -273,7 +276,7 @@ class _YearReviewCardViewState extends State<YearReviewCardView>
       ),
       final YearBodyweightCard card => YearBodyweightGraphic(
         card: card,
-        height: height * 0.8,
+        height: math.max(minYearGraphicHeight, height * 0.8),
         color: color,
         progress: progress,
       ),

@@ -104,7 +104,10 @@ class _TrainingStatisticsSectionState extends State<TrainingStatisticsSection> {
           children: [
             ?_weekReviewRow(),
             if (widget.reviews.year case final feature?)
-              YearReviewStatisticsRow(feature: feature),
+              YearReviewStatisticsRow(
+                feature: feature,
+                onClosed: _viewModel.load,
+              ),
             if (model.heatmap case final heatmap?
                 when heatmap.trainingDays > 0) ...[
               const GainerSectionHeader(title: 'Trainingstage'),

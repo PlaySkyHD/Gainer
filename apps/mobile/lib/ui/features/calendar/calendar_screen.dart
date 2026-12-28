@@ -309,12 +309,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
   ]);
 
   /// Zählt der Kalender einen neuen Tag als heute (Mitternacht, Rückkehr in
-  /// die App, Zeitzone), braucht auch der Tageshinweis dessen Analyse.
+  /// die App, Zeitzone), braucht auch der Tageshinweis dessen Analyse, und
+  /// „Dein Jahr“ gehört zum neuen Tag.
   void _onCalendarDay() {
     final today = _viewModel.today;
     if (today == _dayHintDay) return;
     _dayHintDay = today;
     unawaited(_dayHint.load());
+    unawaited(_yearReview?.load());
   }
 
   /// Liest das lokal gesicherte Ziel. Ein Fehler lässt das Ziel des
