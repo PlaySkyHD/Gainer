@@ -153,6 +153,26 @@ void main() {
       );
     });
 
+    test('eine Summe genau auf der Rundungsgrenze rundet auf', () {
+      // 4 × 90,1 kg × 12 + 90,8 kg × 19 = 6050 kg, als `double` knapp darunter.
+      final result = review(
+        workouts: _series('Heben', [
+          for (var i = 0; i < 4; i++) (i, 90.1, 12),
+          (4, 90.8, 19),
+        ]),
+      );
+      expect(result.card<YearVolumeCard>()!.volumeKg, 6050);
+      expect(result.card<YearVolumeCard>()!.shownTenths, 61);
+      expect(
+        result
+            .card<YearClosingCard>()!
+            .figures
+            .firstWhere((figure) => figure.kind == YearFigureKind.tonnes)
+            .value,
+        61,
+      );
+    });
+
     test('Regler', () {
       const card = YearVolumeCard(volumeKg: 310000);
       expect(
@@ -239,6 +259,44 @@ void main() {
       expect(time.totalSeconds, (100 + 360 + 50) * 60);
       expect(time.cardioSeconds, 50 * 60);
       expect(time.typicalStrengthMinutes, 90);
+    });
+
+    test('genau 5 Stunden aus ungeraden Dauern reichen', () {
+      // Zusammen 18000 s, als Summe von `double` knapp darunter.
+      const milliseconds = [3599000, 3599900, 3600200, 3600300, 3600600];
+      DateTime end(int day) =>
+          noon(day).add(Duration(milliseconds: milliseconds[day])).toUtc();
+      final strength = review(
+        workouts: [
+          for (var i = 0; i < 5; i++)
+            workout(noon(i)).copyWith(endedAtUtc: () => end(i)),
+        ],
+      ).card<YearTimeCard>()!;
+      expect(strength.hours, 5);
+
+      final onlyCardio = review(
+        cardioSessions: [
+          for (var i = 0; i < 5; i++)
+            CardioSession(
+              sessionId: 'ungerade-$i',
+              startedAtUtc: noon(i).toUtc(),
+              endedAtUtc: end(i),
+              heartRateBpm: const [],
+              rrIntervalsMs: const [],
+              createdAtUtc: noon(i).toUtc(),
+              updatedAtUtc: noon(i).toUtc(),
+            ),
+        ],
+      );
+      expect(onlyCardio.card<YearTimeCard>()!.cardioSeconds, 5 * 3600);
+      expect(
+        onlyCardio
+            .card<YearClosingCard>()!
+            .figures
+            .firstWhere((figure) => figure.kind == YearFigureKind.cardioHours)
+            .value,
+        5,
+      );
     });
 
     test('volle Tage und Rest', () {
