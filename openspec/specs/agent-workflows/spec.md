@@ -2312,6 +2312,14 @@ Hat der Nutzer im Refinement einen visuellen Entwurf bestätigt, SHALL der verö
 - **WHEN** der Agent das Issue veröffentlicht
 - **THEN** lädt er kein Bild hoch
 
+### Requirement: Erfundene Beispielwerte im Issue
+`refinement-readiness.md` SHALL verlangen, dass Beispielwerte im Issue immer erfunden sind. Zeigt ein Entwurf echte Nutzerdaten, SHALL der Agent jeden Wert vor dem Speichern des Issues ersetzen, auch in Akzeptanzkriterien und Rechenbeispielen, weil das Repository öffentlich ist.
+
+#### Scenario: Entwurf mit echten Trainingswerten
+- **GIVEN** der bestätigte Entwurf zeigt Gewichte und Wiederholungen aus dem echten Training des Nutzers
+- **WHEN** der Agent den Entwurf als Text im Issue beschreibt
+- **THEN** ersetzt er vor dem Speichern jeden dieser Werte durch einen erfundenen, auch in Akzeptanzkriterien und Rechenbeispielen
+
 ### Requirement: Beschriftungen bestehender Bildschirme im Entwurf
 Zeigt ein Entwurf im Refinement einen bestehenden Bildschirm oder ein bestehendes Sheet, SHALL der Agent dessen Titel, Abschnitte und Zeilen aus dem Code übernehmen, etwa per `git grep -n -E "title: '|header: '|label: '" origin/main -- <datei>`, statt sie zu erfinden. Neue Elemente SHALL im Entwurf als neu erkennbar sein. Die Regel SHALL in `refinement-readiness.md` direkt nach dem Satz zur Skizze oder Designreferenz stehen.
 
@@ -2495,6 +2503,14 @@ Die Mobile-Instructions SHALL in „Prüfen“ festhalten, dass `tester.runAsync
 - **GIVEN** ein Widget-Test legt bei offenem Screen Testdaten über ein Repository mit serialisierter Warteschlange an
 - **WHEN** er die Mobile-Instructions befolgt
 - **THEN** schreibt er über eine eigene Instanz desselben Stores, und der Test hängt nicht hinter dem `load()` des Screens aus der Fake-Zeit
+
+### Requirement: Zeitlimit für Folgentests des Wassertags
+Die beiden Tests in `apps/mobile/test/data/sync/foreign_change_merge_test.dart`, die alle Folgen eines neuen Wassertags gegen die Datenbank spielen, SHALL ein eigenes Zeitlimit von 2 Minuten setzen und alle Folgen behalten.
+
+#### Scenario: Ausgelasteter Rechner
+- **GIVEN** ein ausgelasteter Rechner, auf dem einer der beiden Tests länger als 30 Sekunden, aber weniger als 2 Minuten braucht
+- **WHEN** `flutter test test/data/sync/foreign_change_merge_test.dart` läuft
+- **THEN** prüft der Test alle Folgen und endet nicht an der Zeitgrenze
 
 ### Requirement: Ein CI-Workflow für Pull Requests und main
 Für Pull Requests gegen `main` und Pushes auf `main` SHALL neben `issue-linkage.yml` nur `ci.yml` laufen. Sein Job `changes` SHALL mit `scripts/ci_changes.py` aus den geänderten Pfaden die nötigen Jobs bestimmen; `lint` SHALL immer laufen. Eine Änderung an der CI-Definition, ein Push ohne bekannte Basis, ein manueller Start und der wöchentliche Lauf SHALL alle Jobs starten. Jeder Test SHALL je Lauf einmal laufen; mit Sonar-Token SHALL derselbe Testlauf die Analyse speisen.
@@ -2932,6 +2948,15 @@ Vor der ersten Produktfrage im Refinement SHALL der Agent den Bestand belegen: F
 - **WHEN** der Agent die erste Produktfrage stellt
 - **THEN** beschreibt die Frage zuerst, was der Nutzer in der App sieht und tut, und warum die Lücke ihn betrifft
 - **AND** nennt je Option die Folge für den Nutzer und Code- oder Issue-Namen erst danach
+
+### Requirement: MCP-Parität vor Produktfragen
+Plant ein Issue eine neue Ansicht, Eingabe, Kennzahl oder Datenart in der App, SHALL der Agent vor der ersten Produktfrage die Parität in `backend.instructions.md`, Abschnitt „MCP-Connector“, lesen. Eine Option ohne MCP-Tool SHALL nennen, dass sie dort eine Ausnahme braucht; deren Eintrag SHALL dann in den Scope gehören. `refinement-readiness.md` SHALL auf den Abschnitt verlinken, statt die Ausnahmeliste zu kopieren.
+
+#### Scenario: Option „kein Zugriff über Assistenten“
+- **GIVEN** ein Issue plant eine neue Ansicht in der App, und eine Option lautet „kein Zugriff über Assistenten“
+- **WHEN** der Agent dem Nutzer die Optionen vorlegt
+- **THEN** nennt diese Option, dass sie eine Ausnahme von der Parität in `backend.instructions.md` braucht
+- **AND** wählt der Nutzer sie, steht der Eintrag der Ausnahme im Scope des Issues
 
 ### Requirement: Gitar-Verification mit vollständig geprüften Dependencies
 `scripts/pr_wait.py` SHALL einen Verification-Block von `gitar-bot[bot]` auch als bekannt werten, wenn Eltern- und Unterabschnitt dieselbe vollständige Prüfung `<N>/<N> checked` zeigen, der Unterabschnitt danach genau das Badge `No known advisories` trägt und nur Paketzeilen mit `No advisories` sowie `<M> more dependencies` enthält. Teilprüfung, Advisory, anderer Paketstatus, fehlendes Badge oder Zusatztext SHALL Handlung bleiben.
@@ -4495,6 +4520,19 @@ Hängt ein Ergebnis, das App und Server beide rechnen, von der Reihenfolge gespe
 - **GIVEN** ein bestätigter Befund betrifft eine Zustandslogik, in der keine frühere Runde einen Fehler fand
 - **WHEN** der aufrufende Workflow den Fix vorbereitet
 - **THEN** genügt nach dieser Regel ein Bugfix-Test, der ohne den Fix fehlschlägt
+
+### Requirement: Folgentest über den Weg der App mit Gegenprobe
+`testing.instructions.md` SHALL für Tests aller kurzen Schrittfolgen gegen ein unabhängiges Soll verlangen, dass sie den Code über dieselbe Zusammenfassung wie die App speisen statt über nachgebaute Eingaben, dass sie bei einer Quelle ohne zugesicherte Reihenfolge in beiden Reihenfolgen laufen und dass vor dem Push jede Regel, einzeln in einer Kopie außerhalb des Worktrees entfernt, mindestens einen Test rot macht.
+
+#### Scenario: Quelle ohne zugesicherte Reihenfolge
+- **GIVEN** eine Quelle liefert zwei zeitgleiche Messungen ohne zugesicherte Reihenfolge
+- **WHEN** der Agent den Test aller kurzen Schrittfolgen schreibt
+- **THEN** speist der Test beide Lieferreihenfolgen über die Zusammenfassung der App ein und vergleicht jede mit dem unabhängigen Soll
+
+#### Scenario: Regel ohne erreichenden Test
+- **GIVEN** der Agent entfernt vor dem Push eine Regel in einer Kopie außerhalb des Worktrees, und alle Tests bleiben grün
+- **WHEN** er das Ergebnis der Gegenprobe auswertet
+- **THEN** ergänzt er einen Schritt oder einen Einzelfall, bis das Entfernen dieser Regel mindestens einen Test rot macht
 
 ### Requirement: Lesbare Vorschau bestehender Bildschirme im Refinement
 Für das heutige Aussehen bestehender Bildschirme SHALL `refinement-readiness.md` im Punkt „Bei UI-Entscheidungen …“ auf die Goldens in lesbarer Schrift hinweisen, für den Befehl auf „Lesbare Vorschau“ in `.agents/instructions/mobile.instructions.md` verlinken, statt ihn zu kopieren, und eine eigene Testkopie ausschließen. Der Hinweis SHALL direkt nach der Pflicht stehen, neue Elemente im Entwurf als neu erkennbar zu machen.

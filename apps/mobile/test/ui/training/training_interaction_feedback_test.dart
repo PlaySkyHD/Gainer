@@ -508,6 +508,7 @@ void main() {
           context,
           entry: const PlanEntry(entryId: 'e1', exerciseId: 'bench'),
           exerciseName: 'Bankdrücken',
+          exerciseKind: ExerciseKind.strength,
         );
       });
       await tester.enterText(find.byType(CupertinoTextField), 'Langsam');
@@ -598,6 +599,7 @@ void main() {
               supersetId: supersetId,
             ),
             exerciseName: 'Bankdrücken',
+            exerciseKind: ExerciseKind.strength,
           ),
         );
       });

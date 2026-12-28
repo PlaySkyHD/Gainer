@@ -1,4 +1,5 @@
 import 'training_analysis.dart';
+import 'training_plan_model.dart';
 import 'training_schedule.dart';
 
 /// Der eine Hinweis der Karte „Heute wichtig“ in der Übersicht.
@@ -80,31 +81,37 @@ DayHint? dayHint({
       _stagnation(exercises);
 }
 
-/// Ausgewertete Übungen des heute offenen Plans in Planreihenfolge, jede
-/// einmal; ohne die mit zu wenigen Daten.
+/// Pläne der heute offenen Trainings in Reihenfolge, mehrere etwa nach einem
+/// Verschieben. Nach ihren Wiederholungszielen rechnet die Analyse für
+/// [dayHint]; je Übung gilt der erste Plan mit ihr.
+List<String> openPlanIdsOfToday(TrainingScheduleProjection projection) {
+  final next = projection.nextInSequence();
+  if (next != null) return [next];
+  return [
+    for (final training in projection.day(projection.today).trainings)
+      if (training.isOpen) training.planId,
+  ];
+}
+
+/// Ausgewertete Übungen der heute offenen Pläne in Planreihenfolge, jede
+/// einmal; ohne die mit zu wenigen Daten oder ohne passenden Vorschlag.
 List<ExerciseAnalysis> _exercisesOfToday(
   TrainingScheduleProjection projection,
   TrainingAnalysis analysis,
 ) {
-  final planId =
-      projection.nextInSequence() ??
-      projection
-          .day(projection.today)
-          .trainings
-          .where((training) => training.isOpen)
-          .firstOrNull
-          ?.planId;
-  final plan = planId == null ? null : projection.plan(planId);
-  if (plan == null) return const [];
   final byId = {
     for (final item in analysis.exercises)
-      if (item.status != ExerciseProgressStatus.insufficientData)
+      if (item.status != ExerciseProgressStatus.insufficientData &&
+          item.suggestsForPlan)
         item.exerciseId: item,
   };
-  return [
-    for (final id in {for (final entry in plan.entries) entry.exerciseId})
-      ?byId[id],
-  ];
+  final ids = {
+    for (final planId in openPlanIdsOfToday(projection))
+      for (final entry
+          in projection.plan(planId)?.entries ?? const <PlanEntry>[])
+        entry.exerciseId,
+  };
+  return [for (final id in ids) ?byId[id]];
 }
 
 DayHint? _deload(List<ExerciseAnalysis> exercises) {

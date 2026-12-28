@@ -93,6 +93,11 @@ public static class TrainingPlanValidation
         {
             errors[$"{prefix}.SupersetId"] = "The superset identifier cannot be empty.";
         }
+        if (entry.RepetitionTarget?.IsValid() == false)
+        {
+            errors[$"{prefix}.RepetitionTarget"] =
+                "The repetition target must be none, or range with 1 <= low <= high <= 100.";
+        }
     }
 
     internal static string? NormalizeText(string? value) =>

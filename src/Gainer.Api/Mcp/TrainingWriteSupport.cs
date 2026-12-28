@@ -332,4 +332,12 @@ public sealed record PlanEntryInput(
     [property: Description("Working sets, 0 to 50 (at least one set in total); default 3 for a new entry.")] int? WorkingSets = null,
     [property: Description("Superset: entries with the same value are trained together and should follow each other, " +
         "e.g. \"A\"; an existing SupersetId keeps that superset, an empty string removes it.")] string? Superset = null,
-    [property: Description("Notes for this exercise in the plan; an empty string clears them.")] string? Notes = null);
+    [property: Description("Notes for this exercise in the plan; an empty string clears them.")] string? Notes = null,
+    [property: Description("Repetitions to aim at in every working set; Gainer's suggestions follow this range. A new " +
+        "entry defaults to none. Not shown or used for exercises measured in time or carries.")] RepetitionTargetInput? RepetitionTarget = null);
+
+/// <summary>The repetition target of a plan entry for save_training_plan.</summary>
+public sealed record RepetitionTargetInput(
+    [property: Description("range (with low and high) or none (clears it).")] string Type,
+    [property: Description("range: lower end, 1 to 100.")] int? Low = null,
+    [property: Description("range: upper end, low to 100.")] int? High = null);

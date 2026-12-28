@@ -385,6 +385,10 @@ class SyncPayloadCodec {
             'workingSets': entry['workingSets'],
             'notes': entry['notes'],
             'supersetId': entry['supersetId'],
+            // `null` ließe das gespeicherte Ziel stehen; „kein Ziel“ entfernt
+            // es. Bodies einer älteren App-Version kennen das Feld nicht.
+            if (entry.containsKey('repetitionTarget'))
+              'repetitionTarget': entry['repetitionTarget'] ?? _noTarget,
           }),
         ),
         // Wie `mobilityEntries`: Bodies einer älteren App-Version kennen die
@@ -392,6 +396,8 @@ class SyncPayloadCodec {
         if (body['cardioBlocks'] != null)
           'cardioBlocks': _mappedList(body['cardioBlocks'], _cardioBlock),
       });
+
+  static const _noTarget = {'type': 'none'};
 
   static Map<String, Object?> _cardioBlock(Map<String, dynamic> block) => {
     'cardioBlockId': block['cardioBlockId'],
@@ -402,8 +408,7 @@ class SyncPayloadCodec {
     'intensity': block['intensity'],
     // `null` ließe das gespeicherte Ziel stehen; „kein Ziel“ entfernt es.
     // Bodies einer älteren App-Version kennen das Feld nicht.
-    if (block.containsKey('target'))
-      'target': block['target'] ?? const {'type': 'none'},
+    if (block.containsKey('target')) 'target': block['target'] ?? _noTarget,
   };
 
   /// Vollständiger Stand des Rhythmus (D3a). Kinder werden bei jeder

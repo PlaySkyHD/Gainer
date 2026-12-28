@@ -33,7 +33,8 @@ public sealed class GainerTrainingPlanWriteTools(
     [Description("Creates a training plan or changes one (planId from list_training_plans). A plan has a name, " +
         "optional notes, previousValues (Exercise: a workout from the plan shows each exercise's values of its last " +
         "workout, the default; Plan: the values of the last workout from this plan) and entries in order: an exercise " +
-        "by ID or name, warm-up and working sets, an optional superset label and notes. Passing entries replaces the " +
+        "by ID or name, warm-up and working sets, an optional repetition target (repetitionTarget range such as 8 to 10; " +
+        "get_training_analysis progresses in this range), an optional superset label and notes. Passing entries replaces the " +
         "list in the given order; keep an existing entry by its EntryId (from get_training_plan), then omitted fields " +
         "keep their values. Cardio such as 5 minutes easy on the cross trainer before and 10 minutes easy cardio after " +
         "the workout belongs in cardioBlocks, not in the notes: passing cardioBlocks replaces them in the given order " +
@@ -260,10 +261,23 @@ public sealed class GainerTrainingPlanWriteTools(
                 entry.WarmupSets ?? previous?.WarmupSets ?? 0,
                 entry.WorkingSets ?? previous?.WorkingSets ?? DefaultWorkingSets,
                 TrainingWrites.Text(entry.Notes, previous?.Notes),
-                entry.Superset is null ? previous?.SupersetId : supersets.Map(entry.Superset)));
+                entry.Superset is null ? previous?.SupersetId : supersets.Map(entry.Superset),
+                entry.RepetitionTarget is { } target ? ParseTarget(target, $"entries[{index}]") : previous?.RepetitionTarget));
         }
 
         return result;
+    }
+
+    private static RepetitionTarget ParseTarget(RepetitionTargetInput input, string at)
+    {
+        var target = new RepetitionTarget(input.Type?.Trim().ToLowerInvariant() ?? string.Empty)
+        {
+            Low = input.Low,
+            High = input.High,
+        };
+        return target.IsValid()
+            ? target
+            : throw new McpException($"{at}.repetitionTarget must be none, or range with 1 <= low <= high <= 100.");
     }
 
     /// <summary>Checks the entry arguments and collects the exercises to look up: new entries and changed exercises.</summary>
@@ -340,7 +354,7 @@ public sealed class GainerTrainingPlanWriteTools(
         return $"Trainingsplan „{plan.Name}“ ändern: {string.Join("; ", changes)}?";
     }
 
-    /// <summary>Entries in German with their sets and superset letter, e.g. „Bankdrücken (3 Sätze, Superset A)“.</summary>
+    /// <summary>Entries in German, e.g. „Bankdrücken (3 Sätze, Ziel 8–10 Wdh., Superset A)“.</summary>
     private static string Entries(IReadOnlyList<TrainingPlanEntryValues> entries, IReadOnlyDictionary<Guid, string> names)
     {
         if (entries.Count == 0) return "keine Übungen";
@@ -353,8 +367,9 @@ public sealed class GainerTrainingPlanWriteTools(
         return string.Join(", ", entries.Select(entry =>
         {
             string superset = entry.SupersetId is { } id ? $", Superset {letters[id]}" : string.Empty;
+            string target = entry.RepetitionTarget?.OrNull() is { } range ? $", {range.Label()}" : string.Empty;
             return $"{names.GetValueOrDefault(entry.ExerciseId, "Übung")} " +
-                $"({TrainingWrites.Sets(entry.WarmupSets, entry.WorkingSets)}{superset})";
+                $"({TrainingWrites.Sets(entry.WarmupSets, entry.WorkingSets)}{target}{superset})";
         }));
     }
 
@@ -381,7 +396,8 @@ public sealed class GainerTrainingPlanWriteTools(
     {
         var ids = new StableIds(stored);
         return string.Join(';', entries.Select(entry => string.Join(',', ids.Of(entry.EntryId), entry.ExerciseId,
-            entry.WarmupSets, entry.WorkingSets, entry.Notes?.Trim(), ids.Of(entry.SupersetId))));
+            entry.WarmupSets, entry.WorkingSets, entry.RepetitionTarget?.Low, entry.RepetitionTarget?.High,
+            entry.Notes?.Trim(), ids.Of(entry.SupersetId))));
     }
 
     private Guid UserId() => userContext.UserId ?? throw new McpException("No user.");

@@ -265,6 +265,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
       context,
       entry: entry,
       exerciseName: _nameOf(entry.exerciseId),
+      exerciseKind: _kindOf(entry.exerciseId),
     );
     if (edit == null || !mounted) return;
     _changed(() {
@@ -454,6 +455,13 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
 
   String _nameOf(String exerciseId) =>
       _exercises[exerciseId]?.name ?? 'Unbekannte Übung';
+
+  ExerciseKind _kindOf(String exerciseId) =>
+      _exercises[exerciseId]?.exerciseType ?? ExerciseKind.strength;
+
+  /// Ziel des Eintrags; auf Zeit oder Strecke zählen keine Wiederholungen.
+  RepetitionRange? _targetOf(PlanEntry entry) =>
+      _kindOf(entry.exerciseId).hasRepetitions ? entry.repetitionTarget : null;
 
   /// Buchstabe der Superset-Gruppe, zu der der Eintrag gehört.
   String? _supersetLetter(int index) {
@@ -878,13 +886,18 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
     final entryErrors = [
       _errors['entries[$index].workingSets'],
       _errors['entries[$index].warmupSets'],
+      _errors['entries[$index].repetitionTarget'],
       _errors['entries[$index].notes'],
     ].whereType<String>();
     final setCount = entry.warmupSets + entry.workingSets;
-    final details = [
+    final sets = [
       '$setCount Sätze',
       if (entry.warmupSets > 0) '${entry.warmupSets} Aufwärmsätze',
     ].join(' · ');
+    final target = _targetOf(entry);
+    final details = target == null
+        ? sets
+        : '$sets · Ziel ${repetitionRangeLabel(target)}';
     return GainerCard(
       padding: EdgeInsets.zero,
       child: GainerPressable(
@@ -895,7 +908,8 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
         semanticLabel: [
           _nameOf(entry.exerciseId),
           if (letter != null) 'Superset $letter',
-          details,
+          sets,
+          if (target != null) 'Ziel ${spokenRepetitionRange(target)}',
           ?entry.notes,
           ...entryErrors,
         ].join(', '),

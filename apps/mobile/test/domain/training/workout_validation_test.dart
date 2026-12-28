@@ -187,6 +187,35 @@ void main() {
       ),
       returnsNormally,
     );
+    for (final (low, high, valid) in [
+      (1, 100, true),
+      (8, 8, true),
+      (0, 8, false),
+      (9, 8, false),
+      (8, 101, false),
+    ]) {
+      expect(
+        () => validateTrainingPlan(
+          plan(
+            PlanEntry(
+              entryId: 'e',
+              exerciseId: 'x',
+              repetitionTarget: (low: low, high: high),
+            ),
+          ),
+        ),
+        valid
+            ? returnsNormally
+            : throwsA(
+                isA<WorkoutValidationException>().having(
+                  (error) => error.fields.keys,
+                  'fields',
+                  ['entries[0].repetitionTarget'],
+                ),
+              ),
+        reason: '$low–$high',
+      );
+    }
   });
 
   test('catalog factors are checked against contract bounds', () {

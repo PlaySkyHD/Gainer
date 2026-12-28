@@ -90,8 +90,8 @@ void main() {
     controller.dispose();
   });
 
-  test('ein nach der ersten Seite abgebrochener Pull erreicht das '
-      'Widget', () async {
+  test('ein nach der ersten Seite abgebrochener Pull erreicht Widget und '
+      'offenes Training', () async {
     final native = _FakeNativeFeatures();
     final apiFactory = _FakeApiFactory();
     final controller = _controller(
@@ -115,9 +115,12 @@ void main() {
           code: 'unavailable',
           message: 'unavailable',
         );
+      var planChanges = 0;
+      account.training.planChanges.addListener(() => planChanges++);
       await expectLater(account.synchronize(), throwsA(isA<ApiException>()));
       await account.nativeLifecycle.todayWidget.flush();
       expect(native.todaySnapshots.last.energyEatenKcal, 450);
+      expect(planChanges, 1);
     } finally {
       await controller.logout();
       controller.dispose();

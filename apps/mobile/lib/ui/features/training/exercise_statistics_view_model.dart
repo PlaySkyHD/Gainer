@@ -273,6 +273,7 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
         index: index,
         bodyGoals: inputs.bodyGoals,
         recoveryDays: inputs.recoveryDays,
+        plans: plans,
       ),
     );
     exerciseContext = ExerciseContext.compute(

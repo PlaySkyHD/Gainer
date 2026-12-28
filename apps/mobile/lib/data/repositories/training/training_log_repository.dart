@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/health/daily_recovery.dart';
 import '../../../domain/models/training/cardio_plan_completion.dart';
@@ -121,6 +123,16 @@ class TrainingLogRepository {
 
   final IdFactory _ids;
   final DateTime Function() _clock;
+
+  final ValueNotifier<int> _planRevision = ValueNotifier(0);
+
+  /// Meldet bearbeitete und gezogene Pläne ([notifyExternalPlanChange]), damit
+  /// ein offenes Training dem Wiederholungsziel folgt.
+  ValueListenable<int> get planChanges => _planRevision;
+
+  /// Pläne haben sich außerhalb dieses Repositorys geändert, etwa durch einen
+  /// Sync-Pull.
+  void notifyExternalPlanChange() => _planRevision.value++;
 
   /// Liefert eine neue ID für Trainings, Sätze, Pläne und Übungen.
   String newId() => _ids();
@@ -590,6 +602,7 @@ class TrainingLogRepository {
       body: next.toJson(),
       envelope: _pending(plan.planId, old, next.toJson()),
     );
+    _planRevision.value++;
     return next;
   }
 
@@ -676,7 +689,11 @@ class TrainingLogRepository {
     final preview = await previewPlanFromWorkout(workoutId);
     final existing = preview.existingPlan;
     if (existing != null && overwriteExisting) {
-      return updatePlan(preview.plan.copyWith(planId: existing.planId));
+      return updatePlan(
+        rules
+            .withRepetitionTargetsOf(existing, preview.plan)
+            .copyWith(planId: existing.planId),
+      );
     }
     return createPlan(preview.plan);
   }

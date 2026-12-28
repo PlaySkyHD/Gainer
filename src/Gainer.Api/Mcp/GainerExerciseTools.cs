@@ -24,8 +24,8 @@ public sealed class GainerExerciseTools(
         OpenWorld = false, UseStructuredContent = true)]
     [Description("Everything about one exercise in one call, as on the app's exercise context tab: the exercise with " +
         "its primary and secondary muscles and equipment; the entries of active (not archived) training plans that " +
-        "use it (plan, 1-based position, warm-up and working sets; plans have no target repetitions, the repetition " +
-        "range is in the recommendation); the last sessions of the period, newest first (day, working sets, best " +
+        "use it (plan, 1-based position, warm-up and working sets; the repetition range, from the plan's target when " +
+        "the exercise is in exactly one active plan, is in the recommendation, the targets are in get_training_plan); the last sessions of the period, newest first (day, working sets, best " +
         "estimated one-rep max, volume); its training analysis of the period exactly as in get_training_analysis " +
         "(status, trend, fatigue, recommendation with alternatives, causes) but without SessionDetails, which " +
         "RecentSessions replaces (null without a session in the period and for exercises measured in time or carries, " +
