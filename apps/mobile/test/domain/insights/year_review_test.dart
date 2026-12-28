@@ -675,6 +675,81 @@ void main() {
     });
   });
 
+  group('Lange Reihen', () {
+    test('Summen genau auf der Grenze', () {
+      final result = review(
+        workouts: [
+          for (var i = 0; i < 250; i++)
+            workout(
+              noon(i),
+              blocks: [
+                block('Heben', [
+                  if (i == 0) ...[
+                    for (var set = 0; set < 3; set++) reps(10, kg: 90.2),
+                    reps(8, kg: 107.9),
+                  ] else
+                    for (var set = 0; set < 4; set++) reps(11, kg: 99.3),
+                ]),
+              ],
+            ).copyWith(
+              endedAtUtc: () =>
+                  noon(i)
+                      .add(Duration(milliseconds: i == 0 ? 3596016 : 3600016))
+                      .toUtc(),
+            ),
+        ],
+      );
+      expect(result.card<YearTimeCard>()!.hours, 250);
+      expect(result.card<YearVolumeCard>()!.shownTenths, 10920);
+    });
+
+    test('Summen stimmen mit ganzzahliger Rechnung überein', () {
+      final random = Random(1332);
+      for (var run = 0; run < 30; run++) {
+        var hundredths = 0;
+        var strengthMs = 0;
+        var cardioMs = 0;
+        final workouts = <Workout>[];
+        final sessions = <CardioSession>[];
+        for (var i = 0; i < 200; i++) {
+          final sets = <LoggedSet>[];
+          for (var set = 0; set < 3; set++) {
+            final weight = 1000 + random.nextInt(20000);
+            final count = 1 + random.nextInt(20);
+            hundredths += weight * count;
+            sets.add(reps(count, kg: weight / 100));
+          }
+          final ms = 600000 + random.nextInt(3000000);
+          strengthMs += ms;
+          workouts.add(
+            workout(noon(i), blocks: [block('Heben', sets)]).copyWith(
+              endedAtUtc: () => noon(i).add(Duration(milliseconds: ms)).toUtc(),
+            ),
+          );
+          final run = 600000 + random.nextInt(3000000);
+          cardioMs += run;
+          final start = noon(i).add(const Duration(hours: 3));
+          sessions.add(
+            CardioSession(
+              sessionId: 'lauf-$i',
+              startedAtUtc: start.toUtc(),
+              endedAtUtc: start.add(Duration(milliseconds: run)).toUtc(),
+              heartRateBpm: const [],
+              rrIntervalsMs: const [],
+              createdAtUtc: start.toUtc(),
+              updatedAtUtc: start.toUtc(),
+            ),
+          );
+        }
+        final result = review(workouts: workouts, cardioSessions: sessions);
+        expect(result.card<YearVolumeCard>()!.volumeKg, hundredths / 100);
+        final time = result.card<YearTimeCard>()!;
+        expect(time.totalSeconds, (strengthMs + cardioMs) / 1000);
+        expect(time.cardioSeconds, cardioMs / 1000);
+      }
+    });
+  });
+
   test('entfernte offene Sätze wirken, als hätte es sie nie gegeben', () {
     final random = Random(1332);
     for (var run = 0; run < 40; run++) {

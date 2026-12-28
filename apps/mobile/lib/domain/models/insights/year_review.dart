@@ -445,9 +445,8 @@ class _YearData {
 
   int get setCount => strength.fold(0, (sum, unit) => sum + unit.setCount);
 
-  double get cardioSeconds => _withoutResidue(
-    cardio.fold(0, (sum, unit) => sum + _secondsOf(unit.session)),
-  );
+  double get cardioSeconds =>
+      _exactSum([for (final unit in cardio) _secondsOf(unit.session)]);
 }
 
 typedef _StrengthUnit = ({
@@ -459,16 +458,17 @@ typedef _StrengthUnit = ({
 
 extension on _StrengthUnit {
   int get setCount => stats.fold(0, (sum, stat) => sum + stat.setCount);
-
-  double get volumeKg => stats.fold(0, (sum, stat) => sum + stat.volumeKg);
 }
 
-/// Summe [value] ohne Rechenrest hinter der achten Nachkommastelle (Genauigkeit
-/// von [compareStatisticsValues]). Sonst läge eine Summe von genau 5 Stunden
-/// oder 6050 kg knapp unter der Grenze und fiele beim Abschneiden oder Runden
-/// zu klein aus.
-double _withoutResidue(double value) =>
-    (value * 100000000).roundToDouble() / 100000000;
+/// Summe in ganzen Einheiten der achten Nachkommastelle (Genauigkeit von
+/// [compareStatisticsValues]). Als `double` addiert läge eine Summe von genau
+/// 5 Stunden oder 6050 kg knapp unter der Grenze und fiele beim Abschneiden oder
+/// Runden zu klein aus; der Rest wächst mit der Zahl der Einheiten.
+double _exactSum(Iterable<double> values) =>
+    values.fold(0, (sum, value) => sum + (value * _unitsPerOne).round()) /
+    _unitsPerOne;
+
+const _unitsPerOne = 100000000;
 
 double _secondsOf(CardioSession session) =>
     session.duration.inMicroseconds / Duration.microsecondsPerSecond;
@@ -496,9 +496,10 @@ List<YearRay> _raysOf(Map<LocalDay, _DayMinutes> minutes) {
 
 YearVolumeCard? _volumeCard(_YearData data) {
   if (data.strength.length < _minStrengthWorkouts) return null;
-  final volume = _withoutResidue(
-    data.strength.fold(0, (sum, unit) => sum + unit.volumeKg),
-  );
+  final volume = _exactSum([
+    for (final unit in data.strength)
+      for (final stat in unit.stats) stat.volumeKg,
+  ]);
   return compareStatisticsValues(volume, _minVolumeKg) < 0
       ? null
       : YearVolumeCard(
@@ -512,9 +513,7 @@ YearVolumeCard? _volumeCard(_YearData data) {
 YearTimeCard? _timeCard(_YearData data) {
   final strength = [for (final unit in data.strength) unit.seconds]..sort();
   final cardio = data.cardioSeconds;
-  final total = _withoutResidue(
-    strength.fold(cardio, (sum, seconds) => sum + seconds),
-  );
+  final total = _exactSum([cardio, ...strength]);
   if (total < _minTimeSeconds) return null;
   return YearTimeCard(
     totalSeconds: total,
