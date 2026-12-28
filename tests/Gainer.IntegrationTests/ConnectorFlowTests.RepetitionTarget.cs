@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Gainer.Contracts.Sync;
 using Gainer.Core.Insights;
-using Gainer.Core.Mutations;
 using Microsoft.AspNetCore.Builder;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;

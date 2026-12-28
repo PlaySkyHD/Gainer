@@ -592,7 +592,7 @@ public static class TrainingAnalysis
             AnalysisSession? compared = target is { OwnSessionsOnly: true }
                 ? sessions.FindLast(item => item.SourcePlanId == target.PlanId)
                 : sessions[^1];
-            var progression = new Progression(
+            var progression = new ProgressionBasis(
                 compared ?? sessions[^1], target is null || compared is null ? null : (target.Low, target.High));
             TrainingRecommendation recommendation = Recommendations.Of(
                 sessions[^1], Type,
@@ -734,7 +734,7 @@ public static class TrainingAnalysis
     /// The session the double progression and holding start from, and the plan's repetition target; without a target the
     /// range follows from the session.
     /// </summary>
-    private sealed record Progression(AnalysisSession Session, (int Low, int High)? Target);
+    private sealed record ProgressionBasis(AnalysisSession Session, (int Low, int High)? Target);
 
     /// <summary>
     /// Inputs of a recommendation besides the last session; <paramref name="HoldingGoal"/> is maintain or cut, else null.
@@ -744,7 +744,7 @@ public static class TrainingAnalysis
         bool Fatigued,
         decimal? EstimatedOneRepMaxChangePercent,
         BodyGoalKind? HoldingGoal,
-        Progression Progression);
+        ProgressionBasis Progression);
 
     private static class Recommendations
     {
@@ -799,7 +799,7 @@ public static class TrainingAnalysis
 
         /// <summary>Double progression in the plan's target, else in the range of the session's best top set.</summary>
         private static TrainingRecommendation DoubleProgression(
-            Progression progression,
+            ProgressionBasis progression,
             bool weighted,
             decimal? logged,
             decimal? step,
