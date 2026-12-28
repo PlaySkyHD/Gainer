@@ -166,6 +166,15 @@ void main() {
       expect(await stored(), {_waist: 81});
     });
 
+    test('eine neue Messung mit demselben Zeitpunkt ersetzt', () async {
+      platform.waist = [tape('a', 83.4)];
+      await sync.run();
+      platform.waist = [tape('corrected', 82.4)];
+
+      expect(await sync.run(), 1);
+      expect(await stored(), {_waist: 82.4});
+    });
+
     test('dieselbe Messung zählt nach einem Zeitzonenwechsel nicht am '
         'Nachbartag', () async {
       final at = DateTime(2026, 12, 11, 20).toUtc();

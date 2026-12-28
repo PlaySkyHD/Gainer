@@ -63,7 +63,8 @@ class WaistImportLedger {
   /// Ob [day] die gespeicherte Taille [storedCm] ersetzt: nur mit einer neuen
   /// jüngsten Messung und nur einen leeren Wert oder einen, der selbst aus
   /// Apple Health stammt. Eine übernommene Taille weicht keiner älteren
-  /// Messung, die erst später in Apple Health ankam.
+  /// Messung, die erst später in Apple Health ankam; eine neue mit demselben
+  /// Messzeitpunkt ersetzt sie, etwa nach einer Korrektur in der Quelle.
   bool takesOver(HealthWaistCandidate day, double? storedCm) {
     if (_knows(day.latestId)) return false;
     if (storedCm == null) return true;
@@ -73,7 +74,7 @@ class WaistImportLedger {
       return day.valuesOfDay.contains(storedCm);
     }
     final importedAt = known?.importedAtUtc;
-    return importedAt == null || day.latestAtUtc.isAfter(importedAt);
+    return importedAt == null || !day.latestAtUtc.isBefore(importedAt);
   }
 
   /// Sucht über alle Tage: Nach einem Zeitzonenwechsel kann dieselbe Messung
