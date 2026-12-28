@@ -170,6 +170,25 @@ void main() {
       },
     );
 
+    test('findet Gainers Wert nach einem Zeitzonenwechsel am Nachbartag; '
+        'fremde Messungen von dort zählen nicht', () async {
+      WaistSample neighbour(String? syncIdentifier) => WaistSample(
+        uuid: syncIdentifier ?? 'foreign-neighbour',
+        measuredAtUtc: DateTime(2026, 12, 11, 18).toUtc(),
+        centimeters: 82.5,
+        sourceName: syncIdentifier == null ? 'Maßband' : 'Gainer',
+        syncIdentifier: syncIdentifier,
+      );
+      platform.waist = [neighbour(_ownToday), foreign()];
+      expect(await coordinator.deletionOf(_today), HealthWaistDelete.ask);
+      await save(_today, 81);
+      expect(platform.waistWrites.single.cm, 81);
+
+      platform.waist = [neighbour(null)];
+      await save(_today, 80);
+      expect(platform.waistWrites.last.cm, 80);
+    });
+
     test('Fehler beim Prüfen lässt Apple Health unberührt', () async {
       await save(_today, 82.5);
       platform.waistReadError = StateError('locked');

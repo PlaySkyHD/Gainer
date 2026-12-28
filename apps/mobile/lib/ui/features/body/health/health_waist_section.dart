@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import '../../../../data/repositories/health/health_waist_sync.dart';
 import '../../../../data/repositories/health/waist_health_coordinator.dart';
 import '../../../core/components/components.dart';
+import '../../../core/theme.dart';
 
 const _deleteTitle = 'Beim Löschen';
 
@@ -25,6 +26,9 @@ class HealthWaistSection extends StatefulWidget {
 }
 
 class _HealthWaistSectionState extends State<HealthWaistSection> {
+  /// Ohne Apple Health auf diesem Gerät fehlt der Abschnitt.
+  bool _available = true;
+
   /// Null, solange unbekannt; der Schalter ist dann deaktiviert.
   bool? _autoImport;
   HealthWaistDelete _deletion = HealthWaistDelete.ask;
@@ -32,8 +36,18 @@ class _HealthWaistSectionState extends State<HealthWaistSection> {
   @override
   void initState() {
     super.initState();
+    unawaited(_readAvailability());
     unawaited(_readAutoImport());
     unawaited(_readDeletion());
+  }
+
+  Future<void> _readAvailability() async {
+    try {
+      final available = await widget.sync.platform.isAvailable();
+      if (mounted) setState(() => _available = available);
+    } on Object {
+      // Unbekannt: Der Abschnitt bleibt; jeder Zugriff prüft selbst.
+    }
   }
 
   Future<void> _readAutoImport() async {
@@ -95,7 +109,14 @@ class _HealthWaistSectionState extends State<HealthWaistSection> {
   };
 
   @override
-  Widget build(BuildContext context) => GainerGroupedSection(
+  Widget build(BuildContext context) => _available
+      ? Padding(
+          padding: const EdgeInsets.only(bottom: GainerSpacing.m),
+          child: _section(),
+        )
+      : const SizedBox.shrink();
+
+  Widget _section() => GainerGroupedSection(
     header: 'Taille',
     footer:
         'Beim Öffnen kommen neue Messungen anderer Apps in deine Körpermaße; '

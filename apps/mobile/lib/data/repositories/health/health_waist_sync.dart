@@ -73,6 +73,7 @@ class HealthWaistSync extends HealthAutoImportSync<HealthWaistCandidate> {
         localDate: localDate,
         latestId: sample.uuid,
         latestCm: waistCm,
+        latestAtUtc: sample.measuredAtUtc,
         probeIds: {...?earlier?.probeIds, sample.uuid},
         valuesOfDay: {...?earlier?.valuesOfDay, waistCm},
       );

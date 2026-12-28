@@ -165,10 +165,8 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
     if (widget.measurementImports case HealthMeasurementImports(
       waist: final sync?,
       :final waistHealth?,
-    )) ...[
+    ))
       HealthWaistSection(sync: sync, waistHealth: waistHealth),
-      const SizedBox(height: GainerSpacing.m),
-    ],
   ];
 
   /// Schalter der automatischen Gewichtsübernahme. Einschalten fragt den

@@ -524,10 +524,8 @@ final class NativeHealthKit {
     guard isAvailable() else { throw NativeHealthKitError.unavailable }
     try validateRange(from: start, to: end)
     let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
-    let sort = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)
-    let samples = try await queryBodyMass(
-      type: HKQuantityType(.waistCircumference), predicate: predicate, sort: sort)
-    return samples.map { sample in
+    let samples = try await fetchSamples(type: HKQuantityType(.waistCircumference), predicate: predicate)
+    return samples.compactMap { $0 as? HKQuantitySample }.map { sample in
       NativeWaistSample(
         uuid: sample.uuid.uuidString.lowercased(),
         measuredAtUtcEpochMilliseconds: Int64(sample.startDate.timeIntervalSince1970 * 1000),

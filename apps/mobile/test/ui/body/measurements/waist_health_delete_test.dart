@@ -347,26 +347,30 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 5));
     });
 
-    testWidgets('während der Prüfung weiter bearbeitet: nichts gesichert', (
-      tester,
-    ) async {
-      await pump(tester);
-      final gate = Completer<void>();
-      health.waistGate = gate.future;
-      await tester.tap(find.byKey(const ValueKey('measurements-add')));
-      await tester.pumpAndSettle();
-      await tester.enterText(waistField, '');
-      await tester.pump();
-      await tester.tap(save);
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.enterText(waistField, '81');
-      gate.complete();
-      await settle(tester);
+    for (final text in const ['81', '39']) {
+      testWidgets('während der Prüfung $text eingetragen: nichts gesichert', (
+        tester,
+      ) async {
+        setting.choice = HealthWaistDelete.delete;
+        await pump(tester);
+        final gate = Completer<void>();
+        health.waistGate = gate.future;
+        await tester.tap(find.byKey(const ValueKey('measurements-add')));
+        await tester.pumpAndSettle();
+        await tester.enterText(waistField, '');
+        await tester.pump();
+        await tester.tap(save);
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.enterText(waistField, text);
+        gate.complete();
+        await settle(tester);
 
-      expect(find.text('Taille löschen?'), findsNothing);
-      expect(tester.widget<GainerPillButton>(save).onPressed, isNotNull);
-      expect(model.dayOf(_today)![_waist], 82.5);
-    });
+        expect(find.text('Taille löschen?'), findsNothing);
+        expect(tester.widget<GainerPillButton>(save).onPressed, isNotNull);
+        expect(model.dayOf(_today)![_waist], 82.5);
+        expect(health.waistDeletes, isEmpty);
+      });
+    }
   });
 
   testWidgets('Sichern schreibt nur eine geänderte Taille und wartet nicht', (

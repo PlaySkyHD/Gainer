@@ -153,6 +153,39 @@ void main() {
       },
     );
 
+    test('eine ältere Messung, die später ankommt, ersetzt nichts', () async {
+      platform.waist = [tape('a', 82, hour: 10)];
+      await sync.run();
+      platform.waist = [tape('late', 84, hour: 8)];
+
+      expect(await sync.run(), 0);
+      expect(await stored(), {_waist: 82});
+
+      platform.waist = [...platform.waist, tape('new', 81, hour: 11)];
+      expect(await sync.run(), 1);
+      expect(await stored(), {_waist: 81});
+    });
+
+    test('dieselbe Messung zählt nach einem Zeitzonenwechsel nicht am '
+        'Nachbartag', () async {
+      final at = DateTime(2026, 12, 11, 20).toUtc();
+      HealthWaistCandidate day(String localDate) => (
+        localDate: localDate,
+        latestId: 'a',
+        latestCm: 83.4,
+        latestAtUtc: at,
+        probeIds: {'a'},
+        valuesOfDay: {83.4},
+      );
+      Future<int> import(String localDate) => measurements.autoImportWaist([
+        day(localDate),
+      ], sessionGuard: () => true);
+
+      expect(await import('2026-12-11'), 1);
+      expect(await import(_today), 0);
+      expect(await stored(), isNull);
+    });
+
     test('ein gleicher Wert wird nur vermerkt', () async {
       await enter(83.4);
       platform.waist = [tape('a', 83.42)];
@@ -278,6 +311,7 @@ void main() {
           localDate: localDate,
           latestId: localDate,
           latestCm: 83.4,
+          latestAtUtc: now.toUtc(),
           probeIds: {localDate},
           valuesOfDay: {83.4},
         );

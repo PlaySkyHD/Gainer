@@ -117,7 +117,12 @@ class FakeHealthPlatform implements HealthPlatform {
     waistReads++;
     await waistGate;
     if (waistReadError != null) throw waistReadError!;
-    return waist;
+    return [
+      for (final sample in waist)
+        if (!sample.measuredAtUtc.isBefore(fromUtc) &&
+            !sample.measuredAtUtc.isAfter(toUtc))
+          sample,
+    ];
   }
 
   @override

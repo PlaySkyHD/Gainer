@@ -201,6 +201,7 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
     // bearbeitet: nichts sichern, was der Nutzer so nicht bestätigt hat.
     if (!mounted ||
         !(ModalRoute.of(context)?.isCurrent ?? false) ||
+        _draft.invalid.isNotEmpty ||
         !mapEquals(changes, _draft.changes)) {
       return null;
     }

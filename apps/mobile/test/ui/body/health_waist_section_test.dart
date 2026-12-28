@@ -202,5 +202,10 @@ void main() {
     await pump(tester, withImports: false);
     expect(find.text('Taille'), findsNothing);
     expect(waistRow, findsNothing);
+
+    health.available = false;
+    await pump(tester);
+    expect(find.text('Taille'), findsNothing);
+    expect(waistRow, findsNothing);
   });
 }

@@ -84,16 +84,17 @@ class WaistHealthCoordinator {
   Future<void> _write(String localDate, double centimeters) async {
     if (!await authorization.request()) return;
     final samples = await _samplesOf(localDate);
+    final day = LocalDay.parse(localDate);
     final hasForeign = samples.any(
       (sample) =>
           !sample.isFromGainer &&
+          LocalDay.of(sample.measuredAtUtc.toLocal()).toIso() == localDate &&
           healthWaistCentimeters(sample.centimeters) != null,
     );
     if (hasForeign && !_hasOwn(samples, localDate)) return;
     final stored = await measurements.read(localDate);
     if (stored?[BodyMeasure.waist] != centimeters) return;
     final now = _clock();
-    final day = LocalDay.parse(localDate);
     // Heute zählt der Speicherzeitpunkt, frühere Tage mittags.
     final measuredAt = LocalDay.of(now).toIso() == localDate
         ? now
@@ -157,25 +158,17 @@ class WaistHealthCoordinator {
     }
   });
 
-  /// Messungen des lokalen Tages, heute bis jetzt: HealthKit lehnt ein Ende in
-  /// der Zukunft ab.
+  /// Messungen um den lokalen Tag, höchstens bis jetzt: HealthKit lehnt ein
+  /// Ende in der Zukunft ab. Zwei Tage Rand, weil Gainers Wert dieses Tages
+  /// nach einem Zeitzonenwechsel auf einen Nachbartag fallen kann.
   Future<List<WaistSample>> _samplesOf(String localDate) async {
     final day = LocalDay.parse(localDate);
-    final from = day.toDateTime();
-    final to = day.addDays(1).toDateTime();
+    final from = day.addDays(-2).toDateTime();
+    final to = day.addDays(3).toDateTime();
     final now = _clock();
     final end = to.isAfter(now) ? now : to;
     if (!end.isAfter(from)) return const [];
-    final samples = await platform.readWaistSamples(
-      fromUtc: from.toUtc(),
-      toUtc: end.toUtc(),
-    );
-    return [
-      for (final sample in samples)
-        if (!sample.measuredAtUtc.isBefore(from) &&
-            sample.measuredAtUtc.isBefore(to))
-          sample,
-    ];
+    return platform.readWaistSamples(fromUtc: from.toUtc(), toUtc: end.toUtc());
   }
 
   bool _hasOwn(List<WaistSample> samples, String localDate) => samples.any(
