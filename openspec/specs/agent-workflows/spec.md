@@ -2312,6 +2312,14 @@ Hat der Nutzer im Refinement einen visuellen Entwurf bestätigt, SHALL der verö
 - **WHEN** der Agent das Issue veröffentlicht
 - **THEN** lädt er kein Bild hoch
 
+### Requirement: Erfundene Beispielwerte im Issue
+`refinement-readiness.md` SHALL verlangen, dass Beispielwerte im Issue immer erfunden sind. Zeigt ein Entwurf echte Nutzerdaten, SHALL der Agent jeden Wert vor dem Speichern des Issues ersetzen, auch in Akzeptanzkriterien und Rechenbeispielen, weil das Repository öffentlich ist.
+
+#### Scenario: Entwurf mit echten Trainingswerten
+- **GIVEN** der bestätigte Entwurf zeigt Gewichte und Wiederholungen aus dem echten Training des Nutzers
+- **WHEN** der Agent den Entwurf als Text im Issue beschreibt
+- **THEN** ersetzt er vor dem Speichern jeden dieser Werte durch einen erfundenen, auch in Akzeptanzkriterien und Rechenbeispielen
+
 ### Requirement: Beschriftungen bestehender Bildschirme im Entwurf
 Zeigt ein Entwurf im Refinement einen bestehenden Bildschirm oder ein bestehendes Sheet, SHALL der Agent dessen Titel, Abschnitte und Zeilen aus dem Code übernehmen, etwa per `git grep -n -E "title: '|header: '|label: '" origin/main -- <datei>`, statt sie zu erfinden. Neue Elemente SHALL im Entwurf als neu erkennbar sein. Die Regel SHALL in `refinement-readiness.md` direkt nach dem Satz zur Skizze oder Designreferenz stehen.
 
@@ -2932,6 +2940,15 @@ Vor der ersten Produktfrage im Refinement SHALL der Agent den Bestand belegen: F
 - **WHEN** der Agent die erste Produktfrage stellt
 - **THEN** beschreibt die Frage zuerst, was der Nutzer in der App sieht und tut, und warum die Lücke ihn betrifft
 - **AND** nennt je Option die Folge für den Nutzer und Code- oder Issue-Namen erst danach
+
+### Requirement: MCP-Parität vor Produktfragen
+Plant ein Issue eine neue Ansicht, Eingabe, Kennzahl oder Datenart in der App, SHALL der Agent vor der ersten Produktfrage die Parität in `backend.instructions.md`, Abschnitt „MCP-Connector“, lesen. Eine Option ohne MCP-Tool SHALL nennen, dass sie dort eine Ausnahme braucht; deren Eintrag SHALL dann in den Scope gehören. `refinement-readiness.md` SHALL auf den Abschnitt verlinken, statt die Ausnahmeliste zu kopieren.
+
+#### Scenario: Option „kein Zugriff über Assistenten“
+- **GIVEN** ein Issue plant eine neue Ansicht in der App, und eine Option lautet „kein Zugriff über Assistenten“
+- **WHEN** der Agent dem Nutzer die Optionen vorlegt
+- **THEN** nennt diese Option, dass sie eine Ausnahme von der Parität in `backend.instructions.md` braucht
+- **AND** wählt der Nutzer sie, steht der Eintrag der Ausnahme im Scope des Issues
 
 ### Requirement: Gitar-Verification mit vollständig geprüften Dependencies
 `scripts/pr_wait.py` SHALL einen Verification-Block von `gitar-bot[bot]` auch als bekannt werten, wenn Eltern- und Unterabschnitt dieselbe vollständige Prüfung `<N>/<N> checked` zeigen, der Unterabschnitt danach genau das Badge `No known advisories` trägt und nur Paketzeilen mit `No advisories` sowie `<M> more dependencies` enthält. Teilprüfung, Advisory, anderer Paketstatus, fehlendes Badge oder Zusatztext SHALL Handlung bleiben.
