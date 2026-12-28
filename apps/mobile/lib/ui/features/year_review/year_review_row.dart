@@ -13,6 +13,7 @@ class YearReviewStatisticsRow extends StatefulWidget {
   const YearReviewStatisticsRow({
     required this.feature,
     required this.onClosed,
+    this.revision = 0,
     super.key,
   });
 
@@ -21,6 +22,10 @@ class YearReviewStatisticsRow extends StatefulWidget {
   /// Nach dem Schließen des Rückblicks; eine Korrektur ändert auch die
   /// übrigen Kennzahlen.
   final Future<void> Function() onClosed;
+
+  /// Ein neuer Wert lädt neu, wenn sich Trainings anderswo geändert haben
+  /// können.
+  final int revision;
 
   @override
   State<YearReviewStatisticsRow> createState() =>
@@ -40,6 +45,12 @@ class _YearReviewStatisticsRowState extends State<YearReviewStatisticsRow> {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: _refresh);
     _refresh();
+  }
+
+  @override
+  void didUpdateWidget(YearReviewStatisticsRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.revision != widget.revision) unawaited(_load());
   }
 
   @override

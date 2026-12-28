@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/cardio/cardio_repository.dart';
@@ -31,6 +33,7 @@ class TrainingStatisticsSection extends StatefulWidget {
     this.onOpenCalendarDay,
     this.reviews = noGainerReviews,
     this.shareLinks,
+    this.revision = 0,
     super.key,
   });
 
@@ -49,6 +52,10 @@ class TrainingStatisticsSection extends StatefulWidget {
   /// Teilen-Links des Kontos für „Woche als Link teilen“.
   final ShareLinkFeature? shareLinks;
 
+  /// Ein neuer Wert lädt neu, wenn sich Trainings anderswo geändert haben
+  /// können.
+  final int revision;
+
   @override
   State<TrainingStatisticsSection> createState() =>
       _TrainingStatisticsSectionState();
@@ -64,6 +71,12 @@ class _TrainingStatisticsSectionState extends State<TrainingStatisticsSection> {
       repository: widget.repository,
       cardio: widget.cardio,
     )..load();
+  }
+
+  @override
+  void didUpdateWidget(TrainingStatisticsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.revision != widget.revision) unawaited(_viewModel.load());
   }
 
   @override
@@ -107,6 +120,7 @@ class _TrainingStatisticsSectionState extends State<TrainingStatisticsSection> {
               YearReviewStatisticsRow(
                 feature: feature,
                 onClosed: _viewModel.load,
+                revision: widget.revision,
               ),
             if (model.heatmap case final heatmap?
                 when heatmap.trainingDays > 0) ...[
@@ -186,6 +200,7 @@ class _TrainingStatisticsSectionState extends State<TrainingStatisticsSection> {
       source: source,
       clock: () => widget.repository.nowUtc().toLocal(),
       shareLinks: widget.shareLinks,
+      revision: widget.revision,
     ),
     null => null,
   };

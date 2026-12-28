@@ -205,23 +205,35 @@ void main() {
     await _finishConfirmation(tester);
   });
 
-  testWidgets('scheitert „Stimmt so“ nach dem Schließen, wird es gemeldet', (
-    tester,
-  ) async {
-    final gate = Completer<void>();
-    final source = FakeYearReviewSource(fullYearInput(oddRepetitions: [101]))
-      ..writeGate = gate.future
-      ..failWrites = true;
-    await _openOnRoute(tester, source);
-    await _tapVisible(tester, _button(0, 'Stimmt so'));
-    await tester.tap(find.byKey(const ValueKey('year-review-close')));
-    await tester.pumpAndSettle();
+  for (final (moment, closing) in [
+    ('nach dem Schließen', Duration.zero),
+    ('während des Schließens', const Duration(milliseconds: 50)),
+  ]) {
+    testWidgets('scheitert „Stimmt so“ $moment, wird es gemeldet', (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      final source = FakeYearReviewSource(fullYearInput(oddRepetitions: [101]))
+        ..writeGate = gate.future
+        ..failWrites = true;
+      await _openOnRoute(tester, source);
+      await _tapVisible(tester, _button(0, 'Stimmt so'));
+      await tester.tap(find.byKey(const ValueKey('year-review-close')));
+      if (closing == Duration.zero) {
+        await tester.pumpAndSettle();
+      } else {
+        await tester.pump();
+        await tester.pump(closing);
+        expect(find.byType(YearReviewScreen), findsOneWidget);
+      }
 
-    gate.complete();
-    await tester.pumpAndSettle();
-    expect(find.text('Satz nicht gespeichert'), findsOneWidget);
-    await _finishConfirmation(tester);
-  });
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(YearReviewScreen), findsNothing);
+      expect(find.text('Satz nicht gespeichert'), findsOneWidget);
+      await _finishConfirmation(tester);
+    });
+  }
 
   testWidgets('ein Doppeltipp auf „Rückgängig“ blättert nicht', (tester) async {
     await pumpYearReview(

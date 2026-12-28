@@ -296,24 +296,36 @@ void main() {
       expect(find.text('Pull'), findsOneWidget);
     });
 
-    testWidgets('aus der Übersicht, sobald der Tab erscheint', (tester) async {
-      final visible = ValueNotifier(false);
-      addTearDown(visible.dispose);
-      final harness = await pumpHome(
+    for (final (segment, text) in [
+      ('Tagebuch', 'Pull'),
+      ('Statistik', 'Kreuzheben'),
+    ]) {
+      testWidgets('aus der Übersicht im offenen Segment $segment', (
         tester,
-        tab: (
-          changes: visible,
-          isVisible: () => visible.value,
-          openCalendarDay: (_) {},
-        ),
-      );
-      await change(tester, harness);
+      ) async {
+        final visible = ValueNotifier(true);
+        addTearDown(visible.dispose);
+        final harness = await pumpHome(
+          tester,
+          tab: (
+            changes: visible,
+            isVisible: () => visible.value,
+            openCalendarDay: (_) {},
+          ),
+        );
+        await tester.tap(find.text(segment));
+        await settle(tester);
+        visible.value = false;
+        await change(tester, harness);
+        await settle(tester);
+        expect(find.text(text), findsNothing);
 
-      visible.value = true;
-      await settle(tester);
+        visible.value = true;
+        await settle(tester);
 
-      expect(find.text('Pull'), findsOneWidget);
-    });
+        expect(find.text(text), findsOneWidget);
+      });
+    }
   });
 
   testWidgets('die Zeile steht ganzjährig und öffnet den Rückblick', (

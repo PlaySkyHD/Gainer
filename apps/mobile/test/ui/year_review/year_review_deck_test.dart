@@ -259,6 +259,23 @@ void main() {
     expect(find.byType(YearReviewCardView), findsOneWidget);
   });
 
+  testWidgets('direkt nach dem Scrollen zählt ein Tipp', (tester) async {
+    await pumpYearReview(
+      tester,
+      yearReviewFeature(FakeYearReviewSource(fullYearInput())),
+      size: const Size(320, 568),
+      textScale: 2,
+    );
+    const start = Offset(290, 300);
+    const offset = Offset(0, -50);
+    await tester.dragFrom(start, offset);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(start + offset);
+    await tester.pumpAndSettle();
+
+    expect(find.text(_question), findsOneWidget);
+  });
+
   testWidgets('ein Fehler beim Teilen lässt den Rückblick offen', (
     tester,
   ) async {

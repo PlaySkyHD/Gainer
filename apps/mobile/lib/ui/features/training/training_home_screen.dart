@@ -61,7 +61,7 @@ class TrainingHomeScreen extends StatefulWidget {
   /// Wochenrückschau.
   final ShareLinkFeature? shareLinks;
 
-  /// Erscheint der Tab wieder, lädt das Tagebuch neu: Kalender und
+  /// Erscheint der Tab wieder, lädt sein Inhalt neu: Kalender und
   /// Jahresrückblick der Übersicht können Trainings geändert haben.
   final TrainingTab? tab;
 
@@ -82,6 +82,9 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
   /// erledigten oder anderen Tag.
   late final AppLifecycleListener _lifecycle;
   late bool _visible;
+
+  /// Steigt, wenn der Tab wieder erscheint; das offene Segment lädt dann neu.
+  int _revision = 0;
   Timer? _midnight;
 
   @override
@@ -109,7 +112,9 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
     final visible = widget.tab?.isVisible() ?? true;
     if (visible == _visible) return;
     _visible = visible;
-    if (visible) unawaited(_viewModel.loadDiary());
+    if (!visible) return;
+    setState(() => _revision++);
+    unawaited(_viewModel.loadDiary());
   }
 
   void _onCardioChanged() {
@@ -365,12 +370,14 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
               activeWorkout: widget.activeWorkout,
               editing: _editing && _plansEditable,
               onEditableChanged: _onPlansEditableChanged,
+              revision: _revision,
             ),
             TrainingSegment.statistics => TrainingStatisticsSection(
               repository: widget.repository,
               cardio: widget.cardio?.repository,
               onOpenCalendarDay: widget.tab?.openCalendarDay,
               reviews: widget.reviews,
+              revision: _revision,
               shareLinks: widget.shareLinks,
             ),
           },

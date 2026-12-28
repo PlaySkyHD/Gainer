@@ -81,8 +81,8 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
     if (!feedback.mounted) return;
     if (saved) {
       _showUndoable(feedback, 'Satz bestätigt', outlier);
-    } else if (!mounted || _checking != true) {
-      // Die Prüfseite mit ihrem Fehlertext ist schon verlassen.
+    } else if (!_showsCheckPage) {
+      // Die Prüfseite zeigt den Fehler sonst selbst.
       unawaited(
         showGainerConfirmation(
           feedback,
@@ -92,6 +92,12 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
       );
     }
   }
+
+  /// Schon beim Schließen ist die Prüfseite nicht mehr die aktuelle Seite.
+  bool get _showsCheckPage =>
+      mounted &&
+      _checking == true &&
+      (ModalRoute.of(context)?.isCurrent ?? true);
 
   /// Rückmeldungen und „Rückgängig“ überdauern das Schließen des Rückblicks.
   BuildContext get _feedbackContext =>

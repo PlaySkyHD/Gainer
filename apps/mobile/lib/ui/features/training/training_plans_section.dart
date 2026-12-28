@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
 
@@ -31,6 +33,7 @@ class TrainingPlansSection extends StatefulWidget {
     required this.activeWorkout,
     this.editing = false,
     this.onEditableChanged,
+    this.revision = 0,
     super.key,
   });
 
@@ -44,6 +47,10 @@ class TrainingPlansSection extends StatefulWidget {
 
   /// Meldet, ob es Pläne zum Bearbeiten gibt; ohne Pläne fehlt „Bearbeiten“.
   final ValueChanged<bool>? onEditableChanged;
+
+  /// Ein neuer Wert lädt neu, wenn sich Trainings anderswo geändert haben
+  /// können.
+  final int revision;
 
   @override
   State<TrainingPlansSection> createState() => _TrainingPlansSectionState();
@@ -79,6 +86,7 @@ class _TrainingPlansSectionState extends State<TrainingPlansSection> {
   @override
   void didUpdateWidget(TrainingPlansSection oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.revision != widget.revision) unawaited(_viewModel.load());
     if (identical(oldWidget.activeWorkout, widget.activeWorkout)) return;
     oldWidget.activeWorkout.removeListener(_onActiveWorkoutChanged);
     widget.activeWorkout.addListener(_onActiveWorkoutChanged);

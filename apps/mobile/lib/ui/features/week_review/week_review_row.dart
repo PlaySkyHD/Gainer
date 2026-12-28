@@ -15,6 +15,7 @@ class WeekReviewStatisticsRow extends StatefulWidget {
     required this.source,
     this.clock,
     this.shareLinks,
+    this.revision = 0,
     super.key,
   });
 
@@ -26,6 +27,10 @@ class WeekReviewStatisticsRow extends StatefulWidget {
   /// Uhr für „heute“; Tests setzen sie.
   final DateTime Function()? clock;
 
+  /// Ein neuer Wert lädt neu, wenn sich Trainings anderswo geändert haben
+  /// können.
+  final int revision;
+
   @override
   State<WeekReviewStatisticsRow> createState() =>
       _WeekReviewStatisticsRowState();
@@ -36,6 +41,12 @@ class _WeekReviewStatisticsRowState extends State<WeekReviewStatisticsRow> {
     source: widget.source,
     clock: widget.clock,
   )..load();
+
+  @override
+  void didUpdateWidget(WeekReviewStatisticsRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.revision != widget.revision) _model.load();
+  }
 
   @override
   void dispose() {

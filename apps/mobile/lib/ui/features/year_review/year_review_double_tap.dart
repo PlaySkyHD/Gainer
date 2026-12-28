@@ -5,7 +5,7 @@ import 'package:flutter/gestures.dart';
 /// Erkennt den zweiten Tipp eines Doppeltipps, dessen erster einer Taste
 /// galt. Ist die Taste danach weg, trifft er die Karte und soll sie nicht
 /// blättern. Schnelles Tippen auf die Karte selbst und Tipps an anderer
-/// Stelle zählen immer.
+/// Stelle zählen immer, ebenso ein Tipp nach Wischen oder Scrollen.
 class YearReviewDoubleTap {
   YearReviewDoubleTap() {
     GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
@@ -19,8 +19,8 @@ class YearReviewDoubleTap {
   /// Ort des letzten Tipps; null, wenn unbekannt.
   Offset? _position;
 
-  /// Ob der letzte Tipp der Karte galt.
-  bool _onCard = false;
+  /// Ob die letzte Berührung ein Tipp auf eine Taste gewesen sein kann.
+  bool _onKey = true;
   bool _isSecond = false;
 
   void _restart() {
@@ -33,19 +33,29 @@ class YearReviewDoubleTap {
       final last = _position;
       _isSecond =
           (_window?.isActive ?? false) &&
-          !_onCard &&
+          _onKey &&
           (last == null || (event.position - last).distance <= kDoubleTapSlop);
       _position = event.position;
-      _onCard = false;
+      _onKey = true;
       _restart();
+    } else if (event is PointerCancelEvent || _hasMoved(event)) {
+      _onKey = false;
     } else if (event is PointerUpEvent) {
       _restart();
     }
   }
 
+  /// Weiter als ein Tipp verrutschen darf.
+  bool _hasMoved(PointerEvent event) {
+    final start = _position;
+    return start != null &&
+        (event.down || event is PointerUpEvent) &&
+        (event.position - start).distance > kTouchSlop;
+  }
+
   /// Meldet einen Tipp auf die Karte; true, wenn er noch zur Taste gehört.
   bool takeCardTap() {
-    _onCard = true;
+    _onKey = false;
     return _isSecond;
   }
 
