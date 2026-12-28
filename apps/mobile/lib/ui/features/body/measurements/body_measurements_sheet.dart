@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 
+import '../../../../data/repositories/health/waist_health_coordinator.dart';
 import '../../../../domain/models/body/body_measurement.dart';
 import '../../../../domain/models/german_number_format.dart';
 import '../../../../domain/models/training/training_schedule.dart'
@@ -13,6 +15,15 @@ import '../check_in_date_chips.dart';
 import 'body_measurement_format.dart';
 import 'body_measurements_draft.dart';
 import 'body_measurements_view_model.dart';
+import 'waist_delete_dialog.dart';
+
+/// Ergebnis eines gesicherten Formulars; [waistDeletedInHealth] meldet, ob die
+/// Taille auch in Apple Health verschwand, null ohne diesen Auftrag.
+class _SavedMeasurements {
+  const _SavedMeasurements({this.waistDeletedInHealth});
+
+  final Future<bool>? waistDeletedInHealth;
+}
 
 /// Formular „Maße“ für [localDate], ohne Angabe für heute.
 Future<void> showBodyMeasurementsSheet(
@@ -22,7 +33,7 @@ Future<void> showBodyMeasurementsSheet(
   String? localDate,
 }) async {
   // Nicht über showGainerSheet: Wischen soll bei Eingaben nachfragen.
-  final saved = await showCupertinoModalPopup<bool>(
+  final saved = await showCupertinoModalPopup<_SavedMeasurements>(
     context: context,
     builder: (_) => GainerSwipeToDismiss(
       respectPopScope: true,
@@ -35,9 +46,18 @@ Future<void> showBodyMeasurementsSheet(
       ),
     ),
   );
-  if (saved == true && context.mounted) {
-    unawaited(showGainerConfirmation(context, 'Maße gesichert'));
-  }
+  if (saved == null) return;
+  final complete = await saved.waistDeletedInHealth ?? true;
+  if (!context.mounted) return;
+  unawaited(
+    complete
+        ? showGainerConfirmation(context, 'Maße gesichert')
+        : showGainerConfirmation(
+            context,
+            waistStaysInHealth,
+            kind: GainerConfirmationKind.error,
+          ),
+  );
 }
 
 const _torso = [BodyMeasure.waist, BodyMeasure.hip, BodyMeasure.chest];
@@ -142,10 +162,21 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
       _showInvalid(invalid.first);
       return;
     }
-    final saved = await widget.measurements.save(_localDate, changes);
+    final deletion = await _confirmWaistDeletion(changes);
+    if (!mounted) return;
+    if (deletion == null) {
+      setState(() => _saving = false);
+      return;
+    }
+    final localDate = _localDate;
+    final saved = await widget.measurements.save(localDate, changes);
+    // Erst Gainer, dann Apple Health; auch wenn das Formular inzwischen zu ist.
+    final waistDeleted = saved && deletion.inHealth
+        ? widget.measurements.deleteWaistInHealth(localDate)
+        : null;
     if (!mounted) return;
     if (saved) {
-      _closeSaved();
+      _closeSaved(_SavedMeasurements(waistDeletedInHealth: waistDeleted));
       return;
     }
     setState(() {
@@ -156,15 +187,50 @@ class _BodyMeasurementsSheetState extends State<BodyMeasurementsSheet> {
     scrollIntoViewAfterFrame(this, _failureKey);
   }
 
-  /// Schließt das Sheet samt einer noch offenen Rückfrage. `pop(true)` allein
+  /// Fragt vor dem Leeren einer Taille, die auch in Apple Health steht; null
+  /// lässt das Formular mit der Eingabe offen.
+  Future<({bool inHealth})?> _confirmWaistDeletion(
+    Map<BodyMeasure, double?> changes,
+  ) async {
+    const waist = BodyMeasure.waist;
+    if (!changes.containsKey(waist) || changes[waist] != null) {
+      return (inHealth: false);
+    }
+    final deletion = await widget.measurements.waistDeletionOf(_localDate);
+    // Während der Prüfung verworfen, beim Verwerfen gefragt oder weiter
+    // bearbeitet: nichts sichern, was der Nutzer so nicht bestätigt hat.
+    if (!mounted ||
+        !(ModalRoute.of(context)?.isCurrent ?? false) ||
+        !mapEquals(changes, _draft.changes)) {
+      return null;
+    }
+    if (deletion != HealthWaistDelete.ask) {
+      return (inHealth: deletion == HealthWaistDelete.delete);
+    }
+    final choice = await showWaistDeleteDialog(
+      context,
+      title: 'Taille löschen?',
+      message:
+          'Die Taille vom ${formatMeasureLongDate(_localDate, widget.today)} '
+          'steht auch in Apple Health.',
+    );
+    if (choice == null) return null;
+    await widget.measurements.rememberWaistDeletion(
+      inHealth: choice.inHealth,
+      remember: choice.remember,
+    );
+    return (inHealth: choice.inHealth);
+  }
+
+  /// Schließt das Sheet samt einer noch offenen Rückfrage. `pop` allein
   /// träfe die Rückfrage und gälte dort als „Verwerfen“. Ist das Sheet schon
   /// verworfen und blendet nur noch aus, bleibt die Seite darunter stehen.
-  void _closeSaved() {
+  void _closeSaved(_SavedMeasurements result) {
     final sheet = ModalRoute.of(context);
     if (sheet == null || !sheet.isActive) return;
     Navigator.of(context)
       ..popUntil((route) => route == sheet)
-      ..pop(true);
+      ..pop(result);
   }
 
   /// Der erste Fehler kann außerhalb des Bilds liegen: hinscrollen und für

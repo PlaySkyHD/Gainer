@@ -5,8 +5,8 @@ import 'package:flutter/cupertino.dart';
 import '../../../data/repositories/body/body_repository.dart';
 import '../../../data/repositories/cardio/cardio_repository.dart';
 import '../../../data/repositories/health/health_body_composition_sync.dart';
+import '../../../data/repositories/health/health_measurement_imports.dart';
 import '../../../data/repositories/health/health_steps_sync.dart';
-import '../../../data/repositories/health/health_weight_sync.dart';
 import '../../../data/repositories/insights/day_hint_source.dart';
 import '../../../data/repositories/insights/week_review_source.dart';
 import '../../../data/repositories/nutrition/nutrition_repository.dart';
@@ -68,7 +68,7 @@ class CalendarScreen extends StatefulWidget {
     this.onOpenCheckInDay,
     this.steps,
     this.bodyComposition,
-    this.weightSync,
+    this.measurementImports,
     this.body,
     this.visibility,
     this.isVisible,
@@ -109,10 +109,10 @@ class CalendarScreen extends StatefulWidget {
   /// Körperfett und fettfreie Masse aus Apple Health, in die Check-ins übernommen.
   final HealthBodyCompositionSync? bodyComposition;
 
-  /// Gewicht aus Apple Health, automatisch in die Check-ins übernommen. Läuft
-  /// beim Laden mit; jede Übernahme (auch beim Öffnen der App) lädt die Tage
-  /// neu.
-  final HealthWeightSync? weightSync;
+  /// Gewicht und Taille aus Apple Health, automatisch übernommen. Läuft beim
+  /// Laden mit; jedes übernommene Gewicht (auch beim Öffnen der App) lädt die
+  /// Tage neu.
+  final HealthMeasurementImports? measurementImports;
 
   /// Lokale Körperdaten für das aktive Ziel im Gewichtsverlauf von heute.
   /// Ohne Wert gilt das Repository der Apple-Health-Abgleiche, das in der
@@ -232,7 +232,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     _viewModel.addListener(_onCalendarDay);
     widget.visibility?.addListener(_onVisibility);
     widget.refresh?.addListener(_onRefresh);
-    widget.weightSync?.changes.addListener(_onWeightImported);
+    widget.measurementImports?.weight?.changes.addListener(_onWeightImported);
     _lifecycle = AppLifecycleListener(onHide: _onHide, onResume: _onResume);
     _wasVisible = _visible;
     _scheduleMidnight();
@@ -259,9 +259,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
       oldWidget.refresh?.removeListener(_onRefresh);
       widget.refresh?.addListener(_onRefresh);
     }
-    if (!identical(oldWidget.weightSync, widget.weightSync)) {
-      oldWidget.weightSync?.changes.removeListener(_onWeightImported);
-      widget.weightSync?.changes.addListener(_onWeightImported);
+    if (!identical(oldWidget.measurementImports, widget.measurementImports)) {
+      oldWidget.measurementImports?.weight?.changes.removeListener(
+        _onWeightImported,
+      );
+      widget.measurementImports?.weight?.changes.addListener(_onWeightImported);
     }
   }
 
@@ -269,7 +271,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
   void dispose() {
     widget.visibility?.removeListener(_onVisibility);
     widget.refresh?.removeListener(_onRefresh);
-    widget.weightSync?.changes.removeListener(_onWeightImported);
+    widget.measurementImports?.weight?.changes.removeListener(
+      _onWeightImported,
+    );
     _lifecycle.dispose();
     _midnight?.cancel();
     _viewModel.dispose();
@@ -287,7 +291,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     if (widget.overview case final overview?) overview.load(),
     _refreshSteps(),
     _refreshBodyComposition(),
-    ?widget.weightSync?.runIfDue(),
+    ?widget.measurementImports?.runIfDue(),
     _refreshGoal(),
     ?_weekReview?.load(),
     _dayHint.load(),

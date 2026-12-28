@@ -24,6 +24,7 @@ import '../../../ui/features/training/workout_watch_energy_recorder.dart';
 import '../../models/api/api_models.dart';
 import '../../models/api/feedback_api_models.dart';
 import '../../models/local/local_mutation.dart';
+import '../../repositories/body/body_measurement_repository.dart';
 import '../../repositories/body/body_repository.dart';
 import '../../repositories/body/progress_photo_store.dart';
 import '../../repositories/cardio/cardio_repository.dart';
@@ -34,9 +35,12 @@ import '../../repositories/health/daily_activity_repository.dart';
 import '../../repositories/health/daily_recovery_repository.dart';
 import '../../repositories/health/health_activity_importer.dart';
 import '../../repositories/health/health_authorization.dart';
+import '../../repositories/health/health_measurement_imports.dart';
 import '../../repositories/health/health_review_coordinator.dart';
+import '../../repositories/health/health_waist_sync.dart';
 import '../../repositories/health/health_weight_sync.dart';
 import '../../repositories/health/health_workout_auto_exporter.dart';
+import '../../repositories/health/waist_health_coordinator.dart';
 import '../../repositories/insights/insights_repository.dart';
 import '../../repositories/insights/observed_expenditure_source.dart';
 import '../../repositories/insights/week_review_source.dart';
@@ -931,6 +935,44 @@ class MobileAuthController extends ChangeNotifier
     );
   }
 
+  /// Abgleich von Gewicht und Taille mit Apple Health. Übernahme und Formular
+  /// der Körpermaße teilen ein Repository und damit eine Warteschlange.
+  HealthMeasurementImports _measurementImports({
+    required BodyRepository body,
+    required HealthAuthorization authorization,
+    required LocalDatabase installation,
+    required bool Function() isActive,
+  }) {
+    final measurements = BodyMeasurementRepository(
+      store: body.store,
+      ids: body.ids,
+      clock: body.clock,
+    );
+    return HealthMeasurementImports(
+      weight: HealthWeightSync(
+        platform: health,
+        body: body,
+        authorization: authorization,
+        setting: InstallationHealthWeightAutoImportSetting(installation),
+        isActive: isActive,
+      ),
+      waist: HealthWaistSync(
+        platform: health,
+        measurements: measurements,
+        authorization: authorization,
+        setting: InstallationHealthWaistAutoImportSetting(installation),
+        isActive: isActive,
+      ),
+      waistHealth: WaistHealthCoordinator(
+        platform: health,
+        accountId: body.store.accountId,
+        authorization: authorization,
+        measurements: measurements,
+        deleteSetting: InstallationHealthWaistDeleteSetting(installation),
+      ),
+    );
+  }
+
   /// Automatischer Import aus Apple Health; null ohne Apple Health.
   HealthActivityImporter? _healthImporter({
     required LocalSyncStore store,
@@ -1199,11 +1241,10 @@ class MobileAuthController extends ChangeNotifier
       personalData: personalData,
       observed: _observedExpenditure(api, online: online),
     );
-    final healthWeight = HealthWeightSync(
-      platform: health,
+    final measurementImports = _measurementImports(
       body: body,
       authorization: healthAuthorization,
-      setting: InstallationHealthWeightAutoImportSetting(installDb),
+      installation: installDb,
       isActive: scopeActive,
     );
     final healthImport = _healthImporter(
@@ -1220,7 +1261,7 @@ class MobileAuthController extends ChangeNotifier
         accountId: session.userId,
         authorization: healthAuthorization,
       ),
-      weightSync: healthWeight,
+      measurementImports: measurementImports,
       recoveryChanges: healthImport?.recoveryChanges,
       energyCalculator: energyCalculator,
       photos: ProgressPhotosViewModel(
@@ -1320,7 +1361,7 @@ class MobileAuthController extends ChangeNotifier
       progressViewModel: progressViewModel,
       healthImport: healthImport,
       healthWorkoutExport: healthWorkoutExport,
-      healthWeight: healthWeight,
+      measurementImports: measurementImports,
       trainingLiveActivity: TrainingLiveActivityCoordinator(
         activeWorkout: activeWorkout,
         platform: nativeFeatures,
@@ -1361,8 +1402,9 @@ class MobileAuthController extends ChangeNotifier
     account = nextScope;
     nextScope.nativeLifecycle.activate();
     // Zählt die Vordergrundphasen ab sofort mit: Verlässt der Nutzer die App
-    // während des ersten Pulls, gibt dieser die Gewichtsübernahme nicht frei.
-    nextScope.healthWeight?.activate();
+    // während des ersten Pulls, gibt dieser die Übernahme von Gewicht und
+    // Taille nicht frei.
+    nextScope.measurementImports?.activate();
     _loadHealthConsent(healthConsent, online: online);
     // Admins sehen, wie viele Konten auf ihre Löschung warten.
     unawaited(refreshDeletionRequests());
@@ -1831,7 +1873,7 @@ class AccountScope {
     this.healthImport,
     this.watchSession,
     this.healthWorkoutExport,
-    this.healthWeight,
+    this.measurementImports,
   }) {
     // Übernommene Serverdaten können einen Anlass erledigt oder die Werte im
     // Widget geändert haben, egal welche Stelle den Lauf gestartet hat.
@@ -1923,8 +1965,11 @@ class AccountScope {
   /// Health.
   final HealthWorkoutAutoExporter? healthWorkoutExport;
 
+  /// Abgleich von Gewicht und Taille mit Apple Health.
+  final HealthMeasurementImports? measurementImports;
+
   /// Automatische Übernahme des Gewichts aus Apple Health.
-  final HealthWeightSync? healthWeight;
+  HealthWeightSync? get healthWeight => measurementImports?.weight;
 
   /// „Erste Schritte“ für ein neues Konto auf diesem Gerät (#1153).
   late final FirstSteps firstSteps = FirstSteps(
@@ -2011,13 +2056,14 @@ class AccountScope {
     bool takeOverWriting = false,
   }) async {
     // Vordergrundphase beim Start: Ein Pull, der die App im Hintergrund
-    // überdauert, gilt nicht für die Gewichtsübernahme nach der Rückkehr.
+    // überdauert, gilt nicht für die Übernahme aus Apple Health danach.
     // Ein Lauf, den etwa der Sync-Bildschirm direkt im Repository begann,
     // hat eine unbekannte Startphase; sein Pull zählt nicht, die Übernahme
     // folgt dem nächsten eigenen Sync.
-    final weightPhase = sync.joinsRunningSync(takeOverWriting: takeOverWriting)
+    final onPullCompleted =
+        sync.joinsRunningSync(takeOverWriting: takeOverWriting)
         ? null
-        : healthWeight?.foregroundPhase;
+        : measurementImports?.beginPull();
     final report = await sync.synchronize(takeOverWriting: takeOverWriting);
     if (!isSessionActive()) return report;
     await _syncStatusTracker.recordRun(report, DateTime.now());
@@ -2033,10 +2079,11 @@ class AccountScope {
     await cardio.preferences.templates.onSyncFinished(
       pullCompleted: report.pullCompleted,
     );
-    // Gewicht aus Apple Health erst nach dem Pull: Sonst überschriebe ein
-    // lokal angelegter Check-in beim Pull eine Eingabe anderer Geräte.
-    if (report.pullCompleted && weightPhase != null) {
-      unawaited(healthWeight?.onPullCompleted(weightPhase));
+    // Gewicht und Taille aus Apple Health erst nach dem Pull: Sonst
+    // überschriebe ein lokal angelegter Tag beim Pull eine Eingabe anderer
+    // Geräte.
+    if (report.pullCompleted && onPullCompleted != null) {
+      unawaited(onPullCompleted());
     }
     if ({
       SyncRunState.idle,
@@ -2077,7 +2124,7 @@ class AccountScope {
     await watchSession?.dispose();
     await watchRecordings?.dispose();
     await healthWorkoutExport?.dispose();
-    await healthWeight?.dispose();
+    await measurementImports?.dispose();
     await cardioSession.close();
     cardioSession.dispose();
     cardio.tracks.dispose();

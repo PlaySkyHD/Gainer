@@ -28,7 +28,8 @@ public static class GainerMcpGuidance
         save_training_plan, started by the user in the app and ticked off with log_workout or update_workout. Apple
         Health also supplies daily steps, active energy and body weight (a check-in with only the weight on days without
         one), as well as sleep, resting heart rate and HRV (SDNN), which reach Gainer when the app opens; get_recovery
-        compares them with the user's own average. Outdoor sessions recorded with GPS carry splits, elevation and best
+        compares them with the user's own average. The waist in the body measurements can come from Apple Health too; one
+        the user entered stays. Outdoor sessions recorded with GPS carry splits, elevation and best
         efforts; request coordinates with includeTrack only when the user asks about the route.
         Progress photos stay on the user's iPhone: no tool can read, count or change them. Point the user to
         Check-in › Fortschrittsfotos in the app.

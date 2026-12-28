@@ -6,7 +6,7 @@ import '../../../data/repositories/body/body_measurement_repository.dart';
 import '../../../data/repositories/body/body_repository.dart';
 import '../../../data/repositories/health/check_in_health_coordinator.dart';
 import '../../../data/repositories/health/health_body_composition_sync.dart';
-import '../../../data/repositories/health/health_weight_sync.dart';
+import '../../../data/repositories/health/health_measurement_imports.dart';
 import '../../../data/repositories/training/training_preferences.dart';
 import '../../../domain/models/body/body_tracking.dart';
 import '../../../domain/models/nutrition/recalculation_hint.dart';
@@ -19,32 +19,36 @@ class BodyViewModel extends ChangeNotifier {
   BodyViewModel(
     this.repository, {
     this.health,
-    this.weightSync,
+    this.measurementImports,
     this.recoveryChanges,
     this.trainingPreferences,
     this.energyCalculator,
     this.photos,
   }) {
-    weightSync?.changes.addListener(_onWeightImported);
+    measurementImports?.weight?.changes.addListener(_onWeightImported);
+    measurementImports?.waist?.changes.addListener(_onWaistImported);
     recoveryChanges?.addListener(_onRecoveryImported);
   }
 
   /// Meldet neu übernommene Erholungswerte; die Werte werden dann neu gelesen.
   final Listenable? recoveryChanges;
 
-  /// Automatische Übernahme des Gewichts aus Apple Health; läuft beim Laden
-  /// mit, und jede Übernahme (auch beim Öffnen der App) lädt die Check-ins neu.
-  final HealthWeightSync? weightSync;
+  /// Automatische Übernahme von Gewicht und Taille aus Apple Health; läuft
+  /// beim Laden mit. Jede Übernahme (auch beim Öffnen der App) lädt Check-ins
+  /// oder Körpermaße neu.
+  final HealthMeasurementImports? measurementImports;
 
   final BodyRepository repository;
 
   /// Körpermaße; laden mit dem Tab und nach jedem Sync mit.
   late final measurements = BodyMeasurementsViewModel(
-    BodyMeasurementRepository(
-      store: repository.store,
-      ids: repository.ids,
-      clock: repository.clock,
-    ),
+    measurementImports?.waist?.measurements ??
+        BodyMeasurementRepository(
+          store: repository.store,
+          ids: repository.ids,
+          clock: repository.clock,
+        ),
+    waistHealth: measurementImports?.waistHealth,
   );
 
   /// Fortschrittsfotos auf diesem Gerät; ohne sie entfällt ihr Einstieg.
@@ -147,7 +151,8 @@ class BodyViewModel extends ChangeNotifier {
     // Waagenwerte, die seit dem letzten Öffnen in Apple Health ankamen. Läuft
     // nach dem Laden, damit ein langsames Apple Health den Tab nicht aufhält.
     bodyCompositionSync = _syncBodyComposition();
-    weightImport = weightSync?.runIfDue();
+    weightImport = measurementImports?.weight?.runIfDue();
+    unawaited(measurementImports?.waist?.runIfDue());
   });
 
   /// Der zuletzt beim Laden gestartete Gewichtsabgleich; Tests warten darauf.
@@ -157,6 +162,8 @@ class BodyViewModel extends ChangeNotifier {
   /// Neue Check-ins oder Gewichte aus Apple Health: nur die Check-ins neu
   /// lesen, ohne erneuten Abgleich.
   void _onWeightImported() => unawaited(_reloadSnapshot());
+
+  void _onWaistImported() => unawaited(measurements.load());
 
   void _onRecoveryImported() => unawaited(_reloadSnapshot());
 
@@ -346,7 +353,8 @@ class BodyViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    weightSync?.changes.removeListener(_onWeightImported);
+    measurementImports?.weight?.changes.removeListener(_onWeightImported);
+    measurementImports?.waist?.changes.removeListener(_onWaistImported);
     recoveryChanges?.removeListener(_onRecoveryImported);
     measurements.dispose();
     photos?.dispose();

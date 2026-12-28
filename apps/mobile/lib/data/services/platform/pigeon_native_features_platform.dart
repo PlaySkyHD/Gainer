@@ -192,6 +192,27 @@ class PigeonNativeFeaturesPlatform
   }
 
   @override
+  Future<List<WaistSample>> readWaistSamples({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+  }) async => [
+    for (final sample in await _api.readWaistSamples(
+      fromUtc.toUtc().millisecondsSinceEpoch,
+      toUtc.toUtc().millisecondsSinceEpoch,
+    ))
+      WaistSample(
+        uuid: sample.uuid,
+        measuredAtUtc: DateTime.fromMillisecondsSinceEpoch(
+          sample.measuredAtUtcEpochMilliseconds,
+          isUtc: true,
+        ),
+        centimeters: sample.centimeters,
+        sourceName: sample.sourceName,
+        syncIdentifier: sample.syncIdentifier,
+      ),
+  ];
+
+  @override
   Future<int?> readStepCount({
     required DateTime fromUtc,
     required DateTime toUtc,
@@ -263,6 +284,23 @@ class PigeonNativeFeaturesPlatform
       syncIdentifier,
     ),
   );
+
+  @override
+  Future<HealthWriteStatus> writeWaist({
+    required double centimeters,
+    required DateTime measuredAtUtc,
+    required String syncIdentifier,
+  }) async => _writeStatus(
+    await _api.writeWaist(
+      centimeters,
+      measuredAtUtc.toUtc().millisecondsSinceEpoch,
+      syncIdentifier,
+    ),
+  );
+
+  @override
+  Future<bool> deleteWaist(String syncIdentifier) =>
+      _api.deleteWaist(syncIdentifier);
 
   @override
   Future<HealthWriteStatus> writeSleep({

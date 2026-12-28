@@ -220,6 +220,7 @@ class RunnerTests: XCTestCase {
       HKQuantityType(.bodyMass),
       HKQuantityType(.bodyFatPercentage),
       HKQuantityType(.leanBodyMass),
+      HKQuantityType(.waistCircumference),
       HKQuantityType(.stepCount),
       HKCategoryType(.sleepAnalysis),
       HKQuantityType(.activeEnergyBurned),
@@ -234,6 +235,7 @@ class RunnerTests: XCTestCase {
       HKQuantityType(.bodyMass),
       HKQuantityType(.bodyFatPercentage),
       HKQuantityType(.leanBodyMass),
+      HKQuantityType(.waistCircumference),
       HKCategoryType(.sleepAnalysis),
       HKQuantityType(.heartRate),
       HKQuantityType(.distanceWalkingRunning),
@@ -567,6 +569,29 @@ class RunnerTests: XCTestCase {
   func testCheckInSyncIdentifierMustBeGainerScoped() {
     XCTAssertTrue(NativeHealthKit.validCheckInSyncIdentifier("gainer-checkin-a1-2026-10-18-weight"))
     XCTAssertFalse(NativeHealthKit.validCheckInSyncIdentifier("other-2026-10-18"))
+  }
+
+  func testWaistSampleCarriesCentimetersAndSyncIdentifier() {
+    let identifier = "gainer-checkin-a1-2026-12-12-waist"
+    let sample = NativeHealthKit.quantitySample(
+      type: HKQuantityType(.waistCircumference),
+      quantity: NativeHealthKit.waistQuantity(centimeters: 82.5),
+      measuredAt: Date(timeIntervalSince1970: 1_797_000_000),
+      syncIdentifier: identifier,
+      version: 7
+    )
+    XCTAssertEqual(sample.quantity.doubleValue(for: .meter()), 0.825, accuracy: 0.000001)
+    XCTAssertEqual(sample.metadata?[HKMetadataKeySyncIdentifier] as? String, identifier)
+    XCTAssertEqual((sample.metadata?[HKMetadataKeySyncVersion] as? NSNumber)?.int64Value, 7)
+  }
+
+  func testDeleteWaistRejectsForeignIdentifiers() async {
+    do {
+      _ = try await NativeHealthKit().deleteWaist(syncIdentifier: "other-2026-12-12-waist")
+      XCTFail("Eine fremde Kennung darf nichts löschen.")
+    } catch {
+      XCTAssertEqual(error as? NativeHealthKitError, .invalidSample)
+    }
   }
 
   func testFreshInstallClearsCheckpointsRetainedByTheKeychain() throws {

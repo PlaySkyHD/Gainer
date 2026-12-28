@@ -264,6 +264,27 @@ final class GainerMobilePlatform: MobilePlatformApi {
     }
   }
 
+  func readWaistSamples(
+    fromUtcEpochMilliseconds: Int64,
+    toUtcEpochMilliseconds: Int64
+  ) async throws -> [PlatformWaistSample] {
+    let samples = try await handleHealthKitErrors {
+      try await health.readWaistSamples(
+        from: Date(timeIntervalSince1970: Double(fromUtcEpochMilliseconds) / 1000),
+        to: Date(timeIntervalSince1970: Double(toUtcEpochMilliseconds) / 1000)
+      )
+    }
+    return samples.map {
+      PlatformWaistSample(
+        uuid: $0.uuid,
+        measuredAtUtcEpochMilliseconds: $0.measuredAtUtcEpochMilliseconds,
+        centimeters: $0.centimeters,
+        sourceName: $0.sourceName,
+        syncIdentifier: $0.syncIdentifier
+      )
+    }
+  }
+
   func readStepCount(
     fromUtcEpochMilliseconds: Int64,
     toUtcEpochMilliseconds: Int64
@@ -336,6 +357,24 @@ final class GainerMobilePlatform: MobilePlatformApi {
         syncIdentifier: syncIdentifier
       )
     }
+  }
+
+  func writeWaist(
+    centimeters: Double,
+    measuredAtUtcEpochMilliseconds: Int64,
+    syncIdentifier: String
+  ) async throws -> PlatformHealthWriteStatus {
+    try await handleHealthKitErrors {
+      try await health.writeWaist(
+        centimeters: centimeters,
+        measuredAt: Date(timeIntervalSince1970: Double(measuredAtUtcEpochMilliseconds) / 1000),
+        syncIdentifier: syncIdentifier
+      )
+    }
+  }
+
+  func deleteWaist(syncIdentifier: String) async throws -> Bool {
+    try await handleHealthKitErrors { try await health.deleteWaist(syncIdentifier: syncIdentifier) }
   }
 
   func writeSleep(

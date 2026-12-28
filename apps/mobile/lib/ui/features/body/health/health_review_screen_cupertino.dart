@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../../../../data/repositories/health/health_activity_importer.dart';
 import '../../../../data/repositories/health/health_authorization.dart';
+import '../../../../data/repositories/health/health_measurement_imports.dart';
 import '../../../../data/repositories/health/health_review_coordinator.dart';
 import '../../../../data/repositories/health/health_weight_sync.dart';
 import '../../../../data/repositories/health/health_workout_auto_exporter.dart';
@@ -15,6 +16,7 @@ import '../../../core/german_date_time.dart';
 import '../../../core/theme.dart';
 import 'health_connection_section.dart';
 import 'health_review_view_model.dart';
+import 'health_waist_section.dart';
 
 class HealthReviewScreen extends StatefulWidget {
   const HealthReviewScreen({
@@ -23,7 +25,7 @@ class HealthReviewScreen extends StatefulWidget {
     this.clock,
     this.activityImport,
     this.workoutAutoExport,
-    this.weightImport,
+    this.measurementImports,
     this.authorization,
   });
   final HealthReviewViewModel viewModel;
@@ -40,8 +42,9 @@ class HealthReviewScreen extends StatefulWidget {
   /// Health (andere Plattformen, Tests).
   final HealthActivityImporter? activityImport;
 
-  /// Automatische Übernahme des Gewichts; null ohne Apple Health oder Konto.
-  final HealthWeightSync? weightImport;
+  /// Automatische Übernahme von Gewicht und Taille; null ohne Apple Health
+  /// oder Konto.
+  final HealthMeasurementImports? measurementImports;
 
   /// Uhr für „heute“; Tests setzen einen festen Tag. Standard: [DateTime.now].
   final DateTime Function()? clock;
@@ -139,7 +142,7 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
   }
 
   Future<void> _readWeightImportState() async {
-    final sync = widget.weightImport;
+    final sync = widget.measurementImports?.weight;
     if (sync == null) return;
     try {
       final enabled = await sync.enabled;
@@ -153,6 +156,20 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
       // Ohne lesbaren Stand bleibt der Schalter deaktiviert.
     }
   }
+
+  List<Widget> _measurementImportChildren() => [
+    if (widget.measurementImports?.weight case final sync?) ...[
+      _weightAutoImportSection(sync),
+      const SizedBox(height: GainerSpacing.m),
+    ],
+    if (widget.measurementImports case HealthMeasurementImports(
+      waist: final sync?,
+      :final waistHealth?,
+    )) ...[
+      HealthWaistSection(sync: sync, waistHealth: waistHealth),
+      const SizedBox(height: GainerSpacing.m),
+    ],
+  ];
 
   /// Schalter der automatischen Gewichtsübernahme. Einschalten fragt den
   /// Gewicht-Lesezugriff an und übernimmt sofort.
@@ -335,10 +352,7 @@ class _HealthReviewScreenState extends State<HealthReviewScreen> {
             HealthConnectionSection(authorization: authorization),
           if (widget.activityImport case final importer?)
             ..._activityImportChildren(context, importer),
-          if (widget.weightImport case final sync?) ...[
-            _weightAutoImportSection(sync),
-            const SizedBox(height: GainerSpacing.m),
-          ],
+          ..._measurementImportChildren(),
           if (widget.workoutAutoExport case final exporter?) ...[
             _workoutAutoExportSection(exporter),
             const SizedBox(height: GainerSpacing.m),

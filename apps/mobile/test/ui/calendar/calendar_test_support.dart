@@ -6,8 +6,8 @@ import 'package:gainer_mobile/data/repositories/cardio/cardio_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/daily_activity_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/daily_recovery_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/health_body_composition_sync.dart';
+import 'package:gainer_mobile/data/repositories/health/health_measurement_imports.dart';
 import 'package:gainer_mobile/data/repositories/health/health_steps_sync.dart';
-import 'package:gainer_mobile/data/repositories/health/health_weight_sync.dart';
 import 'package:gainer_mobile/data/repositories/insights/insights_repository.dart';
 import 'package:gainer_mobile/data/repositories/insights/week_review_source.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
@@ -397,7 +397,7 @@ Future<void> pumpCalendar(
   ValueChanged<String>? onOpenCheckInDay,
   HealthStepsSync? steps,
   HealthBodyCompositionSync? bodyComposition,
-  HealthWeightSync? weightSync,
+  HealthMeasurementImports? measurementImports,
   BodyRepository? body,
   Listenable? visibility,
   bool Function()? isVisible,
@@ -425,7 +425,7 @@ Future<void> pumpCalendar(
     onOpenCheckInDay: onOpenCheckInDay,
     steps: steps,
     bodyComposition: bodyComposition,
-    weightSync: weightSync,
+    measurementImports: measurementImports,
     visibility: visibility,
     isVisible: isVisible,
     takeRequestedDay: takeRequestedDay,

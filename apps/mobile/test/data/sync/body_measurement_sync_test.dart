@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_measurement_repository.dart';
+import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
+import 'package:gainer_mobile/data/repositories/health/health_waist_sync.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_conflict_recovery.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/repositories/sync/sync_payload_codec.dart';
@@ -11,7 +13,11 @@ import 'package:gainer_mobile/data/repositories/sync/sync_repository.dart';
 import 'package:gainer_mobile/data/repositories/sync/three_way_merge.dart';
 import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
+import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/body/body_measurement.dart';
+
+import '../../support/fake_health_activity_platform.dart';
+import '../../support/fake_health_platform.dart';
 
 const _accountId = 'b1234567-1234-4234-8234-123456789abc';
 const _clientId = 'e1234567-1234-4234-8234-123456789abc';
@@ -227,6 +233,46 @@ void main() {
     expect(await sync.readConflicts(), hasLength(1));
     expect(accepted, isEmpty);
   });
+
+  test(
+    'die Taille eines anderen Geräts aus dem Pull bleibt neben einer Messung '
+    'aus Apple Health',
+    () async {
+      foreignDay(bodyMeasurementDayId(_accountId, _day), {
+        BodyMeasure.waist: 82.5,
+      });
+      final waist = HealthWaistSync(
+        platform: FakeHealthPlatform()
+          ..waist = [
+            WaistSample(
+              uuid: 'tape-1',
+              measuredAtUtc: DateTime.utc(2026, 12, 3, 7),
+              centimeters: 85,
+              sourceName: 'Maßband',
+            ),
+          ],
+        measurements: measurements(),
+        authorization: HealthAuthorization(
+          platform: FakeHealthPlatform(),
+          weightReadRequested: MemoryHealthImportAuthorizationFlag()
+            ..requested = true,
+        ),
+        setting: MemoryHealthWeightAutoImportSetting(),
+        clock: () => _now,
+      );
+      addTearDown(waist.dispose);
+      // Vor dem Pull übernimmt die App nichts.
+      expect(await waist.run(), 0);
+
+      final phase = waist.foregroundPhase;
+      final report = await sync.synchronize(now: _now);
+      expect(report.pullCompleted, isTrue);
+      expect(await waist.onPullCompleted(phase), 0);
+
+      expect(await stored(), {BodyMeasure.waist: 82.5});
+      expect(await store.readOutbox(), isEmpty);
+    },
+  );
 
   test('ein geleertes Maß bleibt leer, das fremd geänderte kommt an', () {
     Map<String, Object?> day(double? waist, double hip) => {

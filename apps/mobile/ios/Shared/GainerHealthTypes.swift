@@ -9,23 +9,26 @@ import HealthKit
 enum GainerHealthTypes {
   // MARK: Teilmengen der iPhone-Funktionen
 
-  /// Check-in: Gewicht, Körperfett, fettfreie Masse, Schritte und Schlaf lesen.
+  /// Check-in und Körpermaße: Gewicht, Körperfett, fettfreie Masse, Taille (#1217), Schritte und
+  /// Schlaf lesen.
   static var checkInRead: Set<HKObjectType> {
     [
       HKQuantityType(.bodyMass),
       HKQuantityType(.bodyFatPercentage),
       HKQuantityType(.leanBodyMass),
+      HKQuantityType(.waistCircumference),
       HKQuantityType(.stepCount),
       HKCategoryType(.sleepAnalysis),
     ]
   }
 
-  /// Check-in: Gewicht, Körperfett, fettfreie Masse und Schlaf schreiben.
+  /// Check-in und Körpermaße: Gewicht, Körperfett, fettfreie Masse, Taille und Schlaf schreiben.
   static var checkInShare: Set<HKSampleType> {
     [
       HKQuantityType(.bodyMass),
       HKQuantityType(.bodyFatPercentage),
       HKQuantityType(.leanBodyMass),
+      HKQuantityType(.waistCircumference),
       HKCategoryType(.sleepAnalysis),
     ]
   }

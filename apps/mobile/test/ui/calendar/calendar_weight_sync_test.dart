@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
+import 'package:gainer_mobile/data/repositories/health/health_measurement_imports.dart';
 import 'package:gainer_mobile/data/repositories/health/health_weight_sync.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 
@@ -56,7 +57,11 @@ void main() {
     );
     addTearDown(() => tester.runAsync(sync.dispose));
     await tester.runAsync(() => markWeightPulled(sync, health));
-    await pumpCalendar(tester, harness, weightSync: sync);
+    await pumpCalendar(
+      tester,
+      harness,
+      measurementImports: HealthMeasurementImports(weight: sync),
+    );
     await scrollIntoView(
       tester,
       find.byKey(const ValueKey('calendar-checkin-card')),
