@@ -1,4 +1,5 @@
-import 'package:gainer_mobile/data/repositories/health/health_weight_sync.dart';
+import 'package:gainer_mobile/data/repositories/health/health_auto_import_sync.dart';
+import 'package:gainer_mobile/data/repositories/health/waist_health_coordinator.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 
 /// Konfigurierbarer Health-Fake; Tests überschreiben nur, was sie brauchen.
@@ -92,6 +93,70 @@ class FakeHealthPlatform implements HealthPlatform {
     await bodyCompositionGate;
     if (bodyCompositionReadError != null) throw bodyCompositionReadError!;
     return leanBodyMass;
+  }
+
+  /// Taille in Apple Health; [writeWaist] ersetzt darin wie HealthKit die
+  /// Probe derselben Kennung.
+  List<WaistSample> waist = const [];
+
+  /// Wirft beim Lesen bzw. Löschen der Taille, wenn gesetzt.
+  Object? waistReadError;
+  Object? waistDeleteError;
+
+  /// Hält die Taillen-Antwort zurück, bis das Future abgeschlossen ist.
+  Future<void>? waistGate;
+  int waistReads = 0;
+  final List<({double cm, DateTime at, String id})> waistWrites = [];
+  final List<String> waistDeletes = [];
+
+  @override
+  Future<List<WaistSample>> readWaistSamples({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+  }) async {
+    waistReads++;
+    await waistGate;
+    if (waistReadError != null) throw waistReadError!;
+    return [
+      for (final sample in waist)
+        if (!sample.measuredAtUtc.isBefore(fromUtc) &&
+            !sample.measuredAtUtc.isAfter(toUtc))
+          sample,
+    ];
+  }
+
+  @override
+  Future<HealthWriteStatus> writeWaist({
+    required double centimeters,
+    required DateTime measuredAtUtc,
+    required String syncIdentifier,
+  }) async {
+    if (writeError != null) throw writeError!;
+    waistWrites.add((cm: centimeters, at: measuredAtUtc, id: syncIdentifier));
+    waist = [
+      for (final sample in waist)
+        if (sample.syncIdentifier != syncIdentifier) sample,
+      WaistSample(
+        uuid: 'gainer-${waistWrites.length}',
+        measuredAtUtc: measuredAtUtc,
+        centimeters: centimeters,
+        sourceName: 'Gainer',
+        syncIdentifier: syncIdentifier,
+      ),
+    ];
+    return writeResult;
+  }
+
+  @override
+  Future<bool> deleteWaist(String syncIdentifier) async {
+    if (waistDeleteError != null) throw waistDeleteError!;
+    waistDeletes.add(syncIdentifier);
+    final before = waist.length;
+    waist = [
+      for (final sample in waist)
+        if (sample.syncIdentifier != syncIdentifier) sample,
+    ];
+    return waist.length < before;
   }
 
   @override
@@ -216,9 +281,25 @@ TaggedBodyCompositionSample scaleLeanBodyMass(DateTime at, double kg) => (
   ),
 );
 
-/// Schalter „Gewicht automatisch übernehmen“ im Speicher; Standard an.
-class MemoryHealthWeightAutoImportSetting
-    implements HealthWeightAutoImportSetting {
+/// Gemerkte Auswahl beim Löschen der Taille im Speicher.
+class MemoryHealthWaistDeleteSetting implements HealthWaistDeleteSetting {
+  HealthWaistDelete choice = HealthWaistDelete.ask;
+
+  /// Wirft beim Lesen, wenn gesetzt.
+  Object? readError;
+
+  @override
+  Future<HealthWaistDelete> read() async {
+    if (readError case final error?) throw error;
+    return choice;
+  }
+
+  @override
+  Future<void> write(HealthWaistDelete value) async => choice = value;
+}
+
+/// Schalter einer automatischen Übernahme im Speicher; Standard an.
+class MemoryHealthWeightAutoImportSetting implements HealthAutoImportSetting {
   bool enabled = true;
 
   /// Wirft beim Speichern, wenn gesetzt; der Wert bleibt dann unverändert.
@@ -238,7 +319,7 @@ class MemoryHealthWeightAutoImportSetting
 /// Health nicht verfügbar ist: Der Lauf des Pulls liest nichts, und das
 /// nächste Laden von Kalender oder Körper-Tab (`runIfDue`) übernimmt.
 Future<void> markWeightPulled(
-  HealthWeightSync sync,
+  HealthAutoImportSync<Object?> sync,
   FakeHealthPlatform health,
 ) async {
   final available = health.available;

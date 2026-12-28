@@ -20,12 +20,12 @@ public sealed class GainerBodyMeasurementTools(IBodyMeasurementQueries measureme
     [McpServerTool(Name = "list_body_measurements", Title = "Körpermaße", ReadOnly = true, Idempotent = true,
         OpenWorld = false, UseStructuredContent = true)]
     [Description("Body measurements (circumferences in cm) the user took with a tape: waist, hip, chest, upper arms and " +
-        "thighs left and right. days lists the measured local days, oldest first; a null measure was not measured that " +
-        "day, never zero. measures holds per measure, within the range, the latest value, the one measured before it, the " +
-        "first one and both changes in cm as in the app; the changes are null with a single value. People measure every " +
-        "few weeks, and 1 cm can be the tape's position, so judge the direction over several measurements. No medical " +
-        "assessment. Defaults to the last 366 days; at " +
-        "most 3660 days.")]
+        "thighs left and right. The waist can also come from Apple Health; one the user entered stays. days lists the " +
+        "measured local days, oldest first; a null measure was not measured that day, never zero. measures holds per " +
+        "measure, within the range, the latest value, the one measured before it, the first one and both changes in cm " +
+        "as in the app; the changes are null with a single value. People measure every few weeks, and 1 cm can be the " +
+        "tape's position, so judge the direction over several measurements. No medical assessment. Defaults to the last " +
+        "366 days; at most 3660 days.")]
     public async Task<BodyMeasurementListResult> ListBodyMeasurements(
         [Description("First local day (YYYY-MM-DD); default 365 days before through.")] DateOnly? from = null,
         [Description("Last local day (YYYY-MM-DD); default today.")] DateOnly? through = null,
@@ -55,11 +55,12 @@ public sealed class GainerBodyMeasurementWriteTools(
     [McpServerTool(Name = "save_body_measurements", Title = "Körpermaße speichern", ReadOnly = false, Destructive = true,
         Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Saves body measurements (circumferences in cm, at most one decimal place) of a local day up to today, " +
-        "independent of a check-in. Only the given measures change; clear empties measures, and clearing all of a day " +
-        "deletes its measurement. New values need no confirmation. Changing or clearing stored values needs the user's " +
-        "confirmation: the first call changes nothing and returns a summary and a confirmationToken (unless the client " +
-        "asks the user itself); show the summary, and only after the user agrees call again with the same arguments and " +
-        "the token. Only on the user's explicit request; never estimate a measure.")]
+        "independent of a check-in. Changes and deletes nothing in Apple Health. Only the given measures change; clear " +
+        "empties measures, and clearing all of a day deletes its measurement. New values need no confirmation. Changing " +
+        "or clearing stored values needs the user's confirmation: the first call changes nothing and returns a summary " +
+        "and a confirmationToken (unless the client asks the user itself); show the summary, and only after the user " +
+        "agrees call again with the same arguments and the token. Only on the user's explicit request; never estimate a " +
+        "measure.")]
     public async Task<WriteResult<BodyMeasurementDayResult>> SaveBodyMeasurements(
         RequestContext<CallToolRequestParams> request,
         [Description("Local day (YYYY-MM-DD), default today.")] DateOnly? date = null,

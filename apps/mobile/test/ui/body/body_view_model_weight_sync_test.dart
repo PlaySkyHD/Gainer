@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
+import 'package:gainer_mobile/data/repositories/health/health_measurement_imports.dart';
 import 'package:gainer_mobile/data/repositories/health/health_weight_sync.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
 import 'package:gainer_mobile/data/services/local/local_database.dart';
@@ -56,7 +57,10 @@ void main() {
       clock: () => now,
     );
     await markWeightPulled(sync, platform);
-    model = BodyViewModel(repository, weightSync: sync);
+    model = BodyViewModel(
+      repository,
+      measurementImports: HealthMeasurementImports(weight: sync),
+    );
   });
 
   tearDown(() async {

@@ -117,12 +117,16 @@ void _requireMutationGuard(bool Function()? mutationGuard) {
   }
 }
 
+/// Ledger der automatischen Taillenübernahme (`BodyMeasurementRepository`).
+const healthWaistImportLedgerKey = 'health-waist-import-ledger-v1';
+
 void _validateHealthLedgerKeys(
   Iterable<String> keys,
   String parameterName,
   String message,
 ) {
   for (final key in keys) {
+    if (key == healthWaistImportLedgerKey) continue;
     if (!key.startsWith('health-ledger:') || key.length > 160) {
       throw ArgumentError.value(key, parameterName, message);
     }

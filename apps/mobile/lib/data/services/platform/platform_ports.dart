@@ -133,6 +133,12 @@ abstract interface class HealthPlatform implements HealthAuthorizationPlatform {
     required DateTime fromUtc,
     required DateTime toUtc,
   });
+
+  /// Taillenmessungen im Zeitraum in cm, auch Gainers eigene.
+  Future<List<WaistSample>> readWaistSamples({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+  });
   Future<int?> readStepCount({
     required DateTime fromUtc,
     required DateTime toUtc,
@@ -156,6 +162,17 @@ abstract interface class HealthPlatform implements HealthAuthorizationPlatform {
     required DateTime measuredAtUtc,
     required String syncIdentifier,
   });
+
+  /// Schreibt die Taille; dieselbe [syncIdentifier] ersetzt sie.
+  Future<HealthWriteStatus> writeWaist({
+    required double centimeters,
+    required DateTime measuredAtUtc,
+    required String syncIdentifier,
+  });
+
+  /// Löscht Gainers Taille mit genau dieser [syncIdentifier]; `false`, wenn es
+  /// keine gibt. Ohne Schreibrecht wirft es.
+  Future<bool> deleteWaist(String syncIdentifier);
   Future<HealthWriteStatus> writeSleep({
     required DateTime bedtimeUtc,
     required DateTime wakeUtc,
@@ -257,6 +274,28 @@ class BodyMassSample {
   final String sourceName;
 
   /// `HKMetadataKeySyncIdentifier`; Gainer-Proben beginnen mit `gainer-checkin-`.
+  final String? syncIdentifier;
+
+  /// Gainer hat die Probe selbst geschrieben.
+  bool get isFromGainer =>
+      (syncIdentifier?.startsWith(checkInSyncPrefix) ?? false) ||
+      sourceName == 'Gainer';
+}
+
+/// Taillenumfang in cm aus Apple Health.
+class WaistSample {
+  const WaistSample({
+    required this.uuid,
+    required this.measuredAtUtc,
+    required this.centimeters,
+    required this.sourceName,
+    this.syncIdentifier,
+  });
+
+  final String uuid;
+  final DateTime measuredAtUtc;
+  final double centimeters;
+  final String sourceName;
   final String? syncIdentifier;
 
   /// Gainer hat die Probe selbst geschrieben.

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 
+import '../../../../data/repositories/health/waist_health_coordinator.dart';
 import '../../../../domain/models/body/body_measurement.dart';
 import '../../../core/components/components.dart';
 import '../../../core/german_date_time.dart';
@@ -10,10 +11,13 @@ import 'body_measure_history_screen.dart';
 import 'body_measurement_format.dart';
 import 'body_measurements_sheet.dart';
 import 'body_measurements_view_model.dart';
+import 'waist_delete_dialog.dart';
 
 const bodyMeasurementsTitle = 'Körpermaße';
 
 const _addLabel = 'Maße eintragen';
+
+const _deleteTitle = 'Messung löschen?';
 
 Future<void> openBodyMeasurements(
   BuildContext context, {
@@ -56,24 +60,74 @@ class _BodyMeasurementsScreenState extends State<BodyMeasurementsScreen> {
     ),
   );
 
-  Future<bool> _confirmDelete(String localDate) => confirmGainerDelete(
+  /// Tage, deren Taille nach der Bestätigung auch in Apple Health verschwindet.
+  final _deleteInHealth = <String>{};
+
+  /// Läuft schon eine Rückfrage samt Prüfung in Apple Health?
+  bool _confirming = false;
+
+  Future<bool> _confirmDelete(String localDate) async {
+    if (_confirming) return false;
+    _confirming = true;
+    try {
+      final deletion = await _model.waistDeletionOf(localDate);
+      if (!mounted) return false;
+      final inHealth = switch (deletion) {
+        HealthWaistDelete.ask => await _askAboutHealth(localDate),
+        _ =>
+          await _confirmInGainer(localDate)
+              ? deletion == HealthWaistDelete.delete
+              : null,
+      };
+      if (inHealth ?? false) {
+        _deleteInHealth.add(localDate);
+      } else {
+        _deleteInHealth.remove(localDate);
+      }
+      return inHealth != null;
+    } finally {
+      _confirming = false;
+    }
+  }
+
+  Future<bool> _confirmInGainer(String localDate) => confirmGainerDelete(
     context,
-    title: 'Messung löschen?',
+    title: _deleteTitle,
     message:
         'Alle Maße vom ${formatMeasureDate(localDate, widget.clock())} '
         'werden entfernt.',
   );
 
-  Future<void> _delete(String localDate) async {
-    final deleted = await _model.delete(localDate);
-    if (!mounted) return;
-    await showGainerConfirmation(
+  /// Ob auch in Apple Health gelöscht wird; null bei „Abbrechen“.
+  Future<bool?> _askAboutHealth(String localDate) async {
+    final choice = await showWaistDeleteDialog(
       context,
-      deleted ? 'Messung gelöscht' : 'Löschen fehlgeschlagen',
-      kind: deleted
-          ? GainerConfirmationKind.success
-          : GainerConfirmationKind.error,
+      title: _deleteTitle,
+      message:
+          'Alle Maße vom ${formatMeasureLongDate(localDate, widget.clock())} '
+          'werden entfernt. Die Taille steht auch in Apple Health.',
     );
+    if (choice == null) return null;
+    await _model.rememberWaistDeletion(
+      inHealth: choice.inHealth,
+      remember: choice.remember,
+    );
+    return choice.inHealth;
+  }
+
+  Future<void> _delete(String localDate) async {
+    final inHealth = _deleteInHealth.remove(localDate);
+    final deleted = await _model.delete(localDate);
+    // Erst Gainer, dann Apple Health: Scheitert Gainer, bleibt beides stehen.
+    final done =
+        !deleted || !inHealth || await _model.deleteWaistInHealth(localDate);
+    if (!mounted) return;
+    final (message, kind) = switch ((deleted, done)) {
+      (false, _) => ('Löschen fehlgeschlagen', GainerConfirmationKind.error),
+      (true, false) => (waistStaysInHealth, GainerConfirmationKind.error),
+      (true, true) => ('Messung gelöscht', GainerConfirmationKind.success),
+    };
+    await showGainerConfirmation(context, message, kind: kind);
   }
 
   Future<void> _showActions(String localDate) async {

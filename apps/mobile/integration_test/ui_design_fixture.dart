@@ -825,6 +825,22 @@ class _FixtureNativeFeatures
   }) async => const [];
 
   @override
+  Future<List<WaistSample>> readWaistSamples({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+  }) async => const [];
+
+  @override
+  Future<HealthWriteStatus> writeWaist({
+    required double centimeters,
+    required DateTime measuredAtUtc,
+    required String syncIdentifier,
+  }) async => HealthWriteStatus.notAuthorized;
+
+  @override
+  Future<bool> deleteWaist(String syncIdentifier) async => false;
+
+  @override
   Future<int?> readStepCount({
     required DateTime fromUtc,
     required DateTime toUtc,

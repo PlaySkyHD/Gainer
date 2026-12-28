@@ -19,6 +19,15 @@ struct NativeBodyCompositionSample {
   let syncIdentifier: String?
 }
 
+/// Taillenumfang in cm aus Apple Health.
+struct NativeWaistSample {
+  let uuid: String
+  let measuredAtUtcEpochMilliseconds: Int64
+  let centimeters: Double
+  let sourceName: String
+  let syncIdentifier: String?
+}
+
 /// Ein Schlaf-Abschnitt aus der Health-Schlafanalyse (`rawValue` = `HKCategoryValueSleepAnalysis`).
 struct NativeSleepSegment {
   let start: Date
@@ -510,6 +519,23 @@ final class NativeHealthKit {
     }
   }
 
+  /// Taillenmessungen in cm, auch Gainers eigene; die findet HealthKit auch ohne Leserecht.
+  func readWaistSamples(from start: Date, to end: Date) async throws -> [NativeWaistSample] {
+    guard isAvailable() else { throw NativeHealthKitError.unavailable }
+    try validateRange(from: start, to: end)
+    let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+    let samples = try await fetchSamples(type: HKQuantityType(.waistCircumference), predicate: predicate)
+    return samples.compactMap { $0 as? HKQuantitySample }.map { sample in
+      NativeWaistSample(
+        uuid: sample.uuid.uuidString.lowercased(),
+        measuredAtUtcEpochMilliseconds: Int64(sample.startDate.timeIntervalSince1970 * 1000),
+        centimeters: sample.quantity.doubleValue(for: Self.centimeters),
+        sourceName: sample.sourceRevision.source.name,
+        syncIdentifier: sample.metadata?[HKMetadataKeySyncIdentifier] as? String
+      )
+    }
+  }
+
   /// Tagessumme der Schritte (HealthKit dedupliziert Quellen); nil ohne Daten.
   func readStepCount(from start: Date, to end: Date) async throws -> Int64? {
     guard isAvailable(), let steps = HKObjectType.quantityType(forIdentifier: .stepCount) else {
@@ -638,6 +664,58 @@ final class NativeHealthKit {
     )
   }
 
+  private static let centimeters = HKUnit.meterUnit(with: .centi)
+
+  /// Taille in cm, in den Grenzen der App.
+  func writeWaist(
+    centimeters: Double,
+    measuredAt: Date,
+    syncIdentifier: String
+  ) async throws -> PlatformHealthWriteStatus {
+    guard centimeters.isFinite, centimeters >= 40, centimeters <= 250 else {
+      throw NativeHealthKitError.invalidSample
+    }
+    return try await writeQuantity(
+      identifier: .waistCircumference,
+      quantity: Self.waistQuantity(centimeters: centimeters),
+      measuredAt: measuredAt,
+      syncIdentifier: syncIdentifier
+    )
+  }
+
+  static func waistQuantity(centimeters: Double) -> HKQuantity {
+    HKQuantity(unit: Self.centimeters, doubleValue: centimeters)
+  }
+
+  /// Löscht Gainers Taille mit genau dieser Kennung; Proben anderer Quellen bleiben. `false`, wenn
+  /// es keine (mehr) gibt.
+  func deleteWaist(syncIdentifier: String) async throws -> Bool {
+    guard Self.validCheckInSyncIdentifier(syncIdentifier) else {
+      throw NativeHealthKitError.invalidSample
+    }
+    guard isAvailable() else { throw NativeHealthKitError.unavailable }
+    let type = HKQuantityType(.waistCircumference)
+    guard store.authorizationStatus(for: type) == .sharingAuthorized else {
+      throw NativeHealthKitError.writePermissionNotGranted
+    }
+    let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+      HKQuery.predicateForObjects(
+        withMetadataKey: HKMetadataKeySyncIdentifier,
+        operatorType: .equalTo,
+        value: syncIdentifier
+      ),
+      HKQuery.predicateForObjects(from: HKSource.default()),
+    ])
+    let samples = try await fetchSamples(type: type, predicate: predicate)
+    guard !samples.isEmpty else { return false }
+    do {
+      try await store.delete(samples)
+      return true
+    } catch {
+      throw NativeHealthKitError.deleteFailed
+    }
+  }
+
   /// Schreibt eine Messprobe; dieselbe `syncIdentifier` ersetzt sie (kein Duplikat).
   private func writeQuantity(
     identifier: HKQuantityTypeIdentifier,
@@ -657,12 +735,12 @@ final class NativeHealthKit {
     if try await hasSample(type: type, syncIdentifier: syncIdentifier, atLeastVersion: version) {
       return .alreadyPresent
     }
-    let sample = HKQuantitySample(
+    let sample = Self.quantitySample(
       type: type,
       quantity: quantity,
-      start: measuredAt,
-      end: measuredAt,
-      metadata: Self.syncMetadata(identifier: syncIdentifier, version: version)
+      measuredAt: measuredAt,
+      syncIdentifier: syncIdentifier,
+      version: version
     )
     do {
       try await store.save(sample)
@@ -670,6 +748,22 @@ final class NativeHealthKit {
     } catch {
       throw NativeHealthKitError.saveFailed
     }
+  }
+
+  static func quantitySample(
+    type: HKQuantityType,
+    quantity: HKQuantity,
+    measuredAt: Date,
+    syncIdentifier: String,
+    version: Int64
+  ) -> HKQuantitySample {
+    HKQuantitySample(
+      type: type,
+      quantity: quantity,
+      start: measuredAt,
+      end: measuredAt,
+      metadata: syncMetadata(identifier: syncIdentifier, version: version)
+    )
   }
 
   /// Schreibt eine Schlafprobe (unspezifisch „Schlaf“); dieselbe `syncIdentifier` ersetzt sie.

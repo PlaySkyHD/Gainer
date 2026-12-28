@@ -16,6 +16,14 @@ String formatMeasureChange(int tenths) {
 String formatMeasureDate(String localDate, DateTime today) =>
     formatGermanDate(DateTime.parse(localDate), today: today);
 
+/// „12. Dezember“ für die Fragen beim Löschen; außerhalb des Jahres von [today]
+/// mit Jahr.
+String formatMeasureLongDate(String localDate, DateTime today) {
+  final day = DateTime.parse(localDate);
+  final year = day.year == today.year ? '' : ' ${day.year}';
+  return '${day.day}. ${germanMonthName(day.month)}$year';
+}
+
 /// Zeile unter einem Maß: Veränderung zur vorherigen Messung oder, bei nur
 /// einer, ihr Tag.
 String formatSincePrevious(BodyMeasureSeries series, DateTime today) {
