@@ -35,6 +35,7 @@ class AssistantConnections {
   ValueListenable<bool?> get connected => _connected;
 
   Future<void>? _refreshing;
+  bool _refreshAgain = false;
 
   /// Kennungen der zuletzt geladenen Liste; null, solange nie geladen.
   Set<String>? _ids;
@@ -87,8 +88,25 @@ class AssistantConnections {
 
   /// Lädt den Stand still nach, höchstens eine Abfrage gleichzeitig. Ohne
   /// Verbindung oder bei einem Fehler bleibt der letzte Stand stehen.
-  Future<void> refresh() =>
-      _refreshing ??= _load().whenComplete(() => _refreshing = null);
+  ///
+  /// Während einer laufenden Abfrage folgt danach noch eine: Der Nutzer kann
+  /// inzwischen im Browser verbunden haben, das kennt die laufende nicht.
+  Future<void> refresh() {
+    if (_refreshing case final running?) {
+      _refreshAgain = true;
+      return running;
+    }
+    return _refreshing = _loadUntilCurrent().whenComplete(
+      () => _refreshing = null,
+    );
+  }
+
+  Future<void> _loadUntilCurrent() async {
+    do {
+      _refreshAgain = false;
+      await _load();
+    } while (_refreshAgain);
+  }
 
   Future<void> _load() async {
     if (!online) return;

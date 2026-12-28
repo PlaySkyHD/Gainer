@@ -178,12 +178,15 @@ class _AssistantPromptState extends State<AssistantPrompt> {
     if (!_accountOpen) return;
     // Den Merker setzt schon das Laden der Liste.
     if (connected) return _decide();
-    // Während der Abfrage kann ein Training begonnen haben.
-    final exercising = await _exercising();
+    final outdated = await _outdated();
     if (!_accountOpen || _waiting) return;
-    if (exercising || !_homeIsFree()) return _decide();
+    if (outdated || !_homeIsFree()) return _decide();
     await _show();
   }
+
+  /// Während der Abfrage kann ein Training begonnen oder „Mehr“ mit einer
+  /// neueren Abfrage eine Verbindung gefunden und den Merker gesetzt haben.
+  Future<bool> _outdated() async => await _exercising() || await _seen();
 
   bool get _phaseKnown => switch (_account.firstSteps.phase.value) {
     FirstStepsPhase.active || FirstStepsPhase.done => true,

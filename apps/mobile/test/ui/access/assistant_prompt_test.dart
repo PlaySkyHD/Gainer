@@ -242,6 +242,24 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
     });
 
+    testWidgets('a newer request already found an assistant', (tester) async {
+      final app = await _start(tester, holdList: true);
+      final hold = app.server.hold!;
+      app.server
+        ..hold = null
+        ..connected = true;
+      // „Mehr“ lädt neu, während die erste Abfrage noch läuft.
+      await app.controller.listConnectors();
+      await tester.pumpAndSettle();
+      app.server.connected = false;
+      hold.complete();
+      await tester.pumpAndSettle();
+
+      expect(app.server.listCalls, 2);
+      expect(find.text(_hint), findsNothing);
+      expect(await app.seen(), 'done');
+    });
+
     testWidgets('„Neu in Gainer“ was shown', (tester) async {
       final app = await _start(tester, notes: _notes);
       expect(find.text('Neu in Gainer 0.3.0'), findsOneWidget);
