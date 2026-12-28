@@ -10,7 +10,6 @@ import '../../../domain/models/german_number_format.dart';
 import '../../../domain/models/health/daily_recovery.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/training_heatmap.dart';
-import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/training_statistics.dart';
 import '../../../domain/models/training/training_trends.dart';
@@ -50,14 +49,13 @@ Future<void> writeIncludeWarmupSets(LocalSyncStore store, bool value) =>
 
 /// Eingaben aller Kennzahlen: beendete, nicht gelöschte Trainings in
 /// chronologischer Reihenfolge sowie Check-ins und Katalog für die Gewichte
-/// und die Körperziele und Pläne (auch archivierte) für die Trainingsanalyse.
+/// und die Körperziele für die Trainingsanalyse.
 typedef StatisticsInputs = ({
   List<Workout> workouts,
   List<DailyCheckIn> checkIns,
   List<CatalogExercise> catalog,
   List<BodyGoal> bodyGoals,
   List<DailyRecoveryDay> recoveryDays,
-  List<TrainingPlanModel> plans,
 });
 
 Future<StatisticsInputs> loadStatisticsInputs(
@@ -77,7 +75,6 @@ Future<StatisticsInputs> loadStatisticsInputs(
     catalog: await repository.readExercises(includeArchived: true),
     bodyGoals: await repository.readBodyGoals(),
     recoveryDays: await repository.readRecoveryDays(),
-    plans: await repository.readPlans(includeArchived: true),
   );
 }
 

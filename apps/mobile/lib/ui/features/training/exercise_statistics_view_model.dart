@@ -4,6 +4,7 @@ import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/training/exercise_alternatives.dart';
 import '../../../domain/models/training/exercise_context.dart';
 import '../../../domain/models/training/training_analysis.dart';
+import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_statistics.dart';
 import '../../../domain/models/training/training_trends.dart';
 import '../../../domain/models/training/workout_input.dart';
@@ -234,9 +235,12 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
     contextErrorMessage = null;
     _notify();
     try {
-      final inputs = await loadStatisticsInputs(repository);
+      final (inputs, plans) = await (
+        loadStatisticsInputs(repository),
+        repository.readPlans(),
+      ).wait;
       if (_disposed) return;
-      _applyContext(inputs);
+      _applyContext(inputs, plans);
     } catch (_) {
       if (!_disposed) {
         contextErrorMessage = 'Der Kontext konnte nicht berechnet werden.';
@@ -250,7 +254,7 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
     }
   }
 
-  void _applyContext(StatisticsInputs inputs) {
+  void _applyContext(StatisticsInputs inputs, List<TrainingPlanModel> plans) {
     final index = ExerciseCatalogIndex.of(inputs.catalog);
     final exercise = index.find(exerciseId);
     if (exercise == null) {
@@ -269,14 +273,14 @@ class ExerciseStatisticsViewModel extends ChangeNotifier {
         index: index,
         bodyGoals: inputs.bodyGoals,
         recoveryDays: inputs.recoveryDays,
-        plans: inputs.plans,
+        plans: plans,
       ),
     );
     exerciseContext = ExerciseContext.compute(
       analysis,
       exercise,
       catalog: index,
-      plans: inputs.plans,
+      plans: plans,
     );
     contextIsTimed =
         exerciseContext?.analysis == null &&

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/training/training_analysis.dart';
+import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_trends.dart';
 import '../../../domain/models/training/workout_input.dart';
 import 'training_statistics_view_model.dart';
@@ -22,6 +23,7 @@ class TrainingAnalysisViewModel extends ChangeNotifier {
   bool hasLoaded = false;
   String? errorMessage;
   StatisticsInputs? _inputs;
+  List<TrainingPlanModel> _plans = const [];
   bool _disposed = false;
 
   Future<void> load() async {
@@ -32,8 +34,10 @@ class TrainingAnalysisViewModel extends ChangeNotifier {
     weightUnit = await readStatisticsWeightUnit(repository.preferences);
     try {
       final inputs = await loadStatisticsInputs(repository);
+      final plans = await repository.readPlans();
       if (_disposed) return;
       _inputs = inputs;
+      _plans = plans;
       _compute();
     } catch (_) {
       if (!_disposed) {
@@ -67,7 +71,7 @@ class TrainingAnalysisViewModel extends ChangeNotifier {
       options: TrainingAnalysisOptions(
         bodyGoals: inputs.bodyGoals,
         recoveryDays: inputs.recoveryDays,
-        plans: inputs.plans,
+        plans: _plans,
       ),
     );
   }
