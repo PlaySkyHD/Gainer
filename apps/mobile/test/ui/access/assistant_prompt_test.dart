@@ -6,6 +6,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/api/api_models.dart';
+import 'package:gainer_mobile/data/repositories/connectors/assistant_connections.dart';
 import 'package:gainer_mobile/data/repositories/onboarding/first_steps.dart';
 import 'package:gainer_mobile/data/repositories/release_notes/release_notes_repository.dart';
 import 'package:gainer_mobile/data/services/api/api_client.dart';
@@ -17,11 +18,14 @@ import 'package:gainer_mobile/domain/models/cardio/cardio_draft.dart';
 import 'package:gainer_mobile/domain/models/release_notes/release_notes.dart';
 import 'package:gainer_mobile/ui/core/app.dart';
 import 'package:gainer_mobile/ui/core/navigation/close_root_routes.dart';
+import 'package:gainer_mobile/ui/core/shell/mobile_shell.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
+import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
 import 'package:gainer_mobile/ui/features/access/assistant_prompt.dart';
 import 'package:gainer_mobile/ui/features/access/auth_screen.dart';
 import 'package:gainer_mobile/ui/features/access/connector_guide_screen.dart';
 import 'package:gainer_mobile/ui/features/access/invitation_link_prompt.dart';
+import 'package:gainer_mobile/ui/features/profile/personal_data_screen.dart';
 import 'package:gainer_mobile/ui/features/release_notes/release_notes_prompt.dart';
 
 import '../core/kennung_finder.dart';
@@ -135,6 +139,21 @@ void main() {
     expect(find.text(_hint), findsNothing);
     expect(await app.seen(), 'done');
 
+    app.server.connected = false;
+    await app.restart();
+    expect(find.text(_hint), findsNothing);
+  });
+
+  testWidgets('disconnecting in a start that skipped the check keeps it away', (
+    tester,
+  ) async {
+    final app = await _start(tester, connected: true, notes: _notes);
+    await tester.tap(find.text('Weiter'));
+    await tester.pumpAndSettle();
+    expect(app.server.listCalls, 0);
+
+    // „KI-Assistent“ lädt die Liste, danach trennt der Nutzer.
+    await app.controller.listConnectors();
     app.server.connected = false;
     await app.restart();
     expect(find.text(_hint), findsNothing);
@@ -352,35 +371,56 @@ void main() {
   testWidgets('the app itself wires release notes, hint and shell', (
     tester,
   ) async {
-    final server = _Server();
-    final controller = _controller(
-      server,
-      checkpoint: Uint8List.fromList(_userIdOf('member').codeUnits),
-      seedAccount: (database) => database
-          .into(database.localSyncMetadata)
-          .insert(
-            LocalSyncMetadataCompanion.insert(
-              key: firstStepsStateKey,
-              valueJson: jsonEncode('done'),
-            ),
-          ),
-      // Schon gesehen: „Neu in Gainer“ bleibt aus und gibt den Hinweis frei.
-      seedInstallation: (database) =>
-          InstallationReleaseNotesSeenStore(database).markSeen('999.0.0'),
-    );
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    await tester.pumpWidget(
-      GainerMobileApp(
-        configuration: controller.configuration,
-        authControllerFactory: (_) => controller,
-      ),
-    );
+    await _startRealApp(tester, _Server());
     await _pumpUntil(tester, find.text(_hint));
     await tester.pumpAndSettle();
     expect(find.text(_hint), findsOneWidget);
 
     await tester.tap(find.text('Später'));
     await tester.pumpAndSettle();
+    expect(find.text(_hint), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await _settle(tester);
+  });
+
+  testWidgets('a new account gets the choice after „Persönliche Daten“', (
+    tester,
+  ) async {
+    final server = _Server()..hold = Completer<void>();
+    final controller = await _startRealApp(tester, server, existing: false);
+    final account = controller.account!;
+    // Reihenfolge wie nach dem ersten vollständigen Pull.
+    unawaited(
+      account.firstSteps
+          .onSyncFinished(pulled: true)
+          .then((_) => account.personalData.onSyncFinished(pulled: true)),
+    );
+    await _pumpUntil(tester, find.byType(PersonalDataScreen));
+    server.hold!.complete();
+    await _settle(tester);
+    expect(find.text(_choice), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('personal-data-later')));
+    await _pumpUntil(tester, find.text(_choice));
+    await tester.pumpAndSettle();
+    expect(find.byType(PersonalDataScreen), findsNothing);
+    expect(find.text(_choice), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await _settle(tester);
+  });
+
+  testWidgets('an open subpage of the tab is not covered', (tester) async {
+    final server = _Server()..hold = Completer<void>();
+    final controller = await _startRealApp(tester, server);
+    controller.shell.selectTab(MobileArea.more.index);
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('more-personal-data')));
+    await _pumpUntil(tester, find.byType(PersonalDataScreen));
+    expect(server.listCalls, greaterThan(0));
+    server.hold!.complete();
+    await _settle(tester);
+
+    expect(find.byType(PersonalDataScreen), findsOneWidget);
     expect(find.text(_hint), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await _settle(tester);
@@ -472,6 +512,42 @@ class _App {
     routes = RootRouteCloser();
     await pump(this);
   }
+}
+
+/// Startet die ganze App mit wiederhergestelltem Konto. „Neu in Gainer“ ist
+/// schon gesehen, bleibt also aus und gibt den Hinweis frei.
+Future<MobileAuthController> _startRealApp(
+  WidgetTester tester,
+  _Server server, {
+  bool existing = true,
+}) async {
+  final controller = _controller(
+    server,
+    checkpoint: Uint8List.fromList(_userIdOf('member').codeUnits),
+    seedAccount: (database) async {
+      if (!existing) return;
+      await database
+          .into(database.localSyncMetadata)
+          .insert(
+            LocalSyncMetadataCompanion.insert(
+              key: firstStepsStateKey,
+              valueJson: jsonEncode('done'),
+            ),
+          );
+    },
+    seedInstallation: (database) =>
+        InstallationReleaseNotesSeenStore(database).markSeen('999.0.0'),
+  );
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+  await tester.pumpWidget(
+    GainerMobileApp(
+      configuration: controller.configuration,
+      authControllerFactory: (_) => controller,
+    ),
+  );
+  await _pumpUntil(tester, find.byType(MobileShell));
+  expect(controller.account, isNotNull);
+  return controller;
 }
 
 /// Startet mit angemeldetem Konto. [phase] ist der gespeicherte Stand von

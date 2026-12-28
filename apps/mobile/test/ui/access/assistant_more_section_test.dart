@@ -8,6 +8,7 @@ import 'package:gainer_mobile/ui/core/components/components.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/core/view_models/mobile_shell_view_model.dart';
 import 'package:gainer_mobile/ui/features/access/assistant_more_section.dart';
+import 'package:gainer_mobile/ui/features/access/connected_apps_screen.dart';
 import 'package:gainer_mobile/ui/features/access/connector_guide_screen.dart';
 
 const _stateKey = ValueKey('account-connected-apps');
@@ -123,6 +124,42 @@ void main() {
 
     api.connected = true;
     Navigator.of(tester.element(find.byType(ConnectorGuideScreen))).pop();
+    await tester.pumpAndSettle();
+    expect(value(tester), 'Verbunden');
+  });
+
+  testWidgets('returning from „KI-Assistent“ reloads the state', (
+    tester,
+  ) async {
+    select(MobileArea.more);
+    await pump(tester);
+    await tester.tap(find.byKey(_stateKey));
+    await tester.pumpAndSettle();
+
+    api.connected = true;
+    Navigator.of(tester.element(find.byType(ConnectedAppsScreen))).pop();
+    await tester.pumpAndSettle();
+    expect(value(tester), 'Verbunden');
+  });
+
+  testWidgets('coming back from the browser reloads the state', (tester) async {
+    void lifecycle(List<AppLifecycleState> states) =>
+        states.forEach(tester.binding.handleAppLifecycleStateChanged);
+    select(MobileArea.more);
+    await pump(tester);
+    expect(value(tester), 'Nicht verbunden');
+
+    lifecycle([
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]);
+    api.connected = true;
+    lifecycle([
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]);
     await tester.pumpAndSettle();
     expect(value(tester), 'Verbunden');
   });

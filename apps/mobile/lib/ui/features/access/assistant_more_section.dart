@@ -11,7 +11,9 @@ import 'connected_apps_screen.dart';
 import 'connector_guide_screen.dart';
 
 /// Gruppe „KI-Assistent“ in „Mehr“: Stand der Verbindung und die Auswahl
-/// „Trainings mitbringen“. Lädt den Stand, sobald der Tab erscheint.
+/// „Trainings mitbringen“. Lädt den Stand, sobald der Tab erscheint, nach der
+/// Rückkehr aus einer Unterseite und wenn die App wieder nach vorn kommt:
+/// Verbunden wird im Browser.
 class AssistantMoreSection extends StatefulWidget {
   const AssistantMoreSection({
     required this.controller,
@@ -28,17 +30,24 @@ class AssistantMoreSection extends StatefulWidget {
 
 class _AssistantMoreSectionState extends State<AssistantMoreSection> {
   late final MobileShellViewModel _shell;
+  late final AppLifecycleListener _lifecycle;
   bool _visible = false;
 
   @override
   void initState() {
     super.initState();
     _shell = widget.controller.shell..addListener(_onTabChanged);
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (_visible) unawaited(widget.assistants.refresh());
+      },
+    );
     _onTabChanged();
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _shell.removeListener(_onTabChanged);
     super.dispose();
   }
@@ -49,11 +58,14 @@ class _AssistantMoreSectionState extends State<AssistantMoreSection> {
     _visible = visible;
   }
 
-  Future<void> _openAssistants() => Navigator.of(context).push(
-    CupertinoPageRoute<void>(
-      builder: (_) => ConnectedAppsScreen(controller: widget.controller),
-    ),
-  );
+  Future<void> _openAssistants() async {
+    await Navigator.of(context).push(
+      CupertinoPageRoute<void>(
+        builder: (_) => ConnectedAppsScreen(controller: widget.controller),
+      ),
+    );
+    if (mounted) await widget.assistants.refresh();
+  }
 
   Future<void> _bringTrainings() async {
     final connect = await showGainerSheet<bool>(

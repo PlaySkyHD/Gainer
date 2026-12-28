@@ -108,7 +108,8 @@ class _ReleaseNotesPromptState extends State<ReleaseNotesPrompt> {
   /// In diesem Start gibt es nichts mehr zu zeigen.
   void _finish() {
     _handled = true;
-    widget.onDecided?.call(false);
+    // Abgebaut während des Lesens: Der Nachfolger prüft selbst.
+    if (mounted) widget.onDecided?.call(false);
   }
 
   Future<void> _check() async {

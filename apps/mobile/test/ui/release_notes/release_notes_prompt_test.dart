@@ -177,6 +177,31 @@ void main() {
     }
   });
 
+  testWidgets('an answer after the widget is gone reports nothing', (
+    tester,
+  ) async {
+    final decisions = <bool>[];
+    final notes = Completer<ReleaseNotes?>();
+    final controller = await _signedIn(tester, restored: true);
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: ReleaseNotesPrompt(
+          controller: controller,
+          loadNotes: () => notes.future,
+          onDecided: decisions.add,
+          child: const SizedBox(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+    notes.complete(null);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(tester.takeException(), isNull);
+    expect(decisions, isEmpty);
+  });
+
   group('closing', () {
     testWidgets('the close button saves the version', (tester) async {
       final controller = await _signedIn(tester, restored: true);

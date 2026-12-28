@@ -498,7 +498,7 @@ void main() {
       _ConnectorServer()..connectors.add(_chatGpt()),
     );
 
-    await _pumpScreen(tester, controller, textScale: scale, width: 375);
+    await _pumpScreen(tester, controller, textScale: scale, width: 320);
     await tester.scrollUntilVisible(
       find.text('KI-Assistent verbinden'),
       100,

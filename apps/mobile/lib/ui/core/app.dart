@@ -244,6 +244,7 @@ class _GainerMobileAppState extends State<GainerMobileApp>
                   ),
                   controller: auth,
                   account: account,
+                  onPersonalDataPrompt: _startPrompts.reportPersonalData,
                 ),
               ),
             ),

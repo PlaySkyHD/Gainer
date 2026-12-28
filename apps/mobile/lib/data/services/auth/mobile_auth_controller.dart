@@ -1992,6 +1992,8 @@ class AccountScope {
   late final AssistantConnections assistants = AssistantConnections(
     api: api,
     online: online,
+    onConnected: () =>
+        store.writeSyncMetadata(assistantPromptStateKey, assistantPromptDone),
   );
   ({Future<SyncRunReport> run, bool takesOver})? _syncInFlight;
   late final StreamSubscription<LocalMutation> _localCommitSubscription;

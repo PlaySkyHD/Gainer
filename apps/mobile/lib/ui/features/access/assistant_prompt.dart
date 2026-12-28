@@ -3,16 +3,12 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../../data/repositories/connectors/assistant_connections.dart';
 import '../../../data/repositories/onboarding/first_steps.dart';
 import '../../../data/services/auth/mobile_auth_controller.dart';
 import '../../core/components/components.dart';
 import 'assistant_sheets.dart';
 import 'connector_guide_screen.dart';
-
-/// Merker je Gerät und Konto; nicht synchronisiert.
-const assistantPromptStateKey = 'assistantPrompt:state';
-
-const _done = 'done';
 
 /// Ergebnis des Sheets; null beim Wischen, X und Tippen auf den Hintergrund.
 enum _Outcome {
@@ -32,6 +28,12 @@ class StartPromptState {
   /// noch nicht entschieden ist.
   ValueListenable<bool?> get releaseNotesShown => _releaseNotesShown;
 
+  final ValueNotifier<bool> _personalDataOpen = ValueNotifier(false);
+
+  /// Ob „Persönliche Daten“ gerade offen ist, weil die App die Seite nach dem
+  /// ersten Sync eines neuen Kontos von selbst geöffnet hat.
+  ValueListenable<bool> get personalDataOpen => _personalDataOpen;
+
   /// Konten, für die dieser App-Start schon über den Hinweis entschieden hat.
   final Set<String> decidedAccounts = {};
 
@@ -40,7 +42,12 @@ class StartPromptState {
     if (_releaseNotesShown.value != true) _releaseNotesShown.value = shown;
   }
 
-  void dispose() => _releaseNotesShown.dispose();
+  void reportPersonalData(bool open) => _personalDataOpen.value = open;
+
+  void dispose() {
+    _releaseNotesShown.dispose();
+    _personalDataOpen.dispose();
+  }
 }
 
 /// Zeigt Konten ohne verbundenen KI-Assistenten nach dem Start einmal je
@@ -50,7 +57,7 @@ class StartPromptState {
 /// Entscheidet höchstens einmal je App-Start und Konto. Passt der Moment
 /// nicht (Training, Ladefehler, „Neu in Gainer“ …), kommt das Sheet beim
 /// nächsten Start. Einer offenen Einladung weicht es, ohne als gesehen zu
-/// gelten.
+/// gelten. Öffnet die App zuerst „Persönliche Daten“, folgt es danach.
 class AssistantPrompt extends StatefulWidget {
   const AssistantPrompt({
     required this.controller,
@@ -96,12 +103,17 @@ class _AssistantPromptState extends State<AssistantPrompt> {
   bool get _invitationPending =>
       widget.controller.pendingInvitationToken != null;
 
+  /// Danach prüft das Widget im selben Start erneut.
+  bool get _waiting =>
+      _invitationPending || widget.start.personalDataOpen.value;
+
   @override
   void initState() {
     super.initState();
     _triggers = Listenable.merge([
       widget.controller,
       widget.start.releaseNotesShown,
+      widget.start.personalDataOpen,
       _account.firstSteps.phase,
     ])..addListener(_onChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onChanged());
@@ -154,7 +166,7 @@ class _AssistantPromptState extends State<AssistantPrompt> {
 
   Future<void> _check() async {
     if (_stopped || _decided || !_accountOpen) return;
-    if (!_account.online || _invitationPending) return;
+    if (!_account.online || _waiting) return;
     final notesShown = widget.start.releaseNotesShown.value;
     if (notesShown == null) return;
     if (notesShown || await _seen()) return _decide();
@@ -164,14 +176,11 @@ class _AssistantPromptState extends State<AssistantPrompt> {
     if (await _exercising()) return _decide();
     final connected = (await _account.assistants.list()).isNotEmpty;
     if (!_accountOpen) return;
-    if (connected) {
-      // Nach einem bewussten Trennen soll kein Hinweis kommen.
-      _decide();
-      return _markSeen();
-    }
+    // Den Merker setzt schon das Laden der Liste.
+    if (connected) return _decide();
     // Während der Abfrage kann ein Training begonnen haben.
     final exercising = await _exercising();
-    if (!_accountOpen || _invitationPending) return;
+    if (!_accountOpen || _waiting) return;
     if (exercising || !_homeIsFree()) return _decide();
     await _show();
   }
@@ -191,8 +200,26 @@ class _AssistantPromptState extends State<AssistantPrompt> {
   /// Nichts liegt über der Startseite, und niemand tippt gerade.
   bool _homeIsFree() {
     if (!(ModalRoute.of(context)?.isCurrent ?? false)) return false;
+    if (_tabHasSubpage()) return false;
     final focused = FocusManager.instance.primaryFocus?.context;
     return focused?.findAncestorWidgetOfExactType<EditableText>() == null;
+  }
+
+  /// Jeder Tab hat seinen eigenen Navigator unter der Startseite; es zählt der
+  /// sichtbare.
+  bool _tabHasSubpage() {
+    var open = false;
+    void visit(Element element) {
+      if (element case StatefulElement(state: final NavigatorState navigator)) {
+        open |= navigator.canPop();
+        return;
+      }
+      if (element.widget case Offstage(offstage: true)) return;
+      element.visitChildren(visit);
+    }
+
+    context.visitChildElements(visit);
+    return open;
   }
 
   Future<void> _show() async {
@@ -235,7 +262,10 @@ class _AssistantPromptState extends State<AssistantPrompt> {
 
   Future<void> _markSeen() async {
     try {
-      await _account.store.writeSyncMetadata(assistantPromptStateKey, _done);
+      await _account.store.writeSyncMetadata(
+        assistantPromptStateKey,
+        assistantPromptDone,
+      );
     } on Object {
       // Ohne Speicher erscheint das Sheet beim nächsten Start erneut.
     }

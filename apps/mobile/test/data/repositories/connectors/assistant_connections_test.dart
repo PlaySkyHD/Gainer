@@ -12,6 +12,13 @@ final _chatGpt = ApiConnectorSession(
   lastUsedAt: DateTime.utc(2026, 11, 26),
 );
 
+final _claude = ApiConnectorSession(
+  id: '20000000-0000-4000-8000-000000000002',
+  name: 'Claude',
+  createdAt: DateTime.utc(2026, 11, 20),
+  lastUsedAt: DateTime.utc(2026, 11, 26),
+);
+
 void main() {
   late _Api api;
   late AssistantConnections assistants;
@@ -83,6 +90,32 @@ void main() {
     expect(assistants.connected.value, isNull);
   });
 
+  test('a removal updates the state without a reload', () async {
+    api.answer([_chatGpt, _claude]);
+    await assistants.list();
+    await assistants.remove(_chatGpt.id);
+    expect(assistants.connected.value, isTrue);
+
+    // Schon auf einem anderen Gerät getrennt.
+    api.deleteStatus = 404;
+    await expectLater(
+      assistants.remove(_claude.id),
+      throwsA(isA<ApiException>()),
+    );
+    expect(assistants.connected.value, isFalse);
+  });
+
+  test('a failed removal keeps the state', () async {
+    api.answer([_chatGpt]);
+    await assistants.list();
+    api.deleteStatus = 503;
+    await expectLater(
+      assistants.remove(_chatGpt.id),
+      throwsA(isA<ApiException>()),
+    );
+    expect(assistants.connected.value, isTrue);
+  });
+
   test('offline never calls the server', () async {
     final offline = AssistantConnections(api: api, online: false);
 
@@ -106,6 +139,7 @@ class _Api extends ApiClient {
 
   final requests = <Completer<List<ApiConnectorSession>>>[];
   final deleted = <String>[];
+  int? deleteStatus;
   Completer<List<ApiConnectorSession>>? _next;
 
   void answer(List<ApiConnectorSession> connectors) =>
@@ -132,5 +166,14 @@ class _Api extends ApiClient {
   }
 
   @override
-  Future<void> deleteConnector(String id) async => deleted.add(id);
+  Future<void> deleteConnector(String id) async {
+    if (deleteStatus case final status?) {
+      throw ApiException(
+        statusCode: status,
+        code: 'http_$status',
+        message: 'failed',
+      );
+    }
+    deleted.add(id);
+  }
 }

@@ -81,11 +81,15 @@ class MobileShell extends StatelessWidget {
   const MobileShell({
     required this.controller,
     required this.account,
+    this.onPersonalDataPrompt,
     super.key,
   });
 
   final MobileAuthController controller;
   final AccountScope account;
+
+  /// Ob die von selbst geöffnete Seite „Persönliche Daten“ gerade offen ist.
+  final ValueChanged<bool>? onPersonalDataPrompt;
 
   /// Die Seite öffnet sich nur von selbst auf der Übersicht, ohne laufendes
   /// Training oder Cardio und solange dieses Konto aktiv ist.
@@ -104,6 +108,7 @@ class MobileShell extends StatelessWidget {
       child: PersonalDataPrompt(
         personalData: account.personalData,
         canOpen: _canPromptPersonalData,
+        onOpenChanged: onPersonalDataPrompt,
         triggers: Listenable.merge([
           controller.shell,
           account.activeWorkout,
