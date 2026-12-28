@@ -874,6 +874,9 @@ class TrainingScheduleProjection {
 
   TrainingPlanModel? plan(String planId) => _plans[planId];
 
+  /// Alle bekannten Pläne, auch archivierte.
+  List<TrainingPlanModel> get plans => List.unmodifiable(_plans.values);
+
   /// Wurde an [date] ein (nicht gelöschtes) Krafttraining gestartet und
   /// beendet? Gilt auch ohne Rhythmus.
   bool hasFinishedOn(LocalDay date) =>

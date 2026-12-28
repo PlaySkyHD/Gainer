@@ -80,25 +80,30 @@ DayHint? dayHint({
       _stagnation(exercises);
 }
 
+/// Plan des heute offenen Trainings; `null` ohne eines. Nach seinen
+/// Wiederholungszielen rechnet die Analyse für [dayHint].
+String? openPlanIdOfToday(TrainingScheduleProjection projection) =>
+    projection.nextInSequence() ??
+    projection
+        .day(projection.today)
+        .trainings
+        .where((training) => training.isOpen)
+        .firstOrNull
+        ?.planId;
+
 /// Ausgewertete Übungen des heute offenen Plans in Planreihenfolge, jede
-/// einmal; ohne die mit zu wenigen Daten.
+/// einmal; ohne die mit zu wenigen Daten oder ohne passenden Vorschlag.
 List<ExerciseAnalysis> _exercisesOfToday(
   TrainingScheduleProjection projection,
   TrainingAnalysis analysis,
 ) {
-  final planId =
-      projection.nextInSequence() ??
-      projection
-          .day(projection.today)
-          .trainings
-          .where((training) => training.isOpen)
-          .firstOrNull
-          ?.planId;
+  final planId = openPlanIdOfToday(projection);
   final plan = planId == null ? null : projection.plan(planId);
   if (plan == null) return const [];
   final byId = {
     for (final item in analysis.exercises)
-      if (item.status != ExerciseProgressStatus.insufficientData)
+      if (item.status != ExerciseProgressStatus.insufficientData &&
+          item.suggestsForPlan)
         item.exerciseId: item,
   };
   return [

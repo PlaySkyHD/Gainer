@@ -67,6 +67,7 @@ class TrainingAnalysisViewModel extends ChangeNotifier {
       options: TrainingAnalysisOptions(
         bodyGoals: inputs.bodyGoals,
         recoveryDays: inputs.recoveryDays,
+        plans: inputs.plans,
       ),
     );
   }

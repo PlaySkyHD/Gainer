@@ -88,8 +88,9 @@ enum StarterExercise {
   final String catalogName;
 }
 
-/// Wiederholungsbereich eines Startplans. `PlanEntry` hat kein Feld dafür,
-/// deshalb steht er in den Notizen des Eintrags.
+/// Wiederholungsbereich eines Startplans. Er steht als Hinweis in den Notizen
+/// des Eintrags; ein Wiederholungsziel ([PlanEntry.repetitionTarget]) legt nur
+/// der Nutzer fest.
 enum StarterRange {
   heavy('6–12'),
   light('12–20'),

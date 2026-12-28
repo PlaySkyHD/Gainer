@@ -1,6 +1,22 @@
 import 'cardio_block.dart';
 import 'workout_model.dart';
 
+/// Wiederholungen von–bis, etwa als Ziel eines Planeintrags; [low] und [high]
+/// zählen mit.
+typedef RepetitionRange = ({int low, int high});
+
+/// „8–10 Wdh.“, bei gleichen Grenzen „8 Wdh.“.
+String repetitionRangeLabel(RepetitionRange range) => range.low == range.high
+    ? '${range.low} Wdh.'
+    : '${range.low}–${range.high} Wdh.';
+
+/// Wie [repetitionRangeLabel], zum Vorlesen: „8 bis 10 Wiederholungen“.
+String spokenRepetitionRange(RepetitionRange range) => switch (range) {
+  (low: 1, high: 1) => '1 Wiederholung',
+  _ when range.low == range.high => '${range.low} Wiederholungen',
+  _ => '${range.low} bis ${range.high} Wiederholungen',
+};
+
 class PlanEntry {
   const PlanEntry({
     required this.entryId,
@@ -9,16 +25,45 @@ class PlanEntry {
     this.workingSets = 3,
     this.notes,
     this.supersetId,
-  });
+    this.repetitionTarget,
+  }) : _targetKnown = true;
 
-  factory PlanEntry.fromJson(Map<String, Object?> json) => PlanEntry(
-    entryId: json['entryId'] as String,
-    exerciseId: json['exerciseId'] as String,
-    warmupSets: (json['warmupSets'] as num).toInt(),
-    workingSets: (json['workingSets'] as num).toInt(),
-    notes: json['notes'] as String?,
-    supersetId: json['supersetId'] as String?,
-  );
+  /// [entry] ohne Angabe zum Wiederholungsziel.
+  PlanEntry._targetUnknown(PlanEntry entry)
+    : entryId = entry.entryId,
+      exerciseId = entry.exerciseId,
+      warmupSets = entry.warmupSets,
+      workingSets = entry.workingSets,
+      notes = entry.notes,
+      supersetId = entry.supersetId,
+      repetitionTarget = null,
+      _targetKnown = false;
+
+  factory PlanEntry.fromJson(Map<String, Object?> json) {
+    final target = json['repetitionTarget'] as Map<String, Object?>?;
+    final type = target?['type'];
+    final entry = PlanEntry(
+      entryId: json['entryId'] as String,
+      exerciseId: json['exerciseId'] as String,
+      warmupSets: (json['warmupSets'] as num).toInt(),
+      workingSets: (json['workingSets'] as num).toInt(),
+      notes: json['notes'] as String?,
+      supersetId: json['supersetId'] as String?,
+      repetitionTarget: type == _rangeKind
+          ? (
+              low: (target!['low'] as num).toInt(),
+              high: (target['high'] as num).toInt(),
+            )
+          : null,
+    );
+    // Eine Zielart einer neueren Version bleibt auf dem Server stehen.
+    final known =
+        json.containsKey('repetitionTarget') &&
+        (type == null || type == _rangeKind || type == 'none');
+    return known ? entry : PlanEntry._targetUnknown(entry);
+  }
+
+  static const _rangeKind = 'range';
 
   final String entryId;
   final String exerciseId;
@@ -27,6 +72,15 @@ class PlanEntry {
   final String? notes;
   final String? supersetId;
 
+  /// Wiederholungsziel je Arbeitssatz, 1 bis 100; `null` ohne Ziel. Übungen
+  /// auf Zeit oder Strecke zeigen keines.
+  final RepetitionRange? repetitionTarget;
+
+  /// False bei einem Stand ohne Angabe zum Ziel, den eine ältere App-Version
+  /// geschrieben hat. Dann schreibt [toJson] das Feld auch nicht, und der
+  /// Server behält ein gespeichertes Ziel.
+  final bool _targetKnown;
+
   PlanEntry copyWith({
     String? entryId,
     String? exerciseId,
@@ -34,14 +88,23 @@ class PlanEntry {
     int? workingSets,
     String? Function()? notes,
     String? Function()? supersetId,
-  }) => PlanEntry(
-    entryId: entryId ?? this.entryId,
-    exerciseId: exerciseId ?? this.exerciseId,
-    warmupSets: warmupSets ?? this.warmupSets,
-    workingSets: workingSets ?? this.workingSets,
-    notes: notes != null ? notes() : this.notes,
-    supersetId: supersetId != null ? supersetId() : this.supersetId,
-  );
+    RepetitionRange? Function()? repetitionTarget,
+  }) {
+    final entry = PlanEntry(
+      entryId: entryId ?? this.entryId,
+      exerciseId: exerciseId ?? this.exerciseId,
+      warmupSets: warmupSets ?? this.warmupSets,
+      workingSets: workingSets ?? this.workingSets,
+      notes: notes != null ? notes() : this.notes,
+      supersetId: supersetId != null ? supersetId() : this.supersetId,
+      repetitionTarget: repetitionTarget != null
+          ? repetitionTarget()
+          : this.repetitionTarget,
+    );
+    return _targetKnown || entry.repetitionTarget != null
+        ? entry
+        : PlanEntry._targetUnknown(entry);
+  }
 
   Map<String, Object?> toJson() => {
     'entryId': entryId,
@@ -50,6 +113,15 @@ class PlanEntry {
     'workingSets': workingSets,
     'notes': notes,
     'supersetId': supersetId,
+    if (_targetKnown)
+      'repetitionTarget': switch (repetitionTarget) {
+        (:final low, :final high) => {
+          'type': _rangeKind,
+          'low': low,
+          'high': high,
+        },
+        null => null,
+      },
   };
 
   @override
@@ -60,7 +132,8 @@ class PlanEntry {
       other.warmupSets == warmupSets &&
       other.workingSets == workingSets &&
       other.notes == notes &&
-      other.supersetId == supersetId;
+      other.supersetId == supersetId &&
+      other.repetitionTarget == repetitionTarget;
 
   @override
   int get hashCode => Object.hash(
@@ -70,7 +143,21 @@ class PlanEntry {
     workingSets,
     notes,
     supersetId,
+    repetitionTarget,
   );
+}
+
+/// Wiederholungsziel der Übung [exerciseId] in [plan]: das des ersten Eintrags
+/// mit ihr, der eines hat.
+RepetitionRange? planRepetitionTarget(
+  TrainingPlanModel plan,
+  String exerciseId,
+) {
+  for (final entry in plan.entries) {
+    if (entry.exerciseId != exerciseId) continue;
+    if (entry.repetitionTarget case final target?) return target;
+  }
+  return null;
 }
 
 class TrainingPlanModel {

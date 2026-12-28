@@ -676,7 +676,11 @@ class TrainingLogRepository {
     final preview = await previewPlanFromWorkout(workoutId);
     final existing = preview.existingPlan;
     if (existing != null && overwriteExisting) {
-      return updatePlan(preview.plan.copyWith(planId: existing.planId));
+      return updatePlan(
+        rules
+            .withRepetitionTargetsOf(existing, preview.plan)
+            .copyWith(planId: existing.planId),
+      );
     }
     return createPlan(preview.plan);
   }

@@ -35,18 +35,21 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
         return TrainingTrends.Compute(entries.ToArray(), checkIns, period, today);
     }
 
-    public async Task<TrainingAnalysisSnapshot> AnalysisAsync(
+    public async Task<TrainingAnalysisSnapshot?> AnalysisAsync(
         TrendPeriod period,
         DateOnly today,
         TimeZoneInfo timeZone,
+        Guid? planId = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(timeZone);
         await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        List<ContextPlanInput> plans = await PlansAsync(planId, cancellationToken);
+        if (planId is { } chosen && plans.TrueForAll(plan => plan.PlanId != chosen)) return null;
         AnalysisInputs inputs = await AnalysisInputsAsync(period, today, timeZone, cancellationToken);
         ExerciseCatalogIndex catalog = await CatalogAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return inputs.Compute(catalog);
+        return inputs.Compute(catalog, plans, planId);
     }
 
     public async Task<ExerciseContextLookup> ExerciseContextAsync(
@@ -63,10 +66,10 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
         ExerciseLookup lookup = ExerciseNameResolver.Resolve(catalog, exercise);
         if (lookup.Exercise is not { } found) return new ExerciseContextLookup(lookup, null);
         AnalysisInputs inputs = await AnalysisInputsAsync(period, today, timeZone, cancellationToken);
-        List<ContextPlanInput> plans = await PlansAsync(cancellationToken);
+        List<ContextPlanInput> plans = await PlansAsync(null, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new ExerciseContextLookup(
-            lookup, ExerciseContext.Build(inputs.Compute(catalog), found, catalog, plans, sessions));
+            lookup, ExerciseContext.Build(inputs.Compute(catalog, plans, null), found, catalog, plans, sessions));
     }
 
     public async Task<ExerciseAlternativesSnapshot?> ExerciseAlternativesAsync(
@@ -122,20 +125,21 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
         return ExerciseCatalogIndex.Of(items);
     }
 
-    private async Task<List<ContextPlanInput>> PlansAsync(CancellationToken cancellationToken)
+    /// <summary>The active plans and, archived or not, the chosen one.</summary>
+    private async Task<List<ContextPlanInput>> PlansAsync(Guid? chosenPlanId, CancellationToken cancellationToken)
     {
         List<TrainingPlan> plans = await context.TrainingPlans.AsNoTracking()
-            .Where(item => !item.IsArchived)
+            .Where(item => !item.IsArchived || item.Id == chosenPlanId)
             .ToListAsync(cancellationToken);
         Guid[] planIds = plans.Select(item => item.Id).ToArray();
-        var entries = await context.TrainingPlanEntries.AsNoTracking()
+        List<TrainingPlanEntry> entries = await context.TrainingPlanEntries.AsNoTracking()
             .Where(item => planIds.Contains(item.PlanId))
             .OrderBy(item => item.Position)
-            .Select(item => new { item.PlanId, item.ExerciseId, item.WarmupSets, item.WorkingSets, item.Notes })
             .ToListAsync(cancellationToken);
         ILookup<Guid, ContextPlanEntryInput> byPlan = entries.ToLookup(
             item => item.PlanId,
-            item => new ContextPlanEntryInput(item.ExerciseId, item.WarmupSets, item.WorkingSets, item.Notes));
+            item => new ContextPlanEntryInput(
+                item.ExerciseId, item.WarmupSets, item.WorkingSets, item.Notes, TrainingSnapshots.Target(item)));
         return plans
             .Select(plan => new ContextPlanInput(plan.Id, plan.Name, plan.IsArchived, plan.SortOrder, byPlan[plan.Id].ToList()))
             .ToList();
@@ -150,10 +154,11 @@ public sealed class TrainingAnalysisQueries(AppDbContext context, IUserContext u
         Dictionary<Guid, ExerciseFactorInput> Factors,
         AnalysisDay Day)
     {
-        public TrainingAnalysisSnapshot Compute(ExerciseCatalogIndex catalog) => TrainingAnalysis.WithBrakes(
+        public TrainingAnalysisSnapshot Compute(
+            ExerciseCatalogIndex catalog, IReadOnlyList<ContextPlanInput> plans, Guid? planId) => TrainingAnalysis.WithBrakes(
             TrainingAnalysis.Compute(
                 Workouts, CheckIns, Factors, Day.TimeZone, Day.Period, Day.Today,
-                new TrainingAnalysisOptions(catalog, Day.BodyGoal)),
+                new TrainingAnalysisOptions(catalog, Day.BodyGoal, plans, planId)),
             Day.Recovery);
     }
 

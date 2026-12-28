@@ -946,6 +946,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IUserContext u
                 table.HasCheckConstraint(
                     "CK_training_plan_entries_sets",
                     "\"WarmupSets\" + \"WorkingSets\" BETWEEN 1 AND 50");
+                table.HasCheckConstraint(
+                    "CK_training_plan_entries_target_repetitions",
+                    "(\"TargetRepetitionsLow\" IS NULL AND \"TargetRepetitionsHigh\" IS NULL) OR " +
+                    "(\"TargetRepetitionsLow\" IS NOT NULL AND \"TargetRepetitionsHigh\" IS NOT NULL AND " +
+                    "\"TargetRepetitionsLow\" >= 1 AND \"TargetRepetitionsLow\" <= \"TargetRepetitionsHigh\" AND " +
+                    "\"TargetRepetitionsHigh\" <= 100)");
             });
             entry.HasKey(item => item.Id);
             entry.Property(item => item.UserId).ValueGeneratedNever();

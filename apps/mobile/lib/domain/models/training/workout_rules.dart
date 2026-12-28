@@ -435,6 +435,21 @@ PlanFromWorkout planFromWorkout(
   );
 }
 
+/// [plan] mit den Wiederholungszielen aus [previous], das er überschreibt:
+/// Ein Training kennt keine Ziele, sie gingen sonst still verloren.
+TrainingPlanModel withRepetitionTargetsOf(
+  TrainingPlanModel previous,
+  TrainingPlanModel plan,
+) => plan.copyWith(
+  entries: [
+    for (final entry in plan.entries)
+      entry.copyWith(
+        repetitionTarget: () =>
+            planRepetitionTarget(previous, entry.exerciseId),
+      ),
+  ],
+);
+
 CatalogExercise _exerciseById(List<CatalogExercise> catalog, String id) {
   for (final exercise in catalog) {
     if (exercise.id == id) return exercise;

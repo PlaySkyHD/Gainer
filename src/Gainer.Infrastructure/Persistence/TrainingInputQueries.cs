@@ -20,7 +20,7 @@ internal static class TrainingInputQueries
         if (toUtc is { } to) query = query.Where(item => item.EndedAtUtc < to);
         if (fromUtc is { } from) query = query.Where(item => item.EndedAtUtc >= from);
         var workouts = await query
-            .Select(item => new { item.Id, item.StartedAtUtc, item.EndedAtUtc })
+            .Select(item => new { item.Id, item.StartedAtUtc, item.EndedAtUtc, item.SourcePlanId })
             .ToListAsync(cancellationToken);
 
         Guid[] workoutIds = workouts.Select(item => item.Id).ToArray();
@@ -52,7 +52,8 @@ internal static class TrainingInputQueries
             item.StartedAtUtc,
             item.EndedAtUtc,
             DeletedAtUtc: null,
-            blocksByWorkout[item.Id].ToArray())).ToList();
+            blocksByWorkout[item.Id].ToArray(),
+            item.SourcePlanId)).ToList();
     }
 
     /// <summary>Katalogfaktoren der Übungen: Basiskatalog oder eigene Übungen des Nutzers.</summary>

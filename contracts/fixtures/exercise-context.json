@@ -1,7 +1,7 @@
 {
   "rules": [
     "Grundlage ist die Trainingsanalyse des Zeitraums (training-analysis.json) mit dem Katalog inklusive archivierter Übungen.",
-    "plans: Einträge nicht archivierter Pläne, die die Übung nutzen; Pläne nach sortOrder, dann Name (ordinal), dann ID; je Plan alle Einträge der Übung in Planreihenfolge. position zählt ab 1, entryCount ist die Zahl der Einträge des Plans. Pläne haben kein Wiederholungsziel.",
+    "plans: Einträge nicht archivierter Pläne, die die Übung nutzen; Pläne nach sortOrder, dann Name (ordinal), dann ID; je Plan alle Einträge der Übung in Planreihenfolge. position zählt ab 1, entryCount ist die Zahl der Einträge des Plans. Ein Wiederholungsziel (repetitionTarget) steht nicht hier, sondern wirkt über die Trainingsanalyse.",
     "recentSessions: die letzten sessions Einheiten der Übung aus der Analyse, neueste zuerst; leer ohne Einheit im Zeitraum.",
     "analysis: der Eintrag der Übung in der Trainingsanalyse oder null; hier verglichen werden status, recommendation.kind und die Zahl der Gründe.",
     "muscleShares: je Haupt- und dann Hilfsmuskel der Übung (bekannt, ohne Wiederholungen, ein Muskel in beiden Listen zählt als Hauptmuskel) die gewichteten Arbeitssätze aller Einheiten des Zeitraums (Hauptmuskel ganz, Hilfsmuskel halb) je Woche (Sätze × 7 / Tage des Zeitraums) für die Übung und für den Muskel insgesamt; sharePercent = Übung / Muskel × 100 auf 2 Nachkommastellen (Hälfte weg von 0), null ohne Sätze des Muskels.",

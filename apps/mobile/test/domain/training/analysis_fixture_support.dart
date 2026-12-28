@@ -5,6 +5,7 @@ import 'package:gainer_mobile/domain/models/training/exercise_alternatives.dart'
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
 import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/training_analysis.dart';
+import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 import 'package:gainer_mobile/domain/models/training/training_trends.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
@@ -39,6 +40,15 @@ List<DailyRecoveryDay> fixtureRecoveryDays(Map<String, Object?> testCase) => [
     DailyRecoveryDay.fromJson(item! as Map<String, dynamic>),
 ];
 
+/// Pläne eines Falls; ohne `plans` keine.
+List<TrainingPlanModel> fixturePlans(Map<String, Object?> testCase) => [
+  for (final item in fixtureList(testCase['plans'] ?? const []))
+    TrainingPlanModel.fromJson({
+      ...item! as Map<String, Object?>,
+      'previousValueSource': 'exercise',
+    }),
+];
+
 TrainingAnalysis computeFixtureAnalysis(Map<String, Object?> testCase) {
   return TrainingAnalysis.compute(
     [
@@ -62,6 +72,8 @@ TrainingAnalysis computeFixtureAnalysis(Map<String, Object?> testCase) {
           _bodyGoal(item! as Map<String, Object?>),
       ],
       recoveryDays: fixtureRecoveryDays(testCase),
+      plans: fixturePlans(testCase),
+      planId: testCase['planId'] as String?,
     ),
   );
 }
@@ -145,6 +157,8 @@ Map<String, Object?> exerciseJson(ExerciseAnalysis item) => {
         alternativeJson(alternative),
     ],
   },
+  'targetPlanId': item.targetPlanId,
+  'planTargetWithoutSession': item.planTargetWithoutSession,
   'causes': [
     for (final cause in item.causes)
       {

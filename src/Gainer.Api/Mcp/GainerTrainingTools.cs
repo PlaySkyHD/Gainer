@@ -177,7 +177,9 @@ public sealed class GainerTrainingTools(
                 entry.WorkingSets,
                 entry.SupersetId,
                 entry.Notes,
-                entry.EntryId))
+                entry.EntryId,
+                entry.RepetitionTarget?.Low,
+                entry.RepetitionTarget?.High))
             .ToList(),
         detail.Plan.CardioBlocks
             .Select(block => new TrainingPlanCardioBlockResult(
@@ -220,7 +222,9 @@ public sealed record TrainingPlanEntryResult(
     int WorkingSets,
     Guid? SupersetId,
     string? Notes,
-    Guid? EntryId = null);
+    Guid? EntryId = null,
+    int? TargetRepetitionsLow = null,
+    int? TargetRepetitionsHigh = null);
 
 public sealed record WorkoutSummaryToolResult(
     Guid WorkoutId,

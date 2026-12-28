@@ -42,11 +42,12 @@ public sealed class TrainingPlanMutationHandler(
         };
         Apply(plan, values);
         context.TrainingPlans.Add(plan);
-        AddEntries(plan.Id, values.Entries);
+        IReadOnlyList<TrainingPlanEntryValues> entries = MergeTargets(values.Entries, []);
+        AddEntries(plan.Id, entries);
         IReadOnlyList<TrainingPlanCardioBlockValues> cardio = CardioBlockRows.Merge(values.CardioBlocks ?? [], []);
         context.TrainingPlanCardioBlocks.AddRange(CardioBlockRows.PlanRows(plan.Id, cardio));
         await SaveOrConflictAsync(cancellationToken);
-        return Capture(plan, values.Entries, cardio);
+        return Capture(plan, entries, cardio);
     }
 
     public async Task<TrainingPlanSnapshot> UpdateAsync(
@@ -81,14 +82,15 @@ public sealed class TrainingPlanMutationHandler(
         Apply(plan, values);
         plan.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
         plan.Version++;
-        AddEntries(plan.Id, values.Entries);
+        IReadOnlyList<TrainingPlanEntryValues> entries = MergeTargets(values.Entries, existing);
+        AddEntries(plan.Id, entries);
         if (values.CardioBlocks is not null)
         {
             context.TrainingPlanCardioBlocks.AddRange(CardioBlockRows.PlanRows(plan.Id, cardio));
         }
         await SaveOrConflictAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
-        return Capture(plan, values.Entries, cardio);
+        return Capture(plan, entries, cardio);
     }
 
     public async Task<TrainingPlanSnapshot> ArchiveAsync(
@@ -178,6 +180,24 @@ public sealed class TrainingPlanMutationHandler(
         }
     }
 
+    /// <summary>
+    /// The entries to store: one without a repetition target (older apps) keeps the stored target of its ID, "none"
+    /// removes it.
+    /// </summary>
+    private static List<TrainingPlanEntryValues> MergeTargets(
+        IReadOnlyList<TrainingPlanEntryValues> entries, IEnumerable<TrainingPlanEntry> stored)
+    {
+        Dictionary<Guid, RepetitionTarget?> storedTargets = stored.ToDictionary(item => item.Id, TrainingSnapshots.Target);
+        return entries
+            .Select(entry => entry with
+            {
+                RepetitionTarget = entry.RepetitionTarget is { } target
+                    ? target.OrNull()
+                    : storedTargets.GetValueOrDefault(entry.EntryId),
+            })
+            .ToList();
+    }
+
     private void AddEntries(Guid planId, IReadOnlyList<TrainingPlanEntryValues> entries)
     {
         for (int position = 0; position < entries.Count; position++)
@@ -193,6 +213,8 @@ public sealed class TrainingPlanMutationHandler(
                 WorkingSets = entry.WorkingSets,
                 Notes = entry.Notes,
                 SupersetId = entry.SupersetId,
+                TargetRepetitionsLow = entry.RepetitionTarget?.Low,
+                TargetRepetitionsHigh = entry.RepetitionTarget?.High,
             });
         }
     }

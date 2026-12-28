@@ -5,10 +5,13 @@ import 'exercise_alternatives.dart';
 import 'exercise_catalog_model.dart';
 import 'muscle_volume.dart' show MuscleRole;
 import 'muscles.dart';
+import 'training_plan_model.dart';
 import 'training_schedule.dart';
 import 'training_statistics.dart';
 import 'training_trends.dart';
 import 'workout_model.dart';
+
+export 'training_plan_model.dart' show RepetitionRange;
 
 /// Entwicklung einer Übung im Zeitraum, gemessen am geschätzten 1RM.
 enum ExerciseProgressStatus {
@@ -47,9 +50,6 @@ enum RecommendationKind {
   /// Körperzielen Erhalt und Cut.
   hold,
 }
-
-/// Wiederholungsbereich einer Empfehlung.
-typedef RepetitionRange = ({int low, int high});
 
 /// Körperziel und Grund einer Empfehlung [RecommendationKind.hold].
 typedef HoldBasis = ({BodyGoalKind goal, HoldReason reason});
@@ -124,6 +124,8 @@ class TrainingAnalysisOptions {
     this.bodyGoals = const [],
     this.recoveryDays = const [],
     this.dayBrakes = true,
+    this.plans = const [],
+    this.planId,
   });
 
   /// Index des Katalogs, wenn der Aufrufer ihn schon gebaut hat.
@@ -139,6 +141,61 @@ class TrainingAnalysisOptions {
   /// Ob Schlaf sowie Ruhepuls und HRV „Gewicht erhöhen“ bremsen. Aus für den
   /// Ausblick nach dem Training: Die Bremsen gelten nur für den Analysetag.
   final bool dayBrakes;
+
+  /// Trainingspläne mit ihren Wiederholungszielen, auch archivierte.
+  final List<TrainingPlanModel> plans;
+
+  /// Gewählter Plan, etwa der des laufenden Trainings; siehe [PlanTarget.of].
+  final String? planId;
+}
+
+/// Wiederholungsziel, das bei einer Übung den geschätzten Bereich der
+/// doppelten Progression ersetzt.
+class PlanTarget {
+  const PlanTarget({
+    required this.planId,
+    required this.range,
+    required this.ownSessionsOnly,
+  });
+
+  /// Maßgeblich ist der gewählte Plan [chosenPlanId], wenn er die Übung enthält
+  /// (auch archiviert), sonst der einzige nicht archivierte Plan mit ihr. Ohne
+  /// solchen Plan oder ohne Ziel darin `null`.
+  static PlanTarget? of(
+    String exerciseId,
+    List<TrainingPlanModel> plans,
+    String? chosenPlanId,
+  ) {
+    final holding = [
+      for (final plan in plans)
+        if (plan.entries.any((entry) => entry.exerciseId == exerciseId)) plan,
+    ];
+    final active = [
+      for (final plan in holding)
+        if (!plan.isArchived) plan,
+    ];
+    final decisive =
+        holding.where((plan) => plan.planId == chosenPlanId).firstOrNull ??
+        (active.length == 1 ? active.single : null);
+    if (decisive == null) return null;
+    final range = planRepetitionTarget(decisive, exerciseId);
+    return range == null
+        ? null
+        : PlanTarget(
+            planId: decisive.planId,
+            range: range,
+            ownSessionsOnly: active.any(
+              (plan) => plan.planId != decisive.planId,
+            ),
+          );
+  }
+
+  final String planId;
+  final RepetitionRange range;
+
+  /// Ein weiterer aktiver Plan enthält die Übung: Dann zählen für den
+  /// Vergleich nur Einheiten aus diesem Plan.
+  final bool ownSessionsOnly;
 }
 
 /// Ziel, nach dem die Analyse von [today] rechnet: unter den nicht beendeten
@@ -215,7 +272,7 @@ const _trendThresholdPercent = 2.5;
 /// Ein Training einer Übung mit ihren Arbeitssätzen (ohne Aufwärmsätze).
 class AnalysisSession {
   const AnalysisSession({
-    required this.workoutId,
+    required this._workout,
     required this.day,
     required this.workingSets,
     required this.volumeKg,
@@ -229,7 +286,13 @@ class AnalysisSession {
     required this.bodyweightMissing,
   });
 
-  final String workoutId;
+  final ({String id, String? planId}) _workout;
+
+  String get workoutId => _workout.id;
+
+  /// Plan, aus dem das Training gestartet wurde; `null` bei freiem oder
+  /// wiederholtem Training.
+  String? get sourcePlanId => _workout.planId;
   final LocalDay day;
   final int workingSets;
   final double volumeKg;
@@ -295,8 +358,8 @@ class TrainingRecommendation {
   final double? suggestedWeightKg;
   final int? suggestedRepetitions;
 
-  /// Wiederholungsbereich der doppelten Progression (3–5, 6–12 oder 13–20);
-  /// `null` bei Deload und „Reiz wechseln“ aus Stagnation.
+  /// Wiederholungsbereich der doppelten Progression: Ziel des Plans, sonst
+  /// 3–5, 6–12 oder 13–20; `null` bei Deload und „Reiz wechseln“ aus Stagnation.
   final RepetitionRange? range;
   final double? weightStepKg;
 
@@ -348,12 +411,12 @@ class TrainingRecommendation {
         alternatives: value,
       );
 
-  /// „Gewicht halten“ mit dem letzten Topsatz [last] wegen [value].
-  TrainingRecommendation _braked(AnalysisSession last, DayBrake value) =>
+  /// „Gewicht halten“ mit dem Topsatz von [session] wegen [value].
+  TrainingRecommendation _braked(AnalysisSession session, DayBrake value) =>
       TrainingRecommendation(
         kind: RecommendationKind.keepWeight,
-        suggestedWeightKg: last.topLoggedWeightKg,
-        suggestedRepetitions: last.topSetMinRepetitions,
+        suggestedWeightKg: session.topLoggedWeightKg,
+        suggestedRepetitions: session.topSetMinRepetitions,
         range: range,
         weightStepKg: weightStepKg,
         sessionsSinceBest: sessionsSinceBest,
@@ -366,7 +429,11 @@ class TrainingRecommendation {
   /// [formatWeight] formatiert Gewichte, Standard „92,5 kg“.
   String text({String Function(double kg)? formatWeight}) {
     final format = formatWeight ?? (kg) => '${formatAnalysisNumber(kg)} kg';
-    final range = '$repetitionRangeLow–$repetitionRangeHigh Wdh.';
+    final single = repetitionRangeLow == repetitionRangeHigh;
+    final range = switch (this.range) {
+      final value? => repetitionRangeLabel(value),
+      null => '',
+    };
     final weight = switch (suggestedWeightKg) {
       final kg? => format(kg),
       null => null,
@@ -388,7 +455,7 @@ class TrainingRecommendation {
         'Gewicht halten: ${recovery!.text(' und ')} deutlich schlechter als '
             'dein Schnitt.',
       RecommendationKind.keepWeight =>
-        'Unter $repetitionRangeLow Wdh. im Bereich $range: '
+        'Unter $repetitionRangeLow Wdh.${single ? '' : ' im Bereich $range'}: '
             '${weight ?? 'Belastung'} halten, bis alle Sätze $reps Wdh. '
             'schaffen.',
       RecommendationKind.hold => _holdText(weight, reps),
@@ -419,6 +486,17 @@ extension on TrainingRecommendation {
   }
 }
 
+/// Mittel des 1RM im ersten und letzten Drittel der Einheiten.
+typedef OneRepMaxTrend = ({
+  double? firstKg,
+  double? lastKg,
+  double? changePercent,
+});
+
+/// Wie sich ein Plan-Ziel auf die Empfehlung auswirkt: Plan des Ziels und die
+/// verglichene Einheit, `null` ohne Einheit aus dem Plan.
+typedef PlanProgression = ({String? planId, AnalysisSession? session});
+
 class ExerciseAnalysis {
   const ExerciseAnalysis({
     required this.exerciseId,
@@ -427,9 +505,7 @@ class ExerciseAnalysis {
     required this.sessions,
     required this.bestEstimatedOneRepMaxKg,
     required this.sessionsSinceBest,
-    required this.estimatedOneRepMaxFirstKg,
-    required this.estimatedOneRepMaxLastKg,
-    required this.estimatedOneRepMaxChangePercent,
+    required this._oneRepMax,
     required this.topWeightChangePercent,
     required this.topRepetitionsChange,
     required this.volumeChangePercent,
@@ -439,6 +515,7 @@ class ExerciseAnalysis {
     required this.fatigueSignals,
     required this.recommendation,
     this.causes = const [],
+    required this._progression,
   });
 
   final String exerciseId;
@@ -450,10 +527,11 @@ class ExerciseAnalysis {
   final double? bestEstimatedOneRepMaxKg;
   final int sessionsSinceBest;
 
-  /// Mittel des 1RM im ersten bzw. letzten Drittel der Einheiten.
-  final double? estimatedOneRepMaxFirstKg;
-  final double? estimatedOneRepMaxLastKg;
-  final double? estimatedOneRepMaxChangePercent;
+  final OneRepMaxTrend _oneRepMax;
+
+  double? get estimatedOneRepMaxFirstKg => _oneRepMax.firstKg;
+  double? get estimatedOneRepMaxLastKg => _oneRepMax.lastKg;
+  double? get estimatedOneRepMaxChangePercent => _oneRepMax.changePercent;
   final double? topWeightChangePercent;
   final double? topRepetitionsChange;
   final double? volumeChangePercent;
@@ -467,6 +545,28 @@ class ExerciseAnalysis {
   /// sonst leer.
   final List<AnalysisCause> causes;
 
+  final PlanProgression _progression;
+
+  /// Plan, dessen Wiederholungsziel für die Übung gilt ([PlanTarget]); sonst
+  /// `null`.
+  String? get targetPlanId => _progression.planId;
+
+  /// Das Ziel braucht eine Einheit aus seinem Plan, im Zeitraum gibt es keine:
+  /// Die Empfehlung rechnet dann ohne Ziel ([suggestsForPlan]).
+  bool get planTargetWithoutSession => _progression.session == null;
+
+  /// Einheit, von der doppelte Progression und „Halten“ ausgehen: die letzte,
+  /// außer ein Plan-Ziel verlangt eine andere.
+  AnalysisSession get progressionSession =>
+      _progression.session ?? sessions.last;
+
+  /// Ob die Empfehlung zu einem Training aus dem gewählten Plan passt. Ohne
+  /// Einheit aus dem Plan beruhte ein Vorschlag für Gewicht oder
+  /// Wiederholungen auf dem Training eines anderen Plans; Deload und „Reiz
+  /// wechseln“ aus Stagnation gelten für die Übung insgesamt.
+  bool get suggestsForPlan =>
+      !planTargetWithoutSession || recommendation.range == null;
+
   ExerciseAnalysis _linked(
     List<AnalysisCause> causes,
     TrainingRecommendation recommendation,
@@ -477,9 +577,7 @@ class ExerciseAnalysis {
     sessions: sessions,
     bestEstimatedOneRepMaxKg: bestEstimatedOneRepMaxKg,
     sessionsSinceBest: sessionsSinceBest,
-    estimatedOneRepMaxFirstKg: estimatedOneRepMaxFirstKg,
-    estimatedOneRepMaxLastKg: estimatedOneRepMaxLastKg,
-    estimatedOneRepMaxChangePercent: estimatedOneRepMaxChangePercent,
+    oneRepMax: _oneRepMax,
     topWeightChangePercent: topWeightChangePercent,
     topRepetitionsChange: topRepetitionsChange,
     volumeChangePercent: volumeChangePercent,
@@ -489,6 +587,7 @@ class ExerciseAnalysis {
     fatigueSignals: fatigueSignals,
     recommendation: recommendation,
     causes: causes,
+    progression: _progression,
   );
 
   /// Einheiten mit vollständigem effektivem Gewicht; nur sie zählen für
@@ -550,11 +649,12 @@ class AnalysisLoad {
 }
 
 /// Version der Regeln der Trainingsanalyse; der Server meldet dieselbe.
+/// v5: Wiederholungsziel des Trainingsplans;
 /// v4: Erholungsbremse und Schlaf aus Apple Health;
 /// v3: Status und Empfehlung nach dem aktiven Körperziel (gehalten, halten);
 /// v2: Deload auf die Stufe abgerundet und Schlafbremse; v1 war das
 /// unversionierte Verhalten.
-const trainingAnalysisAlgorithmVersion = 'training-analysis-v4';
+const trainingAnalysisAlgorithmVersion = 'training-analysis-v5';
 
 /// Höchstens so viele Minuten Schlaf am Analysetag bremsen eine
 /// Gewichtssteigerung (konservative Gainer-Heuristik).
@@ -645,7 +745,12 @@ class TrainingAnalysis {
     final days = start.daysUntil(today) + 1;
     final analyses = [
       for (final collector in collectors.values)
-        if (collector.hasAnalysis) collector.analyze(days, goal),
+        if (collector.hasAnalysis)
+          collector.analyze(
+            days,
+            goal,
+            PlanTarget.of(collector.exerciseId, options.plans, options.planId),
+          ),
     ]..sort(_byLastSession);
     final loads = [
       for (final collector in collectors.values) ...collector.loads,
@@ -700,14 +805,14 @@ class TrainingAnalysis {
   }
 
   /// Mit [brake] wird aus „Gewicht erhöhen“ „Gewicht halten“ mit Gewicht und
-  /// Wiederholungen des letzten Topsatzes; alles andere bleibt.
+  /// Wiederholungen des Topsatzes, von dem sie ausging; alles andere bleibt.
   static TrainingRecommendation _withBrake(
     ExerciseAnalysis item,
     TrainingRecommendation recommendation,
     DayBrake? brake,
   ) => brake == null || recommendation.kind != RecommendationKind.increaseWeight
       ? recommendation
-      : recommendation._braked(item.sessions.last, brake);
+      : recommendation._braked(item.progressionSession, brake);
 
   static TrainingRecommendation _withAlternatives(
     ExerciseAnalysis item,
@@ -750,7 +855,7 @@ class TrainingAnalysis {
       if (!inWorkout.contains(collector)) inWorkout.add(collector);
     }
     for (final collector in inWorkout) {
-      collector.endWorkout(workout.workoutId, day);
+      collector.endWorkout(workout, day);
     }
   }
 
@@ -924,7 +1029,7 @@ class _ExerciseCollector {
     }
   }
 
-  void endWorkout(String workoutId, LocalDay day) {
+  void endWorkout(Workout workout, LocalDay day) {
     if (_currentTimedSets > 0) {
       loads.add(
         AnalysisLoad(
@@ -946,7 +1051,7 @@ class _ExerciseCollector {
     final topReps = [for (final set in top) set.repetitions];
     _sessions.add(
       AnalysisSession(
-        workoutId: workoutId,
+        workout: (id: workout.workoutId, planId: workout.sourcePlanId),
         day: day,
         workingSets: _current.length,
         volumeKg: _current.fold<double>(
@@ -977,7 +1082,7 @@ class _ExerciseCollector {
     _currentBodyweightMissing = false;
   }
 
-  ExerciseAnalysis analyze(int days, BodyGoalKind? goal) {
+  ExerciseAnalysis analyze(int days, BodyGoalKind? goal, PlanTarget? target) {
     final trend = [
       for (final item in _sessions)
         if (!item.bodyweightMissing) item,
@@ -999,6 +1104,7 @@ class _ExerciseCollector {
       status = ExerciseProgressStatus.holding;
     }
     final fatigue = _fatigueSignals(trend);
+    final compared = _comparedSession(target);
     final firstReps = reps.first;
     final lastReps = reps.last;
     return ExerciseAnalysis(
@@ -1010,9 +1116,11 @@ class _ExerciseCollector {
         trend.map((item) => item.estimatedOneRepMaxKg),
       ),
       sessionsSinceBest: sinceBest,
-      estimatedOneRepMaxFirstKg: e1rm.first,
-      estimatedOneRepMaxLastKg: e1rm.last,
-      estimatedOneRepMaxChangePercent: e1rmChange,
+      oneRepMax: (
+        firstKg: e1rm.first,
+        lastKg: e1rm.last,
+        changePercent: e1rmChange,
+      ),
       topWeightChangePercent: _percent(topWeight.first, topWeight.last),
       topRepetitionsChange: firstReps != null && lastReps != null
           ? lastReps - firstReps
@@ -1036,12 +1144,25 @@ class _ExerciseCollector {
           fatigued: fatigue.isNotEmpty,
           e1rmChange: e1rmChange,
           holdingGoal: holdingGoal,
+          progression: (
+            session: compared ?? _sessions.last,
+            target: compared == null ? null : target?.range,
+          ),
         ),
         sinceBest: sinceBest,
         stepCents: _stepCents(),
       ),
+      progression: (planId: target?.planId, session: compared),
     );
   }
+
+  /// Letzte Einheit, die mit dem Ziel verglichen wird. Enthält ein weiterer
+  /// aktiver Plan die Übung, darf dessen schwerer Tag nicht über den Vorschlag
+  /// des leichten Plans entscheiden; ohne eigene Einheit null.
+  AnalysisSession? _comparedSession(PlanTarget? target) =>
+      target != null && target.ownSessionsOnly
+      ? _sessions.where((item) => item.sourcePlanId == target.planId).lastOrNull
+      : _sessions.last;
 
   /// Einheiten nach der ersten mit dem höchsten 1RM.
   static int _sessionsSinceBest(List<AnalysisSession> trend) {
@@ -1149,6 +1270,10 @@ FatigueSignal? _volumeAndStrengthDrop(List<AnalysisSession> sessions) {
   );
 }
 
+/// Einheit, von der doppelte Progression und „Halten“ ausgehen, und das
+/// Wiederholungsziel des Plans; ohne Ziel folgt der Bereich aus der Einheit.
+typedef _Progression = ({AnalysisSession session, RepetitionRange? target});
+
 /// Eingaben der Empfehlung neben der letzten Einheit; `holdingGoal` ist
 /// Erhalt oder Cut, sonst `null`.
 typedef _RecommendationState = ({
@@ -1156,6 +1281,7 @@ typedef _RecommendationState = ({
   bool fatigued,
   double? e1rmChange,
   BodyGoalKind? holdingGoal,
+  _Progression progression,
 });
 
 TrainingRecommendation _recommendation(
@@ -1168,7 +1294,8 @@ TrainingRecommendation _recommendation(
   final weighted =
       type == ExerciseKind.strength || type == ExerciseKind.bodyweightLoaded;
   final step = weighted ? stepCents / 100 : null;
-  final logged = weighted ? last.topLoggedWeightKg : null;
+  final compared = state.progression.session;
+  final logged = weighted ? compared.topLoggedWeightKg : null;
   final status = state.status;
   final goal = state.holdingGoal;
   final change = state.e1rmChange;
@@ -1179,25 +1306,26 @@ TrainingRecommendation _recommendation(
       change > _deloadDeclinePercent) {
     return _hold(
       _doubleProgression(
-        last,
+        state.progression,
         weighted: weighted,
         logged: logged,
         step: step,
         sinceBest: sinceBest,
       ),
-      (weight: logged, repetitions: last.topSetMinRepetitions),
+      (weight: logged, repetitions: compared.topSetMinRepetitions),
       goal,
       HoldReason.slightDecline,
     );
   }
   if (state.fatigued || status == ExerciseProgressStatus.regressing) {
-    final deload = _deloadWeight(logged, stepCents);
+    final lastLogged = weighted ? last.topLoggedWeightKg : null;
+    final deload = _deloadWeight(lastLogged, stepCents);
     return TrainingRecommendation(
       kind: RecommendationKind.deload,
       suggestedWeightKg: deload,
       weightStepKg: step,
       sessionsSinceBest: sinceBest,
-      weightChangePercent: _percent(logged, deload),
+      weightChangePercent: _percent(lastLogged, deload),
     );
   }
   if (status == ExerciseProgressStatus.stagnating &&
@@ -1209,7 +1337,7 @@ TrainingRecommendation _recommendation(
     );
   }
   final result = _doubleProgression(
-    last,
+    state.progression,
     weighted: weighted,
     logged: logged,
     step: step,
@@ -1219,7 +1347,7 @@ TrainingRecommendation _recommendation(
           result.kind == RecommendationKind.increaseReps
       ? _hold(
           result,
-          (weight: logged, repetitions: last.topSetMinRepetitions),
+          (weight: logged, repetitions: compared.topSetMinRepetitions),
           goal!,
           HoldReason.inRange,
         )
@@ -1227,7 +1355,7 @@ TrainingRecommendation _recommendation(
 }
 
 /// „Halten“ mit [target] (eingetragenes Topgewicht und kleinste Topsatz-Wdh.
-/// der letzten Einheit); Bereich und Stufe aus [progression].
+/// der Vergleichseinheit); Bereich und Stufe aus [progression].
 TrainingRecommendation _hold(
   TrainingRecommendation progression,
   ({double? weight, int repetitions}) target,
@@ -1243,20 +1371,25 @@ TrainingRecommendation _hold(
   hold: (goal: goal, reason: reason),
 );
 
-/// Doppelte Progression im Bereich des besten Topsatzes der letzten Einheit.
+/// Doppelte Progression im Ziel des Plans, sonst im Bereich des besten
+/// Topsatzes der Einheit.
 TrainingRecommendation _doubleProgression(
-  AnalysisSession last, {
+  _Progression progression, {
   required bool weighted,
   required double? logged,
   required double? step,
   required int sinceBest,
 }) {
-  final (low, high) = switch (last.topSetMaxRepetitions) {
-    <= 5 => (3, 5),
-    <= 12 => (6, 12),
-    _ => (13, 20),
-  };
-  final reps = last.topSetMinRepetitions;
+  final (:session, target: planTarget) = progression;
+  final range =
+      planTarget ??
+      switch (session.topSetMaxRepetitions) {
+        <= 5 => (low: 3, high: 5),
+        <= 12 => (low: 6, high: 12),
+        _ => (low: 13, high: 20),
+      };
+  final (:low, :high) = range;
+  final reps = session.topSetMinRepetitions;
   final RecommendationKind kind;
   var weight = logged;
   int? target;
@@ -1277,7 +1410,7 @@ TrainingRecommendation _doubleProgression(
     kind: kind,
     suggestedWeightKg: weight,
     suggestedRepetitions: target,
-    range: (low: low, high: high),
+    range: range,
     weightStepKg: step,
     sessionsSinceBest: sinceBest,
   );

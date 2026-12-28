@@ -201,11 +201,14 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
         options: TrainingAnalysisOptions(
           bodyGoals: await widget.repository.readBodyGoals(),
           dayBrakes: false,
+          plans: await widget.repository.readPlans(includeArchived: true),
+          planId: workout.sourcePlanId,
         ),
       );
       final byExercise = {
         for (final item in analysis.exercises)
-          if (item.status != ExerciseProgressStatus.insufficientData)
+          if (item.status != ExerciseProgressStatus.insufficientData &&
+              item.suggestsForPlan)
             item.exerciseId: item.recommendation,
       };
       return [

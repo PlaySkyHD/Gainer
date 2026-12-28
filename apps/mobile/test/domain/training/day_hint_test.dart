@@ -37,10 +37,26 @@ const _nextVariant = TrainingRecommendation(
   range: (low: 6, high: 12),
 );
 
+final _session = AnalysisSession(
+  workout: (id: 'w', planId: null),
+  day: _today,
+  workingSets: 3,
+  volumeKg: 2400,
+  estimatedOneRepMaxKg: 106.67,
+  topWeightKg: 80,
+  topSetMinRepetitions: 10,
+  topSetMaxRepetitions: 10,
+  topLoggedWeightKg: 80,
+  ratedSets: 0,
+  zeroRirSets: 0,
+  bodyweightMissing: false,
+);
+
 ExerciseAnalysis _exercise(
   String id,
   TrainingRecommendation recommendation, {
   ExerciseProgressStatus status = ExerciseProgressStatus.progressing,
+  bool withoutSession = false,
 }) => ExerciseAnalysis(
   exerciseId: id,
   name: id,
@@ -48,9 +64,7 @@ ExerciseAnalysis _exercise(
   sessions: const [],
   bestEstimatedOneRepMaxKg: null,
   sessionsSinceBest: 0,
-  estimatedOneRepMaxFirstKg: null,
-  estimatedOneRepMaxLastKg: null,
-  estimatedOneRepMaxChangePercent: null,
+  oneRepMax: (firstKg: null, lastKg: null, changePercent: null),
   topWeightChangePercent: null,
   topRepetitionsChange: null,
   volumeChangePercent: null,
@@ -59,6 +73,7 @@ ExerciseAnalysis _exercise(
   status: status,
   fatigueSignals: const [],
   recommendation: recommendation,
+  progression: (planId: null, session: withoutSession ? null : _session),
 );
 
 TrainingAnalysis _analysis(List<ExerciseAnalysis> exercises) =>
@@ -161,6 +176,23 @@ void main() {
       _hint(pausedFrom(_today.addDays(1)), const []),
       isA<MissedTrainingHint>(),
     );
+  });
+
+  test('ohne Einheit aus dem Plan nur Deload und Stagnation (#1349)', () {
+    const braked = TrainingRecommendation(
+      kind: RecommendationKind.keepWeight,
+      brake: SleepBrake(300),
+      range: (low: 6, high: 12),
+    );
+    DayHint? hint(TrainingRecommendation value, {required bool without}) =>
+        _hint(_cycle(['Pull'], first: _today), [
+          _exercise('Rudern', value, withoutSession: without),
+        ]);
+
+    expect(hint(braked, without: false), isA<ShortNightHint>());
+    expect(hint(braked, without: true), isNull);
+    expect(hint(_deload, without: true), isA<DeloadHint>());
+    expect(hint(_stagnation, without: true), isA<StagnationHint>());
   });
 
   group('Rangfolge', () {

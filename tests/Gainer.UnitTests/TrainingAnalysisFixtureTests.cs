@@ -108,7 +108,8 @@ public sealed class TrainingAnalysisFixtureTests
                 .ToArray()
             : [];
         var options = new TrainingAnalysisOptions(
-            ExerciseCatalogIndex.Of(Catalog(fixtureCase, ids)), TrainingAnalysis.ActiveBodyGoal(goals, today));
+            ExerciseCatalogIndex.Of(Catalog(fixtureCase, ids)), TrainingAnalysis.ActiveBodyGoal(goals, today),
+            Plans(fixtureCase, ids), OptionalId(fixtureCase, "planId", ids));
         return TrainingAnalysis.WithBrakes(
             TrainingAnalysis.Compute(workouts, checkIns, factors, timeZone, period, today, options),
             RecoveryBaselineFixtureTests.Assess(fixtureCase));
@@ -203,6 +204,8 @@ public sealed class TrainingAnalysisFixtureTests
             ["alternatives"] = new JsonArray(
                 item.Recommendation.Alternatives.Select(alternative => (JsonNode)AlternativeJson(alternative, ids)).ToArray()),
         },
+        ["targetPlanId"] = item.TargetPlanId is { } plan ? ids.NameOf(plan) : null,
+        ["planTargetWithoutSession"] = item.PlanTargetWithoutSession,
         ["causes"] = new JsonArray(item.Causes.Select(cause => (JsonNode)new JsonObject
         {
             ["kind"] = Camel(cause.Kind.ToString()),
@@ -218,6 +221,33 @@ public sealed class TrainingAnalysisFixtureTests
         }).ToArray()),
     };
 
+    /// <summary>The plans of a case; none without the property.</summary>
+    internal static ContextPlanInput[] Plans(JsonElement fixtureCase, FixtureNames ids) =>
+        fixtureCase.TryGetProperty("plans", out JsonElement plans)
+            ? plans.EnumerateArray()
+                .Select(plan => new ContextPlanInput(
+                    ids.Of(plan.GetProperty("planId")),
+                    plan.GetProperty("name").GetString()!,
+                    plan.GetProperty("isArchived").GetBoolean(),
+                    plan.GetProperty("sortOrder").GetInt32(),
+                    plan.GetProperty("entries").EnumerateArray()
+                        .Select(entry => new ContextPlanEntryInput(
+                            ids.Of(entry.GetProperty("exerciseId")),
+                            entry.GetProperty("warmupSets").GetInt32(),
+                            entry.GetProperty("workingSets").GetInt32(),
+                            entry.GetProperty("notes").GetString(),
+                            Target(entry)))
+                        .ToArray()))
+                .ToArray()
+            : [];
+
+    private static RepetitionTarget? Target(JsonElement entry) =>
+        entry.TryGetProperty("repetitionTarget", out JsonElement target) && target.ValueKind == JsonValueKind.Object
+            ? RepetitionTarget.Range(target.GetProperty("low").GetInt32(), target.GetProperty("high").GetInt32())
+            : null;
+
+    private static Guid? OptionalId(JsonElement item, string name, FixtureNames ids) =>
+        item.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String ? ids.Of(value) : null;
 
     private static TrainingWorkoutInput ToWorkout(JsonElement item, FixtureNames ids) => new(
         ids.Of(item.GetProperty("workoutId")),
@@ -239,5 +269,6 @@ public sealed class TrainingAnalysisFixtureTests
                         OptionalInt(set, "distanceMeters")))
                     .ToArray(),
                 block.GetProperty("exerciseNameSnapshot").GetString()))
-            .ToArray());
+            .ToArray(),
+        OptionalId(item, "sourcePlanId", ids));
 }
