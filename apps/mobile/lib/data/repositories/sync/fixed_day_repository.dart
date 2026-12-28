@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:meta/meta.dart';
 
 import '../../models/local/local_aggregate.dart';
 import '../../models/local/local_mutation.dart';
@@ -60,10 +61,32 @@ abstract class FixedDayRepository<T extends Object> {
   /// Speichert, was [change] aus dem gespeicherten Tag macht (null ohne Tag),
   /// und gibt zurück, ob sich etwas geändert hat. Ein Tag ohne Werte wird nie
   /// neu angelegt.
-  Future<bool> update(String localDate, T Function(T? stored) change) =>
-      _serialized(() => _update(localDate, change));
+  ///
+  /// [localMetadataWrites] stehen im selben Commit wie der Tag, also nur, wenn
+  /// sich etwas geändert hat. [mutationGuard] bricht den Commit mit einem
+  /// Fehler ab, wenn er nicht mehr gilt.
+  Future<bool> update(
+    String localDate,
+    T Function(T? stored) change, {
+    Map<String, Object?> localMetadataWrites = const {},
+    bool Function()? mutationGuard,
+  }) => serialized(
+    () => updateInQueue(
+      localDate,
+      change,
+      localMetadataWrites: localMetadataWrites,
+      mutationGuard: mutationGuard,
+    ),
+  );
 
-  Future<bool> _update(String localDate, T Function(T? stored) change) async {
+  /// Wie [update], für Unterklassen, die schon in [serialized] laufen.
+  @protected
+  Future<bool> updateInQueue(
+    String localDate,
+    T Function(T? stored) change, {
+    Map<String, Object?> localMetadataWrites = const {},
+    bool Function()? mutationGuard,
+  }) async {
     for (var attempt = 1; ; attempt++) {
       final existing = await _readRow(localDate);
       final stored = _parse(existing?.workingCopy);
@@ -75,6 +98,8 @@ abstract class FixedDayRepository<T extends Object> {
           existing?.aggregateId ?? dayIdFor(localDate),
           changed,
           existing,
+          localMetadataWrites: localMetadataWrites,
+          mutationGuard: mutationGuard,
         );
         return true;
       } on LocalResourceChangedException {
@@ -96,8 +121,10 @@ abstract class FixedDayRepository<T extends Object> {
   Future<void> _commit(
     String id,
     T day,
-    LocalAggregateEnvelope<Object?>? existing,
-  ) {
+    LocalAggregateEnvelope<Object?>? existing, {
+    required Map<String, Object?> localMetadataWrites,
+    required bool Function()? mutationGuard,
+  }) {
     final now = clock().toUtc();
     final previous = existing?.workingCopy;
     final working = <String, Object?>{
@@ -142,12 +169,16 @@ abstract class FixedDayRepository<T extends Object> {
               value: localDateOf(day),
             ),
         ],
+        localMetadataWrites: localMetadataWrites,
+        mutationGuard: mutationGuard,
         createdAtUtc: now,
       ),
     );
   }
 
-  Future<R> _serialized<R>(Future<R> Function() action) {
+  /// Führt [action] nach allen vorher eingereihten Änderungen aus.
+  @protected
+  Future<R> serialized<R>(Future<R> Function() action) {
     final result = _queue.then((_) => action());
     _queue = result.then((_) {}, onError: (_) {});
     return result;

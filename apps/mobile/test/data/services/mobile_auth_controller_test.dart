@@ -24,6 +24,7 @@ import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_a
 import 'package:gainer_mobile/data/services/platform/pigeon_native_features_platform.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/data/services/platform/progress_photo_writer.dart';
+import 'package:gainer_mobile/domain/models/body/body_measurement.dart';
 import 'package:gainer_mobile/domain/models/body/body_tracking.dart';
 import 'package:gainer_mobile/domain/models/body/progress_photo.dart';
 import 'package:gainer_mobile/domain/models/body/user_profile.dart';
@@ -3216,6 +3217,49 @@ void _healthWeightTests() {
       // „Erste Schritte“ entscheidet davor: Ein neues Konto mit Waage bleibt
       // neu (#1153).
       expect(scope.firstSteps.phase.value, FirstStepsPhase.active);
+    } finally {
+      await controller.logout();
+      controller.dispose();
+    }
+  });
+
+  test('nach dem Pull übernimmt die App die Taille und lädt die Körpermaße '
+      'neu', () async {
+    health.waist = [
+      WaistSample(
+        uuid: 'tape-1',
+        measuredAtUtc: DateTime.now().toUtc().subtract(
+          const Duration(minutes: 1),
+        ),
+        centimeters: 83.4,
+        sourceName: 'Maßband',
+      ),
+    ];
+    final controller = controllerWith(_FakeApiFactory());
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final scope = controller.account!;
+      final imports = scope.measurementImports!;
+      final measurements = scope.bodyViewModel.measurements;
+      // Eine Warteschlange und eine Anfrage für Übernahme und Formular.
+      expect(measurements.repository, same(imports.waist!.measurements));
+      expect(measurements.waistHealth, same(imports.waistHealth));
+      expect(imports.waist!.authorization, same(scope.healthAuthorization));
+      expect(
+        imports.waistHealth!.authorization,
+        same(scope.healthAuthorization),
+      );
+
+      await scope.synchronize();
+      for (var i = 0; i < 50 && (measurements.days ?? const []).isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
+      expect(measurements.days!.single.values, {BodyMeasure.waist: 83.4});
+      expect(health.healthAuthorizationRequests, 0);
+      // Übernommenes schreibt die App nie nach Apple Health.
+      expect(health.waistWrites, isEmpty);
     } finally {
       await controller.logout();
       controller.dispose();

@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/body_repository.dart';
 import 'package:gainer_mobile/data/repositories/health/health_authorization.dart';
+import 'package:gainer_mobile/data/repositories/health/health_measurement_imports.dart';
 import 'package:gainer_mobile/data/repositories/health/health_review_coordinator.dart';
 import 'package:gainer_mobile/data/repositories/health/health_weight_sync.dart';
 import 'package:gainer_mobile/data/repositories/sync/local_sync_store.dart';
@@ -87,7 +88,7 @@ void main() {
         ),
         home: HealthReviewScreen(
           viewModel: viewModel,
-          weightImport: sync,
+          measurementImports: HealthMeasurementImports(weight: sync),
           clock: () => _now,
         ),
       ),

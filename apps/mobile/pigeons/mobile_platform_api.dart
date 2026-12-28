@@ -97,6 +97,25 @@ class PlatformBodyCompositionSample {
   final String? syncIdentifier;
 }
 
+/// Taillenumfang in cm aus Apple Health.
+class PlatformWaistSample {
+  const PlatformWaistSample({
+    required this.uuid,
+    required this.measuredAtUtcEpochMilliseconds,
+    required this.centimeters,
+    required this.sourceName,
+    this.syncIdentifier,
+  });
+
+  final String uuid;
+  final int measuredAtUtcEpochMilliseconds;
+  final double centimeters;
+  final String sourceName;
+
+  /// `HKMetadataKeySyncIdentifier` der Probe; null bei fremden Quellen.
+  final String? syncIdentifier;
+}
+
 /// Schlafanalyse einer Nacht: früheste Einschlafzeit bis späteste Aufwachzeit.
 class PlatformSleepWindow {
   const PlatformSleepWindow({
@@ -780,6 +799,13 @@ abstract class MobilePlatformApi {
     int toUtcEpochMilliseconds,
   );
 
+  /// Taillenmessungen im Zeitraum, Wert in cm.
+  @async
+  List<PlatformWaistSample> readWaistSamples(
+    int fromUtcEpochMilliseconds,
+    int toUtcEpochMilliseconds,
+  );
+
   /// Tagessumme der Schritte; null ohne Daten.
   @async
   int? readStepCount(int fromUtcEpochMilliseconds, int toUtcEpochMilliseconds);
@@ -813,6 +839,19 @@ abstract class MobilePlatformApi {
     int measuredAtUtcEpochMilliseconds,
     String syncIdentifier,
   );
+
+  /// Schreibt die Taille in cm; dieselbe `syncIdentifier` ersetzt sie.
+  @async
+  PlatformHealthWriteStatus writeWaist(
+    double centimeters,
+    int measuredAtUtcEpochMilliseconds,
+    String syncIdentifier,
+  );
+
+  /// Löscht Gainers Taille mit genau dieser Kennung; `false`, wenn es keine
+  /// gibt.
+  @async
+  bool deleteWaist(String syncIdentifier);
 
   @async
   PlatformHealthWriteStatus writeSleep(
