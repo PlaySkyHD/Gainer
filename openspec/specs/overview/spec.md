@@ -445,7 +445,7 @@ Ist der Aktivitätsausgleich eines Tages nicht 0, SHALL die Ernährungskarte der
 
 ### Requirement: Karte Heute wichtig
 
-Die Übersicht SHALL für heute unter dem Trainingspanel höchstens eine Karte „Heute wichtig“ zeigen, in dieser Rangfolge: Deload, kurze Nacht, Ruhepuls und HRV auffällig, nachholbares verpasstes Training, Stagnation. Übungshinweise MUST Übungen des heute offenen Plans betreffen und fehlen, wenn „Vorschläge als Vorwerte“ aus ist. Bei laufendem oder heute beendetem Training MUST die Karte fehlen. Sie DARF keine Signaltaste tragen.
+Die Übersicht SHALL für heute unter dem Trainingspanel höchstens eine Karte „Heute wichtig“ zeigen, in dieser Rangfolge: Deload, kurze Nacht, Ruhepuls und HRV auffällig, nachholbares verpasstes Training, Stagnation. Übungshinweise MUST Übungen der heute offenen Pläne betreffen, bei mehreren je Übung nach dem ersten Plan mit ihr, und fehlen, wenn „Vorschläge als Vorwerte“ aus ist. Bei laufendem oder heute beendetem Training MUST die Karte fehlen. Sie DARF keine Signaltaste tragen.
 
 #### Scenario: Mehrere Hinweise treffen zu
 - **GIVEN** heute ist „Pull“ offen, Kreuzheben daraus braucht einen Deload, und „Push“ vom Montag ist verpasst
@@ -481,6 +481,11 @@ Die Übersicht SHALL für heute unter dem Trainingspanel höchstens eine Karte �
 - **GIVEN** die Erholungsbremse hält heute das Gewicht bei zwei Übungen des offenen Plans, Ruhepuls 62 bpm bei Schnitt 56 und HRV 38 ms bei Schnitt 52
 - **WHEN** die Übersicht erscheint
 - **THEN** nennt die Karte „Ruhepuls und HRV auffällig: Gewicht halten“ beide Werte mit Schnitt und beide Übungen
+
+#### Scenario: Zwei offene Trainings
+- **GIVEN** heute ist „Pull“ dran, „Push“ liegt nach einem Verschieben auch auf heute, und nur Bankdrücken aus „Push“ braucht einen Deload
+- **WHEN** die Übersicht erscheint
+- **THEN** zeigt die Karte „Bankdrücken: leichter trainieren“
 
 ### Requirement: Tageshinweis ausblenden
 

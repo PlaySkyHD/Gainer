@@ -25,4 +25,7 @@ public sealed class TrainingPlanEntry : UserOwnedEntity
     public int WorkingSets { get; set; }
     public string? Notes { get; set; }
     public Guid? SupersetId { get; set; }
+    /// <summary>Repetition target from–to (#1349); both null without one.</summary>
+    public int? TargetRepetitionsLow { get; set; }
+    public int? TargetRepetitionsHigh { get; set; }
 }

@@ -93,7 +93,7 @@ const parameterBaseline = <String, int>{
   'lib/domain/models/training/mobility_exercise.dart MobilityExercise': 10,
   'lib/domain/models/training/training_analysis.dart AnalysisCause': 10,
   'lib/domain/models/training/training_analysis.dart AnalysisSession': 12,
-  'lib/domain/models/training/training_analysis.dart ExerciseAnalysis': 18,
+  'lib/domain/models/training/training_analysis.dart ExerciseAnalysis': 17,
   'lib/domain/models/training/training_analysis.dart FatigueSignal': 9,
   'lib/domain/models/training/training_analysis.dart TrainingRecommendation':
       10,

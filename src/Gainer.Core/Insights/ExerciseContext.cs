@@ -11,11 +11,16 @@ public sealed record ContextPlanInput(
     int SortOrder,
     IReadOnlyList<ContextPlanEntryInput> Entries);
 
-public sealed record ContextPlanEntryInput(Guid ExerciseId, int WarmupSets, int WorkingSets, string? Notes);
+public sealed record ContextPlanEntryInput(
+    Guid ExerciseId,
+    int WarmupSets,
+    int WorkingSets,
+    string? Notes,
+    RepetitionTarget? RepetitionTarget = null);
 
 /// <summary>
 /// An entry of an active plan that uses the exercise. <paramref name="Position"/> is 1-based in plan order.
-/// Plans have no target repetitions; the repetition range comes from the recommendation.
+/// The repetition range, from the plan's target if it applies, is in the recommendation.
 /// </summary>
 public sealed record ExercisePlanUse(
     Guid PlanId,

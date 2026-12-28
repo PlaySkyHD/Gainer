@@ -342,7 +342,8 @@ public sealed record TrainingWorkoutInput(
     DateTime StartedAtUtc,
     DateTime? EndedAtUtc,
     DateTime? DeletedAtUtc,
-    IReadOnlyList<TrainingBlockInput> Exercises);
+    IReadOnlyList<TrainingBlockInput> Exercises,
+    Guid? SourcePlanId = null);
 
 /// <summary>Ein erfasster Satz in Wiederholungen mit effektivem Gewicht.</summary>
 public sealed record RecordedSet(decimal EffectiveWeightKg, int Repetitions)

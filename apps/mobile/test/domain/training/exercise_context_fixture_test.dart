@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_alternatives.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_context.dart';
-import 'package:gainer_mobile/domain/models/training/training_plan_model.dart';
 
 import '../../support/contract_fixture.dart';
 import 'analysis_fixture_support.dart';
@@ -41,13 +40,7 @@ ExerciseContext computeFixtureContext(Map<String, Object?> testCase) {
     computeFixtureAnalysis(testCase),
     catalog.find(exerciseId)!,
     catalog: catalog,
-    plans: [
-      for (final item in fixtureList(testCase['plans']))
-        TrainingPlanModel.fromJson({
-          ...item! as Map<String, Object?>,
-          'previousValueSource': 'exercise',
-        }),
-    ],
+    plans: fixturePlans(testCase),
     sessions: testCase['sessions']! as int,
   );
 }

@@ -1,5 +1,6 @@
 import '../body/body_tracking.dart';
 import 'training_analysis.dart';
+import 'training_plan_model.dart';
 import 'workout_input.dart';
 import 'workout_model.dart';
 
@@ -118,7 +119,11 @@ String _unitName(WeightUnit unit) =>
 /// Begründung ohne den vorgeschlagenen Wert.
 String _reason(TrainingRecommendation recommendation) {
   final low = recommendation.repetitionRangeLow;
-  final range = '$low–${recommendation.repetitionRangeHigh} Wdh.';
+  final single = low == recommendation.repetitionRangeHigh;
+  final range = switch (recommendation.range) {
+    final value? => repetitionRangeLabel(value),
+    null => '',
+  };
   final percent = recommendation.weightChangePercent;
   return switch (recommendation.kind) {
     RecommendationKind.increaseWeight =>
@@ -128,7 +133,7 @@ String _reason(TrainingRecommendation recommendation) {
     RecommendationKind.keepWeight when recommendation.brake != null =>
       recommendation.text(),
     RecommendationKind.keepWeight =>
-      'Unter $low Wdh. im Bereich $range: Gewicht halten.',
+      'Unter $low Wdh.${single ? '' : ' im Bereich $range'}: Gewicht halten.',
     RecommendationKind.deload when percent != null =>
       'Ermüdung oder Leistungsabfall: '
           '${formatSigned(percent, suffix: ' %')} und nicht bis zum '

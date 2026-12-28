@@ -1461,7 +1461,7 @@ public sealed partial class ConnectorFlowTests
         await AssertOwnTrainingAnalysisAsync(mcp, ownExercise);
         await SeedCheckInAsync(owner, Today, 80m, sleepMinutes: 340);
         using JsonDocument braked = await JsonAsync(mcp, "get_training_analysis", []);
-        Assert.AreEqual("training-analysis-v4", braked.RootElement.GetProperty("algorithmVersion").GetString());
+        Assert.AreEqual("training-analysis-v5", braked.RootElement.GetProperty("algorithmVersion").GetString());
         JsonElement keep = braked.RootElement.GetProperty("exercises").EnumerateArray().Single().GetProperty("recommendation");
         Assert.AreEqual("KeepWeight", keep.GetProperty("kind").GetString());
         Assert.AreEqual(65m, keep.GetProperty("suggestedWeightKg").GetDecimal());
@@ -1498,7 +1498,7 @@ public sealed partial class ConnectorFlowTests
             Assert.AreEqual("Cut", cutContext.RootElement.GetProperty("bodyGoal").GetString());
             Assert.AreEqual("Holding", cutContext.RootElement.GetProperty("analysis").GetProperty("status").GetString());
             JsonElement root = cut.RootElement;
-            Assert.AreEqual("training-analysis-v4", root.GetProperty("algorithmVersion").GetString());
+            Assert.AreEqual("training-analysis-v5", root.GetProperty("algorithmVersion").GetString());
             Assert.AreEqual("Cut", root.GetProperty("bodyGoal").GetString());
             JsonElement exercise = root.GetProperty("exercises").EnumerateArray().Single();
             Assert.AreEqual(ownExercise, exercise.GetProperty("exerciseId").GetGuid());
@@ -1517,7 +1517,7 @@ public sealed partial class ConnectorFlowTests
         using (bulk)
         using (bulkContext)
         {
-            Assert.AreEqual("training-analysis-v4", bulk.RootElement.GetProperty("algorithmVersion").GetString());
+            Assert.AreEqual("training-analysis-v5", bulk.RootElement.GetProperty("algorithmVersion").GetString());
             Assert.AreEqual("Bulk", bulk.RootElement.GetProperty("bodyGoal").GetString());
             JsonElement foreign = bulk.RootElement.GetProperty("exercises").EnumerateArray().Single();
             Assert.AreEqual(foreignExercise, foreign.GetProperty("exerciseId").GetGuid());
@@ -1547,7 +1547,7 @@ public sealed partial class ConnectorFlowTests
         IList<McpClientTool> tools = await mcp.ListToolsAsync(cancellationToken: TestContext.CancellationToken);
         string description = tools.Single(tool => tool.Name == "get_training_analysis").Description;
         Assert.Contains("-10 %", description);
-        Assert.Contains("training-analysis-v4", description);
+        Assert.Contains("training-analysis-v5", description);
         JsonDocument analysis = await JsonAsync(mcp, "get_training_analysis", []);
         JsonDocument context = await JsonAsync(mcp, "get_exercise_context", new Dictionary<string, object?> { ["name"] = exercise });
         return (analysis, context);
@@ -1574,7 +1574,7 @@ public sealed partial class ConnectorFlowTests
     {
         using JsonDocument analysis = await JsonAsync(mcp, "get_training_analysis", []);
         JsonElement root = analysis.RootElement;
-        Assert.AreEqual("training-analysis-v4", root.GetProperty("algorithmVersion").GetString());
+        Assert.AreEqual("training-analysis-v5", root.GetProperty("algorithmVersion").GetString());
         Assert.AreEqual("ThreeMonths", root.GetProperty("period").GetString());
         Assert.AreEqual(Iso(Today), root.GetProperty("through").GetString());
         JsonElement exercise = root.GetProperty("exercises").EnumerateArray().Single();

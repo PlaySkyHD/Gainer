@@ -1880,6 +1880,9 @@ class AccountScope {
     sync.onServerStateApplied = () {
       reminders?.requestRefresh();
       nativeLifecycle.onSyncFinished();
+      // Ein offenes Training folgt dem Wiederholungsziel des Plans, auch wenn
+      // ein Pull nach den ersten Seiten abbricht.
+      training.notifyExternalPlanChange();
     };
     _syncStatusTracker = SyncStatusTracker(store: store);
     syncStatusLoaded = _syncStatusTracker.load();

@@ -84,7 +84,11 @@ Workout _deadlift(int daysAgo, int repetitions) {
 
 /// Täglich „Pull“ mit Kreuzheben, seit dem [from]. Tag; ohne Angabe ab
 /// [today], also ohne verpasstes Training.
-TrainingScheduleProjection _projection({LocalDay? today, LocalDay? from}) {
+TrainingScheduleProjection _projection({
+  LocalDay? today,
+  LocalDay? from,
+  RepetitionRange? target,
+}) {
   final day = today ?? _today;
   return TrainingScheduleProjection(
     schedule: TrainingSchedule(
@@ -99,13 +103,28 @@ TrainingScheduleProjection _projection({LocalDay? today, LocalDay? from}) {
         planId: 'p',
         name: 'Pull',
         previousValueSource: PreviousValueSource.exercise,
-        entries: const [PlanEntry(entryId: 'e', exerciseId: 'dl')],
+        entries: [
+          PlanEntry(entryId: 'e', exerciseId: 'dl', repetitionTarget: target),
+        ],
       ),
     ],
     workouts: const [],
     today: day,
   );
 }
+
+final _shortNight = DailyCheckIn(
+  localDate: _today.toIso(),
+  weightKg: 80,
+  caloriesKcal: null,
+  proteinGrams: null,
+  carbohydrateGrams: null,
+  fatGrams: null,
+  steps: null,
+  sleepMinutes: 300,
+  createdAtUtc: '2026-10-22T06:00:00Z',
+  updatedAtUtc: '2026-10-22T06:00:00Z',
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -259,5 +278,22 @@ void main() {
     source.gate!.complete();
     await pumpEventQueue();
     expect(model.hintFor(_projection()), isNull);
+  });
+
+  test('rechnet mit dem Ziel des heute offenen Plans und bei geändertem Ziel '
+      'neu (#1349)', () async {
+    source
+      ..workouts = [_deadlift(9, 6), _deadlift(6, 7), _deadlift(3, 8)]
+      ..checkIns = [_shortNight];
+    final model = create();
+    await model.load();
+
+    // 8 Wdh.: im Bereich 6–12 nur steigern, die kurze Nacht bremst nichts.
+    expect(model.hintFor(_projection()), isNull);
+    expect(
+      model.hintFor(_projection(target: (low: 6, high: 8))),
+      isA<ShortNightHint>(),
+    );
+    expect(model.hintFor(_projection(target: (low: 8, high: 10))), isNull);
   });
 }

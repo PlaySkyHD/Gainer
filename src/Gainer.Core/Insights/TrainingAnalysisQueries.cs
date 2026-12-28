@@ -15,12 +15,14 @@ public interface ITrainingAnalysisQueries
 
     /// <summary>
     /// Training analysis (progress status, fatigue signals and recommendation per exercise) of a bounded period
-    /// ending <paramref name="today"/> (local day in <paramref name="timeZone"/>).
+    /// ending <paramref name="today"/> (local day in <paramref name="timeZone"/>). <paramref name="planId"/> chooses the
+    /// plan whose repetition targets apply; null for an unknown or foreign plan.
     /// </summary>
-    Task<TrainingAnalysisSnapshot> AnalysisAsync(
+    Task<TrainingAnalysisSnapshot?> AnalysisAsync(
         TrendPeriod period,
         DateOnly today,
         TimeZoneInfo timeZone,
+        Guid? planId = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>

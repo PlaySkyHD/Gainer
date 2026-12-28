@@ -22,7 +22,10 @@ internal static class TrainingSnapshots
         cardioBlocks);
 
     internal static TrainingPlanEntryValues PlanEntry(TrainingPlanEntry entry) => new(
-        entry.Id, entry.ExerciseId, entry.WarmupSets, entry.WorkingSets, entry.Notes, entry.SupersetId);
+        entry.Id, entry.ExerciseId, entry.WarmupSets, entry.WorkingSets, entry.Notes, entry.SupersetId, Target(entry));
+
+    internal static RepetitionTarget? Target(TrainingPlanEntry entry) =>
+        entry is { TargetRepetitionsLow: { } low, TargetRepetitionsHigh: { } high } ? RepetitionTarget.Range(low, high) : null;
 
     internal static CardioSessionSnapshot Cardio(CardioSession session) => new(
         session.Id,

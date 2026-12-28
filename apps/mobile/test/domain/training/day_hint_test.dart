@@ -37,10 +37,26 @@ const _nextVariant = TrainingRecommendation(
   range: (low: 6, high: 12),
 );
 
+final _session = AnalysisSession(
+  workout: (id: 'w', planId: null),
+  day: _today,
+  workingSets: 3,
+  volumeKg: 2400,
+  estimatedOneRepMaxKg: 106.67,
+  topWeightKg: 80,
+  topSetMinRepetitions: 10,
+  topSetMaxRepetitions: 10,
+  topLoggedWeightKg: 80,
+  ratedSets: 0,
+  zeroRirSets: 0,
+  bodyweightMissing: false,
+);
+
 ExerciseAnalysis _exercise(
   String id,
   TrainingRecommendation recommendation, {
   ExerciseProgressStatus status = ExerciseProgressStatus.progressing,
+  bool withoutSession = false,
 }) => ExerciseAnalysis(
   exerciseId: id,
   name: id,
@@ -48,9 +64,7 @@ ExerciseAnalysis _exercise(
   sessions: const [],
   bestEstimatedOneRepMaxKg: null,
   sessionsSinceBest: 0,
-  estimatedOneRepMaxFirstKg: null,
-  estimatedOneRepMaxLastKg: null,
-  estimatedOneRepMaxChangePercent: null,
+  oneRepMax: (firstKg: null, lastKg: null, changePercent: null),
   topWeightChangePercent: null,
   topRepetitionsChange: null,
   volumeChangePercent: null,
@@ -59,6 +73,7 @@ ExerciseAnalysis _exercise(
   status: status,
   fatigueSignals: const [],
   recommendation: recommendation,
+  progression: (planId: null, session: withoutSession ? null : _session),
 );
 
 TrainingAnalysis _analysis(List<ExerciseAnalysis> exercises) =>
@@ -163,6 +178,23 @@ void main() {
     );
   });
 
+  test('ohne Einheit aus dem Plan nur Deload und Stagnation (#1349)', () {
+    const braked = TrainingRecommendation(
+      kind: RecommendationKind.keepWeight,
+      brake: SleepBrake(300),
+      range: (low: 6, high: 12),
+    );
+    DayHint? hint(TrainingRecommendation value, {required bool without}) =>
+        _hint(_cycle(['Pull'], first: _today), [
+          _exercise('Rudern', value, withoutSession: without),
+        ]);
+
+    expect(hint(braked, without: false), isA<ShortNightHint>());
+    expect(hint(braked, without: true), isNull);
+    expect(hint(_deload, without: true), isA<DeloadHint>());
+    expect(hint(_stagnation, without: true), isA<StagnationHint>());
+  });
+
   group('Rangfolge', () {
     final all = [
       _exercise('Curls', _stagnation),
@@ -251,6 +283,62 @@ void main() {
       ]),
       isNull,
     );
+  });
+
+  group('zwei heute offene Trainings', () {
+    // „Pull“ ist dran, „Push“ von vorgestern liegt zusätzlich auf heute.
+    final both = _cycle(
+      ['Push', null, 'Pull'],
+      first: _today.addDays(-2),
+      exceptions: [
+        TrainingScheduleException(
+          date: _today.addDays(-2),
+          planId: 'Push',
+          movedToDate: _today,
+        ),
+      ],
+    );
+
+    test('die Übungen beider Pläne zählen', () {
+      expect(openPlanIdsOfToday(both), unorderedEquals(['Pull', 'Push']));
+      expect(
+        _hint(both, [_exercise('Bankdrücken', _deload)]),
+        isA<DeloadHint>(),
+      );
+      expect(
+        _hint(both, [_exercise('Kreuzheben', _deload)]),
+        isA<DeloadHint>(),
+      );
+    });
+
+    test('je Übung gilt das Ziel des ersten Plans mit ihr', () {
+      TrainingPlanModel plan(String id, Map<String, RepetitionRange> targets) =>
+          TrainingPlanModel(
+            planId: id,
+            name: id,
+            previousValueSource: PreviousValueSource.exercise,
+            entries: [
+              for (final MapEntry(:key, :value) in targets.entries)
+                PlanEntry(
+                  entryId: '$id-$key',
+                  exerciseId: key,
+                  repetitionTarget: value,
+                ),
+            ],
+          );
+      final plans = [
+        plan('A', {'Rudern': (low: 4, high: 6)}),
+        plan('B', {'Rudern': (low: 10, high: 12), 'Curls': (low: 8, high: 10)}),
+        plan('C', {'Curls': (low: 15, high: 20)}),
+      ];
+      PlanTarget? target(String exercise, List<String> chosen) =>
+          PlanTarget.of(exercise, plans, chosen);
+
+      expect(target('Rudern', ['A', 'B'])!.planId, 'A');
+      expect(target('Rudern', ['B', 'A'])!.range, (low: 10, high: 12));
+      expect(target('Curls', ['A', 'B'])!.planId, 'B');
+      expect(target('Curls', const []), isNull);
+    });
   });
 
   test('laufendes oder heute beendetes Training: kein Hinweis', () {
