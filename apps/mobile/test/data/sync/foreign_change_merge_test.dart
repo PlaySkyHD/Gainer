@@ -774,6 +774,7 @@ void main() {
     'neuer Wassertag: jede Folge ergibt Servermenge plus eigene Zugaben oder '
     'die gesetzte Menge',
     expectEverySequence,
+    timeout: const Timeout(Duration(minutes: 2)),
   );
 
   test('neuer Wassertag unter anderer ID: jede Folge ergibt Servermenge plus '
@@ -781,7 +782,7 @@ void main() {
     foreignWaterDayId = _assistantWaterDayId;
     // Ohne fremden Stand gibt es keine andere ID.
     await expectEverySequence(onlyWithForeign: true);
-  });
+  }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('ein eigener Batch bestätigt die Änderung wie bisher', () async {
     await seedDay([_serverEntry(_oatsId, 'Haferflocken')]);

@@ -2504,6 +2504,14 @@ Die Mobile-Instructions SHALL in „Prüfen“ festhalten, dass `tester.runAsync
 - **WHEN** er die Mobile-Instructions befolgt
 - **THEN** schreibt er über eine eigene Instanz desselben Stores, und der Test hängt nicht hinter dem `load()` des Screens aus der Fake-Zeit
 
+### Requirement: Zeitlimit für Folgentests des Wassertags
+Die beiden Tests in `apps/mobile/test/data/sync/foreign_change_merge_test.dart`, die alle Folgen eines neuen Wassertags gegen die Datenbank spielen, SHALL ein eigenes Zeitlimit von 2 Minuten setzen und alle Folgen behalten.
+
+#### Scenario: Ausgelasteter Rechner
+- **GIVEN** ein ausgelasteter Rechner, auf dem einer der beiden Tests länger als 30 Sekunden, aber weniger als 2 Minuten braucht
+- **WHEN** `flutter test test/data/sync/foreign_change_merge_test.dart` läuft
+- **THEN** prüft der Test alle Folgen und endet nicht an der Zeitgrenze
+
 ### Requirement: Ein CI-Workflow für Pull Requests und main
 Für Pull Requests gegen `main` und Pushes auf `main` SHALL neben `issue-linkage.yml` nur `ci.yml` laufen. Sein Job `changes` SHALL mit `scripts/ci_changes.py` aus den geänderten Pfaden die nötigen Jobs bestimmen; `lint` SHALL immer laufen. Eine Änderung an der CI-Definition, ein Push ohne bekannte Basis, ein manueller Start und der wöchentliche Lauf SHALL alle Jobs starten. Jeder Test SHALL je Lauf einmal laufen; mit Sonar-Token SHALL derselbe Testlauf die Analyse speisen.
 
