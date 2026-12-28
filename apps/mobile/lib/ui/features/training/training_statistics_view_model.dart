@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/cardio/cardio_repository.dart';
-import '../../../data/repositories/sync/local_sync_store.dart';
+import '../../../data/repositories/training/statistics_warmup_setting.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../data/repositories/training/training_preferences.dart';
 import '../../../domain/models/body/body_tracking.dart';
@@ -16,13 +16,7 @@ import '../../../domain/models/training/training_trends.dart';
 import '../../../domain/models/training/workout_input.dart';
 import '../../../domain/models/training/workout_model.dart';
 
-const _includeWarmupsKey = 'trainingStatistics:includeWarmups';
-
-/// Schalter „Aufwärmsätze einbeziehen“. Gerätelokal, kontogebunden, Standard aus.
-Future<bool> readIncludeWarmupSets(LocalSyncStore store) async {
-  final raw = await store.readSyncMetadata(_includeWarmupsKey);
-  return raw is bool && raw;
-}
+export '../../../data/repositories/training/statistics_warmup_setting.dart';
 
 /// Gewichtseinheit des Kontos aus den gemeinsamen Trainingseinstellungen. Sind
 /// sie nicht lesbar, gilt kg, damit die Statistik trotzdem angezeigt wird.
@@ -43,9 +37,6 @@ String formatStatisticsWeight(double? kg, WeightUnit unit) {
   if (kg == null) return '–';
   return '${formatGermanNumber(unit.fromKg(kg))} ${unit.label}';
 }
-
-Future<void> writeIncludeWarmupSets(LocalSyncStore store, bool value) =>
-    store.writeSyncMetadata(_includeWarmupsKey, value);
 
 /// Eingaben aller Kennzahlen: beendete, nicht gelöschte Trainings in
 /// chronologischer Reihenfolge sowie Check-ins und Katalog für die Gewichte

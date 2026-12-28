@@ -106,6 +106,8 @@ _GainerHudHandle? _activeHud;
 /// die Taste für einen weiteren Versuch stehen, die Wartezeit beginnt neu.
 /// Nur die Taste nimmt Tipps an, der Rest der Kapsel bleibt durchlässig.
 /// VoiceOver hört „… Rückgängig möglich.“ und findet die Taste.
+///
+/// `withHaptic: false`, wenn der Tipp schon eine eigene Haptik auslöste.
 Future<void> showGainerConfirmation(
   BuildContext context,
   String message, {
@@ -113,9 +115,11 @@ Future<void> showGainerConfirmation(
   Duration duration = gainerConfirmationDuration,
   bool showHud = true,
   GainerConfirmationAction? action,
+  bool withHaptic = true,
 }) {
   assert(action == null || showHud, 'Eine Aktion braucht die Kapsel.');
   final haptic = switch (kind) {
+    _ when !withHaptic => Future<void>.value(),
     GainerConfirmationKind.success => GainerHaptics.confirm(),
     GainerConfirmationKind.deleted => GainerHaptics.delete(),
     GainerConfirmationKind.error => GainerHaptics.error(),

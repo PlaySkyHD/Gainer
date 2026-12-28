@@ -30,6 +30,7 @@ import 'package:gainer_mobile/ui/features/calendar/first_steps_view_model.dart';
 import 'package:gainer_mobile/ui/features/progress/progress_view_model.dart';
 import 'package:gainer_mobile/ui/features/sharing/share_link_feature.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
+import 'package:gainer_mobile/ui/features/year_review/year_review_feature.dart';
 
 import '../training/training_plans_test_support.dart';
 import '../training/training_test_support.dart';
@@ -408,6 +409,7 @@ Future<void> pumpCalendar(
   DateTime Function()? clock,
   ActiveWorkoutController? activeWorkout,
   WeekReviewSource? weekReview,
+  YearReviewFeature? yearReview,
   ShareLinkFeature? shareLinks,
   CalendarOnboarding? onboarding,
 }) async {
@@ -430,7 +432,7 @@ Future<void> pumpCalendar(
     isVisible: isVisible,
     takeRequestedDay: takeRequestedDay,
     refresh: refresh,
-    weekReview: weekReview,
+    reviews: (week: weekReview, year: yearReview),
     shareLinks: shareLinks,
     onboarding: onboarding,
     clock: clock,

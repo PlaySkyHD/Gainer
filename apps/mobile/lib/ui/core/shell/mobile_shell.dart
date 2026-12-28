@@ -5,6 +5,8 @@ import '../../../data/repositories/feedback/feedback_repository.dart';
 import '../../../data/repositories/health/health_body_composition_sync.dart';
 import '../../../data/repositories/health/health_steps_sync.dart';
 import '../../../data/repositories/insights/week_review_source.dart';
+import '../../../data/repositories/insights/year_review_share_service.dart';
+import '../../../data/repositories/insights/year_review_source.dart';
 import '../../../data/repositories/profile/personal_data.dart';
 import '../../../data/repositories/strava/strava_service.dart';
 import '../../../data/repositories/sync/data_export_service.dart';
@@ -40,6 +42,7 @@ import '../../features/sync/sync_screen.dart';
 import '../../features/training/compact_training_bar.dart';
 import '../../features/training/training_home_screen.dart';
 import '../../features/training/workout_screen.dart';
+import '../../features/year_review/year_review_feature.dart';
 import '../components/components.dart';
 import '../navigation/single_instance_route.dart';
 import '../theme.dart';
@@ -160,7 +163,7 @@ class MobileShell extends StatelessWidget {
                 activeWorkout: account.activeWorkout,
                 cardio: _cardioOf(account, _shareLinksOf(controller, account)),
                 onOpenCalendarDay: model.openCalendarDay,
-                weekReview: _weekReviewOf(account),
+                reviews: _reviewsOf(account),
                 shareLinks: _shareLinksOf(controller, account),
               ),
               MobileArea.nutrition => NutritionScreen(
@@ -229,7 +232,7 @@ class MobileShell extends StatelessWidget {
                   },
                   calculator: account.bodyViewModel.energyCalculator,
                 ),
-                weekReview: _weekReviewOf(account),
+                reviews: _reviewsOf(account),
                 shareLinks: _shareLinksOf(controller, account),
               ),
               MobileArea.more => _MoreScreen(
@@ -244,6 +247,9 @@ class MobileShell extends StatelessWidget {
   }
 }
 
+GainerReviews _reviewsOf(AccountScope account) =>
+    (week: _weekReviewOf(account), year: _yearReviewOf(account));
+
 /// Wochenrückschau aus den lokalen Daten des Kontos.
 WeekReviewSource _weekReviewOf(AccountScope account) => LocalWeekReviewSource(
   training: account.training,
@@ -251,6 +257,22 @@ WeekReviewSource _weekReviewOf(AccountScope account) => LocalWeekReviewSource(
   body: account.bodyViewModel.repository,
   cardio: account.cardio,
   onSeen: account.reminders?.requestRefresh,
+);
+
+/// Jahresrückblick aus den lokalen Daten des Kontos.
+YearReviewFeature _yearReviewOf(AccountScope account) => YearReviewFeature(
+  source: LocalYearReviewSource(
+    training: account.training,
+    cardio: account.cardio,
+  ),
+  share: YearReviewShareService(),
+  clock: () => account.training.nowUtc().toLocal(),
+  openWorkout: (context, workoutId) => openWorkoutScreen(
+    context,
+    repository: account.training,
+    activeWorkout: account.activeWorkout,
+    workoutId: workoutId,
+  ),
 );
 
 /// Teilen-Links des Kontos für Training, Ernährungstag, Wochenrückschau,

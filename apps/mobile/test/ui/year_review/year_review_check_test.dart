@@ -1,0 +1,161 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/features/year_review/year_review_check_page.dart';
+import 'package:gainer_mobile/ui/features/year_review/year_review_deck.dart';
+
+import 'year_review_ui_test_support.dart';
+
+Finder _set(int index) => find.byKey(ValueKey('year-review-set-odd-$index'));
+
+Finder _button(int index, String label) =>
+    find.descendant(of: _set(index), matching: find.text(label));
+
+final _continue = find.byKey(const ValueKey('year-review-continue'));
+
+Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+/// Lässt die Bestätigung mit „Rückgängig“ ablaufen.
+Future<void> _finishConfirmation(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 6));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('„Stimmt so“ entfernt den Satz, „Rückgängig“ holt ihn zurück', (
+    tester,
+  ) async {
+    final haptics = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'HapticFeedback.vibrate') {
+          haptics.add(call.arguments);
+        }
+        return null;
+      },
+    );
+    final source = FakeYearReviewSource(
+      fullYearInput(oddRepetitions: [101, 95]),
+    );
+    await pumpYearReview(tester, yearReviewFeature(source));
+    expect(_set(0), findsOneWidget);
+    expect(_set(1), findsOneWidget);
+
+    await _tapVisible(tester, _button(0, 'Stimmt so'));
+    expect(_set(0), findsNothing);
+    expect(haptics, ['HapticFeedbackType.selectionClick']);
+
+    await tester.tap(find.byKey(gainerConfirmationActionKey));
+    await tester.pumpAndSettle();
+    expect(_set(0), findsOneWidget);
+    expect(source.confirmed, isEmpty);
+    await _finishConfirmation(tester);
+  });
+
+  testWidgets('sind alle Sätze geklärt, bleibt nur der Weg zum Rückblick', (
+    tester,
+  ) async {
+    await pumpYearReview(
+      tester,
+      yearReviewFeature(
+        FakeYearReviewSource(fullYearInput(oddRepetitions: [101])),
+      ),
+    );
+
+    await _tapVisible(tester, _button(0, 'Stimmt so'));
+    await _finishConfirmation(tester);
+    expect(find.text('Alles geklärt.'), findsOneWidget);
+
+    await _tapVisible(tester, _continue);
+    expect(find.byType(YearReviewDeck), findsOneWidget);
+  });
+
+  testWidgets('„Korrigieren“ öffnet das Training und liest danach neu', (
+    tester,
+  ) async {
+    final source = FakeYearReviewSource(
+      fullYearInput(oddRepetitions: [101, 95]),
+    );
+    final opened = <String>[];
+    final target = source.input.workouts[5].workoutId;
+    await pumpYearReview(
+      tester,
+      yearReviewFeature(
+        source,
+        openWorkout: (workoutId) async {
+          opened.add(workoutId);
+          source.input = fullYearInput(oddRepetitions: [10, 95]);
+        },
+      ),
+    );
+
+    await _tapVisible(tester, _button(0, 'Korrigieren'));
+
+    expect(opened, [target]);
+    expect(_set(0), findsNothing);
+    expect(_set(1), findsOneWidget);
+  });
+
+  testWidgets('lässt sich die Bestätigung nicht speichern, bleibt er offen', (
+    tester,
+  ) async {
+    final source = FakeYearReviewSource(fullYearInput(oddRepetitions: [101]))
+      ..failWrites = true;
+    await pumpYearReview(tester, yearReviewFeature(source));
+
+    await _tapVisible(tester, _button(0, 'Stimmt so'));
+    expect(_set(0), findsOneWidget);
+    expect(find.text(yearReviewConfirmError), findsOneWidget);
+
+    source.failWrites = false;
+    await _tapVisible(tester, _button(0, 'Stimmt so'));
+    expect(_set(0), findsNothing);
+    expect(find.text(yearReviewConfirmError), findsNothing);
+    await _finishConfirmation(tester);
+  });
+
+  testWidgets('offene Sätze fragen beim nächsten Öffnen erneut', (
+    tester,
+  ) async {
+    final feature = yearReviewFeature(
+      FakeYearReviewSource(fullYearInput(oddRepetitions: [101])),
+    );
+    await pumpYearReview(tester, feature);
+    await _tapVisible(tester, _continue);
+    expect(find.byType(YearReviewDeck), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pumpYearReview(tester, feature);
+
+    expect(find.byType(YearReviewCheckPage), findsOneWidget);
+  });
+
+  for (final scale in [1.2, 1.3, 1.5, 2.0]) {
+    testWidgets('320 pt mit Textgröße $scale: nichts läuft über', (
+      tester,
+    ) async {
+      await pumpYearReview(
+        tester,
+        yearReviewFeature(
+          FakeYearReviewSource(fullYearInput(oddRepetitions: [101])),
+        ),
+        size: const Size(320, 568),
+        textScale: scale,
+      );
+
+      await tester.scrollUntilVisible(
+        _continue,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+}

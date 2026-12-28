@@ -8,7 +8,6 @@ import '../../../data/repositories/health/health_body_composition_sync.dart';
 import '../../../data/repositories/health/health_steps_sync.dart';
 import '../../../data/repositories/health/health_weight_sync.dart';
 import '../../../data/repositories/insights/day_hint_source.dart';
-import '../../../data/repositories/insights/week_review_source.dart';
 import '../../../data/repositories/nutrition/nutrition_repository.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
@@ -41,6 +40,9 @@ import '../training/workout_screen.dart';
 import '../week_review/week_review_card.dart';
 import '../week_review/week_review_sheet.dart';
 import '../week_review/week_review_view_model.dart';
+import '../year_review/year_review_entry_card.dart';
+import '../year_review/year_review_feature.dart';
+import '../year_review/year_review_view_model.dart';
 import 'calendar_day_view.dart';
 import 'calendar_format.dart';
 import 'calendar_month_grid.dart';
@@ -75,7 +77,7 @@ class CalendarScreen extends StatefulWidget {
     this.takeRequestedDay,
     this.refresh,
     this.onboarding,
-    this.weekReview,
+    this.reviews = noGainerReviews,
     this.shareLinks,
     this.clock,
     super.key,
@@ -136,8 +138,8 @@ class CalendarScreen extends StatefulWidget {
   /// für neue Konten; ohne Wert fehlt beides.
   final CalendarOnboarding? onboarding;
 
-  /// Daten der Wochenrückschau; ohne Wert fehlt die Karte „Deine Woche“.
-  final WeekReviewSource? weekReview;
+  /// „Deine Woche“ und „Dein Jahr“; fehlt eine, fehlt ihr Einstieg.
+  final GainerReviews reviews;
 
   /// Teilen-Links des Kontos; ohne Wert fehlen „Woche als Link teilen“ in der
   /// Wochenrückschau und das Teilen-Symbol vergangener Monate.
@@ -159,8 +161,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
   );
   late final AppLifecycleListener _lifecycle;
 
-  /// Karte „Deine Woche“; null ohne [CalendarScreen.weekReview].
-  late final WeekReviewViewModel? _weekReview = switch (widget.weekReview) {
+  /// Karte „Deine Woche“; null ohne Quelle in [CalendarScreen.reviews].
+  late final WeekReviewViewModel? _weekReview = switch (widget.reviews.week) {
     final source? => WeekReviewViewModel(
       source: source,
       // Heute wie der Kalender: aus der Uhr der Trainingsdaten.
@@ -168,6 +170,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
     ),
     null => null,
   };
+
+  /// Karte „Dein Jahr“ im Januar; null ohne [CalendarScreen.reviews].
+  late final YearReviewEntryViewModel? _yearReview =
+      switch (widget.reviews.year) {
+        final feature? => YearReviewEntryViewModel(
+          source: feature.source,
+          clock: feature.clock,
+        ),
+        null => null,
+      };
 
   /// Karte „Heute wichtig“ aus den lokalen Trainingsdaten des Kontos.
   late final DayHintViewModel _dayHint = DayHintViewModel(
@@ -276,6 +288,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     _dayHint.dispose();
     _firstSteps?.dispose();
     _weekReview?.dispose();
+    _yearReview?.dispose();
     super.dispose();
   }
 
@@ -290,6 +303,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     ?widget.weightSync?.runIfDue(),
     _refreshGoal(),
     ?_weekReview?.load(),
+    ?_yearReview?.load(),
     _dayHint.load(),
     ?_firstSteps?.load(),
   ]);
@@ -661,6 +675,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
         ),
         const SizedBox(height: GainerSpacing.m),
       ],
+      if ((widget.reviews.year, _yearReview) case (
+        final feature?,
+        final entry?,
+      ))
+        _yearReviewCard(feature, entry, model.selected),
       if (_weekReview case final review?)
         _weekReviewCard(review, model.selected),
       if ((widget.onboarding, _firstSteps)
@@ -716,6 +735,34 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return () => unawaited(
       showMonthShareLinkSheet(context, feature: feature, month: model.month),
     );
+  }
+
+  /// Karte „Dein Jahr“ über „Deine Woche“, vom 1. bis 31. Januar für heute.
+  Widget _yearReviewCard(
+    YearReviewFeature feature,
+    YearReviewEntryViewModel entry,
+    LocalDay selected,
+  ) => ListenableBuilder(
+    listenable: entry,
+    builder: (context, _) {
+      final review = entry.reviewOn(selected);
+      if (review == null) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: GainerSpacing.m),
+        child: YearReviewEntryCard(
+          review: review,
+          onOpen: () => _openYearReview(feature),
+          onDismiss: entry.dismiss,
+        ),
+      );
+    },
+  );
+
+  /// Nach dem Rückblick laden Kalender und Karte neu: Eine Korrektur kann
+  /// Trainings geändert haben.
+  Future<void> _openYearReview(YearReviewFeature feature) async {
+    await openYearReview(context, feature);
+    if (mounted) await _reloadAll();
   }
 
   /// Karte „Deine Woche“ über den Tagespanels von heute, solange die

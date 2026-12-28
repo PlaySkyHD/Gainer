@@ -1,0 +1,194 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
+import 'package:gainer_mobile/ui/features/training/training_statistics_section.dart';
+import 'package:gainer_mobile/ui/features/week_review/week_review_card.dart';
+import 'package:gainer_mobile/ui/features/year_review/year_review_deck.dart';
+
+import '../calendar/calendar_test_support.dart';
+import '../training/training_plans_test_support.dart';
+import '../training/training_test_support.dart';
+import 'year_review_ui_test_support.dart';
+
+final _card = find.byKey(const ValueKey('year-review-card'));
+final _row = find.byKey(const ValueKey('statistics-year-review'));
+final _close = find.byKey(const ValueKey('year-review-close'));
+
+Future<CalendarHarness> _harnessOn(WidgetTester tester, DateTime now) async {
+  usePhoneSize(tester);
+  final harness = await tester.runAsync(() => CalendarHarness.create(now: now));
+  addTearDown(() => tester.runAsync(harness!.dispose));
+  return harness!;
+}
+
+Future<void> _pumpCalendarOn(
+  WidgetTester tester,
+  DateTime now,
+  FakeYearReviewSource source, {
+  CalendarHarness? harness,
+}) async {
+  final calendar = harness ?? await _harnessOn(tester, now);
+  await pumpCalendar(
+    tester,
+    calendar,
+    weekReview: calendar.weekReview(),
+    yearReview: yearReviewFeature(source, clock: () => now),
+  );
+}
+
+Future<void> _pumpStatistics(
+  WidgetTester tester,
+  FakeYearReviewSource source, {
+  DateTime? now,
+}) async {
+  final today = now ?? yearReviewNow;
+  final harness = await _harnessOn(tester, today);
+  await tester.pumpWidget(
+    trainingTestApp(
+      home: CupertinoPageScaffold(
+        child: SingleChildScrollView(
+          child: TrainingStatisticsSection(
+            repository: harness.repository,
+            reviews: (
+              week: null,
+              year: yearReviewFeature(source, clock: () => today),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await settle(tester);
+}
+
+void main() {
+  for (final (now, shown) in [
+    (DateTime(2026, 12, 31, 12), false),
+    (DateTime(2027, 1, 1, 12), true),
+    (DateTime(2027, 1, 31, 12), true),
+    (DateTime(2027, 2, 1, 12), false),
+  ]) {
+    testWidgets('Karte am ${now.day}.${now.month}.${now.year}: $shown', (
+      tester,
+    ) async {
+      final source = FakeYearReviewSource(smallYearInput());
+      await _pumpCalendarOn(tester, now, source);
+
+      expect(_card, shown ? findsOneWidget : findsNothing);
+      if (!shown) expect(source.reads, 0);
+    });
+  }
+
+  testWidgets('Karte steht nur heute und über „Deine Woche“', (tester) async {
+    final harness = await _harnessOn(tester, yearReviewNow);
+    await tester.runAsync(
+      () => harness.food(LocalDay(2026, 12, 30), kcal: 2100),
+    );
+    harness.training.now = yearReviewNow;
+    await _pumpCalendarOn(
+      tester,
+      yearReviewNow,
+      FakeYearReviewSource(smallYearInput()),
+      harness: harness,
+    );
+
+    expect(
+      tester.getTopLeft(_card).dy,
+      lessThan(tester.getTopLeft(find.byType(WeekReviewCard)).dy),
+    );
+
+    await tester.tap(find.bySemanticsLabel(RegExp('Vorheriger Tag')).first);
+    await settle(tester);
+    expect(_card, findsNothing);
+  });
+
+  testWidgets('Tippen öffnet den Rückblick, danach steht die Karte noch', (
+    tester,
+  ) async {
+    await _pumpCalendarOn(
+      tester,
+      yearReviewNow,
+      FakeYearReviewSource(smallYearInput()),
+    );
+
+    await tester.tap(_card);
+    await settle(tester);
+    expect(find.byType(YearReviewDeck), findsOneWidget);
+
+    await tester.tap(_close);
+    await settle(tester);
+    expect(_card, findsOneWidget);
+  });
+
+  for (final scale in [1.3, 2.0]) {
+    testWidgets('Karte auf 320 pt mit Textgröße $scale läuft nicht über', (
+      tester,
+    ) async {
+      final harness = await _harnessOn(tester, yearReviewNow);
+      tester.view.physicalSize = const Size(320, 568);
+      await pumpCalendar(
+        tester,
+        harness,
+        textScale: scale,
+        yearReview: yearReviewFeature(FakeYearReviewSource(smallYearInput())),
+      );
+
+      expect(_card, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('× blendet die Karte dauerhaft aus, die Zeile bleibt', (
+    tester,
+  ) async {
+    final source = FakeYearReviewSource(smallYearInput());
+    await _pumpCalendarOn(tester, yearReviewNow, source);
+
+    await tester.tap(find.byKey(const ValueKey('year-review-dismiss')));
+    await settle(tester);
+    expect(_card, findsNothing);
+    expect(find.byType(YearReviewDeck), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pumpCalendarOn(tester, yearReviewNow, source);
+    expect(_card, findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pumpStatistics(tester, source);
+    expect(_row, findsOneWidget);
+  });
+
+  testWidgets('mit vier Trainingstagen oder Lesefehler fehlen beide', (
+    tester,
+  ) async {
+    for (final source in [
+      FakeYearReviewSource(smallYearInput(days: 4)),
+      FakeYearReviewSource(smallYearInput())..failReads = true,
+    ]) {
+      await _pumpCalendarOn(tester, yearReviewNow, source);
+      expect(_card, findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      await _pumpStatistics(tester, source);
+      expect(_row, findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('die Zeile steht ganzjährig und öffnet den Rückblick', (
+    tester,
+  ) async {
+    await _pumpStatistics(
+      tester,
+      FakeYearReviewSource(smallYearInput()),
+      now: DateTime(2027, 7, 1, 12),
+    );
+    expect(find.text('Dein 2026'), findsOneWidget);
+
+    await tester.tap(_row);
+    await settle(tester);
+
+    expect(find.byType(YearReviewDeck), findsOneWidget);
+  });
+}
