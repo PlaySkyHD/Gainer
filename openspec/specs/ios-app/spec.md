@@ -692,6 +692,15 @@ An Pausentagen ohne offenes, laufendes oder abgeschlossenes Training SHALL das W
 - **WHEN** jemand `/datenschutz` öffnet
 - **THEN** stehen Umfang von Taille, Hüfte, Brust, Oberarmen und Oberschenkeln unter „Welche Daten Gainer speichert“ und Körpermaße bei der Rechtsgrundlage für Gesundheitsdaten
 
+### Requirement: Apple-Health-Daten in SECURITY und README
+
+`SECURITY.md` und `README.md` SHALL alle Datenarten nennen, die Gainer aus Apple Health übernimmt, darunter Gewicht, Körperfett, fettfreie Masse und Taille. Workouts samt ihren Messwerten zählen als eine Datenart.
+
+#### Scenario: Übernommene Körperwerte prüfen
+- **GIVEN** Gainer übernimmt Gewicht, Körperfett, fettfreie Masse und Taille aus Apple Health
+- **WHEN** ein Leser in `SECURITY.md` die aus Apple Health übernommenen Daten und in `README.md` den Abschnitt „Check-in und Fortschritt“ liest
+- **THEN** findet er an beiden Stellen alle vier Werte
+
 ### Requirement: Datenschutzseite nennt Fortschrittsfotos
 
 Die Datenschutzseite SHALL sagen, dass Fortschrittsfotos freiwillig sind, nur auf dem iPhone und im eigenen iPhone-Backup liegen, nicht an Gainer oder Dritte gehen, nicht im Datenexport stehen und sich in der App löschen lassen. Sie MUST Apple als Anbieter eines iCloud-Backups und die Grenzen der Löschung mit dem Konto nennen, auch bei einem gesperrten Konto.
