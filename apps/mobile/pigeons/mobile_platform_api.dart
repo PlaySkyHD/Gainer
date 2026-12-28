@@ -677,6 +677,16 @@ abstract class MobilePlatformApi {
   @async
   void clearPendingHandover(String apiOrigin, String accountId);
 
+  /// Gelöschte Konten, deren Daten noch vom Gerät müssen (Schlüsselbund).
+  @async
+  List<String> readPendingAccountRemovals();
+
+  @async
+  void addPendingAccountRemoval(String accountId);
+
+  @async
+  void removePendingAccountRemoval(String accountId);
+
   @async
   String? scanBarcode();
 

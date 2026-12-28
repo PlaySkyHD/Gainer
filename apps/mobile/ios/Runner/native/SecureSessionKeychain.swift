@@ -46,12 +46,15 @@ enum SecureSessionKeychainError: Error, LocalizedError {
 final class SecureSessionKeychain {
   private static let service = "com.gainer.mobile.secure-session.v1"
   private static let pendingHandoverService = "com.gainer.mobile.pending-handover.v1"
+  private static let pendingRemovalsService = "com.gainer.mobile.pending-removals.v1"
+  private static let pendingRemovalsAccount = "accounts"
   private static let maximumPendingHandoverBytes = 64 * 1024
   fileprivate static let installMarker = "com.gainer.mobile.install-marker.v1"
 
   private let store: SessionKeychainStore
   private let installMarkerStore: InstallMarkerStore
   private let installLock = NSLock()
+  private let removalsLock = NSLock()
   private var hasPreparedInstall = false
 
   init(
@@ -111,6 +114,62 @@ final class SecureSessionKeychain {
     )
   }
 
+  /// Deleted accounts whose local data still has to leave this device.
+  func readPendingRemovals() throws -> [String] {
+    try prepareInstallIfNeeded()
+    removalsLock.lock()
+    defer { removalsLock.unlock() }
+    return try storedRemovals()
+  }
+
+  func addPendingRemoval(accountId: String) throws {
+    let id = try normalizedAccountId(accountId)
+    try prepareInstallIfNeeded()
+    removalsLock.lock()
+    defer { removalsLock.unlock() }
+    let removals = try storedRemovals()
+    guard !removals.contains(id) else { return }
+    try storeRemovals(removals + [id])
+  }
+
+  func removePendingRemoval(accountId: String) throws {
+    let id = try normalizedAccountId(accountId)
+    try prepareInstallIfNeeded()
+    removalsLock.lock()
+    defer { removalsLock.unlock() }
+    let removals = try storedRemovals()
+    let remaining = removals.filter { $0 != id }
+    guard remaining.count != removals.count else { return }
+    try storeRemovals(remaining)
+  }
+
+  private func storedRemovals() throws -> [String] {
+    guard
+      let data = try store.read(
+        service: Self.pendingRemovalsService,
+        account: Self.pendingRemovalsAccount
+      )
+    else { return [] }
+    // An undecodable list counts as empty; failing here would block every sign-in.
+    return (try? JSONDecoder().decode([String].self, from: data)) ?? []
+  }
+
+  private func storeRemovals(_ removals: [String]) throws {
+    guard !removals.isEmpty else {
+      try store.delete(
+        service: Self.pendingRemovalsService,
+        account: Self.pendingRemovalsAccount
+      )
+      return
+    }
+    try store.write(
+      JSONEncoder().encode(removals),
+      service: Self.pendingRemovalsService,
+      account: Self.pendingRemovalsAccount,
+      accessibility: .whenUnlockedThisDeviceOnly
+    )
+  }
+
   private func prepareInstallIfNeeded() throws {
     installLock.lock()
     defer { installLock.unlock() }
@@ -121,6 +180,7 @@ final class SecureSessionKeychain {
       // identifies a fresh install, so discard this app's old secure records once.
       try store.deleteAll(service: Self.service)
       try store.deleteAll(service: Self.pendingHandoverService)
+      try store.deleteAll(service: Self.pendingRemovalsService)
       installMarkerStore.markCurrentInstall()
     }
     hasPreparedInstall = true
@@ -132,6 +192,13 @@ final class SecureSessionKeychain {
   }
 
   private func pendingHandoverAccount(for apiOrigin: String, accountId: String) throws -> String {
+    let accountUUID = try normalizedAccountId(accountId)
+    let origin = try canonicalOrigin(for: apiOrigin)
+    return "handover.\(fingerprint(for: "\(origin)\n\(accountUUID)"))"
+  }
+
+  /// Lowercased account UUID; anything else is not an account binding.
+  private func normalizedAccountId(_ accountId: String) throws -> String {
     let normalizedAccountId = accountId.trimmingCharacters(in: .whitespacesAndNewlines)
     guard
       normalizedAccountId.range(
@@ -142,8 +209,7 @@ final class SecureSessionKeychain {
     else {
       throw SecureSessionKeychainError.invalidAccountBinding
     }
-    let origin = try canonicalOrigin(for: apiOrigin)
-    return "handover.\(fingerprint(for: "\(origin)\n\(accountUUID.uuidString.lowercased())"))"
+    return accountUUID.uuidString.lowercased()
   }
 
   private func fingerprint(for value: String) -> String {

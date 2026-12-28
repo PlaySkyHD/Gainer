@@ -35,6 +35,14 @@ abstract interface class SecureSessionPlatform {
   Future<void> clearCheckpoint(String apiOrigin);
 }
 
+/// Löschaufträge im Schlüsselbund: gelöschte Konten, deren Daten noch auf dem
+/// Gerät liegen, wenn die Installationsdatenbank den Auftrag nicht annimmt.
+abstract interface class PendingRemovalPlatform {
+  Future<List<String>> readPendingRemovals();
+  Future<void> addPendingRemoval(String accountId);
+  Future<void> removePendingRemoval(String accountId);
+}
+
 /// System passkey sheet with Face ID. Returns null when the user cancels.
 abstract interface class PasskeyPlatform {
   Future<PlatformPasskeyRegistration?> createPasskey({

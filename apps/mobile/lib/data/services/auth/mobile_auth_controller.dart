@@ -87,6 +87,7 @@ import '../../services/platform/watch_platform.dart';
 import '../../services/platform/watch_recording_platform.dart';
 import '../platform/pigeon_passkey_platform.dart';
 import '../platform/pigeon_pending_handover_secret_store.dart';
+import '../platform/pigeon_pending_removal_platform.dart';
 import '../platform/pigeon_secure_session_platform.dart';
 import 'sync_foreground_scheduler.dart';
 
@@ -227,6 +228,13 @@ class MobileAuthController extends ChangeNotifier
   ReminderPlatform reminderPlatform = PigeonReminderPlatform();
   final DictationPlatform dictation;
 
+  /// Löschaufträge im Schlüsselbund; nur auf iOS. Kein Parameter wie
+  /// [reminderPlatform].
+  PendingRemovalPlatform? pendingRemovalPlatform =
+      defaultTargetPlatform == TargetPlatform.iOS
+      ? PigeonPendingRemovalPlatform()
+      : null;
+
   /// Fotoordner der Konten (#1216). Kein Parameter wie [reminderPlatform].
   ProgressPhotoFolders photoFolders = ProgressPhotoFolders();
 
@@ -275,7 +283,10 @@ class MobileAuthController extends ChangeNotifier
 
   /// Gelöschte Konten, deren Daten noch auf dem Gerät liegen können.
   _PendingAccountRemovals get _pendingRemovals =>
-      _PendingAccountRemovals(_installationDatabase);
+      _PendingAccountRemovals(_installationDatabase, pendingRemovalPlatform);
+
+  /// Gelöschte Konten, deren Auftrag sich nirgends speichern ließ.
+  final Set<String> _unrecordedRemovals = {};
 
   /// Installationsweiter Merker der gesehenen Release Notes; null, solange
   /// die Installationsdatenbank nicht offen ist.
@@ -320,9 +331,9 @@ class MobileAuthController extends ChangeNotifier
   Future<void> _restoreAtStartup() async {
     try {
       _installationDatabase = await installationDatabaseFactory();
-      await _retryPendingRemovals();
       final api = _newApi();
       _api = api;
+      await _retryPendingRemovals(api);
       final sessions = ApiSessionService(
         api: api,
         secureStorage: secureSessions,
@@ -371,18 +382,20 @@ class MobileAuthController extends ChangeNotifier
   }
 
   /// Öffnet das Konto des Checkpoints ohne Verbindung. Liefert false ohne
-  /// brauchbaren Checkpoint. Ein gesperrtes Konto öffnet auch offline nicht;
-  /// der nächste Start mit Verbindung fragt den Server erneut.
+  /// brauchbaren Checkpoint. Ein gesperrtes oder zum Löschen vorgemerktes
+  /// Konto öffnet auch offline nicht; der nächste Start mit Verbindung fragt
+  /// den Server erneut.
   Future<bool> _restoreOffline(
     ApiSessionService sessions,
     ApiClient api,
   ) async {
     final checkpoint = await sessions.restoreOffline();
     if (checkpoint == null) return false;
-    if (await _lockedAccounts.isLocked(checkpoint.userId)) {
+    final closedMessage = await _offlineClosedMessage(checkpoint.userId);
+    if (closedMessage != null) {
       api.close();
       _api = null;
-      _showSignedOut(_accountLockedMessage);
+      _showSignedOut(closedMessage);
     } else {
       await _openAccount(
         ApiSession(
@@ -396,6 +409,16 @@ class MobileAuthController extends ChangeNotifier
     }
     if (!_disposed) notifyListeners();
     return true;
+  }
+
+  /// Grund, aus dem das Konto ohne Verbindung geschlossen bleibt, sonst null.
+  Future<String?> _offlineClosedMessage(String accountId) async {
+    if ((await _pendingRemovals.all()).contains(accountId.toLowerCase())) {
+      return _accountDeletedCleanupPendingMessage;
+    }
+    return await _lockedAccounts.isLocked(accountId)
+        ? _accountLockedMessage
+        : null;
   }
 
   static bool _isTransientRestoreFailure(Exception error) {
@@ -414,6 +437,7 @@ class MobileAuthController extends ChangeNotifier
     final api = _newApi();
     _api = api;
     try {
+      await _recordRemovals();
       final sessions = ApiSessionService(
         api: api,
         secureStorage: secureSessions,
@@ -442,6 +466,7 @@ class MobileAuthController extends ChangeNotifier
     statusMessage = null;
     final api = _newApi();
     try {
+      await _recordRemovals();
       final session = await ApiSessionService(
         api: api,
         secureStorage: secureSessions,
@@ -557,6 +582,7 @@ class MobileAuthController extends ChangeNotifier
     // erneuten Versuch mit dem Link raten.
     var accepted = false;
     try {
+      await _recordRemovals();
       final session = await ApiSessionService(
         api: api,
         secureStorage: secureSessions,
@@ -1493,7 +1519,8 @@ class MobileAuthController extends ChangeNotifier
     try {
       await _pendingRemovals.add(accountId);
     } catch (_) {
-      // Dann bleibt für den nächsten Start nur der Checkpoint.
+      // Bis zur nächsten Anmeldung weist nur der Checkpoint darauf hin.
+      _unrecordedRemovals.add(accountId);
     }
     try {
       await _removeAccountData(accountId);
@@ -1513,6 +1540,7 @@ class MobileAuthController extends ChangeNotifier
   Future<void> _removeAccountData(String accountId) async {
     await photoFolders.deleteForAccount(accountId);
     await accountDatabaseDeleter(accountId);
+    _unrecordedRemovals.remove(accountId);
     try {
       await _pendingRemovals.remove(accountId);
     } catch (_) {
@@ -1520,10 +1548,24 @@ class MobileAuthController extends ChangeNotifier
     }
   }
 
-  /// Vor dem Öffnen eines Kontos, damit keines der Daten offen ist.
-  Future<void> _retryPendingRemovals() async {
+  /// Vor jeder Anmeldung: Sie ersetzt den Checkpoint, den letzten Hinweis auf
+  /// einen nirgends gespeicherten Löschauftrag. Wirft, wenn er sich weiter
+  /// nicht speichern lässt; die Anmeldung endet dann vorher.
+  Future<void> _recordRemovals() async {
+    for (final accountId in _unrecordedRemovals.toList()) {
+      await _pendingRemovals.add(accountId);
+      _unrecordedRemovals.remove(accountId);
+    }
+  }
+
+  /// Vor dem Öffnen eines Kontos, damit keines der Daten offen ist. Über das
+  /// Konto des Checkpoints entscheidet danach die Antwort des Servers. Ist der
+  /// Checkpoint nicht lesbar, entfernt dieser Start nichts.
+  Future<void> _retryPendingRemovals(ApiClient api) async {
     try {
+      final current = await _checkpointAccountId(api);
       for (final accountId in await _pendingRemovals.all()) {
+        if (accountId == current) continue;
         try {
           await _removeAccountData(accountId);
         } catch (_) {
@@ -1531,7 +1573,21 @@ class MobileAuthController extends ChangeNotifier
         }
       }
     } catch (_) {
-      // Ohne lesbaren Merker startet die App trotzdem.
+      // Ohne lesbaren Checkpoint startet die App trotzdem.
+    }
+  }
+
+  /// Konto des gespeicherten Checkpoints; null, wenn er fehlt oder
+  /// unbrauchbar ist. Wirft, wenn er sich nicht lesen lässt.
+  Future<String?> _checkpointAccountId(ApiClient api) async {
+    final bytes = await secureSessions.readCheckpoint(
+      api.configuration.canonicalApiOrigin,
+    );
+    if (bytes == null || bytes.isEmpty) return null;
+    try {
+      return api.restoreSecureCheckpoint(bytes).userId.toLowerCase();
+    } on FormatException {
+      return null;
     }
   }
 
@@ -1649,15 +1705,31 @@ class _LockedAccountMarker {
 }
 
 /// Merkt sich je gelöschtem Konto, dass seine Daten vom Gerät müssen,
-/// unabhängig von Checkpoint und Sperre, die eine Anmeldung ersetzt.
+/// unabhängig von Checkpoint und Sperre, die eine Anmeldung ersetzt. Erster Ort
+/// ist die Installationsdatenbank; nimmt sie den Auftrag nicht an, geht er in
+/// den Schlüsselbund.
 class _PendingAccountRemovals {
-  const _PendingAccountRemovals(this.database);
+  const _PendingAccountRemovals(this.database, this.keychain);
 
   static const _prefix = 'remove-account:';
 
   final LocalDatabase? database;
+  final PendingRemovalPlatform? keychain;
 
-  Future<List<String>> all() async {
+  /// Aufträge beider Orte; ist einer nicht lesbar, zählt der andere.
+  Future<Set<String>> all() async {
+    final ids = <String>{};
+    for (final read in [_readDatabase, _readKeychain]) {
+      try {
+        ids.addAll(await read());
+      } catch (_) {
+        // Der andere Ort zählt.
+      }
+    }
+    return ids;
+  }
+
+  Future<List<String>> _readDatabase() async {
     final db = database;
     if (db == null) return const [];
     final rows = await (db.select(
@@ -1666,10 +1738,24 @@ class _PendingAccountRemovals {
     return [for (final row in rows) row.value];
   }
 
+  Future<List<String>> _readKeychain() async =>
+      await keychain?.readPendingRemovals() ?? const [];
+
+  /// Wirft nur, wenn beide Orte den Auftrag ablehnen.
   Future<void> add(String accountId) async {
-    final db = database;
-    if (db == null) return;
     final id = accountId.toLowerCase();
+    try {
+      await _addToDatabase(id);
+    } catch (_) {
+      final fallback = keychain;
+      if (fallback == null) rethrow;
+      await fallback.addPendingRemoval(id);
+    }
+  }
+
+  Future<void> _addToDatabase(String id) async {
+    final db = database;
+    if (db == null) throw StateError('App storage is not ready.');
     await db
         .into(db.installationMetadata)
         .insertOnConflictUpdate(
@@ -1677,13 +1763,23 @@ class _PendingAccountRemovals {
         );
   }
 
+  /// Entfernt den Auftrag aus beiden Orten, auch wenn einer davon scheitert;
+  /// dessen Fehler kommt danach.
   Future<void> remove(String accountId) async {
+    final id = accountId.toLowerCase();
+    try {
+      await _removeFromDatabase(id);
+    } finally {
+      await keychain?.removePendingRemoval(id);
+    }
+  }
+
+  Future<void> _removeFromDatabase(String id) async {
     final db = database;
     if (db == null) return;
-    await (db.delete(db.installationMetadata)..where(
-          (table) => table.key.equals('$_prefix${accountId.toLowerCase()}'),
-        ))
-        .go();
+    await (db.delete(
+      db.installationMetadata,
+    )..where((table) => table.key.equals('$_prefix$id'))).go();
   }
 }
 
