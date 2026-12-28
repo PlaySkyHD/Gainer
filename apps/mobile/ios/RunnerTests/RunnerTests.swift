@@ -578,7 +578,11 @@ class RunnerTests: XCTestCase {
     XCTAssertNil(try session.readCheckpoint(apiOrigin: "https://api.example.test"))
     XCTAssertEqual(
       Set(keychain.deletedServices),
-      Set(["com.gainer.mobile.secure-session.v1", "com.gainer.mobile.pending-handover.v1"])
+      Set([
+        "com.gainer.mobile.secure-session.v1",
+        "com.gainer.mobile.pending-handover.v1",
+        "com.gainer.mobile.pending-removals.v1",
+      ])
     )
     XCTAssertTrue(marker.hasSeenCurrentInstall)
   }
@@ -694,6 +698,52 @@ class RunnerTests: XCTestCase {
     XCTAssertThrowsError(try session.writePendingHandover(Data(repeating: 0, count: 64 * 1024 + 1), apiOrigin: "https://api.example.test", accountId: "a1111111-1111-4111-8111-111111111111"))
     XCTAssertThrowsError(try session.readPendingHandover(apiOrigin: "https://api.example.test", accountId: "  "))
     XCTAssertThrowsError(try session.readPendingHandover(apiOrigin: "https://api.example.test", accountId: "account-a"))
+  }
+
+  func testPendingRemovalsAreSeparateFromTheCheckpointAndRemovedOneByOne() throws {
+    let accountA = "a1111111-1111-4111-8111-111111111111"
+    let accountB = "b2222222-2222-4222-8222-222222222222"
+    let keychain = FakeSessionKeychainStore()
+    let session = SecureSessionKeychain(
+      store: keychain,
+      installMarkerStore: FakeInstallMarkerStore(hasSeenCurrentInstall: true)
+    )
+    try session.writeCheckpoint(Data([7, 8, 9]), apiOrigin: "https://api.example.test")
+    XCTAssertEqual(try session.readPendingRemovals(), [])
+
+    try session.addPendingRemoval(accountId: accountA.uppercased())
+    try session.addPendingRemoval(accountId: accountA)
+    try session.addPendingRemoval(accountId: accountB)
+    XCTAssertEqual(keychain.lastService, "com.gainer.mobile.pending-removals.v1")
+    XCTAssertEqual(keychain.lastAccessibility, .whenUnlockedThisDeviceOnly)
+    XCTAssertEqual(try session.readPendingRemovals(), [accountA, accountB])
+
+    try session.clearCheckpoint(apiOrigin: "https://api.example.test")
+    XCTAssertEqual(try session.readPendingRemovals(), [accountA, accountB])
+
+    try session.removePendingRemoval(accountId: accountA)
+    XCTAssertEqual(try session.readPendingRemovals(), [accountB])
+    try session.removePendingRemoval(accountId: accountB)
+    XCTAssertEqual(try session.readPendingRemovals(), [])
+    XCTAssertTrue(keychain.values.isEmpty)
+
+    XCTAssertThrowsError(try session.addPendingRemoval(accountId: "account-a"))
+    XCTAssertThrowsError(try session.removePendingRemoval(accountId: "  "))
+  }
+
+  func testFreshInstallDiscardsPendingRemovals() throws {
+    let keychain = FakeSessionKeychainStore()
+    let before = SecureSessionKeychain(
+      store: keychain,
+      installMarkerStore: FakeInstallMarkerStore(hasSeenCurrentInstall: true)
+    )
+    try before.addPendingRemoval(accountId: "a1111111-1111-4111-8111-111111111111")
+
+    let reinstalled = SecureSessionKeychain(
+      store: keychain,
+      installMarkerStore: FakeInstallMarkerStore()
+    )
+    XCTAssertEqual(try reinstalled.readPendingRemovals(), [])
   }
 
   @MainActor

@@ -1666,6 +1666,7 @@ MobileAuthController _controller({
   PendingHandoverSecretStore? handoverSecrets,
   ProgressPhotoFolders? photos,
   CapturePlatform? capture,
+  PendingRemovalPlatform? removals,
 }) =>
     MobileAuthController(
         capture: capture,
@@ -1689,6 +1690,7 @@ MobileAuthController _controller({
             deleter ?? (accountId) async => databases.remove(accountId),
       )
       ..reminderPlatform = reminders ?? FakeReminderPlatform()
+      ..pendingRemovalPlatform = removals ?? _MemoryPendingRemovals()
       // Ohne Angabe ein Ordner, den es nicht gibt: keine Fotos.
       ..photoFolders =
           photos ??
@@ -1739,14 +1741,39 @@ class _NoPendingHandover implements PendingHandoverSecretStore {
   }) async {}
 }
 
+/// Löschaufträge im Schlüsselbund; [broken] lehnt Schreiben ab.
+class _MemoryPendingRemovals implements PendingRemovalPlatform {
+  final ids = <String>{};
+  bool broken = false;
+  bool unreadable = false;
+
+  @override
+  Future<List<String>> readPendingRemovals() async =>
+      unreadable ? throw StateError('Schlüsselbund gesperrt') : ids.toList();
+
+  @override
+  Future<void> addPendingRemoval(String accountId) async {
+    if (broken) throw StateError('Schlüsselbund gesperrt');
+    ids.add(accountId);
+  }
+
+  @override
+  Future<void> removePendingRemoval(String accountId) async {
+    if (broken) throw StateError('Schlüsselbund gesperrt');
+    ids.remove(accountId);
+  }
+}
+
 class _MemorySecureSession implements SecureSessionPlatform {
   Uint8List? value;
+  bool unreadable = false;
 
   @override
   Future<void> clearCheckpoint(String apiOrigin) async => value = null;
 
   @override
-  Future<Uint8List?> readCheckpoint(String apiOrigin) async => value;
+  Future<Uint8List?> readCheckpoint(String apiOrigin) async =>
+      unreadable ? throw StateError('Schlüsselbund gesperrt') : value;
 
   @override
   Future<void> writeCheckpoint(String apiOrigin, Uint8List checkpoint) async =>
@@ -2181,6 +2208,21 @@ void _accountRejectionTests() {
         NativeDatabase(File('${temp.path}/installation.sqlite')),
       );
 
+  /// Wie [installation]; [trigger] lehnt bis zum nächsten Start ohne ihn die
+  /// genannten Schreibzugriffe auf die Merker ab.
+  Future<LocalDatabase> Function() installationWith([String? trigger]) =>
+      () async {
+        final database = await installation()();
+        await database.customStatement('DROP TRIGGER IF EXISTS broken');
+        if (trigger != null) {
+          await database.customStatement(
+            'CREATE TRIGGER broken $trigger '
+            "BEGIN SELECT RAISE(ABORT, 'voll'); END",
+          );
+        }
+        return database;
+      };
+
   /// Meldet B und danach A an und beendet die App mit dem Checkpoint von A.
   /// Beide Konten haben danach lokale Daten auf dem Gerät.
   Future<void> leaveTwoAccounts(
@@ -2413,6 +2455,214 @@ void _accountRejectionTests() {
         next.dispose();
       });
     }
+
+    group('Löschauftrag', () {
+      const noMarker =
+          'BEFORE INSERT ON installation_metadata '
+          "WHEN NEW.key LIKE 'remove-account:%'";
+      const markerStays =
+          'BEFORE DELETE ON installation_metadata '
+          "WHEN OLD.key LIKE 'remove-account:%'";
+      const noLock =
+          'BEFORE INSERT ON installation_metadata '
+          "WHEN NEW.key = 'locked-account-id'";
+      const cleanupPending = 'Dieses Konto wurde gelöscht.';
+
+      final ways =
+          <String, (String?, Future<void> Function(MobileAuthController))>{
+            'gescheiterter Anmeldung': (
+              null,
+              (controller) => controller.login('a@example.test', 'falsch'),
+            ),
+            'Kontowechsel': (
+              _accountB,
+              (controller) => controller.login('b@example.test', 'password'),
+            ),
+            'Passkey-Anmeldung': (
+              _accountB,
+              (controller) => controller.loginWithPasskey(),
+            ),
+            'angenommener Einladung': (
+              _accountB,
+              (controller) =>
+                  controller.acceptInvitation('invite-token', 'new-password'),
+            ),
+          };
+
+      late _MemorySecureSession secure;
+      late _MemoryPendingRemovals removals;
+      late Map<String, LocalDatabase> databases;
+      late _FakeApiFactory apiFactory;
+
+      /// Startet die App; [busy] sperrt den Fotoordner.
+      Future<MobileAuthController> start({
+        String? trigger,
+        bool busy = false,
+      }) async {
+        // Die Attrappe von B ist seit dem Beenden geschlossen.
+        databases.remove(_accountB);
+        final controller = _controller(
+          secure: secure,
+          databases: databases,
+          apiFactory: apiFactory,
+          installation: installationWith(trigger),
+          removals: removals,
+          photos: folders(
+            () async => busy ? throw const FileSystemException('busy') : temp,
+          ),
+        );
+        await controller.initialize();
+        return controller;
+      }
+
+      /// Startet mit gelöschtem A, dessen Daten sich nicht entfernen lassen.
+      Future<MobileAuthController> startWithFailedRemoval([
+        String? trigger,
+      ]) async {
+        apiFactory.refreshRejection = SessionRejection.accountDeleted;
+        final controller = await start(trigger: trigger, busy: true);
+        expect(controller.errorMessage, cleanupPending);
+        expect(await count(_accountA), 1);
+        return controller;
+      }
+
+      setUp(() async {
+        secure = _MemorySecureSession();
+        removals = _MemoryPendingRemovals();
+        databases = {};
+        apiFactory = _FakeApiFactory();
+        await leaveTwoAccounts(secure, databases, apiFactory);
+        await put(_accountA);
+        await put(_accountB);
+      });
+
+      for (final MapEntry(key: name, value: (accountId, signIn))
+          in ways.entries) {
+        test('übersteht ohne Merker in der Datenbank einen Neustart nach '
+            '$name', () async {
+          final first = await startWithFailedRemoval(noMarker);
+          apiFactory.refreshRejection = null;
+          databases.remove(_accountB);
+          await signIn(first);
+          expect(first.account?.session.userId, accountId);
+          first.dispose();
+
+          final next = await start();
+          expect(await count(_accountA), 0);
+          expect(databases.keys, isNot(contains(_accountA)));
+          expect(await count(_accountB), 1);
+          expect(removals.ids, isEmpty);
+          next.dispose();
+        });
+
+        test('nirgends vermerkt, hält den Checkpoint bei $name', () async {
+          removals.broken = true;
+          final first = await startWithFailedRemoval(noMarker);
+          apiFactory.refreshRejection = null;
+          await signIn(first);
+          expect(first.account, isNull);
+          expect(first.errorMessage, isNotNull);
+          expect(secure.value, _accountA.codeUnits);
+          expect(apiFactory.acceptRequests, isEmpty);
+
+          // Nimmt der Schlüsselbund den Auftrag an, geht die Anmeldung.
+          removals.broken = false;
+          databases.remove(_accountB);
+          await signIn(first);
+          expect(first.account?.session.userId, accountId);
+          first.dispose();
+
+          (await start()).dispose();
+          expect(await count(_accountA), 0);
+          expect(await count(_accountB), 1);
+        });
+      }
+
+      test('eines wieder bestätigten Kontos entfernt nichts', () async {
+        (await startWithFailedRemoval()).dispose();
+        apiFactory.refreshRejection = null;
+        // Der Merker bleibt trotz Bestätigung stehen, auch beim Neustart.
+        for (final trigger in [markerStays, markerStays, null]) {
+          databases.remove(_accountA);
+          final controller = await start(trigger: trigger);
+          await controller.login('a@example.test', 'password');
+          expect(await count(_accountA), 1);
+          controller.dispose();
+        }
+        databases.remove(_accountA);
+        final confirmed = await start();
+        expect(confirmed.account?.session.userId, _accountA);
+        expect(await count(_accountA), 1);
+        confirmed.dispose();
+      });
+
+      test('hält das Konto ohne Verbindung geschlossen, auch ohne '
+          'Sperrmerker', () async {
+        (await startWithFailedRemoval(noLock)).dispose();
+        apiFactory
+          ..refreshRejection = null
+          ..offline = true;
+        final offline = await start();
+        expect(offline.account, isNull);
+        expect(offline.state, MobileAuthState.signedOut);
+        expect(offline.errorMessage, cleanupPending);
+        expect(await count(_accountA), 1);
+        offline.dispose();
+
+        apiFactory
+          ..offline = false
+          ..refreshRejection = SessionRejection.accountDeleted;
+        final online = await start();
+        expect(online.errorMessage, _deletedMessage);
+        expect(await count(_accountA), 0);
+        expect(await count(_accountB), 1);
+        online.dispose();
+      });
+
+      test('hält das Konto ohne Verbindung geschlossen, wenn sein Ort nicht '
+          'lesbar ist', () async {
+        // Weder Sperrmerker noch Auftrag stehen in der Datenbank.
+        (await startWithFailedRemoval('$noMarker OR NEW.key NOT NULL'))
+            .dispose();
+        expect(removals.ids, {_accountA});
+        apiFactory
+          ..refreshRejection = null
+          ..offline = true;
+        removals.unreadable = true;
+        // Eine offene Datenbank, damit nur der Auftrag das Öffnen verhindert.
+        databases.remove(_accountA);
+        final offline = await start();
+        expect(offline.account, isNull);
+        expect(offline.state, MobileAuthState.signedOut);
+        expect(secure.value, _accountA.codeUnits);
+        offline.dispose();
+      });
+
+      test('läuft im selben Start, wenn der Server das Konto nicht mehr '
+          'kennt', () async {
+        (await startWithFailedRemoval()).dispose();
+        // Das Löschsignal ist abgelaufen; der Server lehnt nur das Token ab.
+        apiFactory.refreshRejection = SessionRejection.expired;
+        (await start()).dispose();
+        expect(secure.value, isNull);
+        expect(await count(_accountA), 0);
+        expect(await count(_accountB), 1);
+      });
+
+      test('wartet, solange der Checkpoint nicht lesbar ist', () async {
+        (await startWithFailedRemoval()).dispose();
+        secure.unreadable = true;
+        (await start()).dispose();
+        expect(await count(_accountA), 1);
+
+        // Ohne Checkpoint gilt keine Ausnahme.
+        secure
+          ..unreadable = false
+          ..value = null;
+        (await start()).dispose();
+        expect(await count(_accountA), 0);
+      });
+    });
 
     test('löst die Kamera erst nach der Löschung aus, entsteht kein '
         'Foto', () async {

@@ -861,7 +861,31 @@ Bei `401 account_deleted` SHALL die App das Konto schließen, dessen lokale Date
 #### Scenario: Fotos eines gelöschten Kontos
 - **GIVEN** zwei Konten haben Fortschrittsfotos auf dem Gerät, und das angemeldete wurde gelöscht
 - **WHEN** die App `account_deleted` erhält und sich der Fotoordner nicht entfernen lässt
-- **THEN** bleibt der Checkpoint, der nächste Start versucht es erneut, und die Fotos des anderen Kontos bleiben
+- **THEN** bleibt der Checkpoint, die Fotos des anderen Kontos bleiben, und der nächste Start mit Verbindung versucht es erneut
+
+### Requirement: Löschauftrag übersteht eine Anmeldung
+
+Scheitert das Entfernen der Daten eines gelöschten Kontos, SHALL der Auftrag dafür jede Anmeldung, Passkey-Anmeldung und Einladungsannahme überstehen, auch wenn die Installationsdatenbank ihn nicht speichert. Eine Anmeldung MUST dabei möglich bleiben. Gehört der Checkpoint dem vorgemerkten Konto, MUST der Start zuerst den Server fragen; bestätigt er das Konto, bleiben dessen Daten. Daten anderer Konten MUST bleiben.
+
+#### Scenario: Gescheiterte Anmeldung
+- **GIVEN** das Entfernen der Daten von Konto A und das Speichern des Auftrags in der Installationsdatenbank sind gescheitert
+- **WHEN** eine Anmeldung am falschen Passwort scheitert und die App danach fehlerfrei startet
+- **THEN** sind die Daten von A entfernt
+
+#### Scenario: Kontowechsel
+- **GIVEN** das Entfernen der Daten von Konto A und das Speichern des Auftrags in der Installationsdatenbank sind gescheitert
+- **WHEN** sich Konto B per Passwort, Passkey oder angenommener Einladung anmeldet und die App danach fehlerfrei startet
+- **THEN** sind die Daten von A entfernt, und die von B bleiben
+
+#### Scenario: Wieder bestätigtes Konto
+- **GIVEN** Konto A ist vorgemerkt, der Checkpoint gehört A, und der Auftrag ließ sich bei der Anmeldung nicht entfernen
+- **WHEN** die App startet und der Server A bestätigt
+- **THEN** öffnet A mit seinen Daten
+
+#### Scenario: Start ohne Verbindung
+- **GIVEN** Konto A ist vorgemerkt, und der Checkpoint gehört A
+- **WHEN** die App ohne Verbindung startet
+- **THEN** bleibt A geschlossen, und die Anmeldung zeigt „Dieses Konto wurde gelöscht.“
 
 ### Requirement: Löschen in der Kontoverwaltung
 

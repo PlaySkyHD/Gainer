@@ -117,6 +117,18 @@ final class GainerMobilePlatform: MobilePlatformApi {
     )
   }
 
+  func readPendingAccountRemovals() async throws -> [String] {
+    try sessionKeychain.readPendingRemovals()
+  }
+
+  func addPendingAccountRemoval(accountId: String) async throws {
+    try sessionKeychain.addPendingRemoval(accountId: accountId)
+  }
+
+  func removePendingAccountRemoval(accountId: String) async throws {
+    try sessionKeychain.removePendingRemoval(accountId: accountId)
+  }
+
   func scanBarcode() async throws -> String? {
     try await capture.scanBarcode()
   }

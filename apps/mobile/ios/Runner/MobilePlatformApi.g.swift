@@ -2614,6 +2614,10 @@ protocol MobilePlatformApi {
   func readPendingHandover(apiOrigin: String, accountId: String) async throws -> FlutterStandardTypedData?
   func writePendingHandover(apiOrigin: String, accountId: String, record: FlutterStandardTypedData) async throws
   func clearPendingHandover(apiOrigin: String, accountId: String) async throws
+  /// Gelöschte Konten, deren Daten noch vom Gerät müssen (Schlüsselbund).
+  func readPendingAccountRemovals() async throws -> [String]
+  func addPendingAccountRemoval(accountId: String) async throws
+  func removePendingAccountRemoval(accountId: String) async throws
   func scanBarcode() async throws -> String?
   func capturePhoto() async throws -> PlatformCapturedImage?
   func chooseImage() async throws -> PlatformCapturedImage?
@@ -2916,6 +2920,56 @@ class MobilePlatformApiSetup {
       }
     } else {
       clearPendingHandoverChannel.setMessageHandler(nil)
+    }
+    /// Gelöschte Konten, deren Daten noch vom Gerät müssen (Schlüsselbund).
+    let readPendingAccountRemovalsChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.readPendingAccountRemovals\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      readPendingAccountRemovalsChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.readPendingAccountRemovals()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      readPendingAccountRemovalsChannel.setMessageHandler(nil)
+    }
+    let addPendingAccountRemovalChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.addPendingAccountRemoval\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      addPendingAccountRemovalChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let accountIdArg = args[0] as! String
+        Task { @MainActor in
+          do {
+            try await api.addPendingAccountRemoval(accountId: accountIdArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      addPendingAccountRemovalChannel.setMessageHandler(nil)
+    }
+    let removePendingAccountRemovalChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.removePendingAccountRemoval\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      removePendingAccountRemovalChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let accountIdArg = args[0] as! String
+        Task { @MainActor in
+          do {
+            try await api.removePendingAccountRemoval(accountId: accountIdArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      removePendingAccountRemovalChannel.setMessageHandler(nil)
     }
     let scanBarcodeChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.scanBarcode\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
