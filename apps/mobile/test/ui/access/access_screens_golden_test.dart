@@ -56,14 +56,14 @@ void main() {
 
   testWidgets('connector guide screen matches golden', (tester) async {
     _useCompactView(tester);
+    final controller = MobileAuthController(configuration: _configuration);
+    addTearDown(controller.dispose);
 
     await tester.pumpWidget(
       CupertinoApp(
         debugShowCheckedModeBanner: false,
         theme: GainerTheme.light,
-        home: const ConnectorGuideScreen(
-          mcpUrl: 'https://api.example.test/api/v1/mcp',
-        ),
+        home: ConnectorGuideScreen(controller: controller),
       ),
     );
     await tester.pumpAndSettle();

@@ -85,9 +85,10 @@ void main() {
         for (final key in [
           'more-account-card',
           'more-personal-data',
+          'account-connected-apps',
+          'more-bring-trainings',
           'account-data-export',
           'more-widget-values',
-          'account-connected-apps',
           'account-licenses',
           'account-logout',
           'account-logout-everywhere',

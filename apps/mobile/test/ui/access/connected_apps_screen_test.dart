@@ -15,6 +15,7 @@ import 'package:gainer_mobile/ui/core/german_date_time.dart';
 import 'package:gainer_mobile/ui/core/theme.dart';
 import 'package:gainer_mobile/ui/features/access/connected_apps_screen.dart';
 import 'package:gainer_mobile/ui/features/access/connector_guide_screen.dart';
+import 'package:gainer_mobile/ui/features/access/passkeys_screen.dart';
 
 import '../core/kennung_finder.dart';
 
@@ -26,6 +27,12 @@ const _mcpUrl = 'https://api.example.test/api/v1/mcp';
 
 final _configuration = MobileAppConfiguration(
   api: Uri.parse('https://api.example.test'),
+);
+
+final _passkey = ApiPasskey(
+  id: 'key',
+  name: 'iPhone',
+  createdAt: DateTime.utc(2026, 11),
 );
 
 ApiConnectorSession _chatGpt() => ApiConnectorSession(
@@ -119,6 +126,80 @@ void main() {
     expect(find.text('Kopiert'), findsNothing);
     expect(find.text('Tippen zum Kopieren'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('guide copies the text for the assistant', (tester) async {
+    final controller = await _signedIn(tester, _ConnectorServer());
+    final copied = _captureClipboard(tester);
+    await _openGuide(tester, controller);
+
+    await tester.tap(find.byKey(const ValueKey('connector-guide-import-text')));
+    await tester.pumpAndSettle();
+
+    expect(copied(), assistantImportText);
+    expect(find.text('Kopiert'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Kopiert'), findsNothing);
+  });
+
+  testWidgets('guide leads to the passkeys first; the step goes once one '
+      'exists', (tester) async {
+    final server = _ConnectorServer();
+    final controller = await _signedIn(tester, server);
+    await _openGuide(tester, controller);
+    final step = find.byKey(const ValueKey('connector-guide-add-passkey'));
+    expect(step, findsOneWidget);
+
+    await tester.tap(step);
+    await tester.pumpAndSettle();
+    expect(find.byType(PasskeysScreen), findsOneWidget);
+    server.passkeys.add(_passkey);
+    Navigator.of(tester.element(find.byType(PasskeysScreen))).pop();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ConnectorGuideScreen), findsOneWidget);
+    expect(step, findsNothing);
+  });
+
+  for (final (name, prepare) in <(String, void Function(_ConnectorServer))>[
+    ('with a passkey', (server) => server.passkeys.add(_passkey)),
+    (
+      'when the passkeys cannot be loaded',
+      (server) => server.failPasskeys = true,
+    ),
+  ]) {
+    testWidgets('guide has no passkey step $name', (tester) async {
+      final server = _ConnectorServer();
+      prepare(server);
+      final controller = await _signedIn(tester, server);
+      await _openGuide(tester, controller);
+
+      expect(
+        find.byKey(const ValueKey('connector-guide-add-passkey')),
+        findsNothing,
+      );
+      expect(find.text(_mcpUrl), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('guide offline asks for nothing and still shows the steps', (
+    tester,
+  ) async {
+    final server = _ConnectorServer()..offline = true;
+    final controller = await _offline(tester, server);
+    await _pumpScreen(
+      tester,
+      controller,
+      home: ConnectorGuideScreen(controller: controller),
+    );
+
+    expect(server.passkeyCalls, 0);
+    expect(
+      find.byKey(const ValueKey('connector-guide-add-passkey')),
+      findsNothing,
+    );
+    expect(find.text(_mcpUrl), findsOneWidget);
   });
 
   testWidgets('a failed copy reports it instead of "Kopiert"', (tester) async {
@@ -316,7 +397,7 @@ void main() {
     await _pumpScreen(tester, controller);
     expect(
       find.text(
-        'Verbundene Apps konnten nicht geladen werden. Prüfe deine Verbindung.',
+        'KI-Assistenten konnten nicht geladen werden. Prüfe deine Verbindung.',
       ),
       findsOneWidget,
     );
@@ -383,7 +464,7 @@ void main() {
     await _pumpScreen(tester, controller);
 
     expect(
-      find.text('Verbundene Apps lassen sich nur mit Verbindung verwalten.'),
+      find.text('KI-Assistenten lassen sich nur mit Verbindung verwalten.'),
       findsOneWidget,
     );
     expect(find.text('Erneut versuchen'), findsOneWidget);
@@ -427,11 +508,13 @@ void main() {
     await tester.pumpAndSettle();
     final scrollable = _guideScrollable();
     for (final finder in [
+      find.byKey(const ValueKey('connector-guide-add-passkey')),
       find.text(_mcpUrl),
       find.text('Bestätige und tippe auf „Verbinden“.'),
       // Abschnittskopf: Kennung „CLAUDE“.
       findKennung('Claude'),
       find.text('Tippe beim neuen Konnektor auf „Verbinden“.'),
+      find.byKey(const ValueKey('connector-guide-import-text')),
       find.text('Eintragen nur mit Freigabe'),
       find.text('Passkey nötig'),
       find.text('Jederzeit trennen'),
@@ -457,6 +540,15 @@ void main() {
     expect(find.text(url), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+}
+
+Future<void> _openGuide(
+  WidgetTester tester,
+  MobileAuthController controller,
+) async {
+  await _pumpScreen(tester, controller);
+  await tester.tap(find.text('KI-Assistent verbinden'));
+  await tester.pumpAndSettle();
 }
 
 Finder _guideScrollable() => find
@@ -493,6 +585,7 @@ Future<void> _pumpScreen(
   double textScale = 1,
   double width = 800,
   bool settle = true,
+  Widget? home,
 }) async {
   tester.view.physicalSize = Size(width, 1600);
   tester.view.devicePixelRatio = 1;
@@ -506,7 +599,7 @@ Future<void> _pumpScreen(
             .copyWith(textScaler: TextScaler.linear(textScale)),
         child: child!,
       ),
-      home: ConnectedAppsScreen(controller: controller),
+      home: home ?? ConnectedAppsScreen(controller: controller),
     ),
   );
   if (settle) await tester.pumpAndSettle();
@@ -560,6 +653,9 @@ Future<MobileAuthController> _offline(
 class _ConnectorServer {
   final connectors = <ApiConnectorSession>[];
   final deleted = <String>[];
+  final passkeys = <ApiPasskey>[];
+  var passkeyCalls = 0;
+  bool failPasskeys = false;
   var listCalls = 0;
   bool failList = false;
   bool offline = false;
@@ -623,6 +719,19 @@ class _ConnectorApi extends ApiClient {
         userId: String.fromCharCodes(bytes),
         email: 'athlete@example.test',
       );
+
+  @override
+  Future<List<ApiPasskey>> listPasskeys() async {
+    server.passkeyCalls++;
+    if (server.failPasskeys) {
+      throw const ApiException(
+        statusCode: 503,
+        code: 'http_503',
+        message: 'unavailable',
+      );
+    }
+    return List.unmodifiable(server.passkeys);
+  }
 
   @override
   Future<List<ApiConnectorSession>> listConnectors() async {

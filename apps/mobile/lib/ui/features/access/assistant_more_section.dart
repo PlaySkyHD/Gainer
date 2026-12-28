@@ -1,0 +1,100 @@
+import 'dart:async';
+
+import 'package:flutter/cupertino.dart';
+
+import '../../../data/repositories/connectors/assistant_connections.dart';
+import '../../../data/services/auth/mobile_auth_controller.dart';
+import '../../core/components/components.dart';
+import '../../core/view_models/mobile_shell_view_model.dart';
+import 'assistant_sheets.dart';
+import 'connected_apps_screen.dart';
+import 'connector_guide_screen.dart';
+
+/// Gruppe „KI-Assistent“ in „Mehr“: Stand der Verbindung und die Auswahl
+/// „Trainings mitbringen“. Lädt den Stand, sobald der Tab erscheint.
+class AssistantMoreSection extends StatefulWidget {
+  const AssistantMoreSection({
+    required this.controller,
+    required this.assistants,
+    super.key,
+  });
+
+  final MobileAuthController controller;
+  final AssistantConnections assistants;
+
+  @override
+  State<AssistantMoreSection> createState() => _AssistantMoreSectionState();
+}
+
+class _AssistantMoreSectionState extends State<AssistantMoreSection> {
+  late final MobileShellViewModel _shell;
+  bool _visible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _shell = widget.controller.shell..addListener(_onTabChanged);
+    _onTabChanged();
+  }
+
+  @override
+  void dispose() {
+    _shell.removeListener(_onTabChanged);
+    super.dispose();
+  }
+
+  void _onTabChanged() {
+    final visible = _shell.selectedArea == MobileArea.more;
+    if (visible && !_visible) unawaited(widget.assistants.refresh());
+    _visible = visible;
+  }
+
+  Future<void> _openAssistants() => Navigator.of(context).push(
+    CupertinoPageRoute<void>(
+      builder: (_) => ConnectedAppsScreen(controller: widget.controller),
+    ),
+  );
+
+  Future<void> _bringTrainings() async {
+    final connect = await showGainerSheet<bool>(
+      context: context,
+      builder: (sheetContext) => BringTrainingsSheet(
+        onConnect: () => Navigator.of(sheetContext).pop(true),
+        onClose: () => Navigator.of(sheetContext).pop(false),
+        closeLabel: 'Schließen',
+      ),
+    );
+    if (connect != true || !mounted) return;
+    await openConnectorGuide(context, widget.controller);
+    await widget.assistants.refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) => GainerGroupedSection(
+    header: 'KI-Assistent',
+    children: [
+      ValueListenableBuilder<bool?>(
+        valueListenable: widget.assistants.connected,
+        builder: (context, connected, _) => GainerListRow(
+          key: const ValueKey('account-connected-apps'),
+          title: 'KI-Assistent',
+          leadingIcon: CupertinoIcons.sparkles,
+          value: switch (connected) {
+            true => 'Verbunden',
+            false => 'Nicht verbunden',
+            null => null,
+          },
+          showChevron: true,
+          onTap: _openAssistants,
+        ),
+      ),
+      GainerListRow(
+        key: const ValueKey('more-bring-trainings'),
+        title: 'Trainings mitbringen',
+        leadingIcon: CupertinoIcons.tray_arrow_down,
+        showChevron: true,
+        onTap: _bringTrainings,
+      ),
+    ],
+  );
+}
