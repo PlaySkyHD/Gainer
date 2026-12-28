@@ -23,6 +23,7 @@ Keine.
 - `training-session`: Ziel des Plans im laufenden Training.
 - `training-statistics`: Ziel und Vergleichseinheit in der Empfehlung, Version v5.
 - `ai-connector`: Wiederholungsziel in Plan- und Analyse-Tools.
+- `overview`: „Heute wichtig“ bei mehreren heute offenen Plänen.
 
 ## Impact
 

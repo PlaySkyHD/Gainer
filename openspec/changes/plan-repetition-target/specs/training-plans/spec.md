@@ -20,7 +20,7 @@ Ein Planeintrag SHALL ein optionales Wiederholungsziel von–bis haben (1–100,
 
 ### Requirement: Wiederholungsziel im Sync
 
-Fehlt bei einem gesendeten Planeintrag das Wiederholungsziel, MUST der Server das gespeicherte Ziel des Eintrags mit derselben ID behalten; „kein Ziel“ sendet die App ausdrücklich. Die Sync-Protokollversion bleibt unverändert.
+Fehlt bei einem gesendeten Planeintrag das Wiederholungsziel, MUST der Server das gespeicherte Ziel des Eintrags mit derselben ID behalten; „kein Ziel“ sendet die App ausdrücklich. Von und bis MUST beim Zusammenführen als ein Wert gelten. Die Sync-Protokollversion bleibt unverändert.
 
 #### Scenario: Ältere App ändert den Plan
 - **GIVEN** ein Eintrag mit Ziel 8–10
@@ -35,3 +35,8 @@ Fehlt bei einem gesendeten Planeintrag das Wiederholungsziel, MUST der Server da
 #### Scenario: Ungültige Grenzen
 - **WHEN** ein Plan mit Ziel 10–8, 0–5 oder 8–101 gesendet wird
 - **THEN** lehnt der Server ihn mit einem Feldfehler ab und behält den vorherigen Stand
+
+#### Scenario: Beide Seiten ändern das Ziel
+- **GIVEN** ein Eintrag mit Ziel 8–10, offline auf 8–12 geändert, während der Assistent 6–10 setzt
+- **WHEN** die App synchronisiert
+- **THEN** entsteht ein Konflikt und nie das Ziel 6–12

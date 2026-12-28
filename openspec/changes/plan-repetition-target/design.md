@@ -30,13 +30,13 @@ Training und Zusammenfassung: `sourcePlanId`. „Heute wichtig“: der heute off
 
 ### Sync
 
-`repetitionTarget` am Eintrag: `{"type":"range","low":8,"high":10}` setzt, `{"type":"none"}` entfernt, fehlend behält den Stand des Eintrags mit derselben ID. Vorbild ist `target` der Cardio-Blöcke. Der Server liefert das Ziel oder null. `PlanEntry` hält „fehlt“ und „kein Ziel“ auseinander; der Merge ergänzt ein fehlendes Feld aus der Basis. Die Protokollversion bleibt, weil das Feld optional ist.
+`repetitionTarget` am Eintrag: `{"type":"range","low":8,"high":10}` setzt, `{"type":"none"}` entfernt, fehlend behält den Stand des Eintrags mit derselben ID. Vorbild ist `target` der Cardio-Blöcke. Der Server liefert das Ziel oder null. `PlanEntry` hält „fehlt“ und „kein Ziel“ auseinander; der Merge ergänzt ein fehlendes Feld aus der Basis und behandelt das Ziel als einen Wert. Die Protokollversion bleibt, weil das Feld optional ist.
 
 Verworfen: Ziel am Training mitspeichern. Das braucht eine neue Protokollversion und nützt dem Vorschlag nicht.
 
 ### Anzeige
 
-Das Ziel im Training kommt aus dem aktuellen Stand des Plans. Ein Ziel an einer Übung auf Zeit oder Strecke ist zulässig, wird aber weder gezeigt noch gerechnet, weil sich die Art einer eigenen Übung ändern kann.
+Das Ziel im Training kommt aus dem aktuellen Stand des Plans; ein offenes Training liest geänderte und gezogene Pläne neu (`planChanges`). Ein Ziel an einer Übung auf Zeit oder Strecke ist zulässig, wird aber weder gezeigt noch gerechnet, weil sich die Art einer eigenen Übung ändern kann.
 
 ## Risks / Trade-offs
 
