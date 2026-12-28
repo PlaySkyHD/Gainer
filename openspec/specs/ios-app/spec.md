@@ -686,7 +686,7 @@ An Pausentagen ohne offenes, laufendes oder abgeschlossenes Training SHALL das W
 
 ### Requirement: Datenschutzseite nennt Körpermaße
 
-`/datenschutz` und der Einwilligungsbildschirm SHALL Körpermaße unter den gespeicherten Gesundheitsdaten nennen. Die Datenschutzseite MUST die erfassten Maße aufzählen und sagen, dass Gainer sie nur auf Eingabe speichert.
+`/datenschutz` und der Einwilligungsbildschirm SHALL Körpermaße unter den gespeicherten Gesundheitsdaten nennen. Die Datenschutzseite MUST die erfassten Maße aufzählen und sagen, dass Gainer sie nur auf Eingabe speichert und die Taille auch aus Apple Health übernimmt.
 
 #### Scenario: Körpermaße auf der Datenschutzseite
 - **WHEN** jemand `/datenschutz` öffnet
