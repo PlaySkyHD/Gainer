@@ -175,13 +175,58 @@ void main() {
       expect(await stored(), {_waist: 82.4});
     });
 
+    for (final (name, newFirst) in const [
+      ('zuletzt', false),
+      ('zuerst', true),
+    ]) {
+      test('neben der alten mit demselben Zeitpunkt zählt die neue, auch wenn '
+          'Apple Health sie $name liefert', () async {
+        // Die Kennungen sortieren gegen die Ankunft.
+        final old = tape('z-old', 83.4);
+        final added = tape('a-new', 82.4);
+        platform.waist = [old];
+        await sync.run();
+        platform.waist = newFirst ? [added, old] : [old, added];
+
+        expect(await sync.run(), 1);
+        expect(await stored(), {_waist: 82.4});
+        expect(await sync.run(), 0);
+
+        // Beide sind bekannt: Geleert bleibt leer.
+        await enter(null);
+        expect(await sync.run(), 0);
+        expect(await stored(), isEmpty);
+      });
+    }
+
+    test('ein anderer fremder Health-Wert des Tages weicht der jüngsten, auch '
+        'ohne Vermerk im Ledger', () async {
+      // Etwa von einem anderen Gerät übernommen und per Sync gekommen.
+      await enter(83.4);
+      platform.waist = [tape('a', 83.4), tape('b', 82.9, hour: 9)];
+
+      expect(await sync.run(), 1);
+      expect(await stored(), {_waist: 82.9});
+    });
+
+    test('eine ältere Messung mit gleichem Wert macht die übernommene nicht '
+        'älter', () async {
+      platform.waist = [tape('a', 82, hour: 10)];
+      await sync.run();
+      platform.waist = [tape('same', 82, hour: 7)];
+      await sync.run();
+      platform.waist = [...platform.waist, tape('between', 84, hour: 8)];
+
+      expect(await sync.run(), 0);
+      expect(await stored(), {_waist: 82});
+    });
+
     test('dieselbe Messung zählt nach einem Zeitzonenwechsel nicht am '
         'Nachbartag', () async {
       final at = DateTime(2026, 12, 11, 20).toUtc();
       HealthWaistCandidate day(String localDate) => (
         localDate: localDate,
-        latestId: 'a',
-        latestCm: 83.4,
+        latest: [(id: 'a', cm: 83.4)],
         latestAtUtc: at,
         probeIds: {'a'},
         valuesOfDay: {83.4},
@@ -318,8 +363,7 @@ void main() {
       () async {
         HealthWaistCandidate day(String localDate) => (
           localDate: localDate,
-          latestId: localDate,
-          latestCm: 83.4,
+          latest: [(id: localDate, cm: 83.4)],
           latestAtUtc: now.toUtc(),
           probeIds: {localDate},
           valuesOfDay: {83.4},

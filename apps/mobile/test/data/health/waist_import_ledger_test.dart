@@ -1,7 +1,10 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/body/waist_import_ledger.dart';
+import 'package:gainer_mobile/data/repositories/health/health_waist_sync.dart';
+import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 
 import 'waist_import_oracle.dart';
 
@@ -15,8 +18,15 @@ const OracleTape _sameTime = (id: 'same-time', cm: 82, hour: 9);
 /// Ein Tag in Apple Health und in Gainer; [zoneShifted] rückt die Messung kurz
 /// nach Mitternacht auf den Vortag.
 class _World {
+  _World({required this.newestFirst});
+
+  /// Ob Apple Health die zuletzt angekommene Messung zuerst liefert.
+  final bool newestFirst;
   final tapes = <OracleTape>[];
   bool zoneShifted = false;
+
+  /// In der Pause sammeln sich Änderungen für den nächsten Lauf.
+  bool paused = false;
   WaistImportLedger ledger = WaistImportLedger.parse(null);
   final stored = <String, double?>{};
   final oracle = WaistImportOracle();
@@ -37,12 +47,12 @@ class _World {
   }
 
   void run() {
+    if (paused) return;
     final visible = _visible;
     visible.forEach((day, tapes) {
       final candidate = _candidate(day, tapes);
-      if (ledger.takesOver(candidate, stored[day])) {
-        stored[day] = candidate.latestCm;
-      }
+      stored[day] =
+          ledger.replacementFor(candidate, stored[day]) ?? stored[day];
       ledger = ledger.noted(candidate, stored[day]);
     });
     // Wie nach einem Neustart: nur, was gespeichert ist, zählt.
@@ -50,18 +60,23 @@ class _World {
     oracle.run(visible);
   }
 
+  /// Über die Zusammenfassung der App, damit auch die Lieferreihenfolge zählt.
   HealthWaistCandidate _candidate(String day, List<OracleTape> tapes) {
-    var latest = tapes.first;
-    for (final tape in tapes.skip(1)) {
-      if (tape.hour >= latest.hour) latest = tape;
-    }
+    final summary = healthWaistCandidates([
+      for (final tape in newestFirst ? tapes.reversed : tapes)
+        WaistSample(
+          uuid: tape.id,
+          measuredAtUtc: DateTime(2026, 12, 12, tape.hour).toUtc(),
+          centimeters: tape.cm,
+          sourceName: 'Maßband',
+        ),
+    ]).single;
     return (
       localDate: day,
-      latestId: latest.id,
-      latestCm: latest.cm,
-      latestAtUtc: DateTime.utc(2026, 12, 12, latest.hour),
-      probeIds: {for (final tape in tapes) tape.id},
-      valuesOfDay: {for (final tape in tapes) tape.cm},
+      latest: summary.latest,
+      latestAtUtc: summary.latestAtUtc,
+      probeIds: summary.probeIds,
+      valuesOfDay: summary.valuesOfDay,
     );
   }
 }
@@ -71,37 +86,44 @@ final _steps = <String, void Function(_World)>{
   'späte Messung kommt oder geht': (world) => world.toggle(_late),
   'zeitgleiche Messung kommt oder geht': (world) => world.toggle(_sameTime),
   'Eingabe 75': (world) => world.enter(75),
-  'Eingabe wie die späte Messung': (world) => world.enter(_late.cm),
+  'Eingabe wie die frühe Messung': (world) => world.enter(_early.cm),
   'geleert': (world) => world.enter(null),
   'Zeitzone wechselt': (world) => world.zoneShifted = !world.zoneShifted,
+  'Pause beginnt oder endet': (world) => world.paused = !world.paused,
 };
 
 void main() {
-  test('alle Folgen aus fünf Schritten ergeben das Soll der Tabelle', () {
-    const length = 5;
-    final names = _steps.keys.toList();
-    var sequences = 1;
-    for (var i = 0; i < length; i++) {
-      sequences *= names.length;
-    }
-    for (var number = 0; number < sequences; number++) {
-      final world = _World();
-      final done = <String>[];
-      for (var i = 0, rest = number; i < length; i++) {
-        final name = names[rest % names.length];
-        rest ~/= names.length;
-        done.add(name);
-        _steps[name]!(world);
-        world.run();
-        for (final day in const [_yesterday, _today]) {
-          if (world.stored[day] != world.oracle.stored[day]) {
-            fail(
-              '$day: ${world.stored[day]} statt '
-              '${world.oracle.stored[day]} nach ${done.join(' → ')}',
-            );
-          }
-        }
+  for (final newestFirst in const [false, true]) {
+    test('alle Folgen aus fünf Schritten ergeben das Soll der Tabelle, die '
+        'neueste ${newestFirst ? 'zuerst' : 'zuletzt'} geliefert', () {
+      final sequences = pow(_steps.length, _length).toInt();
+      for (var number = 0; number < sequences; number++) {
+        _play(number, _World(newestFirst: newestFirst));
+      }
+    });
+  }
+}
+
+const _length = 5;
+
+/// Spielt die Folge mit der Nummer [number] und vergleicht nach jedem Schritt.
+void _play(int number, _World world) {
+  final names = _steps.keys.toList();
+  final done = <String>[];
+  for (var i = 0, rest = number; i < _length; i++) {
+    final name = names[rest % names.length];
+    rest ~/= names.length;
+    done.add(name);
+    _steps[name]!(world);
+    world.run();
+    for (final day in const [_yesterday, _today]) {
+      final expected = world.oracle.stored[day];
+      if (world.stored[day] != expected) {
+        fail(
+          '$day: ${world.stored[day]} statt $expected nach '
+          '${done.join(' → ')}',
+        );
       }
     }
-  });
+  }
 }

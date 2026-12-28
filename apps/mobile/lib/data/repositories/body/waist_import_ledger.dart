@@ -1,10 +1,10 @@
-/// Fremde Taillenmessungen eines lokalen Tages aus Apple Health: die jüngste
-/// sowie Kennungen und Werte aller, auf 0,1 cm gerundet und in den Grenzen von
+/// Fremde Taillenmessungen eines lokalen Tages aus Apple Health: die jüngsten,
+/// alle vom selben Zeitpunkt und nach Kennung sortiert, sowie Kennungen und
+/// Werte aller, auf 0,1 cm gerundet und in den Grenzen von
 /// `BodyMeasure.waist`.
 typedef HealthWaistCandidate = ({
   String localDate,
-  String latestId,
-  double latestCm,
+  List<({String id, double cm})> latest,
   DateTime latestAtUtc,
   Set<String> probeIds,
   Set<double> valuesOfDay,
@@ -60,15 +60,22 @@ class WaistImportLedger {
       },
   };
 
-  /// Ob [day] die gespeicherte Taille [storedCm] ersetzt: nur mit einer neuen
-  /// jüngsten Messung und nur einen leeren Wert oder einen, der selbst aus
-  /// Apple Health stammt. Eine übernommene Taille weicht keiner älteren
+  /// Taille, mit der [day] die gespeicherte [storedCm] ersetzt, sonst null. Es
+  /// braucht eine neue jüngste Messung, und nur ein leerer Wert oder einer, der
+  /// selbst aus Apple Health stammt, weicht ihr. Steht eine bekannte Messung mit
+  /// demselben Zeitpunkt daneben, zählt die neue. Eine übernommene Taille weicht keiner älteren
   /// Messung, die erst später in Apple Health ankam; eine neue mit demselben
   /// Messzeitpunkt ersetzt sie, etwa nach einer Korrektur in der Quelle.
-  bool takesOver(HealthWaistCandidate day, double? storedCm) {
-    if (_knows(day.latestId)) return false;
-    if (storedCm == null) return true;
-    if (storedCm == day.latestCm) return false;
+  double? replacementFor(HealthWaistCandidate day, double? storedCm) {
+    final fresh = [
+      for (final (:id, :cm) in day.latest)
+        if (!_knows(id)) cm,
+    ];
+    if (fresh.isEmpty || fresh.contains(storedCm)) return null;
+    return storedCm == null || _yields(day, storedCm) ? fresh.last : null;
+  }
+
+  bool _yields(HealthWaistCandidate day, double storedCm) {
     final known = _days[day.localDate];
     if (known?.importedCm != storedCm) {
       return day.valuesOfDay.contains(storedCm);
@@ -88,7 +95,7 @@ class WaistImportLedger {
   /// Stelle treten.
   WaistImportLedger noted(HealthWaistCandidate day, double? storedCm) {
     final known = _days[day.localDate];
-    final imported = storedCm == day.latestCm;
+    final imported = day.latest.any((probe) => probe.cm == storedCm);
     final next = (
       probeIds: {...?known?.probeIds, ...day.probeIds},
       importedCm: imported ? storedCm : known?.importedCm,

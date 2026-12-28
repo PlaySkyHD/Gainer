@@ -1,6 +1,7 @@
 import '../../../domain/models/body/body_measurement.dart';
 import '../../../domain/models/training/training_schedule.dart' show LocalDay;
 import '../../services/local/local_database.dart';
+import '../../services/platform/platform_ports.dart' show WaistSample;
 import '../body/body_measurement_repository.dart';
 import '../body/waist_import_ledger.dart';
 import 'health_auto_import_sync.dart';
@@ -20,6 +21,44 @@ double? healthWaistCentimeters(double centimeters) {
   if (!centimeters.isFinite) return null;
   final rounded = (centimeters * 10).round() / 10;
   return BodyMeasure.waist.accepts(rounded) ? rounded : null;
+}
+
+/// Fasst fremde Taillenmessungen je lokalem Tag zusammen. Apple Health sichert
+/// keine Reihenfolge zu; das Ergebnis hängt nicht von ihr ab.
+List<HealthWaistCandidate> healthWaistCandidates(
+  Iterable<WaistSample> foreign,
+) {
+  final byDay = <String, List<({WaistSample sample, double cm})>>{};
+  for (final sample in foreign) {
+    final cm = healthWaistCentimeters(sample.centimeters);
+    if (cm == null) continue;
+    final localDate = LocalDay.of(sample.measuredAtUtc.toLocal()).toIso();
+    (byDay[localDate] ??= []).add((sample: sample, cm: cm));
+  }
+  return [
+    for (final localDate in byDay.keys.toList()..sort())
+      _candidate(localDate, byDay[localDate]!),
+  ];
+}
+
+HealthWaistCandidate _candidate(
+  String localDate,
+  List<({WaistSample sample, double cm})> probes,
+) {
+  final latestAtUtc = probes
+      .map((probe) => probe.sample.measuredAtUtc)
+      .reduce((a, b) => b.isAfter(a) ? b : a);
+  return (
+    localDate: localDate,
+    latest: [
+      for (final (:sample, :cm) in probes)
+        if (sample.measuredAtUtc.isAtSameMomentAs(latestAtUtc))
+          (id: sample.uuid, cm: cm),
+    ]..sort((a, b) => a.id.compareTo(b.id)),
+    latestAtUtc: latestAtUtc,
+    probeIds: {for (final probe in probes) probe.sample.uuid},
+    valuesOfDay: {for (final probe in probes) probe.cm},
+  );
 }
 
 /// Übernimmt Taillenmessungen anderer Quellen aus Apple Health in die
@@ -57,28 +96,12 @@ class HealthWaistSync extends HealthAutoImportSync<HealthWaistCandidate> {
       fromUtc: fromUtc,
       toUtc: toUtc,
     );
-    final foreign = [
+    return healthWaistCandidates([
       for (final sample in samples)
         if (!sample.isFromGainer &&
             !sample.measuredAtUtc.isBefore(fromUtc) &&
             !sample.measuredAtUtc.isAfter(toUtc))
-          if (healthWaistCentimeters(sample.centimeters) case final waistCm?)
-            (sample: sample, waistCm: waistCm),
-    ]..sort((a, b) => a.sample.measuredAtUtc.compareTo(b.sample.measuredAtUtc));
-    final days = <String, HealthWaistCandidate>{};
-    for (final (:sample, :waistCm) in foreign) {
-      final localDate = LocalDay.of(sample.measuredAtUtc.toLocal()).toIso();
-      final earlier = days[localDate];
-      days[localDate] = (
-        localDate: localDate,
-        latestId: sample.uuid,
-        latestCm: waistCm,
-        latestAtUtc: sample.measuredAtUtc,
-        probeIds: {...?earlier?.probeIds, sample.uuid},
-        valuesOfDay: {...?earlier?.valuesOfDay, waistCm},
-      );
-    }
-    return days.values.toList()
-      ..sort((a, b) => a.localDate.compareTo(b.localDate));
+          sample,
+    ]);
   }
 }

@@ -68,10 +68,11 @@ class BodyMeasurementRepository extends FixedDayRepository<BodyMeasurementDay> {
     for (final day in days) {
       if (!sessionGuard()) return changed;
       final waistCm = stored[day.localDate]?[BodyMeasure.waist];
-      if (!ledger.takesOver(day, waistCm)) {
+      final nextCm = ledger.replacementFor(day, waistCm);
+      if (nextCm == null) {
         ledger = ledger.noted(day, waistCm);
-      } else if (await _importWaist(day, ledger, sessionGuard)) {
-        persisted = ledger = ledger.noted(day, day.latestCm);
+      } else if (await _importWaist(day, nextCm, ledger, sessionGuard)) {
+        persisted = ledger = ledger.noted(day, nextCm);
         changed++;
       }
     }
@@ -84,12 +85,13 @@ class BodyMeasurementRepository extends FixedDayRepository<BodyMeasurementDay> {
     return changed;
   });
 
-  /// Schreibt die Taille von [day] samt Ledger in einem Commit. Die Regel gilt
+  /// Schreibt die Taille [nextCm] von [day] samt Ledger in einem Commit. Die Regel gilt
   /// am dann gespeicherten Stand; ein Pull kann ihn seit dem Lesen geändert
   /// haben. Ein Fehler betrifft nur diesen Tag; der nächste Lauf versucht ihn
   /// erneut.
   Future<bool> _importWaist(
     HealthWaistCandidate day,
+    double nextCm,
     WaistImportLedger ledger,
     bool Function() sessionGuard,
   ) async {
@@ -99,12 +101,16 @@ class BodyMeasurementRepository extends FixedDayRepository<BodyMeasurementDay> {
         (stored) {
           final current =
               stored ?? BodyMeasurementDay(localDate: day.localDate);
-          return ledger.takesOver(day, current[BodyMeasure.waist])
-              ? current.changed({BodyMeasure.waist: day.latestCm})
+          final waistCm = ledger.replacementFor(
+            day,
+            current[BodyMeasure.waist],
+          );
+          return waistCm == nextCm
+              ? current.changed({BodyMeasure.waist: nextCm})
               : current;
         },
         localMetadataWrites: {
-          healthWaistImportLedgerKey: ledger.noted(day, day.latestCm).toJson(),
+          healthWaistImportLedgerKey: ledger.noted(day, nextCm).toJson(),
         },
         mutationGuard: sessionGuard,
       );
