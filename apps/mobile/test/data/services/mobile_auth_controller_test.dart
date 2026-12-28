@@ -1745,9 +1745,11 @@ class _NoPendingHandover implements PendingHandoverSecretStore {
 class _MemoryPendingRemovals implements PendingRemovalPlatform {
   final ids = <String>{};
   bool broken = false;
+  bool unreadable = false;
 
   @override
-  Future<List<String>> readPendingRemovals() async => ids.toList();
+  Future<List<String>> readPendingRemovals() async =>
+      unreadable ? throw StateError('Schlüsselbund gesperrt') : ids.toList();
 
   @override
   Future<void> addPendingRemoval(String accountId) async {
@@ -2615,6 +2617,36 @@ void _accountRejectionTests() {
         expect(await count(_accountA), 0);
         expect(await count(_accountB), 1);
         online.dispose();
+      });
+
+      test('hält das Konto ohne Verbindung geschlossen, wenn sein Ort nicht '
+          'lesbar ist', () async {
+        // Weder Sperrmerker noch Auftrag stehen in der Datenbank.
+        (await startWithFailedRemoval('$noMarker OR NEW.key NOT NULL'))
+            .dispose();
+        expect(removals.ids, {_accountA});
+        apiFactory
+          ..refreshRejection = null
+          ..offline = true;
+        removals.unreadable = true;
+        // Eine offene Datenbank, damit nur der Auftrag das Öffnen verhindert.
+        databases.remove(_accountA);
+        final offline = await start();
+        expect(offline.account, isNull);
+        expect(offline.state, MobileAuthState.signedOut);
+        expect(secure.value, _accountA.codeUnits);
+        offline.dispose();
+      });
+
+      test('läuft im selben Start, wenn der Server das Konto nicht mehr '
+          'kennt', () async {
+        (await startWithFailedRemoval()).dispose();
+        // Das Löschsignal ist abgelaufen; der Server lehnt nur das Token ab.
+        apiFactory.refreshRejection = SessionRejection.expired;
+        (await start()).dispose();
+        expect(secure.value, isNull);
+        expect(await count(_accountA), 0);
+        expect(await count(_accountB), 1);
       });
 
       test('wartet, solange der Checkpoint nicht lesbar ist', () async {

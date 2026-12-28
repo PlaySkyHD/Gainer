@@ -357,6 +357,9 @@ class MobileAuthController extends ChangeNotifier
         if (!await _restoreOffline(sessions, api)) rethrow;
         return;
       }
+      // Der Checkpoint ist jetzt verworfen, etwa weil der Server das gelöschte
+      // Konto nicht mehr kennt: Auch dessen Auftrag läuft noch in diesem Start.
+      await _retryPendingRemovals(api);
       api.close();
       _api = null;
       state = MobileAuthState.signedOut;
@@ -412,8 +415,9 @@ class MobileAuthController extends ChangeNotifier
   }
 
   /// Grund, aus dem das Konto ohne Verbindung geschlossen bleibt, sonst null.
+  /// Wirft, wenn sich das nicht feststellen lässt; dann öffnet es ebenso nicht.
   Future<String?> _offlineClosedMessage(String accountId) async {
-    if ((await _pendingRemovals.all()).contains(accountId.toLowerCase())) {
+    if (await _pendingRemovals.contains(accountId)) {
       return _accountDeletedCleanupPendingMessage;
     }
     return await _lockedAccounts.isLocked(accountId)
@@ -1727,6 +1731,20 @@ class _PendingAccountRemovals {
       }
     }
     return ids;
+  }
+
+  /// Ob ein Auftrag für das Konto besteht. Anders als bei [all] zählt ein
+  /// nicht lesbarer Ort nicht als leer: Ohne Treffer am anderen wirft es.
+  Future<bool> contains(String accountId) async {
+    final id = accountId.toLowerCase();
+    final bool inDatabase;
+    try {
+      inDatabase = (await _readDatabase()).contains(id);
+    } catch (_) {
+      if ((await _readKeychain()).contains(id)) return true;
+      rethrow;
+    }
+    return inDatabase || (await _readKeychain()).contains(id);
   }
 
   Future<List<String>> _readDatabase() async {
