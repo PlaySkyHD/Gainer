@@ -66,6 +66,20 @@ Die App MUST nutzerinitiierte Kamera-/Barcode-Erfassung und systemeigene Fotoaus
 - **WHEN** der Nutzer den Scan erlaubt und ein Ergebnis erhält
 - **THEN** muss er Bezugsgröße und Werte prüfen und bestätigen, bevor ein lokaler Ernährungseintrag samt Outbox entsteht
 
+### Requirement: Berührungen fremder Ansichten
+
+Die App SHALL nur Berührungen verarbeiten, die in ihrer Flutter-Ansicht oder einer darin liegenden Plattformansicht begonnen haben. Berührungen, die iOS aus einer nativen Ansicht darüber (etwa Kamera oder Barcode-Scanner) weiterreicht, MUST in jeder Phase ohne Wirkung bleiben.
+
+#### Scenario: Tipp in der Kamera
+- **GIVEN** die Kamera liegt über der App
+- **WHEN** iOS eine in der Kamera begonnene Berührung an die App weiterreicht
+- **THEN** reagiert die App darunter nicht
+
+#### Scenario: Berührung einer Plattformansicht
+- **GIVEN** eine Seite mit eingebetteter Karte
+- **WHEN** der Nutzer die Karte berührt
+- **THEN** verarbeitet die App Beginn, Bewegung und Ende dieser Berührung
+
 ### Requirement: Bild in Fotos sichern
 
 Die `Info.plist` des Runners MUST `NSPhotoLibraryAddUsageDescription` mit einem deutschen Text enthalten, der das Sichern des Jahresrückblick-Bildes in Fotos nennt. Die App DARF NICHT selbst auf die Fotomediathek zugreifen; gesichert wird nur, wenn der Nutzer im Teilen-Menü „Bild sichern“ wählt.

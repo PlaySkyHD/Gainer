@@ -166,6 +166,13 @@ class NutritionViewModel extends ChangeNotifier {
   /// Wartet der laufende Vorgang noch auf Kamera, Mediathek oder Scanner?
   bool _capturing = false;
 
+  bool _cameraOpen = false;
+
+  /// Liegt die Kamera oder der Barcode-Scanner über der App? Was dort berührt
+  /// wird, darf hier nichts auslösen (#1355). Die Mediathek zählt nicht: Sie
+  /// ist schon zu, während iOS das Foto noch aus iCloud lädt.
+  bool get cameraOpen => _cameraOpen;
+
   /// Läuft ein Speichern, das ein Tipp starten dürfte? Sonst sind Zeilen, die
   /// speichern würden, deaktiviert.
   bool get canSave => !_disposed && !isSaving && !_dayLoading;
@@ -820,7 +827,7 @@ class NutritionViewModel extends ChangeNotifier {
   }
 
   Future<String?> _scanBarcode() async =>
-      (await _captured(repository.scanBarcode))?.trim();
+      (await _captured(repository.scanBarcode, camera: true))?.trim();
 
   /// Stand für [abandonCapture]: Spätere Aufnahmen beginnen danach.
   int get captureMark => _readGeneration;
@@ -833,6 +840,7 @@ class NutritionViewModel extends ChangeNotifier {
     if (_disposed || !_capturing || _readGeneration <= since) return;
     _readGeneration++;
     _capturing = false;
+    _cameraOpen = false;
     _reading = false;
     isOnlineOperation = false;
     _notify();
@@ -842,17 +850,24 @@ class NutritionViewModel extends ChangeNotifier {
   /// Formular inzwischen geschlossen ist; [discard] räumt dann auf.
   Future<T> _captured<T>(
     Future<T> Function() capture, {
+    required bool camera,
     void Function(T result)? discard,
   }) async {
     final generation = _readGeneration;
     _capturing = true;
+    _cameraOpen = camera;
+    _notify();
     try {
       final result = await capture();
       if (generation == _readGeneration) return result;
       discard?.call(result);
       throw const _CaptureAbandoned();
     } finally {
-      if (generation == _readGeneration) _capturing = false;
+      if (generation == _readGeneration) {
+        _capturing = false;
+        _cameraOpen = false;
+        _notify();
+      }
     }
   }
 
@@ -864,6 +879,7 @@ class NutritionViewModel extends ChangeNotifier {
       photoConsentConfirmed: photoConsentConfirmed,
       useCamera: useCamera,
     ),
+    camera: useCamera,
     discard: (image) => image?.clear(),
   );
 

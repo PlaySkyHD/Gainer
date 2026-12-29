@@ -49,6 +49,20 @@ Vor dem ersten Foto-Upload MUST eine gültige KI-Zustimmung des Kontos vorliegen
 - **WHEN** der Provider erfolgreich antwortet oder der Request fehlschlägt
 - **THEN** werden die temporären Bildbytes verworfen und normale Telemetrie enthält weder Bildinhalt noch Freitext noch strukturierte Providerantwort
 
+### Requirement: Sheet bei offener Kamera
+
+Solange die Kamera oder der Barcode-Scanner über dem Sheet „Hinzufügen“ liegt, MUST das Sheet offen bleiben: Tippen auf den Hintergrund, Wischen und Knöpfe des Sheets haben keine Wirkung. Nach der Aufnahme SHALL das Sheet den Vorschlag, die Etikett-Prüfung oder einen Fehler zeigen. Danach und während die Fotomediathek ein gewähltes Foto noch lädt, SHALL es sich normal schließen lassen.
+
+#### Scenario: Foto für die Schätzung
+- **GIVEN** die Kamera ist aus „Mahlzeit schätzen“ geöffnet
+- **WHEN** eine Berührung den Hintergrund des Sheets trifft und der Nutzer das Foto verwendet
+- **THEN** ist das Sheet noch offen und zeigt den Vorschlag
+
+#### Scenario: Kamera abgebrochen
+- **GIVEN** die Kamera ist aus „Etikett erfassen“ geöffnet
+- **WHEN** der Nutzer sie abbricht
+- **THEN** steht er wieder in „Etikett erfassen“ und kann das Sheet schließen
+
 ### Requirement: Strukturierter und validierter Schätzentwurf
 
 Eine erfolgreiche Analyse MUST einen serverseitig gegen ein festes Schema validierten Entwurf mit mindestens einer Komponente liefern. Jede Komponente MUST Name, geschätzte Menge und Kilokalorien sowie optional Makros enthalten; fehlende Werte DÜRFEN nicht als 0 g erscheinen. Schätzcharakter, Unsicherheiten und Datenlücken MUST sichtbar sein. Nicht schemafähige, nicht endliche, negative oder außerhalb fachlicher Grenzen liegende Werte MUST abgelehnt werden.
