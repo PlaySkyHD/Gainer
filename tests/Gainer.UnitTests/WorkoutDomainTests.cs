@@ -142,6 +142,36 @@ public sealed class WorkoutDomainTests
     }
 
     [TestMethod]
+    [DataRow("range", 1, 100, true)]
+    [DataRow("range", 8, 8, true)]
+    [DataRow("none", null, null, true)]
+    [DataRow("range", 0, 8, false)]
+    [DataRow("range", 9, 8, false)]
+    [DataRow("range", 8, 101, false)]
+    [DataRow("range", 8, null, false)]
+    [DataRow("none", 8, null, false)]
+    [DataRow("amrap", null, null, false)]
+    public void PlanEntryTargetIsNoneOrARangeWithinTheBounds(string type, int? low, int? high, bool valid)
+    {
+        var target = new RepetitionTarget(type) { Low = low, High = high };
+        var plan = new TrainingPlanValues(
+            Guid.NewGuid(),
+            "Push",
+            null,
+            "exercise",
+            [new TrainingPlanEntryValues(Guid.NewGuid(), Guid.NewGuid(), 0, 3, null, null, target)]);
+
+        if (valid)
+        {
+            Assert.AreEqual(target, TrainingPlanValidation.Normalize(plan).Entries[0].RepetitionTarget);
+            return;
+        }
+        TrainingPlanValidationException exception = Assert.ThrowsExactly<TrainingPlanValidationException>(
+            () => TrainingPlanValidation.Normalize(plan));
+        Assert.IsTrue(exception.Errors.ContainsKey("Entries[0].RepetitionTarget"));
+    }
+
+    [TestMethod]
     public void PlanRejectsUnknownPreviousValueSource()
     {
         var plan = new TrainingPlanValues(Guid.NewGuid(), "Push", null, "yesterday", []);

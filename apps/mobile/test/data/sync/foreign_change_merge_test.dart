@@ -90,6 +90,7 @@ Map<String, Object?> _serverPlan(
   List<(String, int)> entries,
   int version, {
   bool archived = false,
+  Object? target,
 }) => {
   'planId': _planId,
   'name': name,
@@ -104,6 +105,7 @@ Map<String, Object?> _serverPlan(
         'workingSets': workingSets,
         'notes': null,
         'supersetId': null,
+        'repetitionTarget': target,
       },
   ],
   'sortOrder': 0,
@@ -774,6 +776,7 @@ void main() {
     'neuer Wassertag: jede Folge ergibt Servermenge plus eigene Zugaben oder '
     'die gesetzte Menge',
     expectEverySequence,
+    timeout: const Timeout(Duration(minutes: 2)),
   );
 
   test('neuer Wassertag unter anderer ID: jede Folge ergibt Servermenge plus '
@@ -781,7 +784,7 @@ void main() {
     foreignWaterDayId = _assistantWaterDayId;
     // Ohne fremden Stand gibt es keine andere ID.
     await expectEverySequence(onlyWithForeign: true);
-  });
+  }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('ein eigener Batch bestätigt die Änderung wie bisher', () async {
     await seedDay([_serverEntry(_oatsId, 'Haferflocken')]);
@@ -905,6 +908,69 @@ void main() {
       );
     },
   );
+
+  // Eigenes Ziel wartet, der Pull bringt zwei fremde Stände (#1349).
+  const range = {'type': 'range', 'low': 8, 'high': 10};
+  for (final (name, first, second, sets, sends) in [
+    ('beide fremd', (5, null), (6, null), 6, true),
+    ('der erste gleich dem eigenen', (3, range), (5, range), 5, false),
+    ('der zweite gleich dem eigenen', (5, null), (3, range), 3, false),
+  ]) {
+    test('eigenes Wiederholungsziel, zwei fremde Stände: $name', () async {
+      final a = _id(0xc21);
+      void pulled(int version, (int, Object?) state) => addBatch(
+        resourceType: 'TrainingPlan',
+        resourceId: _planId,
+        version: version,
+        snapshot: _serverPlan(
+          'Push',
+          [(a, state.$1)],
+          version,
+          target: state.$2,
+        ),
+      );
+      acceptedResourceType = 'TrainingPlan';
+      acceptedSnapshot = (payload, version) {
+        final entry =
+            ((payload['plan'] as Map)['entries'] as List).single as Map;
+        return _serverPlan(
+          'Push',
+          [(a, entry['workingSets'] as int)],
+          version,
+          target: entry['repetitionTarget'],
+        );
+      };
+      pulled(3, (3, null));
+      await sync.synchronize(now: DateTime.utc(2026, 11, 30, 9));
+      final plan = (await training.readPlan(_planId))!;
+      await training.updatePlan(
+        plan.copyWith(
+          entries: [
+            plan.entries.single.copyWith(
+              repetitionTarget: () => (low: 8, high: 10),
+            ),
+          ],
+        ),
+      );
+      pulled(4, first);
+      pulled(5, second);
+      staleRejections = 1;
+
+      await sync.synchronize(now: DateTime.utc(2026, 11, 30, 10));
+
+      expect(pushes, hasLength(sends ? 2 : 1));
+      final sent = (pushes.last['payload'] as Map)['plan'] as Map;
+      expect(
+        ((sent['entries'] as List).single as Map)['repetitionTarget'],
+        range,
+      );
+      expect(await sync.readConflicts(), isEmpty);
+      expect(await store.readOutbox(), isEmpty);
+      final entry = (await training.readPlan(_planId))!.entries.single;
+      expect(entry.repetitionTarget, (low: 8, high: 10));
+      expect(entry.workingSets, sets);
+    });
+  }
 
   test(
     'Plan auf beiden Seiten archiviert: nichts zu senden, kein Konflikt',

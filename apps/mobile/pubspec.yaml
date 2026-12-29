@@ -20,7 +20,7 @@ dependencies:
   path_parsing: 1.1.0
   path_provider: 2.1.7
   provider: 6.1.6
-  sqlite3: 3.9.3
+  sqlite3: 3.9.4
   meta: any
 dev_dependencies:
   integration_test:
@@ -30,7 +30,7 @@ dev_dependencies:
   flutter_lints: 6.0.0
   build_runner: 2.17.2
   drift_dev: 2.36.0
-  pigeon: 30.0.4
+  pigeon: 31.1.0
 
 flutter:
   uses-material-design: false

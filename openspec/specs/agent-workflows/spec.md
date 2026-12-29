@@ -2504,6 +2504,14 @@ Die Mobile-Instructions SHALL in „Prüfen“ festhalten, dass `tester.runAsync
 - **WHEN** er die Mobile-Instructions befolgt
 - **THEN** schreibt er über eine eigene Instanz desselben Stores, und der Test hängt nicht hinter dem `load()` des Screens aus der Fake-Zeit
 
+### Requirement: Zeitlimit für Folgentests des Wassertags
+Die beiden Tests in `apps/mobile/test/data/sync/foreign_change_merge_test.dart`, die alle Folgen eines neuen Wassertags gegen die Datenbank spielen, SHALL ein eigenes Zeitlimit von 2 Minuten setzen und alle Folgen behalten.
+
+#### Scenario: Ausgelasteter Rechner
+- **GIVEN** ein ausgelasteter Rechner, auf dem einer der beiden Tests länger als 30 Sekunden, aber weniger als 2 Minuten braucht
+- **WHEN** `flutter test test/data/sync/foreign_change_merge_test.dart` läuft
+- **THEN** prüft der Test alle Folgen und endet nicht an der Zeitgrenze
+
 ### Requirement: Ein CI-Workflow für Pull Requests und main
 Für Pull Requests gegen `main` und Pushes auf `main` SHALL neben `issue-linkage.yml` nur `ci.yml` laufen. Sein Job `changes` SHALL mit `scripts/ci_changes.py` aus den geänderten Pfaden die nötigen Jobs bestimmen; `lint` SHALL immer laufen. Eine Änderung an der CI-Definition, ein Push ohne bekannte Basis, ein manueller Start und der wöchentliche Lauf SHALL alle Jobs starten. Jeder Test SHALL je Lauf einmal laufen; mit Sonar-Token SHALL derselbe Testlauf die Analyse speisen.
 
@@ -4512,6 +4520,19 @@ Hängt ein Ergebnis, das App und Server beide rechnen, von der Reihenfolge gespe
 - **GIVEN** ein bestätigter Befund betrifft eine Zustandslogik, in der keine frühere Runde einen Fehler fand
 - **WHEN** der aufrufende Workflow den Fix vorbereitet
 - **THEN** genügt nach dieser Regel ein Bugfix-Test, der ohne den Fix fehlschlägt
+
+### Requirement: Folgentest über den Weg der App mit Gegenprobe
+`testing.instructions.md` SHALL für Tests aller kurzen Schrittfolgen gegen ein unabhängiges Soll verlangen, dass sie den Code über dieselbe Zusammenfassung wie die App speisen statt über nachgebaute Eingaben, dass sie bei einer Quelle ohne zugesicherte Reihenfolge in beiden Reihenfolgen laufen und dass vor dem Push jede Regel, einzeln in einer Kopie außerhalb des Worktrees entfernt, mindestens einen Test rot macht.
+
+#### Scenario: Quelle ohne zugesicherte Reihenfolge
+- **GIVEN** eine Quelle liefert zwei zeitgleiche Messungen ohne zugesicherte Reihenfolge
+- **WHEN** der Agent den Test aller kurzen Schrittfolgen schreibt
+- **THEN** speist der Test beide Lieferreihenfolgen über die Zusammenfassung der App ein und vergleicht jede mit dem unabhängigen Soll
+
+#### Scenario: Regel ohne erreichenden Test
+- **GIVEN** der Agent entfernt vor dem Push eine Regel in einer Kopie außerhalb des Worktrees, und alle Tests bleiben grün
+- **WHEN** er das Ergebnis der Gegenprobe auswertet
+- **THEN** ergänzt er einen Schritt oder einen Einzelfall, bis das Entfernen dieser Regel mindestens einen Test rot macht
 
 ### Requirement: Lesbare Vorschau bestehender Bildschirme im Refinement
 Für das heutige Aussehen bestehender Bildschirme SHALL `refinement-readiness.md` im Punkt „Bei UI-Entscheidungen …“ auf die Goldens in lesbarer Schrift hinweisen, für den Befehl auf „Lesbare Vorschau“ in `.agents/instructions/mobile.instructions.md` verlinken, statt ihn zu kopieren, und eine eigene Testkopie ausschließen. Der Hinweis SHALL direkt nach der Pflicht stehen, neue Elemente im Entwurf als neu erkennbar zu machen.

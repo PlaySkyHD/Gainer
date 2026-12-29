@@ -407,7 +407,7 @@ Im Rhythmus-Modus Reihenfolge MUST der Monatskalender keine Markierungen „Gepl
 
 ### Requirement: Karte Deine Woche
 
-Die Übersicht SHALL nur für heute als erste Karte „Deine Woche“ mit Zeitraum der Vorwoche, Kennzahl-Kacheln im 2×2-Raster und Trainingsstreifen zeigen, von Montag bis Sonntag, wenn die Vorwoche Daten hat und diese Woche auf dem Gerät weder geöffnet noch per × geschlossen wurde. Tippen MUST das Sheet „Wochenrückschau“ öffnen. Der Merker MUST lokal je Gerät und Konto liegen und DARF NICHT synchronisiert werden.
+Die Übersicht SHALL nur für heute oben „Deine Woche“ mit Zeitraum der Vorwoche, Kennzahl-Kacheln im 2×2-Raster und Trainingsstreifen zeigen, von Montag bis Sonntag, wenn die Vorwoche Daten hat und diese Woche auf dem Gerät weder geöffnet noch per × geschlossen wurde. Tippen MUST das Sheet „Wochenrückschau“ öffnen. Der Merker MUST lokal je Gerät und Konto liegen und DARF NICHT synchronisiert werden.
 
 #### Scenario: Montag
 - **GIVEN** die Vorwoche hat Trainings mit Wochenziel, Ernährung mit Zielen und Gewicht mit Vorwoche
@@ -429,6 +429,20 @@ Die Übersicht SHALL nur für heute als erste Karte „Deine Woche“ mit Zeitra
 - **WHEN** der Nutzer am Montag die Übersicht öffnet
 - **THEN** zeigt die Karte „Cardio, Schritte und Wasser ansehen“ statt Kacheln und keinen Trainingsstreifen
 
+### Requirement: Karte Dein Jahr
+
+Vom 1. bis 31. Januar SHALL die Übersicht für heute über „Deine Woche“ die Karte „Dein <Vorjahr> ist fertig.“ zeigen, wenn das Vorjahr mindestens 5 Trainingstage hat und die Karte auf dem Gerät nicht per × ausgeblendet wurde. Tippen MUST den Jahresrückblick öffnen und lässt die Karte stehen. Der Merker MUST lokal je Gerät und Konto liegen und DARF NICHT synchronisiert werden. Ihre Fläche nutzt die Farben des Rückblicks und zählt nicht als Signal.
+
+#### Scenario: Zeitraum
+- **GIVEN** 2026 hat 58 Trainingstage
+- **WHEN** der Nutzer die Übersicht am 1. oder 31. Januar 2027 öffnet
+- **THEN** steht dort „Dein 2026 ist fertig.“ über „Deine Woche“, am 31. Dezember 2026 und 1. Februar 2027 nicht
+
+#### Scenario: Ausgeblendet
+- **GIVEN** der Nutzer hat die Karte per × ausgeblendet
+- **WHEN** er die App am nächsten Tag neu startet
+- **THEN** fehlt die Karte, und im Januar des Folgejahres erscheint die nächste
+
 ### Requirement: Aktivitätsausgleich auf der Ernährungskarte
 
 Ist der Aktivitätsausgleich eines Tages nicht 0, SHALL die Ernährungskarte der Übersicht das Ziel einschließlich Ausgleich zeigen und darunter klein „inkl. +390 Aktivität“ bzw. „inkl. −135 Aktivität“. Bei 0 oder ausgeschaltetem Ausgleich MUST kein Zusatz stehen.
@@ -445,7 +459,7 @@ Ist der Aktivitätsausgleich eines Tages nicht 0, SHALL die Ernährungskarte der
 
 ### Requirement: Karte Heute wichtig
 
-Die Übersicht SHALL für heute unter dem Trainingspanel höchstens eine Karte „Heute wichtig“ zeigen, in dieser Rangfolge: Deload, kurze Nacht, Ruhepuls und HRV auffällig, nachholbares verpasstes Training, Stagnation. Übungshinweise MUST Übungen des heute offenen Plans betreffen und fehlen, wenn „Vorschläge als Vorwerte“ aus ist. Bei laufendem oder heute beendetem Training MUST die Karte fehlen. Sie DARF keine Signaltaste tragen.
+Die Übersicht SHALL für heute unter dem Trainingspanel höchstens eine Karte „Heute wichtig“ zeigen, in dieser Rangfolge: Deload, kurze Nacht, Ruhepuls und HRV auffällig, nachholbares verpasstes Training, Stagnation. Übungshinweise MUST Übungen der heute offenen Pläne betreffen, bei mehreren je Übung nach dem ersten Plan mit ihr, und fehlen, wenn „Vorschläge als Vorwerte“ aus ist. Bei laufendem oder heute beendetem Training MUST die Karte fehlen. Sie DARF keine Signaltaste tragen.
 
 #### Scenario: Mehrere Hinweise treffen zu
 - **GIVEN** heute ist „Pull“ offen, Kreuzheben daraus braucht einen Deload, und „Push“ vom Montag ist verpasst
@@ -481,6 +495,11 @@ Die Übersicht SHALL für heute unter dem Trainingspanel höchstens eine Karte �
 - **GIVEN** die Erholungsbremse hält heute das Gewicht bei zwei Übungen des offenen Plans, Ruhepuls 62 bpm bei Schnitt 56 und HRV 38 ms bei Schnitt 52
 - **WHEN** die Übersicht erscheint
 - **THEN** nennt die Karte „Ruhepuls und HRV auffällig: Gewicht halten“ beide Werte mit Schnitt und beide Übungen
+
+#### Scenario: Zwei offene Trainings
+- **GIVEN** heute ist „Pull“ dran, „Push“ liegt nach einem Verschieben auch auf heute, und nur Bankdrücken aus „Push“ braucht einen Deload
+- **WHEN** die Übersicht erscheint
+- **THEN** zeigt die Karte „Bankdrücken: leichter trainieren“
 
 ### Requirement: Tageshinweis ausblenden
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/training/previous_values.dart';
+import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_suggestion.dart';
 import '../../../domain/models/training/warmup.dart';
 import '../../../domain/models/training/workout_input.dart';
@@ -127,6 +128,7 @@ class WorkoutBlockCard extends StatelessWidget {
     );
     return [
       if (heartRate != null) ExerciseHeartRateLine(value: heartRate),
+      ?_planTarget(),
       if (stammnotiz != null && stammnotiz.trim().isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: GainerSpacing.xxs),
@@ -171,6 +173,16 @@ class WorkoutBlockCard extends StatelessWidget {
         onNote: () => _editBlockNotes(context),
       ),
     ];
+  }
+
+  /// Wiederholungsziel des Plans; bei einer vollständigen Übung keines mehr.
+  Widget? _planTarget() {
+    final target = viewModel.planTargetOf(block);
+    if (target == null ||
+        isBlockComplete(block, pendingSetId: viewModel.pendingSetId)) {
+      return null;
+    }
+    return _PlanTargetRow(range: target.range, workingSets: target.workingSets);
   }
 
   /// Kopfzeile: Superset-Buchstabe, Name (aktiv groß in `titleLarge`),
@@ -996,6 +1008,44 @@ class _BlockActions extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// „Ziel 3 × 8–10“ unter dem Übungsnamen; ohne Arbeitssätze im Plan „Ziel
+/// 8–10 Wdh.“.
+class _PlanTargetRow extends StatelessWidget {
+  const _PlanTargetRow({required this.range, required this.workingSets});
+
+  final RepetitionRange range;
+  final int workingSets;
+
+  @override
+  Widget build(BuildContext context) {
+    final repetitions = range.low == range.high
+        ? '${range.low}'
+        : '${range.low}–${range.high}';
+    final spoken = spokenRepetitionRange(range);
+    return Semantics(
+      key: const ValueKey('plan-target'),
+      container: true,
+      label: workingSets > 0 ? 'Ziel $workingSets mal $spoken' : 'Ziel $spoken',
+      excludeSemantics: true,
+      // Wächst wie die Hinweiszeile höchstens 1,5-fach, bricht aber um.
+      child: Padding(
+        padding: const EdgeInsets.only(top: GainerSpacing.xxs),
+        child: Text(
+          workingSets > 0
+              ? 'Ziel $workingSets × $repetitions'
+              : 'Ziel ${repetitionRangeLabel(range)}',
+          textScaler: MediaQuery.textScalerOf(context)
+              .clamp(maxScaleFactor: 1.5),
+          style: GainerTypography.meta.copyWith(
+            color: GainerDesign.colorsOf(context).secondaryText,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -2,13 +2,18 @@ using Gainer.Core.Mutations;
 
 namespace Gainer.Core.Training;
 
+/// <summary>
+/// An entry of a plan. <paramref name="RepetitionTarget"/> null keeps the stored target of the entry (older apps);
+/// <see cref="Training.RepetitionTarget.None"/> removes it.
+/// </summary>
 public sealed record TrainingPlanEntryValues(
     Guid EntryId,
     Guid ExerciseId,
     int WarmupSets,
     int WorkingSets,
     string? Notes,
-    Guid? SupersetId);
+    Guid? SupersetId,
+    RepetitionTarget? RepetitionTarget = null);
 
 /// <summary>
 /// Complete editable state of a training plan. <paramref name="CardioBlocks"/> null keeps the stored cardio blocks

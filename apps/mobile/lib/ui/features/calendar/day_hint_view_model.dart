@@ -8,6 +8,7 @@ import '../../../domain/models/health/daily_recovery.dart';
 import '../../../domain/models/training/day_hint.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/training_analysis.dart';
+import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/training_trends.dart';
 import '../../../domain/models/training/workout_model.dart';
@@ -33,12 +34,7 @@ class DayHintViewModel extends ChangeNotifier {
 
   /// Letzter Ladestand; null, solange nicht geladen und während eines
   /// Trainings.
-  ({
-    LocalDay today,
-    TrainingAnalysis? analysis,
-    bool suggestions,
-    bool trained,
-  })?
+  ({LocalDay today, DayHintInputs? inputs, bool suggestions, bool trained})?
   _loaded;
 
   LocalDay? _dismissedDay;
@@ -63,13 +59,13 @@ class DayHintViewModel extends ChangeNotifier {
     }
     return dayHint(
       projection: projection,
-      analysis: loaded.analysis,
+      analysis: _analysisOf(loaded.inputs, projection),
       running: _running,
       suggestionsEnabled: loaded.suggestions,
     );
   }
 
-  /// Liest die lokalen Daten neu und rechnet die Analyse bei geänderten
+  /// Liest die lokalen Daten neu; [hintFor] rechnet die Analyse bei geänderten
   /// Eingaben. Ein Lesefehler lässt nur den Hinweis auf ein verpasstes
   /// Training übrig.
   Future<void> load() async {
@@ -83,7 +79,7 @@ class DayHintViewModel extends ChangeNotifier {
     final today = _today();
     _loaded = (
       today: today,
-      analysis: inputs == null ? null : _analysisOf(inputs, today),
+      inputs: inputs,
       suggestions: inputs?.suggestionsEnabled ?? false,
       trained: inputs != null && _hasTrained(inputs.workouts, today),
     );
@@ -118,8 +114,19 @@ class DayHintViewModel extends ChangeNotifier {
             workout.isActive || localDayOfUtc(workout.startedAtUtc) == today,
       );
 
-  TrainingAnalysis? _analysisOf(DayHintInputs inputs, LocalDay today) {
-    final key = _AnalysisKey(inputs, today);
+  /// Analyse nach den Wiederholungszielen der heute offenen Pläne; ohne sie
+  /// oder ohne Vorschläge braucht der Hinweis keine.
+  TrainingAnalysis? _analysisOf(
+    DayHintInputs? inputs,
+    TrainingScheduleProjection projection,
+  ) {
+    final planIds = openPlanIdsOfToday(projection);
+    if (inputs == null || !inputs.suggestionsEnabled || planIds.isEmpty) {
+      return null;
+    }
+    final today = projection.today;
+    final plans = projection.plans;
+    final key = _AnalysisKey(inputs, today, plans, planIds);
     if (key == _analyzedKey) return _analysis;
     _analyzedKey = key;
     try {
@@ -132,6 +139,8 @@ class DayHintViewModel extends ChangeNotifier {
         options: TrainingAnalysisOptions(
           bodyGoals: inputs.bodyGoals,
           recoveryDays: inputs.recoveryDays,
+          plans: plans,
+          planIds: planIds,
         ),
       );
     } catch (_) {
@@ -160,7 +169,7 @@ class DayHintViewModel extends ChangeNotifier {
 /// weil ein Zeitzonenwechsel ihn verschiebt.
 @immutable
 class _AnalysisKey {
-  _AnalysisKey(DayHintInputs inputs, this.today)
+  _AnalysisKey(DayHintInputs inputs, this.today, this.plans, this.planIds)
     : workouts = inputs.workouts,
       recoveryDays = inputs.recoveryDays,
       catalog = inputs.catalog,
@@ -178,6 +187,8 @@ class _AnalysisKey {
       ];
 
   final LocalDay today;
+  final List<TrainingPlanModel> plans;
+  final List<String> planIds;
   final List<Workout> workouts;
   final List<DailyRecoveryDay> recoveryDays;
   final List<CatalogExercise> catalog;
@@ -189,6 +200,8 @@ class _AnalysisKey {
   bool operator ==(Object other) =>
       other is _AnalysisKey &&
       other.today == today &&
+      listEquals(other.planIds, planIds) &&
+      listEquals(other.plans, plans) &&
       listEquals(other.days, days) &&
       listEquals(other.checkIns, checkIns) &&
       listEquals(other.goals, goals) &&

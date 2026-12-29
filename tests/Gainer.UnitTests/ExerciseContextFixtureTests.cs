@@ -33,7 +33,7 @@ public sealed class ExerciseContextFixtureTests
             analysis,
             catalog.Find(exerciseId)!,
             catalog,
-            Plans(fixtureCase, ids),
+            TrainingAnalysisFixtureTests.Plans(fixtureCase, ids),
             fixtureCase.GetProperty("sessions").GetInt32());
 
         AssertJsonMatches("expected", fixtureCase.GetProperty("expected"), ToJson(context, ids));
@@ -86,22 +86,6 @@ public sealed class ExerciseContextFixtureTests
 
     private static CatalogExerciseInput Exercise(Guid id, string name) =>
         new(id, name, ExerciseType.Strength, null, false, false, ["chest"], []);
-
-    private static ContextPlanInput[] Plans(JsonElement fixtureCase, FixtureNames ids) =>
-        fixtureCase.GetProperty("plans").EnumerateArray()
-            .Select(plan => new ContextPlanInput(
-                ids.Of(plan.GetProperty("planId")),
-                plan.GetProperty("name").GetString()!,
-                plan.GetProperty("isArchived").GetBoolean(),
-                plan.GetProperty("sortOrder").GetInt32(),
-                plan.GetProperty("entries").EnumerateArray()
-                    .Select(entry => new ContextPlanEntryInput(
-                        ids.Of(entry.GetProperty("exerciseId")),
-                        entry.GetProperty("warmupSets").GetInt32(),
-                        entry.GetProperty("workingSets").GetInt32(),
-                        entry.GetProperty("notes").GetString()))
-                    .ToArray()))
-            .ToArray();
 
     private static JsonObject ToJson(ExerciseContextSnapshot context, FixtureNames ids)
     {

@@ -172,6 +172,10 @@ void _checkSet(LoggedSet set, String setPrefix, Map<String, String> fields) {
 bool _isWithin(int? value, int max) =>
     value == null || (value >= 1 && value <= max);
 
+/// Grenzen des Wiederholungsziels eines Planeintrags, wie auf dem Server.
+const minTargetRepetitions = 1;
+const maxTargetRepetitions = 100;
+
 /// Prüft einen Plan gegen die Vertragsgrenzen.
 void validateTrainingPlan(TrainingPlanModel plan) {
   final fields = <String, String>{};
@@ -198,6 +202,14 @@ void validateTrainingPlan(TrainingPlanModel plan) {
       // A started workout block may hold at most this many sets.
       fields['$prefix.workingSets'] =
           'Ein Eintrag darf höchstens $_maxSets Sätze haben.';
+    }
+    if (entry.repetitionTarget case (:final low, :final high)
+        when low < minTargetRepetitions ||
+            high < low ||
+            high > maxTargetRepetitions) {
+      fields['$prefix.repetitionTarget'] =
+          'Das Wiederholungsziel muss zwischen $minTargetRepetitions und '
+          '$maxTargetRepetitions liegen, „Von“ höchstens so hoch wie „Bis“.';
     }
     _checkNotes(entry.notes, '$prefix.notes', fields);
   }

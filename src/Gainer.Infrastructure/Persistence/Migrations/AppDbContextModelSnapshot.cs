@@ -25043,6 +25043,12 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("SupersetId")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("TargetRepetitionsHigh")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("TargetRepetitionsLow")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
@@ -25066,6 +25072,8 @@ namespace Gainer.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_training_plan_entries_position", "\"Position\" >= 0");
 
                             t.HasCheckConstraint("CK_training_plan_entries_sets", "\"WarmupSets\" + \"WorkingSets\" BETWEEN 1 AND 50");
+
+                            t.HasCheckConstraint("CK_training_plan_entries_target_repetitions", "(\"TargetRepetitionsLow\" IS NULL AND \"TargetRepetitionsHigh\" IS NULL) OR (\"TargetRepetitionsLow\" IS NOT NULL AND \"TargetRepetitionsHigh\" IS NOT NULL AND \"TargetRepetitionsLow\" >= 1 AND \"TargetRepetitionsLow\" <= \"TargetRepetitionsHigh\" AND \"TargetRepetitionsHigh\" <= 100)");
 
                             t.HasCheckConstraint("CK_training_plan_entries_warmup_sets", "\"WarmupSets\" BETWEEN 0 AND 20");
 

@@ -14,6 +14,7 @@ export 'theme/gainer_metrics.dart';
 export 'theme/gainer_status_colors.dart';
 export 'theme/gainer_typography.dart';
 export 'theme/gainer_world_style.dart';
+export 'theme/gainer_year_review_colors.dart';
 export 'theme/palettes/graphit.dart' show GainerShadows;
 
 /// Übergangs-API für bestehende Screens. Neue Widgets lesen direkt

@@ -31,7 +31,13 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
         "session: Deload (90 % of the logged weight rounded down to a multiple of the step, WeightChangePercent gives the real " +
         "change) on any fatigue signal or Regressing; " +
         "ChangeStimulus when Stagnating with at least 4 sessions since the best e1RM; otherwise double progression " +
-        "in a repetition range chosen by the best top set (up to 5 reps: 3-5, up to 12: 6-12, above: 13-20): all " +
+        "in the repetition target of the plan, else in a range chosen by the best top set (up to 5 reps: 3-5, up to 12: " +
+        "6-12, above: 13-20). The plan is planId when it holds the exercise, else the only active plan that does; with " +
+        "several active plans and no planId the target is not used. When another active plan holds the exercise too, " +
+        "double progression and Hold start from the last session trained from that plan (status, fatigue, deload and " +
+        "step still use all sessions). TargetPlanId names the plan of the target, null without one; " +
+        "PlanTargetWithoutSession is true when there is no session from that plan in the period: the recommendation then ignores " +
+        "the target, and in a workout from that plan the app shows only a deload or a plateau ChangeStimulus. In the range: all " +
         "top sets at the top of the range -> IncreaseWeight by the step (smallest difference of at least 1 kg between " +
         "logged working weights in the period, at most 2.5 kg, default 2.5 kg) for strength and weighted bodyweight " +
         "exercises, " +
@@ -50,7 +56,7 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
         "with the last top set's logged weight and smallest repetitions (HoldReason SlightDecline). With Cut, " +
         "IncreaseReps inside the range becomes Hold (HoldReason InRange); the top of the range keeps IncreaseWeight " +
         "with both brakes and below the range KeepWeight. Hold carries BodyGoal and HoldReason; the brakes " +
-        "do not change it. AlgorithmVersion names the rules (training-analysis-v4). " +
+        "do not change it. AlgorithmVersion names the rules (training-analysis-v5). " +
         "Exercises whose latest sets are measured in time or carries are missing here, because the rules need " +
         "repetitions; their sets still count in the weekly sets. Weights in recommendations are the logged weights (added or assistance weight); " +
         "Text is the German reason the app shows. ChangeStimulus recommendations list up to 3 Alternatives ranked " +
@@ -69,6 +75,9 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
         string? period = "threeMonths",
         [Description("Only this exercise (ID from search_exercises); omit for all exercises of the period.")]
         Guid? exerciseId = null,
+        [Description("Plan whose repetition targets apply (ID from list_training_plans), e.g. before a workout from it; " +
+            "omit to use the only active plan of each exercise.")]
+        Guid? planId = null,
         CancellationToken cancellationToken = default)
     {
         TrendPeriod parsed = McpPeriods.Parse(period, allowAll: false);
@@ -78,7 +87,8 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
         }
 
         TrainingAnalysisSnapshot snapshot = await analysis.AnalysisAsync(
-            parsed, McpDates.Today(timeProvider), McpDates.TimeZone, cancellationToken);
+            parsed, McpDates.Today(timeProvider), McpDates.TimeZone, planId, cancellationToken)
+            ?? throw new McpException("No training plan with this ID.");
         return new TrainingAnalysisResult(
             snapshot.AlgorithmVersion,
             snapshot.BodyGoal,
@@ -179,7 +189,11 @@ public sealed class GainerAnalysisTools(ITrainingAnalysisQueries analysis, IExer
                 cause.OtherExerciseName,
                 cause.ExercisesWithFatigue,
                 cause.EligibleExercises))
-            .ToList());
+            .ToList())
+    {
+        TargetPlanId = item.TargetPlanId,
+        PlanTargetWithoutSession = item.PlanTargetWithoutSession,
+    };
 
     private static DateOnly Min(DateOnly left, DateOnly right) => left < right ? left : right;
 
@@ -212,7 +226,14 @@ public sealed record ExerciseAnalysisResult(
     IReadOnlyList<FatigueSignalResult> FatigueSignals,
     RecommendationResult Recommendation,
     IReadOnlyList<AnalysisSessionResult>? SessionDetails,
-    IReadOnlyList<AnalysisCauseResult> Causes);
+    IReadOnlyList<AnalysisCauseResult> Causes)
+{
+    /// <summary>The plan whose repetition target applies; null without one.</summary>
+    public Guid? TargetPlanId { get; init; }
+
+    /// <summary>True when no session from that plan is in the period, so the recommendation ignores the target.</summary>
+    public bool PlanTargetWithoutSession { get; init; }
+}
 
 /// <summary>Explanatory signal of a stagnating or regressing exercise; fields that do not belong to the kind are null.</summary>
 public sealed record AnalysisCauseResult(

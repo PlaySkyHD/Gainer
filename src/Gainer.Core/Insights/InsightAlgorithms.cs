@@ -14,7 +14,7 @@ public static class InsightAlgorithmVersions
     /// v4: the recovery brake and sleep from Apple Health; v3: status and recommendation follow the active body goal (Holding, Hold); v2: deload rounded down to the step and
     /// the sleep brake; v1 was the unversioned behavior.
     /// </summary>
-    public const string TrainingAnalysis = "training-analysis-v4";
+    public const string TrainingAnalysis = "training-analysis-v5";
 }
 
 public sealed record WeightPoint(DateOnly Date, decimal WeightKg);

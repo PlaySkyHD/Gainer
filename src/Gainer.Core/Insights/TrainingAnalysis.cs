@@ -55,9 +55,42 @@ public sealed record AnalysisBodyGoal(BodyGoalKind Kind, DateOnly StartDate, Dat
 
 /// <summary>
 /// Optional inputs of <see cref="TrainingAnalysis.Compute"/>: the catalog (archived exercises included) for causes and
-/// alternatives, and the body goal the rules follow (<see cref="TrainingAnalysis.ActiveBodyGoal"/>).
+/// alternatives, the body goal the rules follow (<see cref="TrainingAnalysis.ActiveBodyGoal"/>), and the user's plans
+/// with their repetition targets. <paramref name="PlanId"/> is the chosen plan, if any (<see cref="PlanTarget.Of"/>).
 /// </summary>
-public sealed record TrainingAnalysisOptions(ExerciseCatalogIndex? Catalog = null, BodyGoalKind? BodyGoal = null);
+public sealed record TrainingAnalysisOptions(
+    ExerciseCatalogIndex? Catalog = null,
+    BodyGoalKind? BodyGoal = null,
+    IReadOnlyList<ContextPlanInput>? Plans = null,
+    Guid? PlanId = null);
+
+/// <summary>
+/// The repetition target that replaces the estimated range of the double progression of one exercise.
+/// <paramref name="OwnSessionsOnly"/>: another active plan holds the exercise too, so only sessions of this plan compare.
+/// </summary>
+public sealed record PlanTarget(Guid PlanId, int Low, int High, bool OwnSessionsOnly)
+{
+    /// <summary>
+    /// The target of the first entry with one in the decisive plan: the chosen plan when it holds the exercise (archived
+    /// or not), else the only active plan that does. Null without such a plan or target.
+    /// </summary>
+    public static PlanTarget? Of(Guid exerciseId, IReadOnlyList<ContextPlanInput>? plans, Guid? chosenPlanId)
+    {
+        ContextPlanInput[] holding = (plans ?? [])
+            .Where(plan => plan.Entries.Any(entry => entry.ExerciseId == exerciseId))
+            .ToArray();
+        ContextPlanInput[] active = holding.Where(plan => !plan.IsArchived).ToArray();
+        ContextPlanInput? decisive = Array.Find(holding, plan => plan.PlanId == chosenPlanId)
+            ?? (active.Length == 1 ? active[0] : null);
+        RepetitionTarget? target = decisive?.Entries
+            .Where(entry => entry.ExerciseId == exerciseId)
+            .Select(entry => entry.RepetitionTarget?.OrNull())
+            .FirstOrDefault(item => item is not null);
+        return target is { Low: { } low, High: { } high }
+            ? new PlanTarget(decisive!.PlanId, low, high, active.Any(plan => plan.PlanId != decisive.PlanId))
+            : null;
+    }
+}
 
 /// <summary>
 /// One workout of an exercise in the period with its recorded working sets (no warm-ups).
@@ -76,7 +109,11 @@ public sealed record AnalysisSession(
     decimal? TopLoggedWeightKg,
     int RatedSets,
     int ZeroRirSets,
-    bool BodyweightMissing);
+    bool BodyweightMissing)
+{
+    /// <summary>The plan the workout was started from; null for a free or repeated workout.</summary>
+    public Guid? SourcePlanId { get; init; }
+}
 
 /// <summary>A fatigue signal with its evidence; fields that do not belong to the kind are null.</summary>
 public sealed record FatigueSignal(
@@ -152,6 +189,22 @@ public sealed record ExerciseAnalysis(
 
     /// <summary>Cause chain for stagnating and regressing exercises (<see cref="AnalysisCauses"/>); empty otherwise.</summary>
     public IReadOnlyList<AnalysisCause> Causes { get; init; } = [];
+
+    /// <summary>The plan whose repetition target applies to the exercise (<see cref="PlanTarget"/>); null without one.</summary>
+    public Guid? TargetPlanId { get; init; }
+
+    /// <summary>
+    /// True when the target needs a session from its plan and the period has none: the recommendation then ignores the
+    /// target, and the app hides it in a workout from that plan unless it is a deload or a plateau.
+    /// </summary>
+    public bool PlanTargetWithoutSession { get; init; }
+
+    /// <summary>The session the double progression and holding start from; the last one unless a plan target needs another.</summary>
+    internal AnalysisSession ProgressionSession
+    {
+        get => field ?? Sessions[^1];
+        init;
+    }
 }
 
 /// <summary>Volume and working sets of all exercises in a 7-day bucket from the period start.</summary>
@@ -248,7 +301,8 @@ public static class TrainingAnalysis
         int days = today.DayNumber - start.DayNumber + 1;
         ExerciseAnalysis[] analyses = collectors.Values
             .Where(collector => collector.HasAnalysis)
-            .Select(collector => collector.Analyze(days, goal))
+            .Select(collector => collector.Analyze(
+                days, goal, PlanTarget.Of(collector.ExerciseId, options?.Plans, options?.PlanId)))
             .OrderByDescending(item => item.Sessions[^1].Day)
             .ThenBy(item => item.Name, StringComparer.Ordinal)
             .ThenBy(item => item.ExerciseId)
@@ -292,8 +346,8 @@ public static class TrainingAnalysis
                         Recommendation = item.Recommendation with
                         {
                             Kind = RecommendationKind.KeepWeight,
-                            SuggestedWeightKg = item.Sessions[^1].TopLoggedWeightKg,
-                            SuggestedRepetitions = item.Sessions[^1].TopSetMinRepetitions,
+                            SuggestedWeightKg = item.ProgressionSession.TopLoggedWeightKg,
+                            SuggestedRepetitions = item.ProgressionSession.TopSetMinRepetitions,
                             SleepMinutes = shortSleep,
                             Recovery = recovery,
                         },
@@ -350,14 +404,17 @@ public static class TrainingAnalysis
             collector.AddBlock(block, factor, bodyweightKg);
             if (!inWorkout.Contains(collector)) inWorkout.Add(collector);
         }
-        foreach (ExerciseCollector collector in inWorkout) collector.EndWorkout(workout.WorkoutId, day);
+        foreach (ExerciseCollector collector in inWorkout) collector.EndWorkout(workout.WorkoutId, workout.SourcePlanId, day);
     }
 
     /// <summary>German reason text of a recommendation; the app words it identically.</summary>
     public static string RecommendationText(TrainingRecommendation recommendation)
     {
         ArgumentNullException.ThrowIfNull(recommendation);
-        string range = $"{recommendation.RepetitionRangeLow}–{recommendation.RepetitionRangeHigh} Wdh.";
+        bool single = recommendation.RepetitionRangeLow == recommendation.RepetitionRangeHigh;
+        string range = single
+            ? $"{recommendation.RepetitionRangeLow} Wdh."
+            : $"{recommendation.RepetitionRangeLow}–{recommendation.RepetitionRangeHigh} Wdh.";
         string? weight = recommendation.SuggestedWeightKg is { } kg ? Kg(kg) : null;
         return recommendation.Kind switch
         {
@@ -372,7 +429,7 @@ public static class TrainingAnalysis
                 $"Gewicht halten: Ruhepuls {recovery.RestingHeartRateBpm} bpm (Schnitt {recovery.AverageRestingHeartRateBpm}) " +
                 $"und HRV {recovery.HrvSdnnMs} ms (Schnitt {recovery.AverageHrvSdnnMs}) deutlich schlechter als dein Schnitt.",
             RecommendationKind.KeepWeight =>
-                $"Unter {recommendation.RepetitionRangeLow} Wdh. im Bereich {range}: {weight ?? "Belastung"} halten, " +
+                $"Unter {recommendation.RepetitionRangeLow} Wdh.{(single ? string.Empty : $" im Bereich {range}")}: {weight ?? "Belastung"} halten, " +
                 $"bis alle Sätze {recommendation.SuggestedRepetitions} Wdh. schaffen.",
             RecommendationKind.Hold => HoldText(recommendation, weight),
             RecommendationKind.Deload => weight is null
@@ -448,6 +505,8 @@ public static class TrainingAnalysis
         private int currentTimedSets;
         private bool timed;
 
+        public Guid ExerciseId => exerciseId;
+
         public string Name { get; private set; } = string.Empty;
 
         public ExerciseType Type { get; private set; }
@@ -488,7 +547,7 @@ public static class TrainingAnalysis
             if (bodyweightKg is null && bodyweightFactor > 0m && current.Count > before) currentBodyweightMissing = true;
         }
 
-        public void EndWorkout(Guid workoutId, DateOnly day)
+        public void EndWorkout(Guid workoutId, Guid? sourcePlanId, DateOnly day)
         {
             if (currentTimedSets > 0) loads.Add(new AnalysisLoad(exerciseId, day, currentTimedSets, 0m));
             currentTimedSets = 0;
@@ -507,13 +566,16 @@ public static class TrainingAnalysis
                 TrainingStatistics.MaxOrNull(top.Select(set => set.LoggedWeightKg)),
                 current.Count(set => set.Rir is not null),
                 current.Count(set => set.Rir is <= 0m),
-                currentBodyweightMissing));
+                currentBodyweightMissing)
+            {
+                SourcePlanId = sourcePlanId,
+            });
             loads.Add(new AnalysisLoad(exerciseId, day, current.Count, sessions[^1].VolumeKg));
             current.Clear();
             currentBodyweightMissing = false;
         }
 
-        public ExerciseAnalysis Analyze(int days, BodyGoalKind? goal)
+        public ExerciseAnalysis Analyze(int days, BodyGoalKind? goal, PlanTarget? target)
         {
             List<AnalysisSession> trend = sessions.Where(item => !item.BodyweightMissing).ToList();
             Thirds e1rm = Thirds.Of(trend.Select(item => item.EstimatedOneRepMaxKg).ToArray());
@@ -526,8 +588,15 @@ public static class TrainingAnalysis
             ExerciseProgressStatus status = StatusOf(trend.Count, e1rmChange, sinceBest);
             if (holds && status == ExerciseProgressStatus.Stagnating) status = ExerciseProgressStatus.Holding;
             List<FatigueSignal> fatigue = Fatigue.Of(trend);
+            // Another active plan holds the exercise too: a heavy day must not decide the suggestion of the light plan.
+            AnalysisSession? compared = target is { OwnSessionsOnly: true }
+                ? sessions.FindLast(item => item.SourcePlanId == target.PlanId)
+                : sessions[^1];
+            var progression = new ProgressionBasis(
+                compared ?? sessions[^1], target is null || compared is null ? null : (target.Low, target.High));
             TrainingRecommendation recommendation = Recommendations.Of(
-                sessions[^1], Type, new RecommendationState(status, fatigue.Count > 0, e1rmChange, holds ? goal : null),
+                sessions[^1], Type,
+                new RecommendationState(status, fatigue.Count > 0, e1rmChange, holds ? goal : null, progression),
                 sinceBest, StepCents());
             return new ExerciseAnalysis(
                 exerciseId,
@@ -546,7 +615,12 @@ public static class TrainingAnalysis
                 sessions.Sum(item => item.WorkingSets) * 7m / days,
                 status,
                 fatigue,
-                recommendation);
+                recommendation)
+            {
+                TargetPlanId = target?.PlanId,
+                PlanTargetWithoutSession = compared is null,
+                ProgressionSession = progression.Session,
+            };
         }
 
         /// <summary>Sessions after the first one that reached the best estimated one-rep max.</summary>
@@ -657,13 +731,20 @@ public static class TrainingAnalysis
     }
 
     /// <summary>
+    /// The session the double progression and holding start from, and the plan's repetition target; without a target the
+    /// range follows from the session.
+    /// </summary>
+    private sealed record ProgressionBasis(AnalysisSession Session, (int Low, int High)? Target);
+
+    /// <summary>
     /// Inputs of a recommendation besides the last session; <paramref name="HoldingGoal"/> is maintain or cut, else null.
     /// </summary>
     private sealed record RecommendationState(
         ExerciseProgressStatus Status,
         bool Fatigued,
         decimal? EstimatedOneRepMaxChangePercent,
-        BodyGoalKind? HoldingGoal);
+        BodyGoalKind? HoldingGoal,
+        ProgressionBasis Progression);
 
     private static class Recommendations
     {
@@ -676,59 +757,61 @@ public static class TrainingAnalysis
         {
             bool weighted = type is ExerciseType.Strength or ExerciseType.BodyweightLoaded;
             decimal? step = weighted ? stepCents / 100m : null;
-            decimal? logged = weighted ? last.TopLoggedWeightKg : null;
+            AnalysisSession compared = state.Progression.Session;
+            decimal? logged = weighted ? compared.TopLoggedWeightKg : null;
             ExerciseProgressStatus status = state.Status;
             if (!state.Fatigued && status == ExerciseProgressStatus.Regressing && state.HoldingGoal is { } goal
                 && state.EstimatedOneRepMaxChangePercent > DeloadDeclinePercent)
             {
-                TrainingRecommendation progression = DoubleProgression(last, weighted, logged, step, sinceBest);
+                TrainingRecommendation progression = DoubleProgression(state.Progression, weighted, logged, step, sinceBest);
                 return progression with
                 {
                     Kind = RecommendationKind.Hold,
                     SuggestedWeightKg = logged,
-                    SuggestedRepetitions = last.TopSetMinRepetitions,
+                    SuggestedRepetitions = compared.TopSetMinRepetitions,
                     BodyGoal = goal,
                     HoldReason = HoldReason.SlightDecline,
                 };
             }
             if (state.Fatigued || status == ExerciseProgressStatus.Regressing)
             {
-                decimal? deload = DeloadWeight(logged, stepCents);
+                decimal? lastLogged = weighted ? last.TopLoggedWeightKg : null;
+                decimal? deload = DeloadWeight(lastLogged, stepCents);
                 return new TrainingRecommendation(RecommendationKind.Deload, deload,
-                    WeightStepKg: step, SessionsSinceBest: sinceBest, WeightChangePercent: Percent(logged, deload));
+                    WeightStepKg: step, SessionsSinceBest: sinceBest, WeightChangePercent: Percent(lastLogged, deload));
             }
             if (status == ExerciseProgressStatus.Stagnating && sinceBest >= SessionsForChangeStimulus)
             {
                 return new TrainingRecommendation(RecommendationKind.ChangeStimulus, WeightStepKg: step,
                     SessionsSinceBest: sinceBest);
             }
-            TrainingRecommendation result = DoubleProgression(last, weighted, logged, step, sinceBest);
+            TrainingRecommendation result = DoubleProgression(state.Progression, weighted, logged, step, sinceBest);
             return state.HoldingGoal == BodyGoalKind.Cut && result.Kind == RecommendationKind.IncreaseReps
                 ? result with
                 {
                     Kind = RecommendationKind.Hold,
-                    SuggestedRepetitions = last.TopSetMinRepetitions,
+                    SuggestedRepetitions = compared.TopSetMinRepetitions,
                     BodyGoal = BodyGoalKind.Cut,
                     HoldReason = HoldReason.InRange,
                 }
                 : result;
         }
 
-        /// <summary>Double progression in the range of the last session's best top set.</summary>
+        /// <summary>Double progression in the plan's target, else in the range of the session's best top set.</summary>
         private static TrainingRecommendation DoubleProgression(
-            AnalysisSession last,
+            ProgressionBasis progression,
             bool weighted,
             decimal? logged,
             decimal? step,
             int sinceBest)
         {
-            (int low, int high) = last.TopSetMaxRepetitions switch
+            (int low, int high) = progression.Target ?? progression.Session.TopSetMaxRepetitions switch
             {
                 <= 5 => (3, 5),
                 <= 12 => (6, 12),
                 _ => (13, 20),
             };
-            int reps = last.TopSetMinRepetitions;
+            int reps = progression.Session.TopSetMinRepetitions;
             RecommendationKind kind;
             decimal? weight = logged;
             int? target;

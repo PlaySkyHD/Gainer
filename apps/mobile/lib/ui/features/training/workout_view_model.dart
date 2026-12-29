@@ -15,6 +15,7 @@ import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/mobility_exercise.dart';
 import '../../../domain/models/training/previous_values.dart';
 import '../../../domain/models/training/training_analysis.dart';
+import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/training_suggestion.dart';
 import '../../../domain/models/training/training_trends.dart';
@@ -57,6 +58,7 @@ class WorkoutViewModel extends ChangeNotifier {
   }) : _preferences = repository.preferences {
     _preferences.weightUnit.addListener(_onWeightUnit);
     repository.cardio?.changes.addListener(_onCardioChanged);
+    repository.planChanges.addListener(_onPlansChanged);
     _trainingPresetsSubscription = activeWorkout.restSettings?.watch().listen(
       _onTrainingPresets,
       onError: (Object _) {},
@@ -79,6 +81,7 @@ class WorkoutViewModel extends ChangeNotifier {
   List<CatalogExercise> _catalog = const [];
   List<BodyGoal> _bodyGoals = const [];
   List<DailyRecoveryDay> _recoveryDays = const [];
+  List<TrainingPlanModel> _plans = const [];
   TrainingRestSettings _trainingPresets = TrainingRestSettings.defaults;
   StreamSubscription<StoredTrainingRestSettings>? _trainingPresetsSubscription;
   TrainingAnalysis? _analysis;
@@ -90,6 +93,8 @@ class WorkoutViewModel extends ChangeNotifier {
     List<CatalogExercise> catalog,
     List<BodyGoal> bodyGoals,
     List<DailyRecoveryDay> recoveryDays,
+    List<TrainingPlanModel> plans,
+    String? planId,
     LocalDay today,
   })?
   _analyzedInputs;
@@ -241,14 +246,40 @@ class WorkoutViewModel extends ChangeNotifier {
         in _currentAnalysis()?.exercises ?? const <ExerciseAnalysis>[]) {
       if (item.exerciseId != block.sourceExerciseId) continue;
       // Zu wenige Daten: keine Änderung und keine Hinweiszeile (#897).
-      return item.status == ExerciseProgressStatus.insufficientData
+      // Ohne Einheit aus dem Plan stammte der Wert aus einem anderen Plan.
+      return item.status == ExerciseProgressStatus.insufficientData ||
+              !item.suggestsForPlan
           ? null
           : item.recommendation;
     }
     return null;
   }
 
-  /// Analyse je Verlauf, Check-ins, Katalog und Starttag nur einmal rechnen.
+  /// Wiederholungsziel des Plans für die Übung im aktiven Training, unabhängig
+  /// von den Schaltern für Vorschläge; `null` ohne Ziel, ohne lokalen Plan und
+  /// bei Übungen auf Zeit oder Strecke. `workingSets` sind die Arbeitssätze im
+  /// Plan.
+  ({RepetitionRange range, int workingSets})? planTargetOf(WorkoutBlock block) {
+    final planId = _workout?.sourcePlanId;
+    if (!isActive ||
+        planId == null ||
+        !block.exerciseTypeSnapshot.hasRepetitions) {
+      return null;
+    }
+    final entries = _plans
+        .where((plan) => plan.planId == planId)
+        .expand((plan) => plan.entries)
+        .where((entry) => entry.exerciseId == block.sourceExerciseId);
+    for (final entry in entries) {
+      if (entry.repetitionTarget case final range?) {
+        return (range: range, workingSets: entry.workingSets);
+      }
+    }
+    return null;
+  }
+
+  /// Analyse je Verlauf, Check-ins, Katalog, Plänen und Starttag nur einmal
+  /// rechnen.
   TrainingAnalysis? _currentAnalysis() {
     final workout = _workout;
     if (workout == null) return null;
@@ -260,6 +291,8 @@ class WorkoutViewModel extends ChangeNotifier {
         identical(inputs.catalog, _catalog) &&
         identical(inputs.bodyGoals, _bodyGoals) &&
         identical(inputs.recoveryDays, _recoveryDays) &&
+        identical(inputs.plans, _plans) &&
+        inputs.planId == workout.sourcePlanId &&
         inputs.today == today) {
       return _analysis;
     }
@@ -269,6 +302,8 @@ class WorkoutViewModel extends ChangeNotifier {
       catalog: _catalog,
       bodyGoals: _bodyGoals,
       recoveryDays: _recoveryDays,
+      plans: _plans,
+      planId: workout.sourcePlanId,
       today: today,
     );
     try {
@@ -281,6 +316,8 @@ class WorkoutViewModel extends ChangeNotifier {
         options: TrainingAnalysisOptions(
           bodyGoals: _bodyGoals,
           recoveryDays: _recoveryDays,
+          plans: _plans,
+          planIds: [?workout.sourcePlanId],
         ),
       );
     } catch (_) {
@@ -611,6 +648,16 @@ class WorkoutViewModel extends ChangeNotifier {
     );
   }
 
+  /// Ein geändertes Wiederholungsziel gilt sofort, auch bei offenem Training.
+  void _onPlansChanged() {
+    unawaited(_loadPlans().then((_) => _notify(), onError: (Object _) {}));
+  }
+
+  Future<void> _loadPlans() async {
+    final plans = await repository.readPlans(includeArchived: true);
+    if (!_disposed && !listEquals(plans, _plans)) _plans = plans;
+  }
+
   /// Namen kommen aus dem lokalen Katalog-Cache; nur wenn dort Einträge des
   /// Trainings fehlen, wird der Katalog geladen.
   Future<void> _loadMobilityNames() async {
@@ -687,10 +734,12 @@ class WorkoutViewModel extends ChangeNotifier {
   /// Training bedienbar, nur die jeweilige Zusatzinformation fehlt: ohne Check-ins
   /// rechnet der Vorschlag ohne Körpergewicht und Schlaf, ohne Körperziele
   /// wie im Aufbau, ohne gespeicherte
-  /// Trainingsvorgaben gelten die Standardwerte, ohne Mobility-Katalog zeigen
+  /// Trainingsvorgaben gelten die Standardwerte, ohne Pläne fehlen deren
+  /// Wiederholungsziele, ohne Mobility-Katalog zeigen
   /// die Einträge einen neutralen Namen, ohne Cardio-Einheiten zählt nur der
   /// Haken von Hand.
   Future<void> _loadSupportData() async {
+    await _tryLoad(_loadPlans);
     await _tryLoad(() async {
       final checkIns = await repository.readCheckIns();
       if (!_disposed) _checkIns = checkIns;
@@ -1527,6 +1576,7 @@ class WorkoutViewModel extends ChangeNotifier {
     if (pending != null) scheduleMicrotask(() => settleSet(pending.setId));
     _preferences.weightUnit.removeListener(_onWeightUnit);
     repository.cardio?.changes.removeListener(_onCardioChanged);
+    repository.planChanges.removeListener(_onPlansChanged);
     unawaited(_trainingPresetsSubscription?.cancel());
     super.dispose();
   }

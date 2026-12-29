@@ -78,6 +78,7 @@ Map<String, Object?>? threeWayMerge({
     final baseState = _clone(base) as Map<String, dynamic>;
     final ourState = _clone(ours) as Map<String, dynamic>;
     _keepCardioFields(baseState, ourState);
+    _keepRepetitionTargets(baseState, ourState);
     return _merge(
       spec,
       baseState,
@@ -142,7 +143,7 @@ const _derivedKey = 'totals';
 const _positionKey = 'position';
 
 /// Objekte, in die der Merge nicht hineinsieht.
-const _opaqueKeys = {'derivation'};
+const _opaqueKeys = {'derivation', _repetitionTarget};
 
 final class _MergeConflict implements Exception {
   const _MergeConflict();
@@ -362,8 +363,33 @@ void _nameMissingTargets(Map<String, dynamic> json) {
   }
 }
 
+const _repetitionTarget = 'repetitionTarget';
+
+Iterable<Map<String, dynamic>> _planEntries(Map<String, dynamic> state) =>
+    (state['entries'] as List? ?? const []).whereType<Map<String, dynamic>>();
+
+/// Wie [_keepCardioFields] für das Wiederholungsziel eines Planeintrags.
+void _keepRepetitionTargets(
+  Map<String, dynamic> base,
+  Map<String, dynamic> ours,
+) {
+  final stored = {
+    for (final entry in _planEntries(base))
+      if (entry.containsKey(_repetitionTarget))
+        entry['entryId']: entry[_repetitionTarget],
+  };
+  for (final entry in _planEntries(ours)) {
+    if (stored.containsKey(entry['entryId'])) {
+      entry.putIfAbsent(_repetitionTarget, () => stored[entry['entryId']]);
+    }
+  }
+}
+
 Map<String, Object?> _normalizedPlan(Map<String, dynamic> json) {
   _nameMissingTargets(json);
+  for (final entry in _planEntries(json)) {
+    entry.putIfAbsent(_repetitionTarget, () => null);
+  }
   final plan = TrainingPlanModel.fromJson(json);
   validateTrainingPlan(plan);
   return plan.toJson();

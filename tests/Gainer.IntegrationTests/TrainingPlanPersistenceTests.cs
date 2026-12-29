@@ -50,6 +50,63 @@ public sealed class TrainingPlanPersistenceTests
     }
 
     [TestMethod]
+    public async Task RepetitionTargetStaysWithoutTheFieldAndIsReplacedOrRemovedWithIt()
+    {
+        (string connectionString, Guid userId, _) = await CreateDatabaseAsync();
+        Guid[] exerciseIds = await BaseExerciseIdsAsync(connectionString, userId, 1);
+        Guid planId = Guid.NewGuid();
+        Guid a = Guid.NewGuid(), b = Guid.NewGuid();
+        TrainingPlanEntryValues E(Guid id, RepetitionTarget? target) => new(id, exerciseIds[0], 0, 3, null, null, target);
+        RepetitionTarget range = RepetitionTarget.Range(8, 10), other = RepetitionTarget.Range(5, 5), none = RepetitionTarget.None;
+        (TrainingPlanEntryValues[] Save, RepetitionTarget?[] Stored)[] steps =
+        [
+            ([E(a, range), E(b, none)], [range, null]),
+            // An older app sends no target: the stored one stays with its entry, also at another position.
+            ([E(b, null), E(a, null)], [null, range]),
+            ([E(a, other), E(b, range)], [other, range]),
+            ([E(a, none), E(b, null)], [null, range]),
+            // A new entry of an older app starts without a target.
+            ([E(Guid.NewGuid(), null)], [null]),
+        ];
+
+        for (int index = 0; index < steps.Length; index++)
+        {
+            await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+            var handler = Handler(context, userId);
+            TrainingPlanValues values = Plan(planId, "Push", steps[index].Save);
+            TrainingPlanSnapshot saved = index == 0
+                ? await handler.CreateAsync(CreateTrainingPlanMutation.Create(Metadata(), values), TestContext.CancellationToken)
+                : await handler.UpdateAsync(UpdateTrainingPlanMutation.Create(Metadata(), index, values), TestContext.CancellationToken);
+            Assert.AreSequenceEqual(steps[index].Stored, saved.Entries.Select(item => item.RepetitionTarget).ToArray());
+            context.ChangeTracker.Clear();
+            (int?, int?)[] stored = await context.TrainingPlanEntries.OrderBy(item => item.Position)
+                .Select(item => new ValueTuple<int?, int?>(item.TargetRepetitionsLow, item.TargetRepetitionsHigh))
+                .ToArrayAsync(TestContext.CancellationToken);
+            Assert.AreSequenceEqual(steps[index].Stored.Select(item => (item?.Low, item?.High)).ToArray(), stored);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(8, null)]
+    [DataRow(null, 8)]
+    [DataRow(9, 8)]
+    [DataRow(0, 8)]
+    [DataRow(8, 101)]
+    public async Task PostgreSqlRejectsAnInvalidRepetitionTarget(int? low, int? high)
+    {
+        (string connectionString, Guid userId, _) = await CreateDatabaseAsync();
+        Guid[] exerciseIds = await BaseExerciseIdsAsync(connectionString, userId, 1);
+        Guid planId = Guid.NewGuid();
+        await using AppDbContext context = PostgreSqlTestFixture.CreateContext(connectionString, userId);
+        context.TrainingPlans.Add(PlanRow(planId, "Push", 0));
+        TrainingPlanEntry entry = EntryRow(planId, 0, exerciseIds[0], 0, 3);
+        entry.TargetRepetitionsLow = low;
+        entry.TargetRepetitionsHigh = high;
+        context.TrainingPlanEntries.Add(entry);
+        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(TestContext.CancellationToken));
+    }
+
+    [TestMethod]
     public async Task UpdateWithWrongVersionOnActivePlanIsAConflictAndKeepsEntries()
     {
         (string connectionString, Guid userId, _) = await CreateDatabaseAsync();
