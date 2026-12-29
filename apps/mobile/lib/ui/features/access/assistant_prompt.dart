@@ -236,6 +236,10 @@ class _AssistantPromptState extends State<AssistantPrompt> {
       context: context,
       builder: (sheetContext) {
         _sheetRoute = ModalRoute.of<_Outcome>(sheetContext);
+        // Vor diesem ersten Bau kannte [_onChanged] die Route noch nicht.
+        if (_invitationPending) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => _onChanged());
+        }
         void setUp() => Navigator.of(sheetContext).pop(_Outcome.setUp);
         void close() => Navigator.of(sheetContext).pop(_Outcome.close);
         return PopScope<_Outcome>(

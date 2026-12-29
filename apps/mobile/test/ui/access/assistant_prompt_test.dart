@@ -386,6 +386,37 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('an invitation arrives at any point while it opens', (
+      tester,
+    ) async {
+      var betweenPushAndBuild = 0;
+      for (var delay = 0; delay < 40; delay++) {
+        await tester.pumpWidget(const SizedBox());
+        final app = await _start(tester, holdList: true);
+        app.server.hold!.complete();
+        for (var i = 0; i < delay; i++) {
+          await Future<void>.microtask(() {});
+        }
+        final pushed = tester
+            .state<NavigatorState>(find.byType(Navigator).first)
+            .canPop();
+        // Ohne Frame seit dem Öffnen ist das Sheet noch nicht gebaut.
+        if (pushed && find.text(_hint).evaluate().isEmpty) {
+          betweenPushAndBuild++;
+        }
+        app.controller.receiveInvitation('token');
+        await tester.pumpAndSettle();
+        expect(find.text(_invitation), findsOneWidget, reason: 'delay $delay');
+        expect(find.text(_hint), findsNothing, reason: 'delay $delay');
+        expect(await app.seen(), isNull, reason: 'delay $delay');
+
+        await tester.tap(find.text('Abbrechen'));
+        await tester.pumpAndSettle();
+        expect(find.text(_hint), findsOneWidget, reason: 'delay $delay');
+      }
+      expect(betweenPushAndBuild, inExclusiveRange(0, 40));
+    });
+
     testWidgets('closing all routes leaves it unseen', (tester) async {
       final app = await _start(tester);
       expect(find.text(_hint), findsOneWidget);
