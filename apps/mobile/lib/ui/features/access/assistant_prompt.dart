@@ -180,7 +180,7 @@ class _AssistantPromptState extends State<AssistantPrompt> {
     if (connected) return _decide();
     final outdated = await _outdated();
     if (!_accountOpen || _waiting) return;
-    if (outdated || !_homeIsFree()) return _decide();
+    if (outdated || !_fitsNow()) return _decide();
     await _show();
   }
 
@@ -199,6 +199,10 @@ class _AssistantPromptState extends State<AssistantPrompt> {
   Future<bool> _exercising() async =>
       await _account.cardio.readDraft() != null ||
       (await _account.training.readDiary()).any((workout) => workout.isActive);
+
+  /// Letzte Prüfung ohne `await` bis zum Anzeigen: Während [_outdated] den
+  /// Merker liest, kann eine neuere Antwort eine Verbindung melden.
+  bool _fitsNow() => !_account.assistants.foundAssistant && _homeIsFree();
 
   /// Nichts liegt über der Startseite, und niemand tippt gerade.
   bool _homeIsFree() {

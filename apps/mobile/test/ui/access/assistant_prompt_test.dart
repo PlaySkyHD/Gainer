@@ -260,6 +260,39 @@ void main() {
       expect(await app.seen(), 'done');
     });
 
+    testWidgets('a newer answer arrives at any point of the last check', (
+      tester,
+    ) async {
+      final outcomes = <bool>{};
+      for (var delay = 0; delay < 40; delay++) {
+        await tester.pumpWidget(const SizedBox());
+        final app = await _start(tester, holdList: true);
+        final older = app.server.hold!;
+        final newer = app.server.hold = Completer<void>();
+        final answer = app.account.assistants.list();
+        older.complete();
+        for (var i = 0; i < delay; i++) {
+          await Future<void>.microtask(() {});
+        }
+        app.server.connected = true;
+        newer.complete();
+        await answer;
+        // Nur ein Sheet, das vor der Antwort offen war, darf stehen bleiben.
+        final openBefore = tester
+            .state<NavigatorState>(find.byType(Navigator).first)
+            .canPop();
+        await tester.pumpAndSettle();
+        expect(
+          find.text(_hint),
+          openBefore ? findsOneWidget : findsNothing,
+          reason: 'delay $delay',
+        );
+        outcomes.add(openBefore);
+      }
+      // Die Verzögerungen decken die ganze Prüfung bis zum Anzeigen ab.
+      expect(outcomes, {true, false});
+    });
+
     testWidgets('„Neu in Gainer“ was shown', (tester) async {
       final app = await _start(tester, notes: _notes);
       expect(find.text('Neu in Gainer 0.3.0'), findsOneWidget);

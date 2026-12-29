@@ -34,6 +34,12 @@ class AssistantConnections {
   /// Ob ein Assistent verbunden ist; null, solange die Liste nie geladen ist.
   ValueListenable<bool?> get connected => _connected;
 
+  /// Ob seit dem Öffnen des Kontos eine Antwort einen Assistenten enthielt,
+  /// auch eine überholte. Gilt sofort, anders als das Speichern über
+  /// [onConnected].
+  bool get foundAssistant => _foundAssistant;
+  bool _foundAssistant = false;
+
   Future<void>? _refreshing;
   bool _refreshAgain = false;
 
@@ -48,7 +54,10 @@ class AssistantConnections {
     _requireOnline();
     final request = ++_latest;
     final result = await api.listConnectors();
-    if (result.isNotEmpty) unawaited(_reportConnected());
+    if (result.isNotEmpty) {
+      _foundAssistant = true;
+      unawaited(_reportConnected());
+    }
     if (request == _latest) _show({for (final session in result) session.id});
     return result;
   }
