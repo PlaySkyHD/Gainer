@@ -30,6 +30,7 @@ final class GainerFlutterViewController: FlutterViewController {
 
 /// Merkt sich vom Beginn bis zum Ende, welche Berührungen zur App gehören. So sieht Flutter jede
 /// Berührung ganz oder gar nicht, auch wenn ihre Ansicht unterwegs verschwindet.
+@MainActor
 struct OwnTouches {
   private var active: Set<ObjectIdentifier> = []
 

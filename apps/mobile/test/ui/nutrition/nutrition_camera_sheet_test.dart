@@ -51,12 +51,8 @@ void main() {
     await settle(tester);
   }
 
-  /// Öffnet im Sheet „Hinzufügen“ den Weg [mode] und darin die Kamera.
-  Future<void> openCamera(
-    WidgetTester tester,
-    String mode,
-    Finder button,
-  ) async {
+  /// Öffnet im Sheet „Hinzufügen“ den Weg [mode].
+  Future<void> openMode(WidgetTester tester, String mode) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     tester.view.padding = const FakeViewPadding(top: 59, bottom: 34);
@@ -84,6 +80,15 @@ void main() {
     await settle(tester);
     await tap(tester, find.byKey(const ValueKey('nutrition-add-food')));
     await tap(tester, find.byKey(ValueKey('nutrition-mode-$mode')));
+  }
+
+  /// Öffnet im Weg [mode] über [button] die Kamera.
+  Future<void> openCamera(
+    WidgetTester tester,
+    String mode,
+    Finder button,
+  ) async {
+    await openMode(tester, mode);
     await tap(tester, button);
     await tap(tester, find.text('Kamera'));
     // Die Kamera im Vollbild meldet Flutter den Hintergrund.
@@ -119,18 +124,31 @@ void main() {
       expect(online.estimates, 1);
       expect(find.text('Skyr'), findsOneWidget);
     });
+
+    testWidgets('$name bei offener Kamera führt zur Etikett-Prüfung', (
+      tester,
+    ) async {
+      await openCamera(tester, 'label', _labelButton);
+      await touch(tester);
+      await closeCamera(tester, _image());
+
+      expect(
+        find.byKey(const ValueKey('nutrition-label-close')).hitTestable(),
+        findsOneWidget,
+      );
+    });
   }
 
-  testWidgets('nach einem Tipp bei offener Kamera öffnet sich die '
-      'Etikett-Prüfung', (tester) async {
-    await openCamera(tester, 'label', _labelButton);
+  testWidgets('ein Tipp bei offenem Barcode-Scanner lässt das Sheet offen', (
+    tester,
+  ) async {
+    await openMode(tester, 'barcode');
     await tester.tapAt(const Offset(195, 50));
-    await closeCamera(tester, _image());
+    await settle(tester);
+    camera.barcode.complete('40012345678901');
+    await settle(tester);
 
-    expect(
-      find.byKey(const ValueKey('nutrition-label-close')).hitTestable(),
-      findsOneWidget,
-    );
+    expect(find.text('Produkt nicht gefunden'), findsOneWidget);
   });
 
   testWidgets('nach dem Abbruch der Kamera schließt ein Tipp auf den '
@@ -151,6 +169,7 @@ CapturedImage _image() =>
 
 class _Camera implements CapturePlatform {
   final result = Completer<CapturedImage?>();
+  final barcode = Completer<String?>();
 
   @override
   Future<CapturedImage?> capturePhoto() => result.future;
@@ -159,7 +178,7 @@ class _Camera implements CapturePlatform {
   Future<CapturedImage?> chooseImage() => throw UnimplementedError();
 
   @override
-  Future<String?> scanBarcode() => throw UnimplementedError();
+  Future<String?> scanBarcode() => barcode.future;
 }
 
 class _Online implements NutritionOnlineProvider {
