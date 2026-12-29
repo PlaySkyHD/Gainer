@@ -1052,6 +1052,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
     // Mengenschritt nur so viel, wie er braucht.
     return showGainerSheet<FoodComponentDraft>(
       context: context,
+      respectPopScope: true,
       builder: (sheetContext) {
         _closeEntrySheet = () => Navigator.of(sheetContext).pop();
         return StatefulBuilder(
@@ -1063,13 +1064,20 @@ class _NutritionScreenState extends State<NutritionScreen> {
             });
             return AnimatedBuilder(
               animation: vm,
-              builder: (context, _) => _entrySheetContent(
-                context,
-                sheetContext,
-                setSheetState,
-                vm,
-                target,
-                navigation,
+              // iOS reicht Berührungen der Kamera an die App darunter weiter.
+              builder: (context, _) => PopScope(
+                canPop: !vm.cameraOpen,
+                child: AbsorbPointer(
+                  absorbing: vm.cameraOpen,
+                  child: _entrySheetContent(
+                    context,
+                    sheetContext,
+                    setSheetState,
+                    vm,
+                    target,
+                    navigation,
+                  ),
+                ),
               ),
             );
           },
