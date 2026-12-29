@@ -50,7 +50,7 @@ public static class ConnectorConsentPage
             <h1>Gainer mit {{client}} verbinden</h1>
             <p>{{client}} möchte deine Gainer-Daten lesen: Trainings, Übungen, Körpergewicht, Körpermaße, Ernährung und Ziele.</p>
             {{WritePermission(request, client)}}
-            <p class="hint">Die Daten gehen an {{host}} und werden dort verarbeitet. Du kannst die Verbindung in der Gainer-App unter Profil › Verbundene Apps jederzeit trennen.</p>
+            <p class="hint">Die Daten gehen an {{host}} und werden dort verarbeitet. Du kannst die Verbindung in der Gainer-App unter Mehr jederzeit trennen.</p>
             <button id="approve" type="button">Mit Passkey anmelden und erlauben</button>
             <p id="status" role="status"></p>
             <a href="{{html.Encode(denyUrl)}}">Ablehnen</a>

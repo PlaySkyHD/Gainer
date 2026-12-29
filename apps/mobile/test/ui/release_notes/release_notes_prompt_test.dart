@@ -112,6 +112,96 @@ void main() {
     }
   });
 
+  group('reported decision', () {
+    testWidgets('shown is reported while the sheet is open', (tester) async {
+      final decisions = <bool>[];
+      final controller = await _signedIn(tester, restored: true);
+      await _pumpHome(tester, controller, onDecided: decisions.add);
+
+      expect(find.text(_title), findsOneWidget);
+      expect(decisions, [true]);
+    });
+
+    testWidgets('a pending invitation leaves it open', (tester) async {
+      final decisions = <bool>[];
+      final controller = await _signedIn(tester, restored: true);
+      controller.receiveInvitation('link-token');
+      await _pumpHome(tester, controller, onDecided: decisions.add);
+
+      expect(decisions, isEmpty);
+    });
+
+    final nothing =
+        <
+          String,
+          ({
+            bool restored,
+            ReleaseNotes? notes,
+            Future<void> Function(_Controller) prepare,
+          })
+        >{
+          'missing notes': (restored: true, notes: null, prepare: (_) async {}),
+          'a version already seen': (
+            restored: true,
+            notes: _notes,
+            prepare: (controller) =>
+                controller.releaseNotesSeen!.markSeen('0.3.0'),
+          ),
+          'silent saving': (
+            restored: false,
+            notes: _notes,
+            prepare: (_) async {},
+          ),
+          'an unreadable store': (
+            restored: true,
+            notes: _notes,
+            prepare: (controller) async =>
+                controller.storeOverride = _BrokenStore(),
+          ),
+        };
+    for (final MapEntry(key: name, value: start) in nothing.entries) {
+      testWidgets('$name reports nothing shown', (tester) async {
+        final decisions = <bool>[];
+        final controller = await _signedIn(tester, restored: start.restored);
+        await start.prepare(controller);
+        await _pumpHome(
+          tester,
+          controller,
+          notes: start.notes,
+          onDecided: decisions.add,
+        );
+
+        expect(find.text(_title), findsNothing);
+        expect(decisions, [false]);
+      });
+    }
+  });
+
+  testWidgets('an answer after the widget is gone reports nothing', (
+    tester,
+  ) async {
+    final decisions = <bool>[];
+    final notes = Completer<ReleaseNotes?>();
+    final controller = await _signedIn(tester, restored: true);
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: ReleaseNotesPrompt(
+          controller: controller,
+          loadNotes: () => notes.future,
+          onDecided: decisions.add,
+          child: const SizedBox(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+    notes.complete(null);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(tester.takeException(), isNull);
+    expect(decisions, isEmpty);
+  });
+
   group('closing', () {
     testWidgets('the close button saves the version', (tester) async {
       final controller = await _signedIn(tester, restored: true);
@@ -253,6 +343,7 @@ Future<void> _pumpHome(
   MobileAuthController controller, {
   ReleaseNotes? notes = _notes,
   double textScale = 1,
+  ValueChanged<bool>? onDecided,
 }) async {
   await tester.pumpWidget(
     CupertinoApp(
@@ -271,6 +362,7 @@ Future<void> _pumpHome(
                 child: ReleaseNotesPrompt(
                   controller: controller,
                   loadNotes: () async => notes,
+                  onDecided: onDecided,
                   child: const CupertinoPageScaffold(
                     child: Center(child: Text('Signed-in home')),
                   ),

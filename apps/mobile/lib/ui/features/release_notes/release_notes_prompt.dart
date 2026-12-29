@@ -30,12 +30,17 @@ class ReleaseNotesPrompt extends StatefulWidget {
     required this.controller,
     required this.child,
     this.loadNotes = loadBundledReleaseNotes,
+    this.onDecided,
     super.key,
   });
 
   final MobileAuthController controller;
   final Widget child;
   final Future<ReleaseNotes?> Function() loadNotes;
+
+  /// Meldet, ob das Sheet in diesem Start erschienen ist: `true` beim
+  /// Zeigen, `false`, sobald feststeht, dass es nichts zu zeigen gibt.
+  final ValueChanged<bool>? onDecided;
 
   @override
   State<ReleaseNotesPrompt> createState() => _ReleaseNotesPromptState();
@@ -96,8 +101,15 @@ class _ReleaseNotesPromptState extends State<ReleaseNotesPrompt> {
     try {
       await _check();
     } on Object {
-      _handled = true;
+      _finish();
     }
+  }
+
+  /// In diesem Start gibt es nichts mehr zu zeigen.
+  void _finish() {
+    _handled = true;
+    // Abgebaut während des Lesens: Der Nachfolger prüft selbst.
+    if (mounted) widget.onDecided?.call(false);
   }
 
   Future<void> _check() async {
@@ -108,16 +120,17 @@ class _ReleaseNotesPromptState extends State<ReleaseNotesPrompt> {
     }
     final notes = await _notes;
     if (notes == null) {
-      _handled = true;
+      _finish();
       return;
     }
     final seen = await store.read();
     if (seen != null && compareReleaseVersions(seen, notes.version) >= 0) {
-      _handled = true;
+      _finish();
       return;
     }
     if (seen == null && !controller.restoredAccountAtStartup) {
       await _markSeen(store, notes.version);
+      _finish();
       return;
     }
     if (!mounted || controller.account == null || _invitationPending) return;
@@ -125,6 +138,7 @@ class _ReleaseNotesPromptState extends State<ReleaseNotesPrompt> {
   }
 
   Future<void> _show(ReleaseNotes notes, ReleaseNotesSeenStore store) async {
+    widget.onDecided?.call(true);
     final outcome = await showGainerSheet<_Outcome>(
       context: context,
       builder: (sheetContext) {

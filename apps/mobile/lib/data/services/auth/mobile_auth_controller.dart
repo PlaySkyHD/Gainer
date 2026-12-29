@@ -29,6 +29,7 @@ import '../../repositories/body/body_repository.dart';
 import '../../repositories/body/progress_photo_store.dart';
 import '../../repositories/cardio/cardio_repository.dart';
 import '../../repositories/cardio/watch_recording_importer.dart';
+import '../../repositories/connectors/assistant_connections.dart';
 import '../../repositories/health/cardio_health_exporter.dart';
 import '../../repositories/health/check_in_health_coordinator.dart';
 import '../../repositories/health/daily_activity_repository.dart';
@@ -520,10 +521,10 @@ class MobileAuthController extends ChangeNotifier
   Future<void> removePasskey(String id) => _onlineScope().api.deletePasskey(id);
 
   Future<List<ApiConnectorSession>> listConnectors() =>
-      _onlineScope().api.listConnectors();
+      _onlineScope().assistants.list();
 
   Future<void> removeConnector(String id) =>
-      _onlineScope().api.deleteConnector(id);
+      _onlineScope().assistants.remove(id);
 
   AccountScope _onlineScope() {
     final scope = account;
@@ -1995,6 +1996,15 @@ class AccountScope {
   late final ShareLinkRepository shareLinks = ApiShareLinkRepository(
     api: api,
     online: online,
+  );
+
+  /// Verbundene KI-Assistenten dieses Kontos; nur online, nicht im Sync. Ein
+  /// gemeinsamer Stand für „Mehr“, den Screen „KI-Assistent“ und den Hinweis.
+  late final AssistantConnections assistants = AssistantConnections(
+    api: api,
+    online: online,
+    onConnected: () =>
+        store.writeSyncMetadata(assistantPromptStateKey, assistantPromptDone),
   );
   ({Future<SyncRunReport> run, bool takesOver})? _syncInFlight;
   late final StreamSubscription<LocalMutation> _localCommitSubscription;

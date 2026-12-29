@@ -10,9 +10,6 @@ import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
 import 'connector_guide_screen.dart';
 
-/// Pfad des MCP-Endpunkts, den externe Assistenten wie ChatGPT aufrufen.
-const connectorMcpPath = '/api/v1/mcp';
-
 /// Per OAuth verbundene Assistenten (z. B. ChatGPT): ansehen und trennen.
 class ConnectedAppsScreen extends StatefulWidget {
   const ConnectedAppsScreen({required this.controller, super.key});
@@ -31,12 +28,6 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
   String? _error;
 
   bool get _online => widget.controller.account?.online ?? false;
-
-  String? get _mcpUrl {
-    final account = widget.controller.account;
-    if (account == null) return null;
-    return '${account.api.configuration.canonicalApiOrigin}$connectorMcpPath';
-  }
 
   /// Stand von [_online] beim letzten Blick, um eine wiederhergestellte
   /// Verbindung zu erkennen.
@@ -160,7 +151,7 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
   @override
   Widget build(BuildContext context) {
     return GainerScaffold(
-      title: 'Verbundene Apps',
+      title: 'KI-Assistent',
       onRefresh: _online ? _refresh : null,
       children: [
         _section(),
@@ -172,9 +163,9 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
           ),
         // Erst nach erfolgreichem Laden: offline oder bei Ladefehler ließe
         // sich ein neuer Assistent ohnehin nicht freigeben.
-        if ((_mcpUrl, _loading || _loadFailed) case (final url?, false)) ...[
+        if (!_loading && !_loadFailed) ...[
           const SizedBox(height: GainerSpacing.l),
-          _addSection(url),
+          _addSection(),
         ],
       ],
     );
@@ -182,12 +173,12 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
 
   /// Bleibt auch mit verbundenen Apps sichtbar, damit sich ein weiterer
   /// Assistent hinzufügen lässt.
-  Widget _addSection(String url) {
+  Widget _addSection() {
     return GainerGroupedSection(
       header: 'Assistent hinzufügen',
       children: [
         ConnectorUrlRow(
-          url: url,
+          url: connectorMcpUrl(widget.controller.configuration),
           rowKey: const ValueKey('connected-apps-mcp-url'),
         ),
         GainerListRow(
@@ -196,7 +187,7 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
           subtitle: 'Anleitung für ChatGPT und Claude',
           leadingIcon: CupertinoIcons.book,
           showChevron: true,
-          onTap: () => _openGuide(url),
+          onTap: _openGuide,
         ),
       ],
     );
@@ -204,12 +195,8 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
 
   /// Lädt nach der Rückkehr neu, damit ein gerade verbundener Assistent
   /// sofort in der Liste steht.
-  Future<void> _openGuide(String url) async {
-    await Navigator.of(context).push(
-      CupertinoPageRoute<void>(
-        builder: (_) => ConnectorGuideScreen(mcpUrl: url),
-      ),
-    );
+  Future<void> _openGuide() async {
+    await openConnectorGuide(context, widget.controller);
     if (mounted) await _refresh();
   }
 
@@ -227,8 +214,8 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
     if (_loadFailed) {
       return GainerGroupedSection(
         footer: _online
-            ? 'Verbundene Apps konnten nicht geladen werden. Prüfe deine Verbindung.'
-            : 'Verbundene Apps lassen sich nur mit Verbindung verwalten.',
+            ? 'KI-Assistenten konnten nicht geladen werden. Prüfe deine Verbindung.'
+            : 'KI-Assistenten lassen sich nur mit Verbindung verwalten.',
         children: [
           GainerListRow(
             title: 'Erneut versuchen',

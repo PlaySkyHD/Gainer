@@ -14,7 +14,7 @@ import '../../../data/services/auth/mobile_auth_controller.dart';
 import '../../../data/services/platform/pigeon_url_share_platform.dart';
 import '../../../domain/models/sharing/share_link_heart_rate.dart';
 import '../../features/access/account_operator_screen.dart';
-import '../../features/access/connected_apps_screen.dart';
+import '../../features/access/assistant_more_section.dart';
 import '../../features/access/logout_everywhere.dart';
 import '../../features/access/passkeys_screen.dart';
 import '../../features/appearance/appearance_more_section.dart';
@@ -83,11 +83,15 @@ class MobileShell extends StatelessWidget {
   const MobileShell({
     required this.controller,
     required this.account,
+    this.onPersonalDataPrompt,
     super.key,
   });
 
   final MobileAuthController controller;
   final AccountScope account;
+
+  /// Ob die von selbst geöffnete Seite „Persönliche Daten“ gerade offen ist.
+  final ValueChanged<bool>? onPersonalDataPrompt;
 
   /// Die Seite öffnet sich nur von selbst auf der Übersicht, ohne laufendes
   /// Training oder Cardio und solange dieses Konto aktiv ist.
@@ -106,6 +110,7 @@ class MobileShell extends StatelessWidget {
       child: PersonalDataPrompt(
         personalData: account.personalData,
         canOpen: _canPromptPersonalData,
+        onOpenChanged: onPersonalDataPrompt,
         triggers: Listenable.merge([
           controller.shell,
           account.activeWorkout,
@@ -463,10 +468,15 @@ class _MoreScreen extends StatelessWidget {
   void _push(BuildContext context, WidgetBuilder builder) =>
       Navigator.of(context).push(CupertinoPageRoute<void>(builder: builder));
 
-  /// Gruppen nach Aufgabe: Daten, Cardio und Gesundheit, Mitteilungen, Widgets,
-  /// Verbindungen, Konto, App, Info, Rechtliches; das Abmelden steht als
-  /// eigene Gruppe am Ende.
+  /// Gruppen nach Aufgabe: KI-Assistent, Daten, Cardio und Gesundheit,
+  /// Mitteilungen, Widgets, Verbindungen, Konto, App, Info, Rechtliches; das
+  /// Abmelden steht als eigene Gruppe am Ende.
   List<Widget> _moreSections(BuildContext context) => [
+    const SizedBox(height: GainerSpacing.l),
+    AssistantMoreSection(
+      controller: controller,
+      assistants: account.assistants,
+    ),
     const SizedBox(height: GainerSpacing.l),
     SyncNowSection(
       online: account.online,
@@ -563,16 +573,6 @@ class _MoreScreen extends StatelessWidget {
               service: ApiStravaService(api: account.api),
               online: account.online,
             ),
-          ),
-        ),
-        GainerListRow(
-          key: const ValueKey('account-connected-apps'),
-          title: 'Verbundene Apps',
-          leadingIcon: CupertinoIcons.sparkles,
-          showChevron: true,
-          onTap: () => _push(
-            context,
-            (_) => ConnectedAppsScreen(controller: controller),
           ),
         ),
       ],

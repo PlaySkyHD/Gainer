@@ -8,6 +8,7 @@ import '../../data/services/appearance/appearance_controller.dart';
 import '../../data/services/auth/invitation_link.dart';
 import '../../data/services/auth/mobile_auth_controller.dart';
 import '../../data/services/platform/pigeon_native_route_dispatcher.dart';
+import '../features/access/assistant_prompt.dart';
 import '../features/access/auth_screen.dart';
 import '../features/access/invitation_link_prompt.dart';
 import '../features/appearance/appearance_scope.dart';
@@ -53,6 +54,9 @@ class _GainerMobileAppState extends State<GainerMobileApp>
   MobileAuthController? _auth;
   PigeonNativeRouteDispatcher? _routes;
   final _rootRoutes = RootRouteCloser();
+
+  /// Gilt für den ganzen App-Start, über Kontowechsel hinweg.
+  final _startPrompts = StartPromptState();
 
   @override
   void initState() {
@@ -128,6 +132,7 @@ class _GainerMobileAppState extends State<GainerMobileApp>
     WidgetsBinding.instance.removeObserver(this);
     _routes?.dispose();
     _auth?.dispose();
+    _startPrompts.dispose();
     _ownAppearance?.dispose();
     super.dispose();
   }
@@ -227,12 +232,20 @@ class _GainerMobileAppState extends State<GainerMobileApp>
             onRequired: _rootRoutes.closeAll,
             child: ReleaseNotesPrompt(
               controller: auth,
-              child: MobileShell(
-                key: ValueKey(
-                  '${account.session.userId}:${account.generation}',
-                ),
+              onDecided: _startPrompts.reportReleaseNotes,
+              child: AssistantPrompt(
+                key: ValueKey('assistant:${account.generation}'),
                 controller: auth,
                 account: account,
+                start: _startPrompts,
+                child: MobileShell(
+                  key: ValueKey(
+                    '${account.session.userId}:${account.generation}',
+                  ),
+                  controller: auth,
+                  account: account,
+                  onPersonalDataPrompt: _startPrompts.reportPersonalData,
+                ),
               ),
             ),
           ),

@@ -17,6 +17,7 @@ class PersonalDataPrompt extends StatefulWidget {
     required this.triggers,
     required this.child,
     this.beforeFirstCheck,
+    this.onOpenChanged,
     super.key,
   });
 
@@ -27,6 +28,9 @@ class PersonalDataPrompt extends StatefulWidget {
 
   /// Läuft vor der ersten Prüfung, etwa bis das aktive Training geladen ist.
   final Future<void> Function()? beforeFirstCheck;
+
+  /// Meldet, wenn sich die Seite von selbst öffnet und wenn sie wieder zu ist.
+  final ValueChanged<bool>? onOpenChanged;
 
   @override
   State<PersonalDataPrompt> createState() => _PersonalDataPromptState();
@@ -104,6 +108,8 @@ class _PersonalDataPromptState extends State<PersonalDataPrompt> {
     // Ein anderes Vollbild oder Sheet liegt oben: später erneut prüfen.
     if (Navigator.of(context, rootNavigator: true).canPop()) return;
     _opening = true;
+    final onOpenChanged = widget.onOpenChanged;
+    onOpenChanged?.call(true);
     unawaited(
       openPersonalData(
         context,
@@ -111,6 +117,8 @@ class _PersonalDataPromptState extends State<PersonalDataPrompt> {
         prompted: true,
         onShown: () => unawaited(personalData.markPromptShown()),
       ).whenComplete(() {
+        onOpenChanged?.call(false);
+        if (!mounted) return;
         if (identical(personalData, widget.personalData)) _opening = false;
       }),
     );

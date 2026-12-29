@@ -1,26 +1,107 @@
 import 'package:flutter/cupertino.dart';
 
+import '../../../data/services/api/api_client.dart';
+import '../../../data/services/auth/mobile_auth_controller.dart';
 import '../../core/components/components.dart';
 import '../../core/theme.dart';
+import 'passkeys_screen.dart';
+
+/// Pfad des MCP-Endpunkts, den externe Assistenten wie ChatGPT aufrufen.
+const connectorMcpPath = '/api/v1/mcp';
+
+/// Text, den der Nutzer seinem Assistenten samt Screenshots schickt.
+const assistantImportText =
+    'Ich wechsle von einer anderen Trainings-App zu Gainer. Die Screenshots '
+    'zeigen meine Trainingspläne und das letzte Training je Plan. Zeig mir '
+    'zuerst, welche Übungen, Sätze, Gewichte und Wiederholungen du erkennst, '
+    'und frag nach, wenn etwas unklar ist. Lege die Pläne und Trainings erst '
+    'in Gainer an, wenn ich zustimme.';
+
+/// Adresse, die der Nutzer im Assistenten einträgt.
+String connectorMcpUrl(MobileAppConfiguration configuration) =>
+    '${ApiConfiguration.canonicalOrigin(configuration.api)}$connectorMcpPath';
+
+/// Öffnet die Anleitung im Navigator von [context]; endet mit der Rückkehr.
+Future<void> openConnectorGuide(
+  BuildContext context,
+  MobileAuthController controller,
+) => Navigator.of(context).push(
+  CupertinoPageRoute<void>(
+    builder: (_) => ConnectorGuideScreen(controller: controller),
+  ),
+);
 
 /// Schritt-für-Schritt-Anleitung, wie ChatGPT oder Claude per MCP-Adresse
-/// mit Gainer verbunden wird.
-class ConnectorGuideScreen extends StatelessWidget {
-  const ConnectorGuideScreen({required this.mcpUrl, super.key});
+/// mit Gainer verbunden wird. Ohne Passkey steht dessen Anlage ganz oben.
+class ConnectorGuideScreen extends StatefulWidget {
+  const ConnectorGuideScreen({required this.controller, super.key});
 
-  final String mcpUrl;
+  final MobileAuthController controller;
+
+  @override
+  State<ConnectorGuideScreen> createState() => _ConnectorGuideScreenState();
+}
+
+class _ConnectorGuideScreenState extends State<ConnectorGuideScreen> {
+  /// Nur nach erfolgreichem Laden wahr; sonst bleibt der Schritt weg.
+  bool _passkeyMissing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkPasskeys();
+  }
+
+  Future<void> _checkPasskeys() async {
+    var missing = false;
+    if (widget.controller.account?.online ?? false) {
+      try {
+        missing = (await widget.controller.listPasskeys()).isEmpty;
+      } on Object {
+        // Ohne Antwort bleibt nur der Hinweis unter „Zugriff“.
+      }
+    }
+    if (mounted && missing != _passkeyMissing) {
+      setState(() => _passkeyMissing = missing);
+    }
+  }
+
+  Future<void> _addPasskey() async {
+    await Navigator.of(context).push(
+      CupertinoPageRoute<void>(
+        builder: (_) => PasskeysScreen(controller: widget.controller),
+      ),
+    );
+    if (mounted) await _checkPasskeys();
+  }
 
   @override
   Widget build(BuildContext context) {
     return GainerScaffold(
       title: 'Anleitung',
       children: [
+        if (_passkeyMissing) ...[
+          GainerGroupedSection(
+            header: 'Zuerst',
+            children: [
+              GainerListRow(
+                key: const ValueKey('connector-guide-add-passkey'),
+                title: 'Passkey anlegen',
+                subtitle: _passkeyReason,
+                leadingIcon: CupertinoIcons.lock_shield,
+                showChevron: true,
+                onTap: _addPasskey,
+              ),
+            ],
+          ),
+          const SizedBox(height: GainerSpacing.l),
+        ],
         GainerGroupedSection(
           header: 'Adresse',
           footer: 'Diese Adresse fügst du im Assistenten als URL ein.',
           children: [
             ConnectorUrlRow(
-              url: mcpUrl,
+              url: connectorMcpUrl(widget.controller.configuration),
               rowKey: const ValueKey('connector-guide-mcp-url'),
             ),
           ],
@@ -29,8 +110,11 @@ class ConnectorGuideScreen extends StatelessWidget {
         const GainerGroupedSection(
           header: 'ChatGPT',
           footer:
-              'Je nach Version heißt der Punkt auch „Connectors“ oder liegt '
-              'unter „Erweitert“.',
+              'Richte die Verbindung im Browser ein, in der ChatGPT-App geht '
+              'das nicht. Ob du eigene Konnektoren nutzen und eintragen '
+              'lassen kannst, hängt vom Tarif ab. Je nach Version heißt der '
+              'Punkt auch „Connectors“ oder „Plugins“ oder liegt unter '
+              '„Erweitert“.',
           children: [
             _Step(1, 'Öffne die Einstellungen und dort „Apps & Connectors“.'),
             _Step(
@@ -51,8 +135,9 @@ class ConnectorGuideScreen extends StatelessWidget {
         const GainerGroupedSection(
           header: 'Claude',
           footer:
-              'Je nach Version heißt der Punkt auch „Connectors“ oder '
-              '„Integrationen“.',
+              'Am einfachsten im Browser. Im kostenlosen Tarif ist ein eigener '
+              'Konnektor möglich. Je nach Version heißt der Punkt auch '
+              '„Connectors“ oder „Integrationen“.',
           children: [
             _Step(1, 'Öffne die Einstellungen und dort „Konnektoren“.'),
             _Step(2, 'Tippe auf „Benutzerdefinierten Konnektor hinzufügen“.'),
@@ -63,6 +148,21 @@ class ConnectorGuideScreen extends StatelessWidget {
             ),
             _Step(4, 'Tippe beim neuen Konnektor auf „Verbinden“.'),
             _Step(5, 'Melde dich auf der Gainer-Seite mit deinem Passkey an.'),
+          ],
+        ),
+        const SizedBox(height: GainerSpacing.l),
+        const GainerGroupedSection(
+          header: 'Trainings mitbringen',
+          footer:
+              'Füge ihn im Chat ein und hänge Screenshots deiner Pläne und '
+              'des letzten Trainings an. Der Assistent braucht dafür die '
+              'Freigabe zum Eintragen.',
+          children: [
+            GainerCopyRow(
+              rowKey: ValueKey('connector-guide-import-text'),
+              title: 'Text für den Assistenten kopieren',
+              text: assistantImportText,
+            ),
           ],
         ),
         const SizedBox(height: GainerSpacing.l),
@@ -85,13 +185,12 @@ class ConnectorGuideScreen extends StatelessWidget {
             ),
             GainerListRow(
               title: 'Passkey nötig',
-              subtitle:
-                  'Ohne Passkey lässt sich die Verbindung nicht bestätigen.',
+              subtitle: _passkeyReason,
               leadingIcon: CupertinoIcons.lock_shield,
             ),
             GainerListRow(
               title: 'Jederzeit trennen',
-              subtitle: 'Unter „Verbundene Apps“ endet der Zugriff sofort.',
+              subtitle: 'Unter „KI-Assistent“ endet der Zugriff sofort.',
               leadingIcon: CupertinoIcons.xmark_circle,
             ),
           ],
@@ -100,6 +199,9 @@ class ConnectorGuideScreen extends StatelessWidget {
     );
   }
 }
+
+const _passkeyReason =
+    'Ohne Passkey lässt sich die Verbindung nicht bestätigen.';
 
 /// Zeile mit der MCP-Adresse, die sie beim Tippen in die Zwischenablage
 /// kopiert und „Kopiert“ zeigt.
