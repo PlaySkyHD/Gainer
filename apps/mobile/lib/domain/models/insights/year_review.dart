@@ -460,13 +460,24 @@ extension on _StrengthUnit {
   int get setCount => stats.fold(0, (sum, stat) => sum + stat.setCount);
 }
 
-/// Summe in ganzen Einheiten der achten Nachkommastelle (Genauigkeit von
-/// [compareStatisticsValues]). Als `double` addiert läge eine Summe von genau
-/// 5 Stunden oder 6050 kg knapp unter der Grenze und fiele beim Abschneiden oder
-/// Runden zu klein aus; der Rest wächst mit der Zahl der Einheiten.
-double _exactSum(Iterable<double> values) =>
-    values.fold(0, (sum, value) => sum + (value * _unitsPerOne).round()) /
-    _unitsPerOne;
+/// Summe ohne angesammelten Rechenrest, erst am Ende auf die achte
+/// Nachkommastelle gerundet (Genauigkeit von [compareStatisticsValues]). Einfach
+/// addiert läge eine Summe von genau 5 Stunden oder 6050 kg knapp unter der
+/// Grenze und fiele zu klein aus. Je Wert zu runden genügt nicht: Umgerechnete
+/// Pfund haben mehr Nachkommastellen.
+double _exactSum(Iterable<double> values) {
+  // Neumaier: [lost] sammelt, was beim Addieren an Stellen verloren geht.
+  var sum = 0.0;
+  var lost = 0.0;
+  for (final value in values) {
+    final next = sum + value;
+    lost += sum.abs() >= value.abs()
+        ? (sum - next) + value
+        : (value - next) + sum;
+    sum = next;
+  }
+  return ((sum + lost) * _unitsPerOne).roundToDouble() / _unitsPerOne;
+}
 
 const _unitsPerOne = 100000000;
 
@@ -498,7 +509,8 @@ YearVolumeCard? _volumeCard(_YearData data) {
   if (data.strength.length < _minStrengthWorkouts) return null;
   final volume = _exactSum([
     for (final unit in data.strength)
-      for (final stat in unit.stats) stat.volumeKg,
+      for (final stat in unit.stats)
+        for (final set in stat.sets) set.volumeKg,
   ]);
   return compareStatisticsValues(volume, _minVolumeKg) < 0
       ? null

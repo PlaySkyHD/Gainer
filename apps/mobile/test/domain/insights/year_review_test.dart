@@ -6,6 +6,7 @@ import 'package:gainer_mobile/domain/models/insights/year_review.dart';
 import 'package:gainer_mobile/domain/models/training/muscles.dart';
 import 'package:gainer_mobile/domain/models/training/set_outliers.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
+import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 
 import 'year_review_test_support.dart';
@@ -676,22 +677,18 @@ void main() {
   });
 
   group('Lange Reihen', () {
-    test('Summen genau auf der Grenze', () {
+    YearVolumeCard? volumeOf(List<List<LoggedSet>> days) => review(
+      workouts: [
+        for (final (i, sets) in days.indexed)
+          workout(noon(i), minutes: 10, blocks: [block('Heben', sets)]),
+      ],
+    ).card<YearVolumeCard>();
+
+    test('250 Einheiten mit zusammen genau 250 Stunden', () {
       final result = review(
         workouts: [
           for (var i = 0; i < 250; i++)
-            workout(
-              noon(i),
-              blocks: [
-                block('Heben', [
-                  if (i == 0) ...[
-                    for (var set = 0; set < 3; set++) reps(10, kg: 90.2),
-                    reps(8, kg: 107.9),
-                  ] else
-                    for (var set = 0; set < 4; set++) reps(11, kg: 99.3),
-                ]),
-              ],
-            ).copyWith(
+            workout(noon(i)).copyWith(
               endedAtUtc: () =>
                   noon(i)
                       .add(Duration(milliseconds: i == 0 ? 3596016 : 3600016))
@@ -700,7 +697,58 @@ void main() {
         ],
       );
       expect(result.card<YearTimeCard>()!.hours, 250);
-      expect(result.card<YearVolumeCard>()!.shownTenths, 10920);
+    });
+
+    test('250 Trainings mit zusammen genau 1766,5 t', () {
+      final card = volumeOf([
+        for (var i = 0; i < 250; i++)
+          [
+            for (var set = 0; set < 4; set++)
+              i == 0 ? reps(8, kg: 93.2) : reps(13, kg: 136.2),
+          ],
+      ])!;
+      expect(card.shownTenths, 17670);
+    });
+
+    test('in Pfund erfasst genau 6 t', () {
+      final card = volumeOf([
+        for (var i = 0; i < 4; i++) [reps(12, kg: WeightUnit.lbs.toKg(220.06))],
+        [reps(12, kg: WeightUnit.lbs.toKg(222.07))],
+      ]);
+      expect(card?.volumeKg, 6000);
+    });
+
+    test('größte erlaubte Eingaben laufen nicht über', () {
+      final card = volumeOf([
+        for (var i = 0; i < 5; i++)
+          [for (var set = 0; set < 200; set++) reps(10000, kg: 10000)],
+      ])!;
+      expect(card.volumeKg, 1e11);
+    });
+
+    test('auf jeder Rundungsgrenze wie ganzzahlig gerechnet', () {
+      final random = Random(1332);
+      for (var run = 0; run < 200; run++) {
+        final days = <List<LoggedSet>>[];
+        var hundredths = 0;
+        for (var i = 0; i < 5 + random.nextInt(250); i++) {
+          final weight = 100 * (10 + random.nextInt(150)) + random.nextInt(100);
+          final count = 1 + random.nextInt(20);
+          hundredths += 3 * weight * count;
+          days.add([
+            for (var set = 0; set < 3; set++) reps(count, kg: weight / 100),
+          ]);
+        }
+        // Der letzte Satz füllt bis zur nächsten halben Anzeigestelle auf.
+        final step = hundredths < 9900000 ? 10000 : 100000;
+        final target = (hundredths ~/ step + 1) * step + step ~/ 2;
+        days.add([reps(1, kg: (target - hundredths) / 100)]);
+        final expected = (target ~/ step + 1) * (step ~/ 10000);
+
+        // Unter 6 t gibt es keine Karte.
+        if (target < 600000) continue;
+        expect(volumeOf(days)!.shownTenths, expected, reason: 'Lauf $run');
+      }
     });
 
     test('Summen stimmen mit ganzzahliger Rechnung überein', () {
