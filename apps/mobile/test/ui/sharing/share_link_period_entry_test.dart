@@ -160,7 +160,7 @@ void main() {
             child: SingleChildScrollView(
               child: TrainingStatisticsSection(
                 repository: harness.repository,
-                weekReview: harness.weekReview(),
+                reviews: (week: harness.weekReview(), year: null),
                 shareLinks: bed.feature,
               ),
             ),

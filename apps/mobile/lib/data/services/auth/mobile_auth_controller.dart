@@ -44,6 +44,7 @@ import '../../repositories/health/waist_health_coordinator.dart';
 import '../../repositories/insights/insights_repository.dart';
 import '../../repositories/insights/observed_expenditure_source.dart';
 import '../../repositories/insights/week_review_source.dart';
+import '../../repositories/insights/year_review_source.dart';
 import '../../repositories/nutrition/api_nutrition_online_provider.dart';
 import '../../repositories/nutrition/bls_food_catalog.dart';
 import '../../repositories/nutrition/nutrition_repository.dart';
@@ -1980,6 +1981,13 @@ class AccountScope {
     training: training,
     body: bodyViewModel.repository,
     nutrition: nutritionViewModel.repository,
+  );
+
+  /// Daten und Bestätigungen des Jahresrückblicks; eine Quelle für Übersicht
+  /// und Statistik, damit beide jede Änderung erfahren.
+  late final YearReviewSource yearReview = LocalYearReviewSource(
+    training: training,
+    cardio: cardio,
   );
 
   /// Öffentliche Teilen-Links dieses Kontos; nur online, nicht im Sync. Ein

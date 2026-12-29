@@ -66,6 +66,15 @@ Die App MUST nutzerinitiierte Kamera-/Barcode-Erfassung und systemeigene Fotoaus
 - **WHEN** der Nutzer den Scan erlaubt und ein Ergebnis erhält
 - **THEN** muss er Bezugsgröße und Werte prüfen und bestätigen, bevor ein lokaler Ernährungseintrag samt Outbox entsteht
 
+### Requirement: Bild in Fotos sichern
+
+Die `Info.plist` des Runners MUST `NSPhotoLibraryAddUsageDescription` mit einem deutschen Text enthalten, der das Sichern des Jahresrückblick-Bildes in Fotos nennt. Die App DARF NICHT selbst auf die Fotomediathek zugreifen; gesichert wird nur, wenn der Nutzer im Teilen-Menü „Bild sichern“ wählt.
+
+#### Scenario: Bild sichern
+- **GIVEN** das Teilen-Menü mit dem Bild des Jahresrückblicks
+- **WHEN** der Nutzer zum ersten Mal „Bild sichern“ wählt
+- **THEN** zeigt iOS die Fotoabfrage mit diesem Text, und die App läuft weiter
+
 ### Requirement: Widget und Shortcuts als kontrollierte Einstiege
 
 Die App MUST Home-Screen-Widgets (klein und mittel) für „Training öffnen“ und „Check-in öffnen“ und Kurzbefehle für „Training öffnen“, „Check-in öffnen“ und „Ernährung öffnen“ bereitstellen. Systemoberflächen DÜRFEN weder Passwörter/Sitzungstoken noch komplette Fitnessdaten speichern und außer „Satz auf dem Sperrbildschirm abhaken“ keine fachliche Mutation ohne In-App-Bestätigung ausführen. Veraltete, abgemeldete oder kontoübergreifende Einstiege MUST sicher in den Zugangspfad führen.

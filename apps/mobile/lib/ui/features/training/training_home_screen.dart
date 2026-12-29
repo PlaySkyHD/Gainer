@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 
-import '../../../data/repositories/insights/week_review_source.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/cardio/cardio_session.dart';
 import '../../../domain/models/training/training_schedule.dart';
@@ -15,6 +14,7 @@ import '../cardio/cardio_live_screen.dart';
 import '../cardio/cardio_running_card.dart';
 import '../cardio/cardio_start_sheet.dart';
 import '../sharing/share_link_feature.dart';
+import '../year_review/year_review_feature.dart';
 import 'active_workout_controller.dart';
 import 'plan_start.dart';
 import 'schedule_day_actions.dart';
@@ -27,15 +27,24 @@ import 'workout_screen.dart';
 
 enum TrainingSegment { diary, plans, statistics }
 
+/// Der Trainings-Tab in der App: [changes] meldet Tab-Wechsel,
+/// [openCalendarDay] öffnet einen Tag im Kalender, etwa aus der Heatmap der
+/// Statistik.
+typedef TrainingTab = ({
+  Listenable changes,
+  bool Function() isVisible,
+  ValueChanged<LocalDay> openCalendarDay,
+});
+
 /// Trainings-Tab mit Segmenten Tagebuch, Pläne und Statistik.
 class TrainingHomeScreen extends StatefulWidget {
   const TrainingHomeScreen({
     required this.repository,
     required this.activeWorkout,
     this.cardio,
-    this.onOpenCalendarDay,
-    this.weekReview,
+    this.reviews = noGainerReviews,
     this.shareLinks,
+    this.tab,
     super.key,
   });
 
@@ -45,15 +54,16 @@ class TrainingHomeScreen extends StatefulWidget {
   /// Cardio mit Pulsgurt; ohne Wert startet „+“ direkt ein leeres Training.
   final CardioFeature? cardio;
 
-  /// Öffnet einen Tag im Kalender, etwa aus der Heatmap der Statistik.
-  final ValueChanged<LocalDay>? onOpenCalendarDay;
-
-  /// Daten der Wochenrückschau für die Statistik; ohne Wert fehlt die Zeile.
-  final WeekReviewSource? weekReview;
+  /// „Deine Woche“ und „Dein Jahr“; fehlt eine, fehlt ihr Einstieg.
+  final GainerReviews reviews;
 
   /// Teilen-Links des Kontos; ohne Wert fehlt „Woche als Link teilen“ in der
   /// Wochenrückschau.
   final ShareLinkFeature? shareLinks;
+
+  /// Erscheint der Tab wieder, lädt sein Inhalt neu: Kalender und
+  /// Jahresrückblick der Übersicht können Trainings geändert haben.
+  final TrainingTab? tab;
 
   @override
   State<TrainingHomeScreen> createState() => _TrainingHomeScreenState();
@@ -71,6 +81,10 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
   /// oder ein anderswo geänderter Rhythmus zeigt sonst „Starten“ für einen
   /// erledigten oder anderen Tag.
   late final AppLifecycleListener _lifecycle;
+  late bool _visible;
+
+  /// Steigt, wenn der Tab wieder erscheint; das offene Segment lädt dann neu.
+  int _revision = 0;
   Timer? _midnight;
 
   @override
@@ -90,6 +104,17 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
     // Die Shell ist je Konto und Generation geschlüsselt, ein Kontowechsel
     // baut diesen Screen samt View-Model neu.
     widget.cardio?.repository.changes.addListener(_onCardioChanged);
+    _visible = widget.tab?.isVisible() ?? true;
+    widget.tab?.changes.addListener(_onTabChanged);
+  }
+
+  void _onTabChanged() {
+    final visible = widget.tab?.isVisible() ?? true;
+    if (visible == _visible) return;
+    _visible = visible;
+    if (!visible) return;
+    setState(() => _revision++);
+    unawaited(_viewModel.loadDiary());
   }
 
   void _onCardioChanged() {
@@ -116,6 +141,7 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
     _midnight?.cancel();
     _lifecycle.dispose();
     widget.cardio?.repository.changes.removeListener(_onCardioChanged);
+    widget.tab?.changes.removeListener(_onTabChanged);
     _viewModel.dispose();
     super.dispose();
   }
@@ -310,8 +336,11 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
                 _editing = false;
               });
               // „Pläne“ kann den heutigen Tag ändern (Überspringen,
-              // Verschieben); das Tagebuch lädt die Vorschau deshalb neu.
-              if (segment == TrainingSegment.diary) _refreshToday();
+              // Verschieben), „Statistik“ über den Jahresrückblick
+              // Trainings; das Tagebuch lädt deshalb neu.
+              if (segment == TrainingSegment.diary) {
+                unawaited(_viewModel.loadDiary());
+              }
             },
           ),
           const SizedBox(height: GainerSpacing.m),
@@ -341,12 +370,14 @@ class _TrainingHomeScreenState extends State<TrainingHomeScreen> {
               activeWorkout: widget.activeWorkout,
               editing: _editing && _plansEditable,
               onEditableChanged: _onPlansEditableChanged,
+              revision: _revision,
             ),
             TrainingSegment.statistics => TrainingStatisticsSection(
               repository: widget.repository,
               cardio: widget.cardio?.repository,
-              onOpenCalendarDay: widget.onOpenCalendarDay,
-              weekReview: widget.weekReview,
+              onOpenCalendarDay: widget.tab?.openCalendarDay,
+              reviews: widget.reviews,
+              revision: _revision,
               shareLinks: widget.shareLinks,
             ),
           },

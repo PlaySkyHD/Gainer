@@ -1,7 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../data/repositories/cardio/cardio_repository.dart';
-import '../../../data/repositories/insights/week_review_source.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/workout_input.dart';
@@ -11,6 +12,8 @@ import '../../core/theme.dart';
 import '../cardio/cardio_statistics_area.dart';
 import '../sharing/share_link_feature.dart';
 import '../week_review/week_review_row.dart';
+import '../year_review/year_review_feature.dart';
+import '../year_review/year_review_row.dart';
 import 'exercise_statistics_screen.dart';
 import 'muscle_map_screen.dart';
 import 'timed_values_format.dart';
@@ -28,8 +31,9 @@ class TrainingStatisticsSection extends StatefulWidget {
     required this.repository,
     this.cardio,
     this.onOpenCalendarDay,
-    this.weekReview,
+    this.reviews = noGainerReviews,
     this.shareLinks,
+    this.revision = 0,
     super.key,
   });
 
@@ -42,11 +46,15 @@ class TrainingStatisticsSection extends StatefulWidget {
   /// die Schaltfläche „Im Kalender öffnen“.
   final ValueChanged<LocalDay>? onOpenCalendarDay;
 
-  /// Daten der Wochenrückschau; ohne Wert fehlt die Zeile oben.
-  final WeekReviewSource? weekReview;
+  /// „Deine Woche“ und „Dein Jahr“; fehlt eine, fehlt ihr Einstieg.
+  final GainerReviews reviews;
 
   /// Teilen-Links des Kontos für „Woche als Link teilen“.
   final ShareLinkFeature? shareLinks;
+
+  /// Ein neuer Wert lädt neu, wenn sich Trainings anderswo geändert haben
+  /// können.
+  final int revision;
 
   @override
   State<TrainingStatisticsSection> createState() =>
@@ -63,6 +71,12 @@ class _TrainingStatisticsSectionState extends State<TrainingStatisticsSection> {
       repository: widget.repository,
       cardio: widget.cardio,
     )..load();
+  }
+
+  @override
+  void didUpdateWidget(TrainingStatisticsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.revision != widget.revision) unawaited(_viewModel.load());
   }
 
   @override
@@ -102,6 +116,12 @@ class _TrainingStatisticsSectionState extends State<TrainingStatisticsSection> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ?_weekReviewRow(),
+            if (widget.reviews.year case final feature?)
+              YearReviewStatisticsRow(
+                feature: feature,
+                onClosed: _viewModel.load,
+                revision: widget.revision,
+              ),
             if (model.heatmap case final heatmap?
                 when heatmap.trainingDays > 0) ...[
               const GainerSectionHeader(title: 'Trainingstage'),
@@ -175,11 +195,12 @@ class _TrainingStatisticsSectionState extends State<TrainingStatisticsSection> {
   }
 
   /// Zeile „Wochenrückschau“ oben; ohne Daten der Rückschau null.
-  Widget? _weekReviewRow() => switch (widget.weekReview) {
+  Widget? _weekReviewRow() => switch (widget.reviews.week) {
     final source? => WeekReviewStatisticsRow(
       source: source,
       clock: () => widget.repository.nowUtc().toLocal(),
       shareLinks: widget.shareLinks,
+      revision: widget.revision,
     ),
     null => null,
   };
