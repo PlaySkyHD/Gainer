@@ -24,7 +24,7 @@ final class TimerSoundSession {
 
   private let session: TimerAudioSessionControlling
   private var latestToken = 0
-  private(set) var isActive = false
+  private var isActive = false
 
   init(session: TimerAudioSessionControlling? = nil) {
     self.session = session ?? AVAudioSession.sharedInstance()
@@ -91,16 +91,26 @@ final class NativeTimerSounds {
 
   private let fileManager: FileManager
   private let session: TimerSoundSession
+  private let playSystemSound: (SystemSoundID, @escaping @Sendable () -> Void) -> Void
   private var player: AVAudioPlayer?
-
-  /// Ob gerade ein Timerton spielt; die Audio-Session gehört dann ihm.
-  var isPlaying: Bool { session.isActive }
-
   private var playerDelegate: TimerSoundPlayerDelegate?
+  private var systemSoundsPlaying = 0
 
-  init(fileManager: FileManager = .default, session: TimerSoundSession? = nil) {
+  /// Ob gerade ein Timerton spielt, auch der iOS-Standardton. Er läuft ohne die
+  /// Audio-Session der App; ein unterbrochener Ton zählt nicht.
+  var isPlaying: Bool { systemSoundsPlaying > 0 || player?.isPlaying == true }
+
+  /// [playSystemSound] spielt den iOS-Standardton und meldet sein Ende.
+  init(
+    fileManager: FileManager = .default,
+    session: TimerSoundSession? = nil,
+    playSystemSound: @escaping (SystemSoundID, @escaping @Sendable () -> Void) -> Void = {
+      AudioServicesPlaySystemSoundWithCompletion($0, $1)
+    }
+  ) {
     self.fileManager = fileManager
     self.session = session ?? TimerSoundSession()
+    self.playSystemSound = playSystemSound
   }
 
   /// Gültige Sound-Id; unbekannte Werte fallen auf den Standardton zurück.
@@ -128,7 +138,10 @@ final class NativeTimerSounds {
 
   func play(soundId: String) throws {
     guard let fileName = Self.fileName(forSoundId: soundId) else {
-      AudioServicesPlaySystemSound(Self.systemSoundServiceId)
+      systemSoundsPlaying += 1
+      playSystemSound(Self.systemSoundServiceId) { [weak self] in
+        Task { @MainActor [weak self] in self?.systemSoundsPlaying -= 1 }
+      }
       return
     }
     guard let path = bundledPath(fileName: fileName) else {

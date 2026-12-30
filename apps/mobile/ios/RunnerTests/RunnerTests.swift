@@ -1036,6 +1036,23 @@ class RunnerTests: XCTestCase {
   }
 
   @MainActor
+  func testTimerSoundCountsAsPlayingUntilTheSystemSoundEnds() async throws {
+    var end: (@Sendable () -> Void)?
+    let sounds = NativeTimerSounds(
+      session: TimerSoundSession(session: FakeTimerAudioSession()),
+      playSystemSound: { _, completion in end = completion }
+    )
+    XCTAssertFalse(sounds.isPlaying)
+
+    try sounds.play(soundId: NativeTimerSounds.systemSoundId)
+    XCTAssertTrue(sounds.isPlaying, "The system sound does not use the app's audio session.")
+
+    try XCTUnwrap(end)()
+    for _ in 0..<100 where sounds.isPlaying { try await Task.sleep(nanoseconds: 10_000_000) }
+    XCTAssertFalse(sounds.isPlaying)
+  }
+
+  @MainActor
   func testYearReviewSoundRejectsUnknownIds() {
     let fake = FakeTimerAudioSession()
     let sounds = NativeYearReviewSounds(session: fake, isSessionInUse: { false })
