@@ -28,6 +28,7 @@ paths:
   - Merge: ergänzt es im eigenen Stand aus der Basis (`_keepCardioFields` in `three_way_merge.dart`).
 
   Je Feld ein Merge-Test, dessen eigener Stand ohne das Feld durch `fromJson` und `toJson` des neuen Modells gelaufen ist (Vorbild `cardio_block_sync_test.dart`, #1186).
+- Gelten Werte eines Objekts nur zusammen (von/bis, Art mit ihren Parametern), kommt sein Schlüssel in `_opaqueKeys` (`three_way_merge.dart`). Sonst mischt der Merge die Felder zweier Seiten. Der Test ändert auf beiden Seiten verschiedene Felder desselben Objekts, mit einem Objekt in der Basis, und erwartet einen Konflikt (Vorbild `plan_repetition_target_sync_test.dart`, #1349).
 - Erhöht ein Change die Protokollversion, auch für neue Felder einer bestehenden Ressource, steht die neue Zahl nur in den Konstanten:
   - `SyncProtocol.<Feature>Version` und `SyncProtocol.CurrentVersion` (`src/Gainer.Contracts/Sync/SyncContracts.cs`);
   - `SyncResourceProtocol.Protocol<Zahlwort>` und `SyncResourceProtocol.CurrentVersion` (`src/Gainer.Core/Sync/SyncResourceProtocol.cs`), beide Konstanten auch in `SyncContractTests.CoreProtocolNumbersMatchTheContract` ergänzen;

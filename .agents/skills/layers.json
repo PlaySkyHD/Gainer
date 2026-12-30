@@ -207,7 +207,9 @@
         "review-animations",
         "set-issue-status"
       ],
-      "scripts": []
+      "scripts": [
+        "scripts/move_spec_requirement.py"
+      ]
     },
     "improve-animations": {
       "layer": 2,
@@ -306,6 +308,7 @@
         "create-pull-request",
         "gainer-review",
         "implement-issue",
+        "leaving-pr-comments",
         "merge-pull-request",
         "openspec-archive-change",
         "read-pull-request",
