@@ -101,6 +101,9 @@ class FakeYearReviewSource implements YearReviewSource {
 
   /// Hält Schreibvorgänge auf, bis er fertig ist.
   Future<void>? writeGate;
+
+  /// Hält gelesene Daten zurück, bis er fertig ist.
+  Future<void>? readGate;
   int reads = 0;
   int? dismissedYear;
   final confirmed = <SetConfirmation>{};
@@ -117,7 +120,9 @@ class FakeYearReviewSource implements YearReviewSource {
   Future<YearReviewData> read(int year) async {
     reads++;
     _check(failReads);
-    return YearReviewData(input: input, confirmed: {...confirmed});
+    final data = YearReviewData(input: input, confirmed: {...confirmed});
+    await readGate;
+    return data;
   }
 
   @override
