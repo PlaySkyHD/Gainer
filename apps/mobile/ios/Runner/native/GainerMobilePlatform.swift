@@ -9,6 +9,7 @@ final class GainerMobilePlatform: MobilePlatformApi {
   private let capture = NativeCapture()
   private let haptics = NativeHaptics()
   private let timerSounds: NativeTimerSounds
+  private let yearReviewSounds: NativeYearReviewSounds
   private let timerNotifications: NativeTimerNotifications
   private let reminders = NativeReminders()
   private let health = NativeHealthKit()
@@ -32,7 +33,9 @@ final class GainerMobilePlatform: MobilePlatformApi {
     let sounds = NativeTimerSounds()
     self.timerSounds = sounds
     self.timerNotifications = NativeTimerNotifications(sounds: sounds)
-    self.heartRateMonitor = NativeHeartRateMonitor(alerts: NativeCardioAlerts(sounds: sounds))
+    let monitor = NativeHeartRateMonitor(alerts: NativeCardioAlerts(sounds: sounds))
+    self.heartRateMonitor = monitor
+    self.yearReviewSounds = NativeYearReviewSounds(isSessionInUse: { sounds.isPlaying || monitor.isSpeaking })
     // Nach einem Prozessende ist die Überwachung weg; eine alte Cardio-Activity soll nicht stehen bleiben.
     Task { [heartRateMonitor] in await heartRateMonitor.endOrphanedLiveActivities() }
     // Pulswerte der Apple Watch laufen in denselben Monitor wie Gurtwerte.
@@ -169,6 +172,14 @@ final class GainerMobilePlatform: MobilePlatformApi {
 
   func playTimerSound(soundId: String) async throws {
     try timerSounds.play(soundId: soundId)
+  }
+
+  func playYearReviewSound(soundId: String) async throws {
+    try yearReviewSounds.play(soundId: soundId)
+  }
+
+  func stopYearReviewSound() async throws {
+    yearReviewSounds.stop()
   }
 
   func cancelPauseNotifications(workoutId: String) async throws {

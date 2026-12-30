@@ -14,6 +14,10 @@ import '../training/training_log_repository.dart';
 /// und kontogebunden, nicht synchronisiert.
 const yearReviewDismissedYearKey = 'yearReview:dismissedYear';
 
+/// Metadaten-Schlüssel des ausgeschalteten Tons, für alle Jahre. Ebenfalls
+/// gerätelokal und kontogebunden.
+const yearReviewSoundOffKey = 'yearReview:soundOff';
+
 /// Metadaten-Schlüssel der mit „Stimmt so“ bestätigten Sätze eines Jahres.
 String yearReviewConfirmedSetsKey(int year) => 'yearReview:confirmedSets:$year';
 
@@ -87,6 +91,11 @@ abstract interface class YearReviewSource {
 
   Future<void> dismiss(int year);
 
+  /// Ob der Rückblick Ton spielt; ohne gespeicherte Wahl ja.
+  Future<bool> isSoundOn();
+
+  Future<void> setSoundOn(bool on);
+
   /// Speichert „Stimmt so“ und liefert alle Bestätigungen des Jahres.
   Future<Set<SetConfirmation>> confirm(int year, SetConfirmation set);
 
@@ -143,6 +152,14 @@ class LocalYearReviewSource implements YearReviewSource {
   @override
   Future<void> dismiss(int year) =>
       _write(() => _store.writeSyncMetadata(yearReviewDismissedYearKey, year));
+
+  @override
+  Future<bool> isSoundOn() async =>
+      await _store.readSyncMetadata(yearReviewSoundOffKey) != true;
+
+  @override
+  Future<void> setSoundOn(bool on) =>
+      _write(() => _store.writeSyncMetadata(yearReviewSoundOffKey, !on));
 
   @override
   Future<Set<SetConfirmation>> confirm(int year, SetConfirmation set) =>

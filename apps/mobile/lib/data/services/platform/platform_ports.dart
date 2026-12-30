@@ -807,6 +807,16 @@ abstract interface class FileSharePlatform {
   Future<void> shareFile(String path);
 }
 
+/// Sounds des Jahresrückblicks; die Namen sind die IDs der nativen Seite.
+enum YearReviewSound { step, count, impact, chord, finale }
+
+/// Spielt die Sounds des Jahresrückblicks. Ein neuer löst den laufenden ab.
+abstract interface class YearReviewSoundPlatform {
+  Future<void> play(YearReviewSound sound);
+
+  Future<void> stop();
+}
+
 /// iOS-Teilen-Sheet für eine `https`-Adresse, etwa einen Teilen-Link; kehrt
 /// zurück, wenn es geschlossen ist. Wirft, wenn iOS die Adresse ablehnt.
 abstract interface class UrlSharePlatform {

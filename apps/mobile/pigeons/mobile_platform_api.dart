@@ -741,6 +741,14 @@ abstract class MobilePlatformApi {
   @async
   void playTimerSound(String soundId);
 
+  /// Spielt einen Sound des Jahresrückblicks und löst den laufenden ab. Folgt
+  /// dem Stummschalter; neben Timerton oder Ansage bleibt er aus.
+  @async
+  void playYearReviewSound(String soundId);
+
+  @async
+  void stopYearReviewSound();
+
   @async
   void cancelPauseNotifications(String workoutId);
 

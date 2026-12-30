@@ -24,7 +24,7 @@ final class TimerSoundSession {
 
   private let session: TimerAudioSessionControlling
   private var latestToken = 0
-  private var isActive = false
+  private(set) var isActive = false
 
   init(session: TimerAudioSessionControlling? = nil) {
     self.session = session ?? AVAudioSession.sharedInstance()
@@ -92,6 +92,10 @@ final class NativeTimerSounds {
   private let fileManager: FileManager
   private let session: TimerSoundSession
   private var player: AVAudioPlayer?
+
+  /// Ob gerade ein Timerton spielt; die Audio-Session gehört dann ihm.
+  var isPlaying: Bool { session.isActive }
+
   private var playerDelegate: TimerSoundPlayerDelegate?
 
   init(fileManager: FileManager = .default, session: TimerSoundSession? = nil) {

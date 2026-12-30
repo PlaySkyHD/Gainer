@@ -14,6 +14,15 @@ abstract final class GainerHaptics {
   /// Eine Aktion hat sofort gegriffen (Kopieren, Satz abhaken, Hinzufügen).
   static Future<void> confirm() => HapticFeedback.lightImpact();
 
+  /// Kartenwechsel im Jahresrückblick. Nur dort ist auch Blättern spürbar.
+  static Future<void> cardStep() => HapticFeedback.selectionClick();
+
+  /// Höhepunkt einer Karte im Jahresrückblick.
+  static Future<void> cardHighlight() => HapticFeedback.mediumImpact();
+
+  /// Aufprall beim Auflösen der Schätzkarte im Jahresrückblick.
+  static Future<void> cardImpact() => HapticFeedback.heavyImpact();
+
   /// Löschen wurde ausgelöst oder bestätigt.
   static Future<void> delete() => HapticFeedback.mediumImpact();
 

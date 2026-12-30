@@ -27,6 +27,7 @@ class YearCardScene {
     required this.guess,
     required this.shareBoundary,
     required this.closingActions,
+    required this.onReveal,
   });
 
   final int year;
@@ -38,6 +39,9 @@ class YearCardScene {
 
   /// Tasten der letzten Karte.
   final Widget closingActions;
+
+  /// „Auflösen“ auf der Schätzkarte; [still] heißt ohne Hochzählen.
+  final void Function({required bool still}) onReveal;
 }
 
 /// Fläche der Karte (Issue-Tabelle „Karten“).
@@ -121,7 +125,9 @@ class _YearReviewCardViewState extends State<YearReviewCardView>
 
   void _reveal() {
     setState(() => widget.scene.guess.revealed = true);
-    if (!MediaQuery.disableAnimationsOf(context)) _count.forward(from: 0);
+    final still = MediaQuery.disableAnimationsOf(context);
+    if (!still) _count.forward(from: 0);
+    widget.scene.onReveal(still: still);
     final texts = _texts;
     gainerAnnounce(context, [?texts.values, ?texts.note].join(' '));
   }
