@@ -1885,6 +1885,9 @@ class AccountScope {
       // Ein offenes Training folgt dem Wiederholungsziel des Plans, auch wenn
       // ein Pull nach den ersten Seiten abbricht.
       training.notifyExternalPlanChange();
+      // Ebenso laden offene Listen mit Cardio-Einheiten, etwa das Tagebuch,
+      // Einheiten anderer Geräte neu.
+      cardio.notifyExternalChange();
     };
     _syncStatusTracker = SyncStatusTracker(store: store);
     syncStatusLoaded = _syncStatusTracker.load();
@@ -2112,8 +2115,6 @@ class AccountScope {
       SyncRunState.retryPending,
       SyncRunState.inactiveClient,
     }.contains(report.state)) {
-      // Gezogene Einheiten anderer Geräte: Listen wie das Tagebuch laden neu.
-      if (report.pulledBatches > 0) cardio.notifyExternalChange();
       // GPS-Strecken bestätigter Einheiten hochladen (#823); die Warteschlange
       // liegt in der Datenbank und übersteht Neustarts.
       unawaited(cardio.tracks.uploadPending());

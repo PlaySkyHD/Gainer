@@ -117,10 +117,59 @@ void main() {
         );
       var planChanges = 0;
       account.training.planChanges.addListener(() => planChanges++);
+      var cardioChanges = 0;
+      account.cardio.changes.addListener(() => cardioChanges++);
       await expectLater(account.synchronize(), throwsA(isA<ApiException>()));
       await account.nativeLifecycle.todayWidget.flush();
       expect(native.todaySnapshots.last.energyEatenKcal, 450);
       expect(planChanges, 1);
+      expect(cardioChanges, 1);
+
+      // Der nächste vollständige Lauf bringt keine neue Seite.
+      apiFactory.pullError = null;
+      final report = await account.synchronize();
+      expect(report.pulledBatches, 0);
+      expect(cardioChanges, 2);
+    } finally {
+      await controller.logout();
+      controller.dispose();
+    }
+  });
+
+  test('jeder Weg mit übernommenem Serverstand meldet Cardio einmal', () async {
+    final apiFactory = _FakeApiFactory();
+    final controller = _controller(
+      secure: _MemorySecureSession(),
+      databases: <String, LocalDatabase>{},
+      apiFactory: apiFactory,
+      handoverSecrets: _NoPendingHandover(),
+    );
+    try {
+      await controller.initialize();
+      await controller.login('a@example.test', 'password');
+      final account = controller.account!;
+      await account.synchronize();
+      var cardioChanges = 0;
+      account.cardio.changes.addListener(() => cardioChanges++);
+
+      apiFactory.firstPullPage = _pageWithMealToday();
+      final report = await account.synchronize();
+      expect(report.pulledBatches, 1);
+      expect(cardioChanges, 1, reason: 'vollständiger Sync mit neuer Seite');
+
+      // „Serverstand übernehmen“ meldet auch, wenn es scheitert.
+      await expectLater(
+        account.sync.acceptConflictServerState('unbekannt'),
+        throwsStateError,
+      );
+      expect(cardioChanges, 2, reason: 'Serverstand übernehmen');
+
+      // Ohne wartenden Gerätewechsel scheitert die Bereinigung und meldet.
+      await expectLater(
+        account.sync.recoverExpiredTargetHandover(),
+        throwsStateError,
+      );
+      expect(cardioChanges, 3, reason: 'Gerätewechsel');
     } finally {
       await controller.logout();
       controller.dispose();

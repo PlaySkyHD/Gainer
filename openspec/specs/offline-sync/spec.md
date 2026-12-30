@@ -87,6 +87,16 @@ Die Anwendung MUST ausstehende Mutationen bei Verbindungsfehler, Timeout, App-Ab
 - **WHEN** die App den zugehörigen Batch zieht
 - **THEN** entsteht kein Konflikt, die App zeigt den Serverstand, und der Eintrag verlässt die Outbox
 
+### Requirement: Übernommene Cardio-Änderungen in offenen Ansichten
+
+Wendet die App einen Serverstand an, SHALL sie offene Ansichten mit Cardio-Einheiten neu laden lassen. Das MUST auch nach einem abgebrochenen Pull, nach „Serverstand übernehmen“ und nach einem Gerätewechsel gelten. Je Sync-Lauf MUST es höchstens eine solche Meldung geben.
+
+#### Scenario: Pull bricht nach der ersten Seite ab
+
+- **GIVEN** das Tagebuch ist offen, und die erste Seite eines Pulls bringt eine Cardio-Einheit eines anderen Geräts
+- **WHEN** die zweite Seite mit einem Serverfehler scheitert
+- **THEN** zeigt das Tagebuch die Einheit ohne erneutes Öffnen
+
 ### Requirement: Abgelaufene Sitzung und Kontowechsel
 
 Die Anwendung MUST bei `401 Unauthorized` den Sync anhalten, ausstehende Daten im lokalen Bereich des ursprünglichen Nutzers erhalten und eine erneute Anmeldung verlangen. Sie MUST verhindern, dass diese Daten unter einem später angemeldeten anderen Konto angezeigt oder gesendet werden.
