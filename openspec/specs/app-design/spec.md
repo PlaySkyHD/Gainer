@@ -288,6 +288,15 @@ Das Ergebnis einer Aktion SHALL kurz bestätigt werden (dunkle Bestätigung im A
 - **WHEN** die Bestätigung erscheint und er zweimal schnell auf „Rückgängig“ tippt
 - **THEN** steht rechts in der Kapsel (bei großer Schrift darunter) die Taste „Rückgängig“, VoiceOver hört „… Rückgängig möglich.“, die Aktion läuft genau einmal, und ohne Tipp verschwindet die Kapsel frühestens nach 5 Sekunden
 
+### Requirement: Haptik im Jahresrückblick
+
+Der Jahresrückblick SHALL als einzige Ansicht auch Kartenwechsel und Höhepunkte spürbar machen (Spec `year-review`, „Sounds und Haptik der Karten“). Andere Navigation bleibt ohne Haptik.
+
+#### Scenario: Navigation außerhalb
+- **GIVEN** die Übersicht ist offen
+- **WHEN** der Nutzer den Tab wechselt oder eine Seite öffnet
+- **THEN** gibt das Gerät dafür keine Haptik
+
 ### Requirement: Kopieren mit Bestätigung
 
 Kopieren in die Zwischenablage MUST immer bestätigt werden: mit „Kopiert“ in der Zeile oder als kurze Bestätigung, mit leichter Haptik und VoiceOver-Ansage. Scheitert das Kopieren, MUST „Kopieren fehlgeschlagen“ erscheinen. Eine Kopierzeile SHALL nach zwei Sekunden in ihren Ruhezustand zurückkehren, ohne dass sich das Layout verschiebt.
