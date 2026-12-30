@@ -38,6 +38,10 @@ class YearReviewViewModel extends ChangeNotifier {
   /// Eigene laufende Änderungen; deren Ergebnis zeigt [_changeConfirmed].
   int _changing = 0;
 
+  /// Meldung während einer eigenen Änderung. Gelingt diese, enthält ihr
+  /// Ergebnis schon den ganzen Stand; scheitert sie, ist neu zu laden.
+  bool _missedChange = false;
+
   bool get isLoading => _data == null && !_hasError;
   bool get hasError => _hasError;
 
@@ -87,10 +91,12 @@ class YearReviewViewModel extends ChangeNotifier {
     try {
       confirmed = await change();
     } on Object {
-      return false;
-    } finally {
       _changing--;
+      _loadMissedChange();
+      return false;
     }
+    _changing--;
+    if (_changing == 0) _missedChange = false;
     if (_disposed) return true;
     // Ein laufendes Laden kann noch die alten Bestätigungen gelesen haben.
     if (_reading) unawaited(load());
@@ -101,7 +107,17 @@ class YearReviewViewModel extends ChangeNotifier {
   /// „Rückgängig“ oder eine späte Bestätigung aus einem schon geschlossenen
   /// Rückblick.
   void _onConfirmationsChanged() {
-    if (_changing == 0) unawaited(load());
+    if (_changing == 0) {
+      unawaited(load());
+    } else {
+      _missedChange = true;
+    }
+  }
+
+  void _loadMissedChange() {
+    if (_disposed || !_missedChange) return;
+    _missedChange = false;
+    unawaited(load());
   }
 
   void _show(YearReviewData? data) {
