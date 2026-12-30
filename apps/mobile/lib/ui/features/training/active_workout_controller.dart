@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../data/repositories/insights/year_review_source.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
 import '../../../domain/models/timer/training_rest_settings.dart';
 import '../../../domain/models/training/workout_heart_rate.dart';
@@ -91,6 +92,10 @@ class ActiveWorkoutController extends ChangeNotifier {
   /// Teilen-Links des Kontos; setzt die Shell. Mit Wert bietet ein beendetes
   /// Training „Als Link teilen“ an.
   ShareLinkFeature? shareLinks;
+
+  /// Bestätigungen auffälliger Sätze, dieselbe Quelle wie im Jahresrückblick;
+  /// setzt das Konto. Ohne sie zeigt der Trainingsscreen keine Hinweise.
+  YearReviewSource? setConfirmations;
 
   /// Öffnet die App-Einstellungen; setzt der Live-Activity-Coordinator.
   Future<void> Function()? openLiveActivitySettings;

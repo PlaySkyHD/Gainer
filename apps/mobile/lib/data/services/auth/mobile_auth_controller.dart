@@ -1401,6 +1401,7 @@ class MobileAuthController extends ChangeNotifier
       isSessionActive: scopeActive,
     );
     nextScope.reminders = _remindersFor(nextScope);
+    activeWorkout.setConfirmations = nextScope.yearReview;
     account = nextScope;
     nextScope.nativeLifecycle.activate();
     // Zählt die Vordergrundphasen ab sofort mit: Verlässt der Nutzer die App
@@ -1987,8 +1988,8 @@ class AccountScope {
     nutrition: nutritionViewModel.repository,
   );
 
-  /// Daten und Bestätigungen des Jahresrückblicks; eine Quelle für Übersicht
-  /// und Statistik, damit beide jede Änderung erfahren.
+  /// Daten und Bestätigungen des Jahresrückblicks; eine Quelle für Übersicht,
+  /// Statistik und laufendes Training, damit alle jede Änderung erfahren.
   late final YearReviewSource yearReview = LocalYearReviewSource(
     training: training,
     cardio: cardio,

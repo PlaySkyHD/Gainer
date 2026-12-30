@@ -87,6 +87,9 @@ abstract interface class YearReviewSource {
 
   Future<void> dismiss(int year);
 
+  /// Bestätigungen des Jahres, ohne den übrigen Rückblick zu lesen.
+  Future<Set<SetConfirmation>> readConfirmed(int year);
+
   /// Speichert „Stimmt so“ und liefert alle Bestätigungen des Jahres.
   Future<Set<SetConfirmation>> confirm(int year, SetConfirmation set);
 
@@ -125,7 +128,7 @@ class LocalYearReviewSource implements YearReviewSource {
       schedule: await training.schedule.read(),
       includeWarmups: await readIncludeWarmupSets(_store),
     ),
-    confirmed: await _readConfirmed(year),
+    confirmed: await readConfirmed(year),
     weightUnit: await _weightUnit(),
   );
 
@@ -156,7 +159,7 @@ class LocalYearReviewSource implements YearReviewSource {
     int year,
     Set<SetConfirmation> Function(Set<SetConfirmation> confirmed) change,
   ) => _write(() async {
-    final changed = change(await _readConfirmed(year));
+    final changed = change(await readConfirmed(year));
     await _store.writeSyncMetadata(yearReviewConfirmedSetsKey(year), [
       for (final (:setId, :weightKg, :repetitions) in changed)
         {'setId': setId, 'weightKg': weightKg, 'repetitions': repetitions},
@@ -173,7 +176,8 @@ class LocalYearReviewSource implements YearReviewSource {
   }
 
   /// Gespeicherte Bestätigungen; Unlesbares gilt als nicht bestätigt.
-  Future<Set<SetConfirmation>> _readConfirmed(int year) async {
+  @override
+  Future<Set<SetConfirmation>> readConfirmed(int year) async {
     final raw = await _store.readSyncMetadata(yearReviewConfirmedSetsKey(year));
     if (raw is! List) return const {};
     return {

@@ -64,7 +64,26 @@ List<SetOutlier> findSetOutliers(
   ];
 }
 
-Map<_ExerciseKey, _UsualValues> _usualValuesOf(List<Workout> workouts) {
+/// Übliche Werte je Übung und Art aus den beendeten Trainings in [history],
+/// für die Prüfung des laufenden Trainings. Einmal je Verlaufsstand anlegen.
+class UsualSetValues {
+  UsualSetValues.of(Iterable<Workout> history)
+    : _values = _usualValuesOf(history.where(isCountedWorkout));
+
+  final Map<_ExerciseKey, _UsualValues> _values;
+
+  /// Auffällige erfasste Sätze des laufenden Trainings [active], nach
+  /// derselben Regel wie [findSetOutliers]. Seine Sätze vergleichen sich nicht
+  /// untereinander: Sonst ließe ein zweiter Tippfehler den ersten üblich
+  /// wirken.
+  List<SetOutlier> outliersOf(Workout active) => [
+    for (final block in active.exercises)
+      if (_values[_keyOf(block)] case final values?)
+        ..._outliersOf(active, block, values, compared: false),
+  ];
+}
+
+Map<_ExerciseKey, _UsualValues> _usualValuesOf(Iterable<Workout> workouts) {
   final usual = <_ExerciseKey, _UsualValues>{};
   for (final block in workouts.expand((workout) => workout.exercises)) {
     for (final set in _comparableSets(block)) {
@@ -103,16 +122,23 @@ Iterable<LoggedSet> _comparableSets(WorkoutBlock block) {
   );
 }
 
+/// Mit [compared] stecken die Sätze von [block] selbst in [usual]; jeder wird
+/// dann ohne sich selbst verglichen.
 Iterable<SetOutlier> _outliersOf(
   Workout workout,
   WorkoutBlock block,
-  _UsualValues usual,
-) sync* {
+  _UsualValues usual, {
+  bool compared = true,
+}) sync* {
   final labels = setLabels(block.sets);
   for (final set in _comparableSets(block)) {
-    final repetitions = _unusualRepetitions(set, usual.repetitions);
+    final repetitions = _unusualRepetitions(
+      set,
+      usual.repetitions,
+      compared: compared,
+    );
     final weight = _checksWeight(block.exerciseTypeSnapshot)
-        ? _unusualWeight(set, usual.weights)
+        ? _unusualWeight(set, usual.weights, compared: compared)
         : null;
     if (repetitions == null && weight == null) continue;
     yield SetOutlier(
@@ -131,9 +157,13 @@ bool _checksWeight(ExerciseKind kind) =>
     kind == ExerciseKind.strength || kind == ExerciseKind.bodyweightLoaded;
 
 /// Median der anderen Sätze, wenn die Wiederholungen auffällig hoch sind.
-double? _unusualRepetitions(LoggedSet set, List<double> sorted) {
+double? _unusualRepetitions(
+  LoggedSet set,
+  List<double> sorted, {
+  required bool compared,
+}) {
   final value = set.repetitions!.toDouble();
-  final median = _medianWithout(sorted, value);
+  final median = _medianOf(sorted, without: compared ? value : null);
   if (median == null) return null;
   return value >= outlierFactor * median &&
           value - median >= minOutlierRepetitions
@@ -142,10 +172,14 @@ double? _unusualRepetitions(LoggedSet set, List<double> sorted) {
 }
 
 /// Median der anderen Sätze, wenn das Gewicht auffällig hoch oder niedrig ist.
-double? _unusualWeight(LoggedSet set, List<double> sorted) {
+double? _unusualWeight(
+  LoggedSet set,
+  List<double> sorted, {
+  required bool compared,
+}) {
   final value = set.weightKg ?? 0;
   if (value <= 0) return null;
-  final median = _medianWithout(sorted, value);
+  final median = _medianOf(sorted, without: compared ? value : null);
   if (median == null) return null;
   final tooHigh = compareStatisticsValues(value, outlierFactor * median) >= 0;
   final tooLow =
@@ -156,12 +190,12 @@ double? _unusualWeight(LoggedSet set, List<double> sorted) {
   return (tooHigh || tooLow) && farEnough ? median : null;
 }
 
-/// Median von [sorted] ohne einmal [value]; null unter
+/// Median von [sorted], ohne einmal [without]; null unter
 /// [minOutlierComparisons] übrigen Werten.
-double? _medianWithout(List<double> sorted, double value) {
-  final count = sorted.length - 1;
+double? _medianOf(List<double> sorted, {double? without}) {
+  final skipped = without == null ? sorted.length : sorted.indexOf(without);
+  final count = without == null ? sorted.length : sorted.length - 1;
   if (count < minOutlierComparisons) return null;
-  final skipped = sorted.indexOf(value);
   double at(int index) => sorted[index < skipped ? index : index + 1];
   final middle = count ~/ 2;
   return count.isOdd ? at(middle) : (at(middle - 1) + at(middle)) / 2;

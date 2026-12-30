@@ -136,6 +136,9 @@ class FakeYearReviewSource implements YearReviewSource {
   }
 
   @override
+  Future<Set<SetConfirmation>> readConfirmed(int year) async => {...confirmed};
+
+  @override
   Future<bool> isDismissed(int year) async => dismissedYear == year;
 
   @override
