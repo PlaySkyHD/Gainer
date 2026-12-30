@@ -17,8 +17,9 @@ import re
 import sys
 
 SPECS = os.path.join("openspec", "specs")
-REQUIREMENT = "### Requirement:"
-HEADINGS = ("## ", "### ")
+# Headings as in Markdown and as the OpenSpec CLI reads them (requirement-blocks.js).
+REQUIREMENT = re.compile(r"^ {0,3}###\s*Requirement:(.*)", re.IGNORECASE)
+HEADING = re.compile(r"^ {0,3}#{2,3}(?:\s|$)")
 FENCE = 3
 
 
@@ -33,10 +34,11 @@ def spec_path(capability: str) -> str:
     """Only the main spec of a capability below the working directory (Sonar S8707)."""
     if not re.fullmatch(r"[a-z0-9-]+", capability):
         raise ValueError(f"Capability {capability!r}: nur Kleinbuchstaben, Ziffern und Bindestriche")
-    base = os.path.realpath(SPECS)
+    # Not realpath(SPECS): a linked openspec/specs would make its outside target the allowed base.
+    base = os.path.join(os.path.realpath(os.getcwd()), SPECS)
     resolved = os.path.realpath(os.path.join(base, capability, "spec.md"))
     if not resolved.startswith(base + os.sep):
-        raise ValueError(f"Capability {capability!r} liegt nicht unter {SPECS}")
+        raise ValueError(f"Capability {capability!r} liegt nicht unter {SPECS} im Arbeitsverzeichnis")
     return resolved
 
 
@@ -50,12 +52,17 @@ def fence_after(line: str, fence: int) -> int:
     return ticks if ticks >= FENCE and "`" not in rest else 0
 
 
+def requirement_name(line: str) -> str | None:
+    match = REQUIREMENT.match(line)
+    return match.group(1).strip() if match else None
+
+
 def split_blocks(lines: list[str]) -> list[list[str]]:
     """Split before every heading of level 2 or 3; the first block holds the lines before them."""
     blocks: list[list[str]] = [[]]
     fence = 0
     for line in lines:
-        if not fence and line.startswith(HEADINGS):
+        if not fence and (HEADING.match(line) or requirement_name(line) is not None):
             blocks.append([])
         blocks[-1].append(line)
         fence = fence_after(line, fence)
@@ -63,11 +70,8 @@ def split_blocks(lines: list[str]) -> list[list[str]]:
 
 
 def find(blocks: list[list[str]], name: str) -> int:
-    found = [
-        index
-        for index, block in enumerate(blocks)
-        if block and block[0].startswith(REQUIREMENT) and block[0].removeprefix(REQUIREMENT).strip() == name
-    ]
+    # The first block holds the lines before the first heading, never a requirement.
+    found = [index for index, block in enumerate(blocks) if index and requirement_name(block[0]) == name]
     if not found:
         raise ValueError(f"Anforderung {name!r} fehlt")
     if len(found) > 1:
@@ -95,6 +99,7 @@ def moved(lines: list[str], name: str, after: str) -> list[str]:
 
 
 def run(argv: list[str] | None) -> str:
+    """Return an ASCII message without names, so printing it cannot fail after the file was written."""
     parser = Parser(description="Anforderung einer Hauptspec hinter eine andere verschieben.")
     parser.add_argument("capability", help="Ordner unter openspec/specs")
     parser.add_argument("--move", required=True, help="Name der Anforderung, die verschoben wird")
@@ -109,10 +114,10 @@ def run(argv: list[str] | None) -> str:
         lines = handle.readlines()
     result = moved(lines, name, after)
     if result == lines:
-        return f"Unverändert: {name!r} steht schon hinter {after!r}."
+        return "Steht schon dort."
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.writelines(result)
-    return f"Verschoben: {name!r} steht jetzt hinter {after!r}."
+    return "Verschoben."
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -67,6 +67,13 @@ class MoveSpecRequirementTest(unittest.TestCase):
         content = HEAD + "\n".join((A, B, "## Notes\nRest\n", C))
         self.assert_moved(content, "Drei", "Zwei", HEAD + "\n".join((A, B, C, "## Notes\nRest\n")))
 
+    def test_ends_the_block_at_every_form_of_a_heading(self):
+        for heading in ("##\tNotes", "  ## Notes", "##", "###", "###Requirement: Notes"):
+            with self.subTest(heading=heading):
+                notes = f"{heading}\nRest\n"
+                content = HEAD + "\n".join((A, B, notes, C))
+                self.assert_moved(content, "Zwei", "Drei", HEAD + "\n".join((A, notes, C, B)))
+
     def test_leaves_a_block_that_is_already_there(self):
         content = HEAD + "\n".join((A, B, C)) + "\n\n"
         self.assert_moved(content, "Zwei", "Eins", content)
@@ -101,6 +108,27 @@ class MoveSpecRequirementTest(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertIn("openspec/specs", stderr)
         self.assertEqual(before, target.read_bytes())
+
+    def test_rejects_a_linked_specs_directory_outside_the_working_directory(self):
+        self.spec.write_text(HEAD + "\n".join((A, B, C)), encoding="utf-8")
+        Path("inner/openspec").mkdir(parents=True)
+        Path("inner/openspec/specs").symlink_to(Path("openspec/specs").resolve())
+        before = self.spec.read_bytes()
+        os.chdir("inner")
+
+        code, stderr = self.run_main("demo", "--move", "Drei", "--after", "Eins")
+
+        self.assertEqual(1, code)
+        self.assertIn("openspec/specs", stderr)
+        self.assertEqual(before, self.spec.read_bytes())
+
+    def test_moves_a_name_the_console_cannot_show(self):
+        arrow = requirement("C → ü")
+        self.spec.write_text(HEAD + "\n".join((A, B, arrow)), encoding="utf-8")
+        with contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO(), encoding="ascii")):
+            code = move_spec_requirement.main(["demo", "--move", "C → ü", "--after", "Eins"])
+        self.assertEqual(0, code)
+        self.assertEqual(HEAD + "\n".join((A, arrow, B)), self.spec.read_text(encoding="utf-8"))
 
     def test_rejects_a_missing_file_and_missing_arguments(self):
         self.assertEqual(1, self.run_main("other", "--move", "Drei", "--after", "Eins")[0])
