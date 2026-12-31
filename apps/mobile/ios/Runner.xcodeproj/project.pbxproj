@@ -27,6 +27,7 @@
 		F10000000000000000000009 /* NativeHaptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000D /* NativeHaptics.swift */; };
 		D1C7A7E000000000000000A1 /* NativeDictation.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C7A7E000000000000000A2 /* NativeDictation.swift */; };
 		F10000000000000000000060 /* NativeTimerSounds.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000061 /* NativeTimerSounds.swift */; };
+		F10000000000000000000101 /* NativeYearReviewSounds.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000102 /* NativeYearReviewSounds.swift */; };
 		F1000000000000000000000A /* NativeTimerNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000E /* NativeTimerNotifications.swift */; };
 		F11520000000000000000001 /* NativeReminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11520000000000000000002 /* NativeReminders.swift */; };
 		F12160000000000000000001 /* ProgressPhotoFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = F12160000000000000000002 /* ProgressPhotoFile.swift */; };
@@ -183,6 +184,7 @@
 		F1000000000000000000000D /* NativeHaptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeHaptics.swift; sourceTree = "<group>"; };
 		D1C7A7E000000000000000A2 /* NativeDictation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeDictation.swift; sourceTree = "<group>"; };
 		F10000000000000000000061 /* NativeTimerSounds.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTimerSounds.swift; sourceTree = "<group>"; };
+		F10000000000000000000102 /* NativeYearReviewSounds.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeYearReviewSounds.swift; sourceTree = "<group>"; };
 		F1000000000000000000000E /* NativeTimerNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTimerNotifications.swift; sourceTree = "<group>"; };
 		F11520000000000000000002 /* NativeReminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeReminders.swift; sourceTree = "<group>"; };
 		F12160000000000000000002 /* ProgressPhotoFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressPhotoFile.swift; sourceTree = "<group>"; };
@@ -364,6 +366,7 @@
 				F12160000000000000000002 /* ProgressPhotoFile.swift */,
 				F13550000000000000000002 /* GainerFlutterViewController.swift */,
 				F10000000000000000000061 /* NativeTimerSounds.swift */,
+				F10000000000000000000102 /* NativeYearReviewSounds.swift */,
 				F10000000000000000000020 /* NativeHealthKit.swift */,
 				A7C1EA000000000000000004 /* NativeHealthActivity.swift */,
 				F10000000000000000000021 /* NativeExtensionSnapshotStore.swift */,
@@ -668,6 +671,7 @@
 				F12160000000000000000001 /* ProgressPhotoFile.swift in Sources */,
 				F13550000000000000000001 /* GainerFlutterViewController.swift in Sources */,
 				F10000000000000000000060 /* NativeTimerSounds.swift in Sources */,
+				F10000000000000000000101 /* NativeYearReviewSounds.swift in Sources */,
 				F10000000000000000000010 /* NativeHealthKit.swift in Sources */,
 				F10000000000000000000011 /* NativeExtensionSnapshotStore.swift in Sources */,
 				F10000000000000000000012 /* NativeLiveActivities.swift in Sources */,

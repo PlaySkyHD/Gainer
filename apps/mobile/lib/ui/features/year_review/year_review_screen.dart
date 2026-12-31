@@ -11,6 +11,7 @@ import 'year_review_check_page.dart';
 import 'year_review_controls.dart';
 import 'year_review_deck.dart';
 import 'year_review_double_tap.dart';
+import 'year_review_effects.dart';
 import 'year_review_feature.dart';
 import 'year_review_view_model.dart';
 
@@ -44,6 +45,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
   bool? _checking;
   YearGuess? _guess;
   final _doubleTap = YearReviewDoubleTap();
+  late final YearReviewEffects _effects;
 
   /// Satz, dessen Bestätigung gerade gespeichert wird.
   String? _confirming;
@@ -54,17 +56,26 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
   @override
   void initState() {
     super.initState();
+    _effects = YearReviewEffects(
+      source: widget.feature.source,
+      sounds: widget.feature.sounds,
+    );
     unawaited(_model.load());
   }
 
   @override
   void dispose() {
     _doubleTap.dispose();
+    _effects.dispose();
     _model.dispose();
     super.dispose();
   }
 
-  void _close() => Navigator.of(context).pop();
+  void _close() {
+    // Die Seite lebt noch, bis sie ausgeblendet ist.
+    _effects.silence();
+    Navigator.of(context).pop();
+  }
 
   Future<void> _correct(SetOutlier outlier) async {
     await widget.feature.openWorkout(context, outlier.workoutId);
@@ -185,8 +196,11 @@ class _YearReviewScreenState extends State<YearReviewScreen> {
     unit: _model.weightUnit,
     guess: _guessFor(review),
     doubleTap: _doubleTap,
-    onClose: _close,
-    onShare: (png) => widget.feature.share.shareImage(png, year: widget.year),
+    effects: _effects,
+    actions: (
+      close: _close,
+      share: (png) => widget.feature.share.shareImage(png, year: widget.year),
+    ),
   );
 
   /// Die Schätzung bleibt bis zum Schließen; ändert „Rückgängig“ den Regler,

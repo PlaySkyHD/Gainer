@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/insights/year_review_share_service.dart';
 import 'package:gainer_mobile/data/repositories/insights/year_review_source.dart';
+import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/cardio/cardio_session.dart';
 import 'package:gainer_mobile/domain/models/insights/year_review.dart';
 import 'package:gainer_mobile/domain/models/training/muscles.dart';
@@ -144,6 +145,20 @@ class FakeYearReviewSource implements YearReviewSource {
   @override
   Future<void> dismiss(int year) async => dismissedYear = year;
 
+  bool soundOn = true;
+
+  @override
+  Future<bool> isSoundOn() async {
+    _check(failReads);
+    return soundOn;
+  }
+
+  @override
+  Future<void> setSoundOn(bool on) async {
+    _check(failWrites);
+    soundOn = on;
+  }
+
   @override
   Future<Set<SetConfirmation>> confirm(int year, SetConfirmation set) async {
     await writeGate;
@@ -176,14 +191,40 @@ class FakeYearReviewShare extends YearReviewShareService {
   }
 }
 
+/// Zeichnet Sounds auf; `null` steht für das Beenden eines Tons.
+class FakeYearReviewSounds implements YearReviewSoundPlatform {
+  final calls = <YearReviewSound?>[];
+  bool fails = false;
+
+  List<YearReviewSound> takePlayed() {
+    final played = calls.nonNulls.toList();
+    calls.clear();
+    return played;
+  }
+
+  @override
+  Future<void> play(YearReviewSound sound) async {
+    calls.add(sound);
+    if (fails) throw StateError('kein Ton');
+  }
+
+  @override
+  Future<void> stop() async {
+    calls.add(null);
+    if (fails) throw StateError('kein Ton');
+  }
+}
+
 YearReviewFeature yearReviewFeature(
   YearReviewSource source, {
   YearReviewShareService? share,
+  YearReviewSoundPlatform? sounds,
   DateTime Function()? clock,
   Future<void> Function(String workoutId)? openWorkout,
 }) => YearReviewFeature(
   source: source,
   share: share ?? FakeYearReviewShare(),
+  sounds: sounds ?? FakeYearReviewSounds(),
   clock: clock ?? () => yearReviewNow,
   openWorkout: (_, workoutId) async => openWorkout?.call(workoutId),
 );

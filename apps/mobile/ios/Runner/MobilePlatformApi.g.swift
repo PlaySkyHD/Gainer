@@ -2747,6 +2747,10 @@ protocol MobilePlatformApi {
   /// Spielt einen Timerton in der App (Vorschau und Ablauf im Vordergrund).
   /// Unbekannte IDs fallen auf den Standardton zurück.
   func playTimerSound(soundId: String) async throws
+  /// Spielt einen Sound des Jahresrückblicks und löst den laufenden ab. Folgt
+  /// dem Stummschalter; neben Timerton oder Ansage bleibt er aus.
+  func playYearReviewSound(soundId: String) async throws
+  func stopYearReviewSound() async throws
   func cancelPauseNotifications(workoutId: String) async throws
   func notificationPermission() async throws -> PlatformNotificationPermission
   /// Neue Generation der Erinnerungen; Aufrufe mit älteren bleiben wirkungslos.
@@ -3250,6 +3254,40 @@ class MobilePlatformApiSetup {
       }
     } else {
       playTimerSoundChannel.setMessageHandler(nil)
+    }
+    /// Spielt einen Sound des Jahresrückblicks und löst den laufenden ab. Folgt
+    /// dem Stummschalter; neben Timerton oder Ansage bleibt er aus.
+    let playYearReviewSoundChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.playYearReviewSound\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      playYearReviewSoundChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let soundIdArg = args[0] as! String
+        Task { @MainActor in
+          do {
+            try await api.playYearReviewSound(soundId: soundIdArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      playYearReviewSoundChannel.setMessageHandler(nil)
+    }
+    let stopYearReviewSoundChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.stopYearReviewSound\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      stopYearReviewSoundChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            try await api.stopYearReviewSound()
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      stopYearReviewSoundChannel.setMessageHandler(nil)
     }
     let cancelPauseNotificationsChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.cancelPauseNotifications\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {

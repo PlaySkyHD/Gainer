@@ -1012,6 +1012,55 @@ class RunnerTests: XCTestCase {
     XCTAssertEqual(fake.activations.map(\.active), [true])
   }
 
+  @MainActor
+  func testYearReviewSoundFollowsSilentSwitchAndMixesWithOtherAudio() throws {
+    let fake = FakeTimerAudioSession()
+    let sounds = NativeYearReviewSounds(session: fake, isSessionInUse: { false })
+
+    for soundId in NativeYearReviewSounds.knownSoundIds { try sounds.play(soundId: soundId) }
+    sounds.stop()
+
+    XCTAssertEqual(fake.categories.count, NativeYearReviewSounds.knownSoundIds.count)
+    XCTAssertTrue(fake.categories.allSatisfy { $0.category == .ambient && $0.options == [] })
+    XCTAssertTrue(fake.activations.isEmpty, "Other audio must not be interrupted or ducked.")
+  }
+
+  @MainActor
+  func testYearReviewSoundLeavesTheSessionToTimerSoundsAndAnnouncements() throws {
+    let fake = FakeTimerAudioSession()
+    let sounds = NativeYearReviewSounds(session: fake, isSessionInUse: { true })
+
+    try sounds.play(soundId: "step")
+
+    XCTAssertTrue(fake.categories.isEmpty)
+  }
+
+  @MainActor
+  func testTimerSoundCountsAsPlayingUntilTheSystemSoundEnds() async throws {
+    var end: (@Sendable () -> Void)?
+    let sounds = NativeTimerSounds(
+      session: TimerSoundSession(session: FakeTimerAudioSession()),
+      playSystemSound: { _, completion in end = completion }
+    )
+    XCTAssertFalse(sounds.isPlaying)
+
+    try sounds.play(soundId: NativeTimerSounds.systemSoundId)
+    XCTAssertTrue(sounds.isPlaying, "The system sound does not use the app's audio session.")
+
+    try XCTUnwrap(end)()
+    for _ in 0..<100 where sounds.isPlaying { try await Task.sleep(nanoseconds: 10_000_000) }
+    XCTAssertFalse(sounds.isPlaying)
+  }
+
+  @MainActor
+  func testYearReviewSoundRejectsUnknownIds() {
+    let fake = FakeTimerAudioSession()
+    let sounds = NativeYearReviewSounds(session: fake, isSessionInUse: { false })
+
+    XCTAssertThrowsError(try sounds.play(soundId: "../gong"))
+    XCTAssertTrue(fake.categories.isEmpty)
+  }
+
   func testTimerSoundIdMapsToFileNameAndFallsBackToDefault() {
     XCTAssertEqual(NativeTimerSounds.fileName(forSoundId: "gong"), "gong.wav")
     XCTAssertEqual(NativeTimerSounds.fileName(forSoundId: "digital_alarm"), "digital_alarm.wav")

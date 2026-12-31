@@ -28,6 +28,7 @@ List<String> recordHaptics(WidgetTester tester) {
 const hapticConfirm = 'HapticFeedbackType.lightImpact';
 const hapticDelete = 'HapticFeedbackType.mediumImpact';
 const hapticSelection = 'HapticFeedbackType.selectionClick';
+const hapticHeavy = 'HapticFeedbackType.heavyImpact';
 const hapticSuccess = 'HapticFeedbackType.successNotification';
 const hapticWarning = 'HapticFeedbackType.warningNotification';
 const hapticError = 'HapticFeedbackType.errorNotification';
