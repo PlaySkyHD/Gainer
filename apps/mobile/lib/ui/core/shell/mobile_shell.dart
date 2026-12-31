@@ -12,6 +12,7 @@ import '../../../data/repositories/sync/data_export_service.dart';
 import '../../../data/repositories/sync/sync_status.dart';
 import '../../../data/services/auth/mobile_auth_controller.dart';
 import '../../../data/services/platform/pigeon_url_share_platform.dart';
+import '../../../data/services/platform/pigeon_year_review_sound_platform.dart';
 import '../../../domain/models/sharing/share_link_heart_rate.dart';
 import '../../features/access/account_operator_screen.dart';
 import '../../features/access/assistant_more_section.dart';
@@ -271,6 +272,7 @@ WeekReviewSource _weekReviewOf(AccountScope account) => LocalWeekReviewSource(
 YearReviewFeature _yearReviewOf(AccountScope account) => YearReviewFeature(
   source: account.yearReview,
   share: YearReviewShareService(),
+  sounds: PigeonYearReviewSoundPlatform(),
   clock: () => account.training.nowUtc().toLocal(),
   openWorkout: (context, workoutId) => openWorkoutScreen(
     context,

@@ -6,6 +6,7 @@ import '../../../domain/models/training/cardio_plan_completion.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/previous_values.dart' as previous;
 import '../../../domain/models/training/starter_plans.dart';
+import '../../../domain/models/training/training_import_draft.dart';
 import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../../domain/models/training/unit_energy.dart';
@@ -541,19 +542,69 @@ class TrainingLogRepository {
   MutationDraft _planCreation(
     TrainingPlanModel plan, {
     required DateTime createdAtUtc,
-  }) => MutationDraft(
+  }) => _creation(_planType, plan.planId, plan.toJson(), createdAtUtc);
+
+  MutationDraft _creation(
+    String aggregateType,
+    String aggregateId,
+    Map<String, Object?> body,
+    DateTime createdAtUtc,
+  ) => MutationDraft(
     mutationId: _ids(),
-    aggregateType: _planType,
-    aggregateId: plan.planId,
+    aggregateType: aggregateType,
+    aggregateId: aggregateId,
     operation: LocalMutationOperation.create,
     baseVersion: 0,
-    body: plan.toJson(),
-    envelope: localEnvelope(
-      aggregateId: plan.planId,
-      workingCopy: plan.toJson(),
-    ),
+    body: body,
+    envelope: localEnvelope(aggregateId: aggregateId, workingCopy: body),
     createdAtUtc: createdAtUtc,
   );
+
+  /// Legt eigene Übungen, Pläne am Ende der Liste und beendete Trainings aus
+  /// einem geprüften Screenshot-Entwurf an: alles oder nichts, bei doppeltem
+  /// Tippen nur einmal. Bestehende Einträge bleiben unverändert.
+  Future<void> importTraining(TrainingImport import) =>
+      _import ??= _importOnce(import).whenComplete(() => _import = null);
+
+  Future<void>? _import;
+
+  Future<void> _importOnce(TrainingImport import) async {
+    import.customExercises.forEach(validateCatalogExercise);
+    import.workouts.forEach(_requireFinished);
+    final workouts = [
+      for (final workout in import.workouts) await _withEnergy(workout),
+    ];
+    await store.commitMutations(() async {
+      final firstOrder = _nextSortOrder(await _allPlans());
+      final plans = [
+        for (final (index, plan) in import.plans.indexed)
+          plan.copyWith(sortOrder: firstOrder + index),
+      ];
+      plans.forEach(validateTrainingPlan);
+      final bodies = [
+        for (final exercise in import.customExercises)
+          (_customExerciseType, exercise.id, exercise.toJson()),
+        for (final plan in plans) (_planType, plan.planId, plan.toJson()),
+        for (final workout in workouts)
+          (_workoutType, workout.workoutId, workout.toJson()),
+      ];
+      final now = _clock().toUtc();
+      return [
+        // Die Outbox sortiert nach der Anlagezeit: Der Server kennt so jede
+        // Übung vor dem Plan und den Plan vor dem Training.
+        for (final (index, (type, id, body)) in bodies.indexed)
+          _creation(type, id, body, now.add(Duration(milliseconds: index))),
+      ];
+    });
+  }
+
+  void _requireFinished(Workout workout) {
+    validateWorkout(workout);
+    final ended = workout.endedAtUtc;
+    if (ended == null || ended.isAfter(_clock().toUtc())) {
+      throw StateError('Das Training muss vorbei sein.');
+    }
+  }
 
   /// Legt eine Kopie des Plans als „`Name` Kopie“ am Ende der Liste an.
   /// Plan, Einträge und Supersets bekommen neue IDs.

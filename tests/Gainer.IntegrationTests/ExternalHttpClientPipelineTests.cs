@@ -31,7 +31,7 @@ public sealed class ExternalHttpClientPipelineTests
         using IServiceScope scope = services.CreateScope();
         IOpenAiResponsesProvider provider = scope.ServiceProvider.GetRequiredService<IOpenAiResponsesProvider>();
 
-        OpenAiProviderException exception = await Assert.ThrowsAsync<OpenAiProviderException>(() => provider.CreateResponseAsync(EmptyRequest, TestContext.CancellationToken));
+        OpenAiProviderException exception = await Assert.ThrowsAsync<OpenAiProviderException>(() => provider.CreateResponseAsync(EmptyRequest, cancellationToken: TestContext.CancellationToken));
 
         Assert.AreEqual("provider_error", exception.Code);
         Assert.AreEqual(1, handler.Calls, "A POST to the AI provider costs money and must not be retried.");
@@ -78,14 +78,14 @@ public sealed class ExternalHttpClientPipelineTests
         await using ServiceProvider timeoutServices = BuildServices(timeoutHandler);
         using IServiceScope timeoutScope = timeoutServices.CreateScope();
         OpenAiProviderException timeout = await Assert.ThrowsAsync<OpenAiProviderException>(() =>
-            timeoutScope.ServiceProvider.GetRequiredService<IOpenAiResponsesProvider>().CreateResponseAsync(EmptyRequest, TestContext.CancellationToken));
+            timeoutScope.ServiceProvider.GetRequiredService<IOpenAiResponsesProvider>().CreateResponseAsync(EmptyRequest, cancellationToken: TestContext.CancellationToken));
         Assert.AreEqual("provider_timeout", timeout.Code);
 
         var circuitHandler = new CountingHandler(_ => throw new BrokenCircuitException("circuit open"));
         await using ServiceProvider circuitServices = BuildServices(circuitHandler);
         using IServiceScope circuitScope = circuitServices.CreateScope();
         OpenAiProviderException unavailable = await Assert.ThrowsAsync<OpenAiProviderException>(() =>
-            circuitScope.ServiceProvider.GetRequiredService<IOpenAiResponsesProvider>().CreateResponseAsync(EmptyRequest, TestContext.CancellationToken));
+            circuitScope.ServiceProvider.GetRequiredService<IOpenAiResponsesProvider>().CreateResponseAsync(EmptyRequest, cancellationToken: TestContext.CancellationToken));
         Assert.AreEqual("provider_unavailable", unavailable.Code);
     }
 

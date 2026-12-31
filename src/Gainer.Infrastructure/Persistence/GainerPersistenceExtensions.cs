@@ -131,6 +131,9 @@ public static class GainerPersistenceExtensions
         builder.Services.Configure<MuscleSuggestionOptions>(builder.Configuration.GetSection(MuscleSuggestionOptions.SectionName));
         builder.Services.AddSingleton<IMuscleSuggestionQuota, MuscleSuggestionQuota>();
         builder.Services.AddScoped<IMuscleSuggester, OpenAiMuscleSuggester>();
+        builder.Services.Configure<TrainingImportOptions>(builder.Configuration.GetSection(TrainingImportOptions.SectionName));
+        builder.Services.AddSingleton<ITrainingImportQuota, TrainingImportQuota>();
+        builder.Services.AddScoped<ITrainingScreenshotImporter, OpenAiTrainingScreenshotImporter>();
         builder.Services.Configure<OpenFoodFactsOptions>(builder.Configuration.GetSection(OpenFoodFactsOptions.SectionName));
         builder.Services.TryAddSingleton<OpenFoodFactsCatalogState>();
         builder.Services.AddHttpClient<IExternalFoodCatalog, OpenFoodFactsCatalog>()

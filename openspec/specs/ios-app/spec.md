@@ -362,6 +362,15 @@ Der Abschnitt zu OpenAI auf `/datenschutz` MUST nennen, dass die App vor der ers
 - **WHEN** ein Browser `GET /datenschutz` aufruft
 - **THEN** enthält die Seite den Satz „Vor der ersten Nutzung fragt die App nach deiner Zustimmung; du kannst sie unter Mehr → Datenschutz widerrufen.“
 
+### Requirement: Datenschutzseite nennt Trainingsscreenshots
+
+Der Abschnitt zu OpenAI auf `/datenschutz` MUST den Screenshot-Import nennen: Gesendet werden nur die gewählten Bilder, Gainer speichert sie nicht, und die geprüften Pläne und Trainings werden wie andere Einträge gespeichert.
+
+#### Scenario: Seite lesen
+- **GIVEN** ein Nutzer will Trainings aus Screenshots übernehmen
+- **WHEN** er `/datenschutz` öffnet
+- **THEN** nennt der Abschnitt zu OpenAI die Übernahme von Trainings aus Screenshots, was gesendet wird und dass Gainer die Bilder nicht speichert
+
 ### Requirement: Pflichtangaben der Datenschutzseite
 
 Die Seite `/datenschutz` MUST die Abschnitte „Rechtsgrundlagen“, „Einwilligung und Widerruf“, „Wie lange Gainer Daten speichert“, „Empfänger und Drittländer“ und „Pflicht zur Angabe und automatisierte Entscheidungen“ enthalten. Sie MUST je Empfänger Zweck und Datenart nennen und die Aufbewahrung der Backups als Regel mit der Folge „bis zu 12 Monate“ beschreiben. Für Gesundheitsdaten MUST sie die ausdrückliche Einwilligung nach Art. 9 Abs. 2 lit. a nennen.

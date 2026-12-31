@@ -111,6 +111,7 @@ final class NativeHeartRateMonitor {
   private let alerts: NativeCardioAlerts
   private let liveActivity = NativeCardioLiveActivity()
   private let voice = NativeCardioVoice()
+  var isSpeaking: Bool { voice.isSpeaking }
   private let bridge = HeartRateCentralBridge()
 
   private var central: CBCentralManager?

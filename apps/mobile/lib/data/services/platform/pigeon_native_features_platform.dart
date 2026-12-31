@@ -17,6 +17,7 @@ import 'platform_ports.dart';
 class PigeonNativeFeaturesPlatform
     implements
         CapturePlatform,
+        ScreenshotPicker,
         TimerNotificationPlatform,
         RestTimerAlertPort,
         HapticsPlatform,
@@ -59,6 +60,18 @@ class PigeonNativeFeaturesPlatform
     final image = await _api.chooseImage();
     if (image == null) return null;
     return CapturedImage(bytes: image.bytes, mimeType: image.mimeType);
+  }
+
+  @override
+  Future<PickedImages> chooseImages({required int limit}) async {
+    final picked = await _api.chooseImages(limit);
+    return (
+      images: [
+        for (final image in picked.images)
+          CapturedImage(bytes: image.bytes, mimeType: image.mimeType),
+      ],
+      unreadable: picked.unreadableCount,
+    );
   }
 
   @override

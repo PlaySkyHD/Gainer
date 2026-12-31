@@ -430,7 +430,7 @@ public sealed class NutritionLabelScannerTests
         public FakeProvider(JsonElement response) => this.response = response;
         public FakeProvider(Exception error) => this.error = error;
         public JsonElement LastRequest { get; private set; }
-        public Task<JsonElement> CreateResponseAsync(JsonElement request, CancellationToken cancellationToken = default)
+        public Task<JsonElement> CreateResponseAsync(JsonElement request, int? maxOutputTokens = null, CancellationToken cancellationToken = default)
         {
             LastRequest = request;
             return error is null ? Task.FromResult(response) : Task.FromException<JsonElement>(error);

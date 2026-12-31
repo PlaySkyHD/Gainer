@@ -35,6 +35,41 @@ class YearReviewCloseButton extends StatelessWidget {
   );
 }
 
+/// Ton an oder aus, für VoiceOver ein Umschalter.
+class YearReviewSoundButton extends StatelessWidget {
+  const YearReviewSoundButton({
+    required this.surface,
+    required this.isOn,
+    required this.onPressed,
+    super.key,
+  });
+
+  final YearReviewSurface surface;
+  final bool isOn;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    toggled: isOn,
+    label: 'Ton',
+    onTap: onPressed,
+    excludeSemantics: true,
+    child: GainerPressable(
+      effect: GainerPressEffect.dim,
+      onTap: onPressed,
+      child: SizedBox.square(
+        dimension: GainerSizes.minHit,
+        child: Icon(
+          isOn ? CupertinoIcons.speaker_2 : CupertinoIcons.speaker_slash,
+          size: 22,
+          color: surface.foregroundOf(context),
+        ),
+      ),
+    ),
+  );
+}
+
 /// Taste auf einer Farbfläche des Rückblicks: gefüllt in der Akzentfarbe der
 /// Fläche oder nur umrandet.
 class YearReviewButton extends StatelessWidget {

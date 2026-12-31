@@ -205,6 +205,17 @@ void main() {
     );
   });
 
+  test('der Ton ist an, bis er ausgeschaltet wird, und ohne Sync', () async {
+    expect(await source().isSoundOn(), isTrue);
+
+    await source().setSoundOn(false);
+    expect(await source().isSoundOn(), isFalse);
+    expect(await database.select(database.localOutbox).get(), isEmpty);
+
+    await source().setSoundOn(true);
+    expect(await source().isSoundOn(), isTrue);
+  });
+
   test('nach einem Schreibfehler gelingt der nächste Versuch', () async {
     final store = _FailingStore(database: database, accountId: _accountA);
     final reviews = source(

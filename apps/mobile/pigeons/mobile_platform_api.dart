@@ -62,6 +62,19 @@ class PlatformCapturedImage {
   final String mimeType;
 }
 
+/// Auswahl mehrerer Bilder in der gewählten Reihenfolge.
+class PlatformPickedImages {
+  const PlatformPickedImages({
+    required this.images,
+    required this.unreadableCount,
+  });
+
+  final List<PlatformCapturedImage> images;
+
+  /// Gewählte Bilder, die iOS nicht laden oder lesen konnte.
+  final int unreadableCount;
+}
+
 class PlatformBodyMassSample {
   const PlatformBodyMassSample({
     required this.uuid,
@@ -715,6 +728,12 @@ abstract class MobilePlatformApi {
   @async
   PlatformCapturedImage? chooseImage();
 
+  /// Wählt bis zu [limit] Bilder aus der Mediathek: JPEG, längste Seite
+  /// höchstens 2048 px, je Bild höchstens 2 MB. Abbrechen liefert eine leere
+  /// Auswahl.
+  @async
+  PlatformPickedImages chooseImages(int limit);
+
   /// Kodiert ein Fortschrittsfoto neu (JPEG, höchstens 2048 px, ohne
   /// Metadaten) und legt es atomar mit Schutzklasse „complete“ unter [path]
   /// ab. Fehlercodes: `unsupported_image`, `storage_full`, `device_locked`,
@@ -740,6 +759,14 @@ abstract class MobilePlatformApi {
   /// Unbekannte IDs fallen auf den Standardton zurück.
   @async
   void playTimerSound(String soundId);
+
+  /// Spielt einen Sound des Jahresrückblicks und löst den laufenden ab. Folgt
+  /// dem Stummschalter; neben Timerton oder Ansage bleibt er aus.
+  @async
+  void playYearReviewSound(String soundId);
+
+  @async
+  void stopYearReviewSound();
 
   @async
   void cancelPauseNotifications(String workoutId);

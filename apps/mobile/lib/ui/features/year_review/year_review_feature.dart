@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../../../data/repositories/insights/week_review_source.dart';
 import '../../../data/repositories/insights/year_review_share_service.dart';
 import '../../../data/repositories/insights/year_review_source.dart';
+import '../../../data/services/platform/platform_ports.dart';
 import '../../../domain/models/insights/year_review.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../core/navigation/single_instance_route.dart';
@@ -16,12 +17,14 @@ class YearReviewFeature {
   const YearReviewFeature({
     required this.source,
     required this.share,
+    required this.sounds,
     required this.clock,
     required this.openWorkout,
   });
 
   final YearReviewSource source;
   final YearReviewShareService share;
+  final YearReviewSoundPlatform sounds;
 
   /// Lokale Uhr für „heute“.
   final DateTime Function() clock;

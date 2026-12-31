@@ -140,6 +140,9 @@ final class NativeCardioVoice {
   private var synthesizer: AVSpeechSynthesizer?
   private var pending = 0
 
+  /// Ob gerade eine Ansage läuft; die Audio-Session gehört dann ihr.
+  var isSpeaking: Bool { pending > 0 }
+
   init() {
     delegate.owner = self
   }

@@ -17,6 +17,10 @@ const yearReviewDismissedYearKey = 'yearReview:dismissedYear';
 /// Metadaten-Schlüssel des Jahres, dessen Rückblick zuletzt geöffnet wurde.
 const yearReviewSeenYearKey = 'yearReview:seenYear';
 
+/// Metadaten-Schlüssel des ausgeschalteten Tons, für alle Jahre. Ebenfalls
+/// gerätelokal und kontogebunden.
+const yearReviewSoundOffKey = 'yearReview:soundOff';
+
 /// Metadaten-Schlüssel der mit „Stimmt so“ bestätigten Sätze eines Jahres.
 String yearReviewConfirmedSetsKey(int year) => 'yearReview:confirmedSets:$year';
 
@@ -95,6 +99,11 @@ abstract interface class YearReviewSource {
 
   Future<void> markSeen(int year);
 
+  /// Ob der Rückblick Ton spielt; ohne gespeicherte Wahl ja.
+  Future<bool> isSoundOn();
+
+  Future<void> setSoundOn(bool on);
+
   /// Bestätigungen des Jahres, ohne den übrigen Rückblick zu lesen.
   Future<Set<SetConfirmation>> readConfirmed(int year);
 
@@ -169,6 +178,14 @@ class LocalYearReviewSource implements YearReviewSource {
     await _store.writeSyncMetadata(key, year);
     onHandled?.call();
   });
+
+  @override
+  Future<bool> isSoundOn() async =>
+      await _store.readSyncMetadata(yearReviewSoundOffKey) != true;
+
+  @override
+  Future<void> setSoundOn(bool on) =>
+      _write(() => _store.writeSyncMetadata(yearReviewSoundOffKey, !on));
 
   @override
   Future<Set<SetConfirmation>> confirm(int year, SetConfirmation set) =>

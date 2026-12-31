@@ -22,6 +22,16 @@ abstract interface class CapturePlatform {
   Future<CapturedImage?> chooseImage();
 }
 
+/// Auswahl mehrerer Bilder für den Screenshot-Import.
+abstract interface class ScreenshotPicker {
+  /// Bis zu [limit] Bilder in der Reihenfolge der Auswahl; leer, wenn der
+  /// Nutzer abbricht.
+  Future<PickedImages> chooseImages({required int limit});
+}
+
+/// [unreadable] zählt gewählte Bilder, die sich nicht lesen ließen.
+typedef PickedImages = ({List<CapturedImage> images, int unreadable});
+
 class CapturedImage {
   const CapturedImage({required this.bytes, required this.mimeType});
 
@@ -805,6 +815,16 @@ abstract interface class AppearancePlatform {
 /// iOS-Teilen-Sheet für eine Datei; kehrt zurück, wenn es geschlossen ist.
 abstract interface class FileSharePlatform {
   Future<void> shareFile(String path);
+}
+
+/// Sounds des Jahresrückblicks; die Namen sind die IDs der nativen Seite.
+enum YearReviewSound { step, count, impact, chord, finale }
+
+/// Spielt die Sounds des Jahresrückblicks. Ein neuer löst den laufenden ab.
+abstract interface class YearReviewSoundPlatform {
+  Future<void> play(YearReviewSound sound);
+
+  Future<void> stop();
 }
 
 /// iOS-Teilen-Sheet für eine `https`-Adresse, etwa einen Teilen-Link; kehrt

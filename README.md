@@ -12,6 +12,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 
 - Trainingspläne mit Blöcken, Reihenfolge, Duplizieren per langem Drücken und einem Wochenplan im Kalender
 - Workout-Erfassung mit Vorwerten, Aufwärmsätzen, Notizen und Zusammenfassung; Workouts lassen sich wiederholen oder als Plan speichern
+- Pläne und letztes Training aus Screenshots anderer Apps übernehmen (OpenAI), mit Prüfung vor dem Speichern
 - Pausen-Timer mit Tönen, Benachrichtigungen und Live Activity auf dem Sperrbildschirm; Pausenvorgaben für Aufwärm- und normale Sätze (Standard 2:00 und 3:00) gelten auf allen Geräten und lassen sich auch per MCP lesen und ändern
 - Deutscher Übungskatalog (1.176 Kraft- und Körpergewichtsübungen, teils aus dem MIT-lizenzierten [exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset)) mit Körperregionen, eigenen Übungen und Zusammenführen von Duplikaten
 - Animierte Zeichnungen für 77 Katalogübungen, offline und in den Farben der Farbwelt ([Everkinetic und Workout Guide, CC BY-SA 4.0](THIRD_PARTY_NOTICES.md))
@@ -89,7 +90,7 @@ Die App hat fünf Tabs: **Kalender, Check-in, Essen, Training und Mehr**.
 iOS-App (Flutter, Cupertino)              VPS (Docker Compose)
   Drift-DB + Outbox  ──/api/v1──▶  edge (Caddy) ─▶ api (ASP.NET Core) ─▶ PostgreSQL
   Pigeon ⇄ Swift (HealthKit,                         │
-  Kamera, Bluetooth, Live Activities,                ├─▶ OpenAI (KI-Schätzung, Etikett, Muskeln)
+  Kamera, Bluetooth, Live Activities,                ├─▶ OpenAI (KI-Schätzung, Etikett, Muskeln, Import)
   Spracherkennung, Passkeys)                         ├─▶ Open Food Facts
                                                      └─▶ Strava
   migrator (EF-Migrationen) · backup (Restic)

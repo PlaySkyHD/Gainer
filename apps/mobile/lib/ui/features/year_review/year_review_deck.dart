@@ -12,6 +12,7 @@ import '../../core/theme.dart';
 import 'year_review_card_view.dart';
 import 'year_review_controls.dart';
 import 'year_review_double_tap.dart';
+import 'year_review_effects.dart';
 import 'year_review_share_card.dart';
 import 'year_review_view_model.dart';
 
@@ -34,8 +35,8 @@ class YearReviewDeck extends StatefulWidget {
     required this.unit,
     required this.guess,
     required this.doubleTap,
-    required this.onClose,
-    required this.onShare,
+    required this.effects,
+    required this.actions,
     super.key,
   });
 
@@ -43,10 +44,12 @@ class YearReviewDeck extends StatefulWidget {
   final WeightUnit unit;
   final YearGuess guess;
   final YearReviewDoubleTap doubleTap;
-  final VoidCallback onClose;
+  final YearReviewEffects effects;
 
-  /// Teilt das fertige PNG; endet, wenn das Teilen-Menü geschlossen ist.
-  final Future<void> Function(Uint8List png) onShare;
+  /// `share` teilt das fertige PNG; endet, wenn das Teilen-Menü geschlossen
+  /// ist.
+  final ({VoidCallback close, Future<void> Function(Uint8List png) share})
+  actions;
 
   @override
   State<YearReviewDeck> createState() => _YearReviewDeckState();
@@ -115,6 +118,7 @@ class _YearReviewDeckState extends State<YearReviewDeck>
       _shareFailures = 0;
     });
     if (!still) _wipe.forward(from: 0);
+    widget.effects.showCard(_cards[index], highlight: forward, still: still);
     unawaited(
       gainerAnnounce(context, 'Karte ${index + 1} von ${_cards.length}'),
     );
@@ -134,7 +138,7 @@ class _YearReviewDeckState extends State<YearReviewDeck>
     });
     var failed = false;
     try {
-      await widget.onShare(await _renderImage());
+      await widget.actions.share(await _renderImage());
     } on Object {
       failed = true;
     }
@@ -209,7 +213,8 @@ class _YearReviewDeckState extends State<YearReviewDeck>
               index: index,
               count: _cards.length,
               surface: surface,
-              onClose: widget.onClose,
+              effects: widget.effects,
+              onClose: widget.actions.close,
             ),
             Expanded(
               child: YearReviewCardView(
@@ -221,6 +226,7 @@ class _YearReviewDeckState extends State<YearReviewDeck>
                   guess: widget.guess,
                   shareBoundary: _shareBoundary,
                   closingActions: _closingActions(surface),
+                  onReveal: widget.effects.revealVolume,
                 ),
               ),
             ),
@@ -285,18 +291,20 @@ class _WipeClipper extends CustomClipper<Rect> {
       old.wipe != wipe || old.forward != forward;
 }
 
-/// Fortschrittsbalken und ×.
+/// Fortschrittsbalken, Ton-Knopf und ×.
 class _Header extends StatelessWidget {
   const _Header({
     required this.index,
     required this.count,
     required this.surface,
+    required this.effects,
     required this.onClose,
   });
 
   final int index;
   final int count;
   final YearReviewSurface surface;
+  final YearReviewEffects effects;
   final VoidCallback onClose;
 
   @override
@@ -325,6 +333,15 @@ class _Header extends StatelessWidget {
                     ),
                 ],
               ),
+            ),
+          ),
+          ValueListenableBuilder(
+            valueListenable: effects,
+            builder: (context, isOn, _) => YearReviewSoundButton(
+              key: const ValueKey('year-review-sound'),
+              surface: surface,
+              isOn: isOn,
+              onPressed: effects.toggleSound,
             ),
           ),
           YearReviewCloseButton(

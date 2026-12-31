@@ -31,7 +31,7 @@ public sealed class OpenAiNutritionLabelScanner(
                 async () =>
                 {
                     sanitized = await sanitizer.SanitizeAsync(image, cancellationToken);
-                    JsonElement response = await provider.CreateResponseAsync(BuildRequest(sanitized), cancellationToken);
+                    JsonElement response = await provider.CreateResponseAsync(BuildRequest(sanitized), cancellationToken: cancellationToken);
                     return ParseResponse(response, timeProvider.GetUtcNow().UtcDateTime);
                 },
                 "The nutrition label scanner is temporarily unavailable.",

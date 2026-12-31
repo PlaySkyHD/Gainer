@@ -88,7 +88,7 @@ public sealed class OpenAiLiveEvalTests
         });
 
         var stopwatch = Stopwatch.StartNew();
-        JsonElement response = await provider.CreateResponseAsync(request, TestContext.CancellationToken);
+        JsonElement response = await provider.CreateResponseAsync(request, cancellationToken: TestContext.CancellationToken);
         stopwatch.Stop();
 
         JsonElement usage = response.GetProperty("usage");
@@ -181,9 +181,9 @@ public sealed class OpenAiLiveEvalTests
     {
         public JsonElement? LastResponse { get; private set; }
 
-        public async Task<JsonElement> CreateResponseAsync(JsonElement request, CancellationToken cancellationToken = default)
+        public async Task<JsonElement> CreateResponseAsync(JsonElement request, int? maxOutputTokens = null, CancellationToken cancellationToken = default)
         {
-            LastResponse = await inner.CreateResponseAsync(request, cancellationToken);
+            LastResponse = await inner.CreateResponseAsync(request, maxOutputTokens, cancellationToken);
             return LastResponse.Value;
         }
     }

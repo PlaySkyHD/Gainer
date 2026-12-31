@@ -23,6 +23,7 @@ import 'muscle_map_widgets.dart';
 import 'plan_entry_editor_sheet.dart';
 import 'plan_start.dart';
 import 'reorder_blocks_sheet.dart';
+import 'superset_badge.dart';
 import 'training_plans_view_model.dart';
 import 'training_save_action.dart';
 
@@ -930,7 +931,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
                     ),
                   ),
                   if (letter != null) ...[
-                    _SupersetBadge(letter: letter),
+                    SupersetBadge(letter: letter),
                     const SizedBox(width: GainerSpacing.xs),
                   ],
                   // „…“ als Werkzeugtaste: 36 pt Feld, 44 pt Trefferfläche.
@@ -984,30 +985,6 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
       child: Text(
         text,
         style: GainerTypography.caption.copyWith(color: colors.destructive),
-      ),
-    );
-  }
-}
-
-class _SupersetBadge extends StatelessWidget {
-  const _SupersetBadge({required this.letter});
-
-  final String letter;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = GainerDesign.colorsOf(context);
-    return Container(
-      width: 24,
-      height: 24,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: colors.accent,
-        borderRadius: BorderRadius.circular(GainerRadii.setLabel),
-      ),
-      child: Text(
-        letter,
-        style: GainerTypography.label.copyWith(color: colors.onAccent),
       ),
     );
   }

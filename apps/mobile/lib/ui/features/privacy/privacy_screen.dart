@@ -12,8 +12,9 @@ import '../../core/theme.dart';
 
 const aiConsentSwitchLabel = 'Fotos und Texte an OpenAI senden';
 const aiConsentFooter =
-    'Nötig für die Schätzung aus Text, Diktat oder Foto, den Etiketten-Scan '
-    'und den Muskelvorschlag; alles andere geht ohne.';
+    'Nötig für die Schätzung aus Text, Diktat oder Foto, den Etiketten-Scan, '
+    'den Muskelvorschlag und Trainings aus Screenshots; alles andere geht '
+    'ohne.';
 const aiConsentRevokeFailed =
     'Die Zustimmung konnte nicht widerrufen werden. Versuche es erneut.';
 const _onlineRequired = 'Online erforderlich';
