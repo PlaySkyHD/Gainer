@@ -38,6 +38,13 @@ class _TrainingImportReviewScreenState
       plan.id: TextEditingController(text: plan.name),
   };
   bool _saving = false;
+
+  /// Weggewischte Pläne, die noch zusammenklappen. Erst danach fehlen sie im
+  /// Entwurf; so lange wartet die Übernahme.
+  final Set<int> _removing = {};
+
+  bool get _canAdopt => _draft.canImport && !_saving && _removing.isEmpty;
+
   bool _failed = false;
   int _failures = 0;
 
@@ -55,7 +62,7 @@ class _TrainingImportReviewScreenState
   });
 
   Future<void> _adopt() async {
-    if (_saving || !_draft.canImport) return;
+    if (!_canAdopt) return;
     // Ab hier gilt dieser Entwurf; bis zum Ergebnis ist nichts änderbar.
     final draft = _draft;
     FocusManager.instance.primaryFocus?.unfocus();
@@ -201,8 +208,15 @@ class _TrainingImportReviewScreenState
     key: ValueKey('imported-plan-${plan.id}'),
     dismissKey: ValueKey('imported-plan-dismiss-${plan.id}'),
     label: _removePlan,
-    confirm: () async => !_saving,
-    onDeleted: () => _change(_draft.withoutPlan(plan.id)),
+    confirm: () async {
+      if (_saving) return false;
+      setState(() => _removing.add(plan.id));
+      return true;
+    },
+    onDeleted: () {
+      _removing.remove(plan.id);
+      _change(_draft.withoutPlan(plan.id));
+    },
     child: GainerGroupedSection(
       header: 'Plan $position',
       children: [
@@ -310,7 +324,7 @@ class _TrainingImportReviewScreenState
         label: '${plansLabel(_draft.plans.length)} übernehmen',
         expand: true,
         isLoading: _saving,
-        onPressed: _draft.canImport && !_saving ? _adopt : null,
+        onPressed: _canAdopt ? _adopt : null,
       ),
       if (reason != null)
         Padding(

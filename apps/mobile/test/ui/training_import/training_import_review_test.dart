@@ -239,6 +239,28 @@ void main() {
     );
   });
 
+  testWidgets('ein weggewischter Plan wird nie übernommen', (tester) async {
+    final app = await open(tester);
+    await tapKey(tester, 'imported-exercise-1-0');
+    await tapKey(tester, 'unknown-exercise-omit');
+    await reveal(tester, byKey('training-import-adopt'));
+    await tester.fling(
+      byKey('imported-exercise-1-0'),
+      const Offset(-600, 0),
+      2000,
+    );
+    // Schritt für Schritt, bis der Plan nur noch zusammenklappt.
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 25));
+      await tester.tap(byKey('training-import-adopt'), warnIfMissed: false);
+    }
+    await settle(tester);
+    if (app.adopted == null) await tapKey(tester, 'training-import-adopt');
+    expect(app.adopted, 1);
+    final plans = await tester.runAsync(app.training.repository.readPlans);
+    expect(plans!.map((plan) => plan.name), ['Push']);
+  });
+
   testWidgets('während der Übernahme ist der Entwurf gesperrt', (tester) async {
     final app = await open(tester);
     await tapKey(tester, 'imported-exercise-1-0');
