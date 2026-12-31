@@ -25,7 +25,9 @@ public sealed class TrainingScreenshotImportsController(ITrainingScreenshotImpor
     [RequireAiConsent]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaximumRequestBytes)]
+#pragma warning disable S5693 // Ten images need more than the 8 MB the rule allows; sign-in, consent and a daily quota apply.
     [RequestFormLimits(MultipartBodyLengthLimit = MaximumRequestBytes)]
+#pragma warning restore S5693
     [ProducesResponseType<TrainingScreenshotImportResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
