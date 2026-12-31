@@ -3,11 +3,13 @@
 import contextlib
 import io
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tests.skills.script_module import load_script
 
@@ -26,6 +28,7 @@ LABELS = f"{LIB}/ui/features/nutrition/labels.dart"
 OTHER_NUTRITION_TEST = f"{TEST}/ui/nutrition/other_test.dart"
 BASE = "--base"
 COMMAND = "TZ=Europe/Berlin flutter test --reporter failures-only"
+LONG_HINT = "mit run_in_background starten (> 10 min) oder mit --shards 2 aufteilen"
 
 
 def git(repo, *args):
@@ -117,7 +120,7 @@ class SelectionTest(RepoTestCase):
         code, lines, _ = self.run_main()
         self.assertEqual(code, 0)
         self.assertEqual(lines[:3], expected)
-        self.assertEqual(lines[3], affected.BACKGROUND_HINT)
+        self.assertEqual(lines[3], LONG_HINT)
         self.assertEqual(lines[4], f"{COMMAND} {' '.join(expected)}")
 
     def test_untracked_file_and_its_importers(self):
@@ -172,13 +175,13 @@ class SelectionTest(RepoTestCase):
     def test_test_config_selects_its_directory(self):
         write(self.repo, f"{TEST}/ui/flutter_test_config.dart", "Future<void> testExecutable(f) => f();\n")
         _, lines, _ = self.run_main()
-        self.assertEqual(lines[:2], ["test/ui", affected.BACKGROUND_HINT])
+        self.assertEqual(lines[:2], ["test/ui", LONG_HINT])
 
     def test_test_config_dependency_selects_its_directory(self):
         write(self.repo, f"{TEST}/support/comparator.dart", "const c = 2;\n")
         self.commit()
         _, lines, _ = self.run_main()
-        self.assertEqual(lines[:2], ["test", affected.BACKGROUND_HINT])
+        self.assertEqual(lines[:2], ["test", LONG_HINT])
 
     def test_off_reference_platform_excludes_goldens(self):
         write(self.repo, LABELS, "const a = 3;\n")
@@ -187,6 +190,96 @@ class SelectionTest(RepoTestCase):
             lines[-1],
             "TZ=Europe/Berlin flutter test --reporter failures-only --exclude-tags golden test/ui/body test/ui/nutrition",
         )
+
+
+class ShardTest(RepoTestCase):
+    """The commands point to lists and reports in a new directory under the patched temp directory."""
+
+    def setUp(self):
+        super().setUp()
+        tmp = tempfile.TemporaryDirectory(prefix="with space ")
+        self.addCleanup(tmp.cleanup)
+        self.tmp_root = Path(tmp.name)
+        patcher = mock.patch.object(tempfile, "tempdir", tmp.name)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def add_data_tests(self, total):
+        """Change the data model, which selects test/data and test/domain with total files together."""
+        for number in range(total - 2):
+            write(self.repo, f"{TEST}/data/deep/case_{number}_test.dart")
+        self.commit("more tests")
+        git(self.repo, "branch", "-f", "base")
+        write(self.repo, f"{LIB}/data/model.dart", "part 'model.g.dart';\nconst edit = 1;\n")
+
+    def shard_files(self, line, flags=""):
+        """Check one command and return its files and its report path."""
+        prefix, listing = line.split(" $(cat ")
+        command, report = prefix.split(" --file-reporter ")
+        self.assertEqual(command, COMMAND + flags)
+        (report_path,) = shlex.split(report)
+        self.assertTrue(report_path.startswith("json:"))
+        (list_path,) = shlex.split(listing.removesuffix(")"))
+        self.assertEqual(Path(list_path).parent, Path(report_path.removeprefix("json:")).parent)
+        self.assertEqual(Path(list_path).parent.parent, self.tmp_root)
+        return Path(list_path).read_text(encoding="utf-8").split(), report_path
+
+    def test_more_than_100_files_suggest_shards(self):
+        self.add_data_tests(101)
+        lines = self.assert_selection(["test/data", "test/domain"])
+        self.assertEqual(lines[2], "mit run_in_background starten (> 10 min) oder mit --shards 2 aufteilen")
+        self.assertEqual(len(lines), 4)
+
+    def test_100_files_are_no_long_run(self):
+        self.add_data_tests(100)
+        self.assertEqual(len(self.assert_selection(["test/data", "test/domain"])), 3)
+
+    def test_suggested_shards_grow_with_the_selection(self):
+        self.add_data_tests(201)
+        self.assertIn("--shards 3 ", self.run_main()[1][2])
+
+    def test_two_shards_run_every_file_once(self):
+        self.add_data_tests(101)
+        code, lines, _ = self.run_main("--shards", "2")
+        self.assertEqual(code, 0)
+        self.assertEqual(lines[:3], ["test/data", "test/domain", affected.SHARD_HINT])
+        self.assertEqual(len(lines), 5)
+        (first, first_report), (second, second_report) = map(self.shard_files, lines[-2:])
+        expected = [f"test/data/deep/case_{number}_test.dart" for number in range(99)]
+        self.assertEqual(
+            sorted(first + second),
+            sorted([*expected, "test/data/model_test.dart", "test/domain/helper_user_test.dart"]),
+        )
+        self.assertNotEqual(first_report, second_report)
+
+    def test_more_shards_than_files_leave_none_empty(self):
+        write(self.repo, LABELS, "const a = 2;\n")
+        _, lines, _ = self.run_main("--shards", "9", platform_info=ARM)
+        self.assertEqual(lines[:2], [BODY, NUTRITION])
+        shards = [self.shard_files(line, " --exclude-tags golden")[0] for line in lines[2:]]
+        self.assertEqual(sorted(len(files) for files in shards), [1, 1, 1])
+
+    def test_missing_fixed_test_is_left_out(self):
+        write(self.repo, f"{LIB}/ui/core/theme.dart", "const t = 2;\n")
+        _, lines, _ = self.run_main("--shards", "2")
+        files = [file for line in lines[-2:] for file in self.shard_files(line)[0]]
+        self.assertIn("test/mobile_shell_test.dart", files)
+        self.assertNotIn("test/data/services/mobile_auth_controller_test.dart", files)
+
+    def test_one_shard_equals_the_default(self):
+        write(self.repo, LABELS, "const a = 2;\n")
+        self.assertEqual(self.run_main("--shards", "1"), self.run_main())
+        self.assertEqual(list(self.tmp_root.iterdir()), [])
+
+    def test_no_affected_tests_create_no_directory(self):
+        self.assertEqual(self.run_main("--shards", "2")[:2], (0, [affected.NONE_AFFECTED]))
+        self.assertEqual(list(self.tmp_root.iterdir()), [])
+
+    def test_invalid_shards_exit_2(self):
+        for value in ("0", "-1", "x"):
+            with self.subTest(value=value), self.assertRaises(SystemExit) as raised:
+                self.run_main(f"--shards={value}")
+            self.assertEqual(raised.exception.code, 2)
 
 
 class CommentOnlyTest(RepoTestCase):
