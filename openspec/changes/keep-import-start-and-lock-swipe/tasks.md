@@ -17,4 +17,4 @@
 
 ## 4. Gesamtprüfung
 
-- [ ] 4.1 `flutter analyze`, `dart format`, Konventions- und Komplexitätsprüfung sowie die von `affected_flutter_tests.py` gewählten Tests ausführen. Prüfung: alles grün, keine Golden-Datei geändert.
+- [x] 4.1 `flutter analyze`, `dart format`, Konventions- und Komplexitätsprüfung sowie die von `affected_flutter_tests.py` gewählten Tests ausführen. Prüfung: alles grün, keine Golden-Datei geändert.
