@@ -16,3 +16,19 @@ KI-Schätzung (Text, Diktat, Foto), Etiketten-Scan, Muskelvorschlag und Screensh
 - **GIVEN** Nutzer A hat zugestimmt, Nutzer B nicht
 - **WHEN** B den Stand liest oder widerruft
 - **THEN** sieht B `granted: false`, und die Zustimmung von A bleibt bestehen
+
+### Requirement: Durchsetzung der KI-Zustimmung am Server
+
+Ohne gültige Zustimmung MUST jeder der vier KI-Endpunkte (`meal-estimates`, `label-scans`, `muscle-suggestions`, `screenshot-imports`) mit `403` und `ai_consent_required` antworten, bevor Kontingent, Bildprüfung oder Provider angefasst werden. Manuelle Eingabe, Barcode, Open-Food-Facts- und BLS-Suche MUST ohne Zustimmung unverändert funktionieren.
+
+#### Scenario: Server ohne Zustimmung
+
+- **GIVEN** ein Konto ohne Zustimmung oder mit einer Zustimmung zu einer älteren Version
+- **WHEN** es eine Mahlzeit-Schätzung, einen Etiketten-Scan, einen Muskelvorschlag oder einen Screenshot-Import anfragt
+- **THEN** antwortet der Server mit `403` und `ai_consent_required`, ruft den Provider nicht auf und verbraucht kein Kontingent
+
+#### Scenario: Ohne Zustimmung manuell erfassen
+
+- **GIVEN** ein Nutzer hat der KI-Auswertung nicht zugestimmt
+- **WHEN** er ein Lebensmittel per Barcode, Suche oder manueller Eingabe erfasst
+- **THEN** erscheint kein Zustimmungsdialog, und der Eintrag wird wie bisher gespeichert

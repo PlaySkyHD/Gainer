@@ -29,7 +29,7 @@ Die App SHALL aus 1 bis 10 vom Nutzer gewählten Screenshots einen Entwurf aus P
 
 ### Requirement: Fehlende Werte bleiben leer
 
-Nicht lesbare oder fehlende Werte MUST leer bleiben und in der Prüfung markiert sein. Ein Datum SHALL nur gelten, wenn im Bild Tag, Monat und Jahr stehen; sonst wählt es der Nutzer. Pfund rechnet Gainer in Kilogramm um. Ein unvollständiger Satz fehlt nur im Training, der Plan behält seine Satzzahl. Kann der Server ein Bild keinem Plan zuordnen, MUST die Prüfung das betroffene Bild nennen.
+Nicht lesbare oder fehlende Werte MUST leer bleiben und in der Prüfung markiert sein. Ein Datum SHALL nur gelten, wenn im Bild Tag, Monat und Jahr stehen; sonst wählt es der Nutzer. Pfund rechnet Gainer in Kilogramm um; ein Gewicht ohne lesbare Einheit bleibt leer. Ein unvollständiger Satz fehlt nur im Training, der Plan behält seine Satzzahl. Kann der Server ein Bild keinem Plan zuordnen, MUST die Prüfung das betroffene Bild nennen.
 
 #### Scenario: Wiederholungszahl fehlt
 - **GIVEN** bei Satz 3 von 3 fehlt im Bild die Wiederholungszahl
@@ -45,6 +45,7 @@ Nicht lesbare oder fehlende Werte MUST leer bleiben und in der Prüfung markiert
 #### Scenario: Pfund
 - **WHEN** ein Bild 225 lb zeigt
 - **THEN** speichert Gainer 102,06 kg
+- **AND** zeigt es 225 ohne Einheit, steht beim Gewicht „Fehlt“
 
 #### Scenario: Bild ohne Plan
 - **GIVEN** das dritte Bild zeigt eine Einkaufsliste
@@ -79,7 +80,7 @@ Vor „Pläne übernehmen“ MUST NOT etwas gespeichert werden; die Taste ist ge
 - **GIVEN** ein vollständiger Entwurf mit zwei Plänen und einem Training, auch offline
 - **WHEN** der Nutzer doppelt auf „2 Pläne übernehmen“ tippt
 - **THEN** stehen beide Pläne einmal am Ende der Liste und das Training einmal im Tagebuch
-- **AND** beim Start des Plans erscheinen die Werte des Trainings als Vorwerte
+- **AND** beim Start des Plans erscheinen die Werte des Trainings als Vorwerte, auch wenn ein anderer Plan dieselbe Übung später trainiert hat
 - **AND** bestehende Pläne und Trainings sind unverändert
 
 #### Scenario: Speichern scheitert
@@ -93,7 +94,7 @@ Vor „Pläne übernehmen“ MUST NOT etwas gespeichert werden; die Taste ist ge
 
 ### Requirement: Grenzen und Fehler des Imports
 
-Ein Konto SHALL höchstens 3 Importe je Tag auslesen können, getrennt von den übrigen KI-Funktionen; ein gescheiterter Anbieteraufruf zählt mit. Bei Fehler, Zeitüberschreitung, erschöpfter Grenze oder ohne erkanntes Training MUST die App den Grund nennen und die gewählten Bilder behalten. Offline ist „Screenshots auslesen“ gesperrt. Der Import MUST NOT die übrige App blockieren.
+Ein Konto SHALL höchstens 3 Importe je Tag auslesen können, getrennt von den übrigen KI-Funktionen; ein gescheiterter Anbieteraufruf zählt mit. Bei Fehler, Zeitüberschreitung, erschöpfter Grenze oder ohne erkanntes Training MUST die App den Grund nennen und die gewählten Bilder behalten, bis der Nutzer andere gewählt hat. Offline ist „Screenshots auslesen“ gesperrt. Der Import MUST NOT die übrige App blockieren.
 
 #### Scenario: Vierter Import
 - **GIVEN** ein Konto hat heute 3 Importe ausgelesen
