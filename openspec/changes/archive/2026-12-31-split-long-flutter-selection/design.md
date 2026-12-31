@@ -18,6 +18,7 @@ Das Skript gibt Pfade und einen Testbefehl aus. `failures-only` zeigt bis zum En
 - **Schwelle 100 Dateien.** `test/ui/training` hat 105 Testdateien und dauert über 10 Minuten. Der Vorschlag im Hinweis ist aufgerundet Dateien / 100, mindestens 2.
 - **Wiederaufnahme je Teil.** Der JSON-Bericht eines fertigen Teils endet mit einem Ereignis `done` und `success: true`; bei einem Abbruch fehlt es.
 - **Nur vorhandene Dateien verteilen.** Die festen Pfade bei einer Änderung in `lib/ui/core` können gelöscht sein; `shards()` braucht die Dateigröße.
+- **Keine leeren Teile, keine Sonderzeichen.** Dateien mit Größe 0 erhöhen die Last nicht, `shards()` kann dann leere Teile liefern; das Skript lässt sie weg, weil `flutter test` ohne Pfad die ganze Suite startet. Dateinamen, die die Shell bei `$(cat …)` zerlegt oder ersetzt, beenden `--shards` mit Exit 2.
 
 ## Risks / Trade-offs
 
