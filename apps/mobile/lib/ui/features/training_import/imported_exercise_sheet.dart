@@ -62,8 +62,11 @@ class _ImportedExerciseSheetState extends State<_ImportedExerciseSheet> {
       allowCreate: false,
     );
     if (picked == null || !mounted) return;
+    final exercise = picked.exercises.single;
+    // Dieselbe Übung behält ihre Felder, auch mit ungültiger Eingabe.
+    if (exercise.id == _item.exercise!.id) return;
     setState(() {
-      _item = _item.withExercise(picked.exercises.single);
+      _item = _item.withExercise(exercise);
       _invalid.clear();
     });
   }

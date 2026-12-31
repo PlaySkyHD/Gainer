@@ -8,6 +8,7 @@ import 'package:gainer_mobile/data/repositories/training/api_exercise_catalog_pr
 import 'package:gainer_mobile/data/repositories/training/training_import_repository.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
 import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart';
+import 'package:gainer_mobile/domain/models/training/training_import_draft.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 import 'package:gainer_mobile/ui/features/training/active_workout_controller.dart';
 import 'package:gainer_mobile/ui/features/training_import/training_import_review_screen.dart';
@@ -173,6 +174,25 @@ Map<String, Object?> importAnswer({
 /// Uhrzeit aller Tests des Imports: mittags, damit „heute“ überall gleich ist.
 final importNow = DateTime(2026, 12, 31, 12);
 
+/// Hält mit [gate] die Übernahme an.
+class _HeldImportRepository extends TrainingImportRepository {
+  _HeldImportRepository({
+    required super.picker,
+    required super.service,
+    required super.training,
+    required super.consent,
+    required super.clock,
+  });
+
+  Completer<void>? gate;
+
+  @override
+  Future<void> adopt(TrainingImportDraft draft) async {
+    await gate?.future;
+    return super.adopt(draft);
+  }
+}
+
 class ImportHarness {
   ImportHarness._(this.training, this.consent, this.active);
 
@@ -203,7 +223,9 @@ class ImportHarness {
   /// Ergebnis der geschlossenen Seite: Zahl der übernommenen Pläne.
   int? adopted;
 
-  late final repository = TrainingImportRepository(
+  set saveGate(Completer<void> gate) => repository.gate = gate;
+
+  late final repository = _HeldImportRepository(
     picker: picker,
     service: service,
     training: training.repository,

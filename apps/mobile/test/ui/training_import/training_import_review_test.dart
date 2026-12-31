@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -206,6 +208,58 @@ void main() {
     expect(find.text('Sek.'), findsOneWidget);
     await tapKey(tester, 'imported-exercise-done');
     expect(find.text('3 Werte fehlen'), findsOneWidget);
+  });
+
+  testWidgets('dieselbe Übung erneut gewählt: eine ungültige Eingabe sperrt '
+      'weiter', (tester) async {
+    await open(tester);
+    await tapKey(tester, 'imported-exercise-0-1');
+    await tester.enterText(
+      find.descendant(
+        of: byKey('imported-set-2-repetitions'),
+        matching: find.byType(CupertinoTextField),
+      ),
+      'x',
+    );
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'imported-exercise-change');
+    await tester.enterText(find.byType(CupertinoTextField).last, 'Seitheben');
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(GainerListRow, 'Seitheben (Kurzhantel)').last,
+    );
+    await settle(tester);
+    expect(find.text('Prüfe die markierten Werte.'), findsOneWidget);
+    await reveal(tester, byKey('imported-exercise-done'));
+    expect(
+      tester
+          .widget<GainerPillButton>(byKey('imported-exercise-done'))
+          .onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('während der Übernahme ist der Entwurf gesperrt', (tester) async {
+    final app = await open(tester);
+    await tapKey(tester, 'imported-exercise-1-0');
+    await tapKey(tester, 'unknown-exercise-omit');
+    final gate = Completer<void>();
+    app.saveGate = gate;
+    await reveal(tester, byKey('training-import-adopt'));
+    await tester.tap(byKey('training-import-adopt'));
+    await tester.pump();
+
+    final row = byKey('imported-exercise-1-0');
+    expect(row.hitTestable(), findsNothing);
+    await tester.tap(row, warnIfMissed: false);
+    await tester.longPress(row, warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(byKey('imported-exercise-done'), findsNothing);
+    expect(find.text('Plan entfernen'), findsNothing);
+
+    gate.complete();
+    await settle(tester);
+    expect(app.adopted, 2);
   });
 
   testWidgets('scheitert das Speichern, bleibt der Entwurf mit Meldung', (

@@ -49,17 +49,24 @@ class TrainingImportViewModel extends ChangeNotifier {
       remainingToday != 0;
 
   /// Ergänzt Bilder bis zur Höchstzahl.
-  Future<void> addImages() async {
-    if (_choosing || !canAdd) return;
+  Future<void> addImages() => _choose(kept: _images);
+
+  /// Ersetzt die Auswahl für „Andere Bilder wählen“. Ohne neues Bild, etwa
+  /// nach einem Abbruch, bleibt die bisherige.
+  Future<void> replaceImages() => _choose(kept: const []);
+
+  Future<void> _choose({required List<CapturedImage> kept}) async {
+    if (_choosing || kept.length >= maxImportScreenshots) return;
     _choosing = true;
     _notify();
     try {
       final picked = await repository.chooseImages(
-        maxImportScreenshots - _images.length,
+        maxImportScreenshots - kept.length,
       );
       if (picked.images.isEmpty && picked.unreadable == 0) return;
-      _images = [..._images, ...picked.images];
       _unreadable = picked.unreadable;
+      if (picked.images.isEmpty) return;
+      _images = [...kept, ...picked.images];
       _failure = null;
     } on Object {
       _unreadable = 1;
@@ -71,14 +78,6 @@ class TrainingImportViewModel extends ChangeNotifier {
 
   void removeImage(int index) {
     _images = [..._images]..removeAt(index);
-    _failure = null;
-    _unreadable = 0;
-    _notify();
-  }
-
-  /// Verwirft die Auswahl für „Andere Bilder wählen“.
-  void clearImages() {
-    _images = const [];
     _failure = null;
     _unreadable = 0;
     _notify();

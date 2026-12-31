@@ -23,6 +23,7 @@ ImportedSet _set({
 }) => ImportedSet.read(
   type: type,
   weight: kg,
+  unit: WeightUnit.kg,
   repetitions: reps,
   durationSeconds: seconds,
 );

@@ -276,7 +276,8 @@ void main() {
           ('bench', 1, 4),
         );
         expect(item.sets.first.isWarmup, isTrue);
-        expect(item.sets.map((set) => set.values.weightKg), [102.06, 80]);
+        // Ohne Einheit im Bild bleibt das Gewicht leer statt kg zu gelten.
+        expect(item.sets.map((set) => set.values.weightKg), [102.06, null]);
         expect(item.sets.last.values.repetitions, isNull);
       } finally {
         api.close();

@@ -18,16 +18,19 @@ class ImportedSet {
   const ImportedSet({required this.type, required this.values});
 
   /// [weight] steht in [unit] und wird auf zwei Stellen in kg umgerechnet.
+  /// Ohne lesbare Einheit bleibt es leer: 225 könnten kg oder lbs sein.
   factory ImportedSet.read({
     required SetType type,
     double? weight,
-    WeightUnit unit = WeightUnit.kg,
+    WeightUnit? unit,
     int? repetitions,
     int? durationSeconds,
   }) => ImportedSet(
     type: type,
     values: (
-      weightKg: weight == null ? null : roundToTwoDecimals(unit.toKg(weight)),
+      weightKg: weight == null || unit == null
+          ? null
+          : roundToTwoDecimals(unit.toKg(weight)),
       repetitions: (repetitions ?? 0) >= 1 ? repetitions : null,
       durationSeconds: durationSeconds,
       distanceMeters: null,
@@ -283,7 +286,11 @@ class ImportedPlan {
     return TrainingPlanModel(
       planId: newId(),
       name: name.trim(),
-      previousValueSource: PreviousValueSource.exercise,
+      // Ein jüngeres Training mit derselben Übung aus einem anderen Plan soll
+      // die übernommenen Werte nicht verdecken.
+      previousValueSource: addsWorkout
+          ? PreviousValueSource.plan
+          : PreviousValueSource.exercise,
       entries: [
         for (final (index, item) in exercises.indexed)
           PlanEntry(

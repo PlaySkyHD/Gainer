@@ -191,8 +191,24 @@ void main() {
     expect(find.text(_noTraining), findsOneWidget);
     expect(find.text('2 von 10 Bildern'), findsOneWidget);
 
-    app.picker.next = 1;
+    // Abgebrochen oder nur unlesbare Bilder: Die bisherigen bleiben.
+    app.picker.next = 0;
+    for (final (unreadable, message) in [
+      (0, findsNothing),
+      (1, findsOneWidget),
+    ]) {
+      app.picker.unreadable = unreadable;
+      await tapKey(tester, 'training-import-others');
+      expect(find.text('2 von 10 Bildern'), findsOneWidget);
+      expect(find.text(_noTraining), findsOneWidget);
+      expect(find.text('Ein Bild ließ sich nicht laden.'), message);
+    }
+
+    app.picker
+      ..next = 1
+      ..unreadable = 0;
     await tapKey(tester, 'training-import-others');
+    expect(app.picker.limits, [10, 10, 10, 10]);
     expect(find.text('1 von 10 Bildern'), findsOneWidget);
     expect(find.text(_noTraining), findsNothing);
   });

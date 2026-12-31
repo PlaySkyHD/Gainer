@@ -56,12 +56,15 @@ class _TrainingImportReviewScreenState
 
   Future<void> _adopt() async {
     if (_saving || !_draft.canImport) return;
+    // Ab hier gilt dieser Entwurf; bis zum Ergebnis ist nichts änderbar.
+    final draft = _draft;
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _saving = true;
       _failed = false;
     });
     try {
-      await widget.repository.adopt(_draft);
+      await widget.repository.adopt(draft);
     } on Object {
       if (!mounted) return;
       setState(() {
@@ -71,7 +74,7 @@ class _TrainingImportReviewScreenState
       });
       return;
     }
-    if (mounted) Navigator.of(context).pop(_draft.plans.length);
+    if (mounted) Navigator.of(context).pop(draft.plans.length);
   }
 
   Future<void> _requestLeave() async {
@@ -177,7 +180,11 @@ class _TrainingImportReviewScreenState
           ),
         for (final (index, plan) in _draft.plans.indexed) ...[
           const SizedBox(height: GainerSpacing.l),
-          _planGroup(plan, index + 1),
+          AbsorbPointer(
+            key: ValueKey('imported-plan-lock-${plan.id}'),
+            absorbing: _saving,
+            child: _planGroup(plan, index + 1),
+          ),
         ],
         const SizedBox(height: GainerSpacing.l),
         ..._adoption(),

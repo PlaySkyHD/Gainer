@@ -3,6 +3,7 @@ import 'package:gainer_mobile/domain/models/training/exercise_catalog_model.dart
 import 'package:gainer_mobile/domain/models/training/previous_values.dart';
 import 'package:gainer_mobile/domain/models/training/training_import_draft.dart';
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
+import 'package:gainer_mobile/domain/models/training/workout_input.dart';
 import 'package:gainer_mobile/domain/models/training/workout_model.dart';
 
 import '../../ui/training/training_plans_test_support.dart';
@@ -16,10 +17,15 @@ void main() {
   });
   tearDown(() => harness.dispose());
 
-  ImportedSet set(double kg, int reps) =>
-      ImportedSet.read(type: SetType.normal, weight: kg, repetitions: reps);
+  ImportedSet set(double kg, int reps) => ImportedSet.read(
+    type: SetType.normal,
+    weight: kg,
+    unit: WeightUnit.kg,
+    repetitions: reps,
+  );
 
-  /// Zwei Pläne mit derselben neuen eigenen Übung und je einem Training.
+  /// Zwei Pläne mit derselben neuen eigenen Übung und je einem Training; das
+  /// jüngere „Pull“ ist 20 kg leichter.
   TrainingImport twoPlans() {
     final own = CatalogExercise(
       id: harness.repository.newId(),
@@ -38,7 +44,7 @@ void main() {
               ImportedExercise(
                 nameInImage: 'Zercher',
                 exercise: own,
-                sets: [set(80, 8), set(77.5, 7)],
+                sets: [set(80 - 20.0 * id, 8), set(77.5 - 20 * id, 7)],
               ),
             ],
           ),
@@ -142,17 +148,21 @@ void main() {
     );
 
     await harness.repository.deleteWorkout(running.workoutId);
-    final started = await harness.repository.startFromPlan(plans.last.planId);
-    final values = previousValuesFor(
-      started,
-      await harness.repository.readDiary(),
-    );
-    expect(
-      [
+    // Jeder Plan zeigt sein eigenes Training, auch das ältere.
+    for (final (plan, expected) in [
+      (plans[1], [(80.0, 8), (77.5, 7)]),
+      (plans[2], [(60.0, 8), (57.5, 7)]),
+    ]) {
+      final started = await harness.repository.startFromPlan(plan.planId);
+      final values = previousValuesFor(
+        started,
+        await harness.repository.readDiary(),
+      );
+      expect([
         for (final set in values[started.exercises.single.workoutExerciseId]!)
           (set?.weightKg, set?.repetitions),
-      ],
-      [(80.0, 8), (77.5, 7)],
-    );
+      ], expected);
+      await harness.repository.deleteWorkout(started.workoutId);
+    }
   });
 }

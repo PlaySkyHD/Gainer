@@ -73,7 +73,11 @@ ImportedExercise _exercise(Map<String, Object?> json) => ImportedExercise(
       ImportedSet.read(
         type: SetType.fromWireValue(set['type'] as String?),
         weight: (set['weight'] as num?)?.toDouble(),
-        unit: set['weightUnit'] == 'lb' ? WeightUnit.lbs : WeightUnit.kg,
+        unit: switch (set['weightUnit']) {
+          'kg' => WeightUnit.kg,
+          'lb' => WeightUnit.lbs,
+          _ => null,
+        },
         repetitions: (set['repetitions'] as num?)?.toInt(),
         durationSeconds: (set['durationSeconds'] as num?)?.toInt(),
       ),

@@ -63,15 +63,14 @@ class _TrainingImportScreenState extends State<TrainingImportScreen> {
     super.dispose();
   }
 
-  Future<void> _addImages() async {
+  Future<void> _addImages() => _choose(_viewModel.addImages);
+
+  Future<void> _chooseOthers() => _choose(_viewModel.replaceImages);
+
+  Future<void> _choose(Future<void> Function() choose) async {
     // Vor der Bildauswahl: Ohne Zustimmung soll niemand Bilder vorbereiten.
     if (!await ensureAiConsent(context, widget.repository.consent)) return;
-    if (mounted) await _viewModel.addImages();
-  }
-
-  Future<void> _chooseOthers() async {
-    _viewModel.clearImages();
-    await _addImages();
+    if (mounted) await choose();
   }
 
   Future<void> _read() async {
