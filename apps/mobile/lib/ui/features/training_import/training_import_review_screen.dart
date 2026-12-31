@@ -92,7 +92,10 @@ class _TrainingImportReviewScreenState
     if ((discard ?? false) && mounted) Navigator.of(context).pop();
   }
 
+  // Eine vor der Übernahme begonnene Geste endet erst danach; darum prüfen
+  // auch die Aktionen selbst, ob gespeichert wird.
   Future<void> _editWorkout(ImportedPlan plan) async {
+    if (_saving) return;
     final result = await showImportedWorkoutSheet(context, plan: plan);
     if (result == null || !mounted) return;
     _change(
@@ -106,6 +109,7 @@ class _TrainingImportReviewScreenState
   }
 
   Future<void> _editExercise(ImportedPlan plan, int index) async {
+    if (_saving) return;
     final item = plan.exercises[index];
     if (item.isOpen) return _assign(plan, index);
     final result = await showImportedExerciseSheet(
@@ -141,6 +145,7 @@ class _TrainingImportReviewScreenState
   }
 
   Future<void> _showPlanMenu(ImportedPlan plan) async {
+    if (_saving) return;
     final remove = await showGainerActionSheet<bool>(
       context: context,
       title: plan.name.trim().isEmpty ? 'Plan' : plan.name.trim(),

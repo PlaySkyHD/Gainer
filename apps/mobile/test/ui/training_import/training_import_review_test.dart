@@ -246,10 +246,15 @@ void main() {
     final gate = Completer<void>();
     app.saveGate = gate;
     await reveal(tester, byKey('training-import-adopt'));
-    await tester.tap(byKey('training-import-adopt'));
-    await tester.pump();
-
     final row = byKey('imported-exercise-1-0');
+    // Ein Finger liegt schon auf der Zeile und lässt erst danach los.
+    final held = await tester.startGesture(tester.getCenter(row));
+    await tester.tap(byKey('training-import-adopt'), pointer: 7);
+    await tester.pump();
+    await held.up();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(byKey('imported-exercise-done'), findsNothing);
+
     expect(row.hitTestable(), findsNothing);
     await tester.tap(row, warnIfMissed: false);
     await tester.longPress(row, warnIfMissed: false);

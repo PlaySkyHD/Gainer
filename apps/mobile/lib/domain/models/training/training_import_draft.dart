@@ -15,7 +15,11 @@ enum ImportedValue { weight, repetitions, duration, distance }
 /// Ein Satz aus einem Screenshot. Die Werte stehen in kg und so, wie das Bild
 /// sie zeigt; was nicht zur Übungsart passt, entfällt erst beim Übernehmen.
 class ImportedSet {
-  const ImportedSet({required this.type, required this.values});
+  const ImportedSet({
+    required this.type,
+    required this.values,
+    this.hasUnreadableWeight = false,
+  });
 
   /// [weight] steht in [unit] und wird auf zwei Stellen in kg umgerechnet.
   /// Ohne lesbare Einheit bleibt es leer: 225 könnten kg oder lbs sein.
@@ -35,10 +39,15 @@ class ImportedSet {
       durationSeconds: durationSeconds,
       distanceMeters: null,
     ),
+    hasUnreadableWeight: weight != null && unit == null,
   );
 
   final SetType type;
   final SetValues values;
+
+  /// Das Bild zeigt ein Gewicht ohne lesbare Einheit. Es fehlt dann auch bei
+  /// Übungen, die ohne Gewicht auskommen, bis der Nutzer eines einträgt.
+  final bool hasUnreadableWeight;
 
   bool get isWarmup => type == SetType.warmup;
 
@@ -48,8 +57,11 @@ class ImportedSet {
       values.durationSeconds != null ||
       values.distanceMeters != null;
 
-  ImportedSet withValues(SetValues values) =>
-      ImportedSet(type: type, values: values);
+  ImportedSet withValues(SetValues values) => ImportedSet(
+    type: type,
+    values: values,
+    hasUnreadableWeight: hasUnreadableWeight,
+  );
 
   /// Der Satz, wie ihn ein Training mit dieser Übungsart speichert.
   LoggedSet toLoggedSet(String setId, ExerciseKind kind) {
@@ -61,7 +73,10 @@ class ImportedSet {
   }
 
   bool isComplete(ExerciseKind kind) =>
-      isSetRecorded(toLoggedSet('', kind), kind);
+      !_lacksShownWeight(kind) && isSetRecorded(toLoggedSet('', kind), kind);
+
+  bool _lacksShownWeight(ExerciseKind kind) =>
+      hasUnreadableWeight && kind.hasWeight && values.weightKg == null;
 
   /// Pflichtwerte der Übungsart, die im Bild fehlen. Tragen braucht Zeit oder
   /// Strecke; Screenshots zeigen dort die Zeit.
@@ -71,7 +86,7 @@ class ImportedSet {
       ExerciseKind.strength ||
       ExerciseKind.assisted ||
       ExerciseKind.carry => true,
-      _ => false,
+      _ => _lacksShownWeight(kind),
     };
     final hasTime =
         values.durationSeconds != null ||

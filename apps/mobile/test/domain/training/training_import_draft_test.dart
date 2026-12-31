@@ -75,6 +75,32 @@ void main() {
     expect(set.values.repetitions, isNull);
   });
 
+  for (final kind in ExerciseKind.values) {
+    test(
+      '$kind: ein Gewicht ohne Einheit fehlt, bis eines eingetragen ist',
+      () {
+        final set = ImportedSet.read(
+          type: SetType.normal,
+          weight: 20,
+          repetitions: 8,
+          durationSeconds: 30,
+        );
+        expect(set.values.weightKg, isNull);
+        expect(set.missing(kind), {if (kind.hasWeight) ImportedValue.weight});
+        expect(set.isComplete(kind), !kind.hasWeight);
+
+        final filled = set.withValues((
+          weightKg: 0,
+          repetitions: 8,
+          durationSeconds: 30,
+          distanceMeters: null,
+        ));
+        expect(filled.missing(kind), isEmpty);
+        expect(filled.isComplete(kind), isTrue);
+      },
+    );
+  }
+
   test('ohne Wiederholungen bei Satz 3: Training 2 Sätze, Plan 3', () {
     final item = _imported(
       _bench,

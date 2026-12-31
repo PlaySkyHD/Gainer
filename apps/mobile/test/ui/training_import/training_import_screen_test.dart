@@ -90,6 +90,27 @@ void main() {
     expect(find.text('4 von 10 Bildern'), findsOneWidget);
   });
 
+  testWidgets('ein beim Laden entferntes Bild kommt nicht zurück', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final app = await ImportHarness.create(tester);
+    await app.pump(tester);
+    await tapKey(tester, 'training-import-add');
+    final gate = app.picker.gate = Completer<void>();
+    app.picker.next = 1;
+    await reveal(tester, byKey('training-import-add'));
+    await tester.tap(byKey('training-import-add'));
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Bild 1 von 2, entfernen'));
+    await tester.pump();
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('2 von 10 Bildern'), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('ohne KI-Zustimmung kommt der Dialog vor der Bildauswahl', (
     tester,
   ) async {
