@@ -51,10 +51,8 @@ public sealed class MealEstimationQuota(IOptions<MealEstimationOptions> options,
 
     private static MealEstimationOptions Validate(MealEstimationOptions value)
     {
-        if (value.DailyRequestsPerUser is < 1 or > 1_000)
-            throw new InvalidOperationException("MealEstimation daily request limit is invalid.");
-        if (value.MaximumConcurrentRequests is < 1 or > 32)
-            throw new InvalidOperationException("MealEstimation concurrency limit is invalid.");
+        if (DailyRequestLimits.FindError(MealEstimationOptions.SectionName, value.DailyRequestsPerUser, value.MaximumConcurrentRequests) is { } error)
+            throw new InvalidOperationException(error);
         if (value.WebSearchEnabled &&
             (value.WebSearchDomains is not { Length: > 0 and <= 100 } ||
              value.WebSearchDomains.Any(domain => string.IsNullOrWhiteSpace(domain) || domain.Contains("://", StringComparison.Ordinal))))
