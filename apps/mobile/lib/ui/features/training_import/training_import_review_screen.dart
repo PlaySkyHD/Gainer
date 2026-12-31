@@ -56,16 +56,13 @@ class _TrainingImportReviewScreenState
     super.dispose();
   }
 
-  bool _onSwipe(int planId, GainerSwipeNotification swipe) {
-    final changed = swipe.atRest
-        ? _removing.remove(planId)
-        : _removing.add(planId);
-    if (changed) setState(() {});
-    return true;
-  }
+  void _setMoved(int planId, bool moved) =>
+      setState(() => moved ? _removing.add(planId) : _removing.remove(planId));
 
   void _change(TrainingImportDraft draft) => setState(() {
     _draft = draft;
+    // Ein entfernter Plan meldet nicht mehr, dass er zurückgeglitten ist.
+    _removing.retainAll(draft.plans.map((plan) => plan.id));
     _failed = false;
   });
 
@@ -203,8 +200,8 @@ class _TrainingImportReviewScreenState
           AbsorbPointer(
             key: ValueKey('imported-plan-lock-${plan.id}'),
             absorbing: _saving,
-            child: NotificationListener<GainerSwipeNotification>(
-              onNotification: (swipe) => _onSwipe(plan.id, swipe),
+            child: _SwipeWatcher(
+              onMoved: (moved) => _setMoved(plan.id, moved),
               child: _planGroup(plan, index + 1),
             ),
           ),
@@ -220,10 +217,7 @@ class _TrainingImportReviewScreenState
     dismissKey: ValueKey('imported-plan-dismiss-${plan.id}'),
     label: _removePlan,
     confirm: () async => !_saving,
-    onDeleted: () {
-      _removing.remove(plan.id);
-      _change(_draft.withoutPlan(plan.id));
-    },
+    onDeleted: () => _change(_draft.withoutPlan(plan.id)),
     child: GainerGroupedSection(
       header: 'Plan $position',
       children: [
@@ -348,6 +342,46 @@ class _TrainingImportReviewScreenState
 }
 
 const _removePlan = 'Plan entfernen';
+
+/// Meldet, wenn der Plan darin verschoben wird und wenn er wieder an seinem
+/// Platz liegt. Dazwischen hält er die Zeile auch außerhalb des Bildes am
+/// Leben; sonst verwirft die Liste sie, und das Zurückgleiten bliebe ungemeldet.
+class _SwipeWatcher extends StatefulWidget {
+  const _SwipeWatcher({required this.onMoved, required this.child});
+
+  final ValueChanged<bool> onMoved;
+  final Widget child;
+
+  @override
+  State<_SwipeWatcher> createState() => _SwipeWatcherState();
+}
+
+class _SwipeWatcherState extends State<_SwipeWatcher>
+    with AutomaticKeepAliveClientMixin {
+  bool _moved = false;
+
+  @override
+  bool get wantKeepAlive => _moved;
+
+  bool _onSwipe(GainerSwipeNotification swipe) {
+    final moved = !swipe.atRest;
+    if (moved != _moved) {
+      _moved = moved;
+      updateKeepAlive();
+      widget.onMoved(moved);
+    }
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return NotificationListener<GainerSwipeNotification>(
+      onNotification: _onSwipe,
+      child: widget.child,
+    );
+  }
+}
 
 /// Zeile mit einem Warntext darunter. Er ist für VoiceOver ein eigenes
 /// Element, öffnet beim Tippen aber dasselbe wie die Zeile.
