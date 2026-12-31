@@ -97,7 +97,7 @@ internal static partial class TrainingImportReply
         IReadOnlyList<ImportedPlan> plans,
         int imageCount) =>
         Enumerable.Range(1, imageCount)
-            .Where(number => !images.Any(image => image.Image is { } shown && shown.Equals(number) && IsCovered(image, plans)))
+            .Where(number => !images.Any(image => IntegerIn(image.Image, 1, imageCount) == number && IsCovered(image, plans)))
             .ToArray();
 
     private static bool IsCovered(ProviderImage image, IReadOnlyList<ImportedPlan> plans)
