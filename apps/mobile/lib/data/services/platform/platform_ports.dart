@@ -22,6 +22,16 @@ abstract interface class CapturePlatform {
   Future<CapturedImage?> chooseImage();
 }
 
+/// Auswahl mehrerer Bilder für den Screenshot-Import.
+abstract interface class ScreenshotPicker {
+  /// Bis zu [limit] Bilder in der Reihenfolge der Auswahl; leer, wenn der
+  /// Nutzer abbricht.
+  Future<PickedImages> chooseImages({required int limit});
+}
+
+/// [unreadable] zählt gewählte Bilder, die sich nicht lesen ließen.
+typedef PickedImages = ({List<CapturedImage> images, int unreadable});
+
 class CapturedImage {
   const CapturedImage({required this.bytes, required this.mimeType});
 

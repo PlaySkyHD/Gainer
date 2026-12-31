@@ -226,7 +226,7 @@ public sealed class AiConsentApiTests
 
         public int Calls => Volatile.Read(ref calls);
 
-        public Task<JsonElement> CreateResponseAsync(JsonElement request, CancellationToken cancellationToken = default)
+        public Task<JsonElement> CreateResponseAsync(JsonElement request, int? maxOutputTokens = null, CancellationToken cancellationToken = default)
         {
             Interlocked.Increment(ref calls);
             throw new OpenAiProviderException("provider_unavailable", "Test provider is unavailable.", 503);

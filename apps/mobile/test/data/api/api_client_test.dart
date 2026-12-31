@@ -10,6 +10,7 @@ import 'package:gainer_mobile/data/models/api/sync_api_models.dart';
 import 'package:gainer_mobile/data/repositories/privacy/ai_consent_repository.dart';
 import 'package:gainer_mobile/data/repositories/strava/strava_service.dart';
 import 'package:gainer_mobile/data/repositories/training/muscle_suggestion_service.dart';
+import 'package:gainer_mobile/data/repositories/training/training_import_repository.dart';
 import 'package:gainer_mobile/data/services/api/api_client.dart';
 import 'package:gainer_mobile/data/services/api/api_session_service.dart';
 import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
@@ -202,6 +203,82 @@ void main() {
         final suggestion = reply as MuscleAiSuggestion;
         expect(suggestion.hasNoKnownMuscles, isTrue);
         expect(suggestion.hasUnknownMuscles, isTrue);
+      } finally {
+        api.close();
+        await server.close();
+      }
+    });
+
+    test('sends all screenshots as one field and reads the draft', () async {
+      late String body;
+      late String path;
+      final server = await _TestApiServer.start((request) async {
+        path = request.uri.path;
+        body = latin1.decode(await request.expand((chunk) => chunk).toList());
+        await _json(request, {
+          'plans': [
+            {
+              'name': 'Push',
+              'lastWorkoutDate': '2026-12-21',
+              'exercises': [
+                {
+                  'nameInImage': 'Bench Press',
+                  'exerciseId': 'bench',
+                  'supersetGroup': 1,
+                  'plannedSets': 4,
+                  'sets': [
+                    {
+                      'type': 'warmup',
+                      'weight': 225,
+                      'weightUnit': 'lb',
+                      'repetitions': 5,
+                      'durationSeconds': null,
+                    },
+                    {
+                      'type': 'normal',
+                      'weight': 80,
+                      'weightUnit': null,
+                      'repetitions': null,
+                      'durationSeconds': null,
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+          'unassignedImages': [2],
+          'remainingToday': 1,
+        });
+      });
+      final api = ApiClient(
+        configuration: ApiConfiguration(
+          apiOrigin: server.origin,
+          allowInsecureLoopbackForDevelopment: true,
+        ),
+      );
+      try {
+        final image = CapturedImage(
+          bytes: Uint8List.fromList([1, 2, 3]),
+          mimeType: 'image/jpeg',
+        );
+        final reading = await ApiTrainingImportService(api)
+            .read([image, image]);
+
+        expect(path, '/api/v1/training/screenshot-imports');
+        expect('name="images"'.allMatches(body), hasLength(2));
+        expect(reading.remainingToday, 1);
+        expect(reading.draft.unassignedImages, [2]);
+        final plan = reading.draft.plans.single;
+        expect(plan.time!.startedAt, DateTime(2026, 12, 21, 12));
+        final item = plan.exercises.single;
+        expect(
+          (item.catalogId, item.supersetGroup, item.plannedSets),
+          ('bench', 1, 4),
+        );
+        expect(item.sets.first.isWarmup, isTrue);
+        // Ohne Einheit im Bild bleibt das Gewicht leer statt kg zu gelten.
+        expect(item.sets.map((set) => set.values.weightKg), [102.06, null]);
+        expect(item.sets.last.values.repetitions, isNull);
       } finally {
         api.close();
         await server.close();

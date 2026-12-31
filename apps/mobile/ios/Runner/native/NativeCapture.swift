@@ -10,6 +10,8 @@ final class NativeCapture: NSObject, PHPickerViewControllerDelegate, UIImagePick
   private var imageContinuation: CheckedContinuation<PlatformCapturedImage?, Error>?
   private var captureInProgress = false
   private let imageLoad = PickedImageLoad()
+  private var imagesContinuation: CheckedContinuation<PlatformPickedImages, Error>?
+  private var imagesLoad: Task<Void, Never>?
 
   func scanBarcode() async throws -> String? {
     try beginCapture()
@@ -52,37 +54,59 @@ final class NativeCapture: NSObject, PHPickerViewControllerDelegate, UIImagePick
   }
 
   func chooseImage() async throws -> PlatformCapturedImage? {
+    let presenter = try beginPicking()
+    return try await withCheckedThrowingContinuation { continuation in
+      imageContinuation = continuation
+      presenter.present(makePicker(limit: 1), animated: true)
+    }
+  }
+
+  /// Bis zu `limit` Bilder in der Reihenfolge der Auswahl. Ein nicht lesbares Bild zählt in
+  /// `unreadableCount`, die übrigen bleiben.
+  func chooseImages(limit: Int) async throws -> PlatformPickedImages {
+    let presenter = try beginPicking()
+    return try await withCheckedThrowingContinuation { continuation in
+      imagesContinuation = continuation
+      presenter.present(makePicker(limit: max(1, limit)), animated: true)
+    }
+  }
+
+  private func beginPicking() throws -> UIViewController {
     try beginCapture()
     guard let presenter = Self.topViewController() else {
       captureInProgress = false
       throw PigeonError(code: "capture_unavailable", message: "Photo selection is unavailable.", details: nil)
     }
-    return try await withCheckedThrowingContinuation { continuation in
-      var configuration = PHPickerConfiguration(photoLibrary: .shared())
-      configuration.filter = .images
-      configuration.selectionLimit = 1
-      configuration.preferredAssetRepresentationMode = .current
-      let picker = PHPickerViewController(configuration: configuration)
-      picker.delegate = self
-      // Wegwischen meldet der Picker nicht. Es ist deshalb gesperrt („Abbrechen“ bleibt), und
-      // presentationControllerDidDismiss fängt es ab, falls iOS es doch zulässt.
-      picker.isModalInPresentation = true
-      picker.presentationController?.delegate = self
-      imageContinuation = continuation
-      presenter.present(picker, animated: true)
-    }
+    return presenter
+  }
+
+  private func makePicker(limit: Int) -> PHPickerViewController {
+    var configuration = PHPickerConfiguration(photoLibrary: .shared())
+    configuration.filter = .images
+    configuration.selectionLimit = limit
+    configuration.selection = limit > 1 ? .ordered : .default
+    configuration.preferredAssetRepresentationMode = .current
+    let picker = PHPickerViewController(configuration: configuration)
+    picker.delegate = self
+    // Wegwischen meldet der Picker nicht. Es ist deshalb gesperrt („Abbrechen“ bleibt), und
+    // presentationControllerDidDismiss fängt es ab, falls iOS es doch zulässt.
+    picker.isModalInPresentation = true
+    picker.presentationController?.delegate = self
+    return picker
   }
 
   func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
     picker.dismiss(animated: true)
+    if imagesContinuation != nil {
+      loadImages(results.map(\.itemProvider))
+      return
+    }
     guard let result = results.first else {
       finishImage(.success(nil))
       return
     }
     let provider = result.itemProvider
-    let typeIdentifier = provider.registeredTypeIdentifiers.first {
-      UTType($0)?.conforms(to: .image) == true
-    } ?? UTType.image.identifier
+    let typeIdentifier = Self.imageType(of: provider)
     imageLoad.start(provider, typeIdentifier: typeIdentifier) { [weak self] data, error in
       if let error {
         self?.finishImage(.failure(error))
@@ -99,6 +123,49 @@ final class NativeCapture: NSObject, PHPickerViewControllerDelegate, UIImagePick
   /// als laufend markiert, und jeder weitere Versuch endete mit capture_in_progress.
   func presentationControllerDidDismiss(_: UIPresentationController) {
     finishImage(.success(nil))
+    finishImages(PlatformPickedImages(images: [], unreadableCount: 0))
+  }
+
+  /// Lädt nacheinander, damit nie mehrere volle Bilder zugleich im Speicher liegen.
+  private func loadImages(_ providers: [NSItemProvider]) {
+    imagesLoad = Task { [weak self] in
+      var images: [PlatformCapturedImage] = []
+      for provider in providers {
+        let data = await Self.loadImageData(provider)
+        if Task.isCancelled { return }
+        guard let data else { continue }
+        let jpeg = await Task.detached {
+          try? Self.jpeg(data: data, maximumBytes: 2 * 1024 * 1024, maximumDimension: 2048)
+        }.value
+        if Task.isCancelled { return }
+        if let jpeg {
+          images.append(PlatformCapturedImage(bytes: FlutterStandardTypedData(bytes: jpeg), mimeType: "image/jpeg"))
+        }
+      }
+      self?.finishImages(PlatformPickedImages(images: images, unreadableCount: Int64(providers.count - images.count)))
+    }
+  }
+
+  private static func loadImageData(_ provider: NSItemProvider) async -> Data? {
+    await withCheckedContinuation { continuation in
+      provider.loadDataRepresentation(forTypeIdentifier: imageType(of: provider)) { data, _ in
+        continuation.resume(returning: data)
+      }
+    }
+  }
+
+  private static func imageType(of provider: NSItemProvider) -> String {
+    provider.registeredTypeIdentifiers.first {
+      UTType($0)?.conforms(to: .image) == true
+    } ?? UTType.image.identifier
+  }
+
+  private func finishImages(_ picked: PlatformPickedImages) {
+    guard let continuation = imagesContinuation else { return }
+    imagesContinuation = nil
+    imagesLoad = nil
+    captureInProgress = false
+    continuation.resume(returning: picked)
   }
 
   func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
@@ -130,6 +197,10 @@ final class NativeCapture: NSObject, PHPickerViewControllerDelegate, UIImagePick
     // Die Mediathek ist schon zu, iOS lädt das Foto noch (etwa aus iCloud). Startet der Nutzer
     // neu, hat er darauf verzichtet: Der alte Aufruf endet als abgebrochen.
     if imageLoad.cancel() { finishImage(.success(nil)) }
+    if let load = imagesLoad {
+      load.cancel()
+      finishImages(PlatformPickedImages(images: [], unreadableCount: 0))
+    }
     guard !captureInProgress else {
       throw PigeonError(code: "capture_in_progress", message: "Another capture flow is already active.", details: nil)
     }
@@ -157,8 +228,14 @@ final class NativeCapture: NSObject, PHPickerViewControllerDelegate, UIImagePick
   }
 
   private static func normalizedImage(data: Data) -> Result<PlatformCapturedImage?, Error> {
-    let maximumBytes = 8 * 1024 * 1024
-    let maximumDimension = 4096
+    Result {
+      let encoded = try jpeg(data: data, maximumBytes: 8 * 1024 * 1024, maximumDimension: 4096)
+      return PlatformCapturedImage(bytes: FlutterStandardTypedData(bytes: encoded), mimeType: "image/jpeg")
+    }
+  }
+
+  /// Neu kodiert, ohne Metadaten und in den Grenzen des Servers.
+  private nonisolated static func jpeg(data: Data, maximumBytes: Int, maximumDimension: Int) throws -> Data {
     guard let source = CGImageSourceCreateWithData(data as CFData, nil),
       let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
       let sourceWidth = properties[kCGImagePropertyPixelWidth] as? Int,
@@ -166,7 +243,7 @@ final class NativeCapture: NSObject, PHPickerViewControllerDelegate, UIImagePick
       sourceWidth > 0,
       sourceHeight > 0
     else {
-      return .failure(PigeonError(code: "unsupported_image", message: "The selected image could not be decoded.", details: nil))
+      throw PigeonError(code: "unsupported_image", message: "The selected image could not be decoded.", details: nil)
     }
     let sourcePixelCount = Double(sourceWidth) * Double(sourceHeight)
     let sourceLongestSide = Double(max(sourceWidth, sourceHeight))
@@ -182,17 +259,17 @@ final class NativeCapture: NSObject, PHPickerViewControllerDelegate, UIImagePick
         kCGImageSourceShouldCacheImmediately: false,
       ]
       guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
-        return .failure(PigeonError(code: "unsupported_image", message: "The selected image could not be decoded.", details: nil))
+        throw PigeonError(code: "unsupported_image", message: "The selected image could not be decoded.", details: nil)
       }
       let normalized = UIImage(cgImage: thumbnail)
       for quality: CGFloat in [0.82, 0.76, 0.68] {
         if let encoded = normalized.jpegData(compressionQuality: quality), encoded.count <= maximumBytes {
-          return .success(PlatformCapturedImage(bytes: FlutterStandardTypedData(bytes: encoded), mimeType: "image/jpeg"))
+          return encoded
         }
       }
       dimension = Int(Double(dimension) * 0.8)
     }
-    return .failure(PigeonError(code: "image_too_large", message: "The selected image could not be reduced below 8 MB.", details: nil))
+    throw PigeonError(code: "image_too_large", message: "The selected image could not be reduced enough.", details: nil)
   }
 
   private static func topViewController() -> UIViewController? {

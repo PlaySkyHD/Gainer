@@ -530,7 +530,7 @@ Ohne verbundenen Assistenten SHALL die App nach dem Start einmal je Konto und Ge
 #### Scenario: Neues Konto
 - **GIVEN** ein Konto ohne Plan, beendetes Training, Check-in und Ernährungsziel
 - **WHEN** der erste vollständige Sync endet
-- **THEN** erscheint statt des Hinweises einmal die Auswahl mit „KI-Assistent verbinden“ unter „Empfohlen“
+- **THEN** erscheint statt des Hinweises einmal die Auswahl mit „Aus Screenshots übernehmen“ unter „Empfohlen“ und „KI-Assistent verbinden“ unter „Weitere Möglichkeit“
 
 #### Scenario: Assistent schon verbunden
 - **GIVEN** ChatGPT ist verbunden
@@ -556,7 +556,7 @@ Ohne verbundenen Assistenten SHALL die App nach dem Start einmal je Konto und Ge
 
 ### Requirement: Trainings mitbringen unter Mehr
 
-„Mehr“ SHALL in der Gruppe „KI-Assistent“ den Verbindungsstand „Verbunden“ oder „Nicht verbunden“ zeigen, ohne bekannten Stand keinen Wert, und die Auswahl „Bisherige Trainings mitbringen“ jederzeit anbieten, auch bestehenden Konten. Die Auswahl MUST den KI-Assistenten als Empfehlung nennen und zur Anleitung führen.
+„Mehr“ SHALL in der Gruppe „KI-Assistent“ den Verbindungsstand „Verbunden“ oder „Nicht verbunden“ zeigen, ohne bekannten Stand keinen Wert, und die Auswahl „Bisherige Trainings mitbringen“ jederzeit anbieten, auch bestehenden Konten. Die Auswahl MUST „Aus Screenshots übernehmen“ als Empfehlung nennen und den KI-Assistenten als weitere Möglichkeit, der zur Anleitung führt.
 
 #### Scenario: Stand der Verbindung
 - **GIVEN** kein Assistent ist verbunden und „Mehr“ zeigt „Nicht verbunden“
@@ -566,7 +566,7 @@ Ohne verbundenen Assistenten SHALL die App nach dem Start einmal je Konto und Ge
 #### Scenario: Auswahl erneut öffnen
 - **GIVEN** der Nutzer hat das Sheet nach dem Start schon geschlossen
 - **WHEN** er „Trainings mitbringen“ antippt
-- **THEN** sieht er die Auswahl mit „KI-Assistent verbinden“ unter „Empfohlen“ und „Schließen“
+- **THEN** sieht er die Auswahl mit „Aus Screenshots übernehmen“ unter „Empfohlen“, „KI-Assistent verbinden“ unter „Weitere Möglichkeit“ und „Schließen“
 
 #### Scenario: Text für den Assistenten kopieren
 - **GIVEN** der Nutzer hat aus der Auswahl die Anleitung geöffnet

@@ -65,6 +65,7 @@ import '../../repositories/timer/training_rest_settings_repository.dart';
 import '../../repositories/training/api_exercise_catalog_provider.dart';
 import '../../repositories/training/mobility_catalog_provider.dart';
 import '../../repositories/training/muscle_suggestion_service.dart';
+import '../../repositories/training/training_import_repository.dart';
 import '../../repositories/training/training_log_repository.dart';
 import '../../repositories/training/unit_energy_people.dart';
 import '../../repositories/training/workout_heart_rate_drafts.dart';
@@ -1393,6 +1394,12 @@ class MobileAuthController extends ChangeNotifier
       ),
     );
     nextScope.watchRecordings = watchRecordings;
+    nextScope.trainingImport = TrainingImportRepository(
+      picker: nativeFeatures,
+      service: ApiTrainingImportService(api),
+      training: training,
+      consent: aiConsent,
+    );
     nextScope.watchSession?.setCommands = setCommands;
     nextScope.liveSetCommands = LiveSetCommandRunner(
       platform: nativeFeatures.liveSets,
@@ -1962,6 +1969,10 @@ class AccountScope {
   /// Übernahme der Aufzeichnungen der Uhr (#845); null ohne Uhr. Wird direkt
   /// nach dem Anlegen gesetzt, damit der Konstruktor nicht weiter wächst.
   WatchRecordingImporter? watchRecordings;
+
+  /// Übernahme von Plänen aus Screenshots (#1338). Wird direkt nach dem
+  /// Anlegen gesetzt.
+  TrainingImportRepository? trainingImport;
 
   /// „Satz erledigt“ der Live-Aktivität (#1188). Wird direkt nach dem Anlegen
   /// gesetzt.

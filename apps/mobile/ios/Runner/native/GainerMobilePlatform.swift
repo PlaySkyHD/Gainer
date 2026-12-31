@@ -141,6 +141,10 @@ final class GainerMobilePlatform: MobilePlatformApi {
     try await capture.chooseImage()
   }
 
+  func chooseImages(limit: Int64) async throws -> PlatformPickedImages {
+    try await capture.chooseImages(limit: Int(limit))
+  }
+
   func writeProgressPhoto(bytes: FlutterStandardTypedData, path: String) async throws {
     try await ProgressPhotoFile.write(bytes.data, to: path)
   }

@@ -7,12 +7,14 @@ import '../../../data/repositories/connectors/assistant_connections.dart';
 import '../../../data/repositories/onboarding/first_steps.dart';
 import '../../../data/services/auth/mobile_auth_controller.dart';
 import '../../core/components/components.dart';
+import '../training_import/training_import_screen.dart';
 import 'assistant_sheets.dart';
 import 'connector_guide_screen.dart';
 
 /// Ergebnis des Sheets; null beim Wischen, X und Tippen auf den Hintergrund.
 enum _Outcome {
   setUp,
+  screenshots,
   close,
 
   /// Eine Einladung kam dazwischen; das Sheet kommt danach wieder.
@@ -241,6 +243,8 @@ class _AssistantPromptState extends State<AssistantPrompt> {
           WidgetsBinding.instance.addPostFrameCallback((_) => _onChanged());
         }
         void setUp() => Navigator.of(sheetContext).pop(_Outcome.setUp);
+        void screenshots() =>
+            Navigator.of(sheetContext).pop(_Outcome.screenshots);
         void close() => Navigator.of(sheetContext).pop(_Outcome.close);
         return PopScope<_Outcome>(
           // Tasten, Wischen, X und Hintergrund schließen per `pop`. Entfernt
@@ -249,6 +253,7 @@ class _AssistantPromptState extends State<AssistantPrompt> {
           onPopInvokedWithResult: (didPop, _) => closedByUser |= didPop,
           child: isNew
               ? BringTrainingsSheet(
+                  onScreenshots: screenshots,
                   onConnect: setUp,
                   onClose: close,
                   closeLabel: 'Ohne Übernahme starten',
@@ -265,7 +270,11 @@ class _AssistantPromptState extends State<AssistantPrompt> {
     }
     _decide();
     unawaited(_markSeen());
-    if (outcome != _Outcome.setUp || !mounted) return;
+    if (!mounted) return;
+    if (outcome == _Outcome.screenshots) {
+      return openTrainingImport(context, widget.controller);
+    }
+    if (outcome != _Outcome.setUp) return;
     await openConnectorGuide(context, widget.controller);
     // Vielleicht hat der Nutzer gerade verbunden; „Mehr“ zeigt den Stand.
     await _account.assistants.refresh();

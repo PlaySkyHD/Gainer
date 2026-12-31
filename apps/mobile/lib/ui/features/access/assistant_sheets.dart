@@ -44,12 +44,14 @@ class AssistantHintSheet extends StatelessWidget {
 /// jederzeit unter „Mehr“.
 class BringTrainingsSheet extends StatelessWidget {
   const BringTrainingsSheet({
+    required this.onScreenshots,
     required this.onConnect,
     required this.onClose,
     required this.closeLabel,
     super.key,
   });
 
+  final VoidCallback onScreenshots;
   final VoidCallback onConnect;
   final VoidCallback onClose;
 
@@ -60,21 +62,38 @@ class BringTrainingsSheet extends StatelessWidget {
   Widget build(BuildContext context) => _AssistantSheet(
     title: 'Bisherige Trainings mitbringen',
     text: 'Übernimm deine Pläne aus einer anderen App.',
-    section: GainerGroupedSection(
-      header: 'Empfohlen',
-      children: [
-        GainerListRow(
-          key: const ValueKey('bring-trainings-assistant'),
-          title: 'KI-Assistent verbinden',
-          subtitle:
-              'ChatGPT oder Claude trägt deine Pläne aus Screenshots ein. '
-              'Einrichtung im Browser.',
-          leadingIcon: CupertinoIcons.sparkles,
-          showChevron: true,
-          onTap: onConnect,
-        ),
-      ],
-    ),
+    sections: [
+      GainerGroupedSection(
+        header: 'Empfohlen',
+        children: [
+          GainerListRow(
+            key: const ValueKey('bring-trainings-screenshots'),
+            title: 'Aus Screenshots übernehmen',
+            subtitle:
+                'Gainer liest Pläne und das letzte Training aus deinen '
+                'Bildern. Du prüfst alles vor dem Speichern.',
+            leadingIcon: CupertinoIcons.photo_on_rectangle,
+            showChevron: true,
+            onTap: onScreenshots,
+          ),
+        ],
+      ),
+      GainerGroupedSection(
+        header: 'Weitere Möglichkeit',
+        children: [
+          GainerListRow(
+            key: const ValueKey('bring-trainings-assistant'),
+            title: 'KI-Assistent verbinden',
+            subtitle:
+                'ChatGPT oder Claude trägt deine Pläne aus Screenshots ein. '
+                'Einrichtung im Browser.',
+            leadingIcon: CupertinoIcons.sparkles,
+            showChevron: true,
+            onTap: onConnect,
+          ),
+        ],
+      ),
+    ],
     buttons: [
       GainerPillButton(
         key: const ValueKey('bring-trainings-close'),
@@ -93,12 +112,12 @@ class _AssistantSheet extends StatelessWidget {
     required this.title,
     required this.text,
     required this.buttons,
-    this.section,
+    this.sections = const [],
   });
 
   final String title;
   final String text;
-  final Widget? section;
+  final List<Widget> sections;
   final List<Widget> buttons;
 
   @override
@@ -127,7 +146,7 @@ class _AssistantSheet extends StatelessWidget {
                     color: colors.primaryText,
                   ),
                 ),
-                if (section case final group?) ...[
+                for (final group in sections) ...[
                   const SizedBox(height: GainerSpacing.l),
                   group,
                 ],
