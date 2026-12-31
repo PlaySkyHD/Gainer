@@ -19,7 +19,7 @@ namespace Gainer.IntegrationTests;
 
 /// <summary>Endpoint of the screenshot import (issue #1338): consent, limits, isolation and silent logs.</summary>
 [TestClass]
-public sealed class TrainingScreenshotImportApiTests
+public sealed class TrainingScreenshotImportApiTests : IDisposable
 {
     private const string TestOrigin = "https://import.gainer.test";
     private const string Password = "Import-test-password-42!";
@@ -31,8 +31,7 @@ public sealed class TrainingScreenshotImportApiTests
 
     public TestContext TestContext { get; set; } = null!;
 
-    [TestCleanup]
-    public void CleanUp()
+    public void Dispose()
     {
         logs.Dispose();
         foreach (string path in keyRingPaths)
