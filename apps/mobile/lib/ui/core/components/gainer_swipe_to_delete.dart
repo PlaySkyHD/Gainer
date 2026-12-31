@@ -26,6 +26,15 @@ Future<bool> confirmGainerDelete(
   return confirmed ?? false;
 }
 
+/// Meldet jede Verschiebung eines [GainerSwipeToDelete] nach oben im Baum.
+/// Eine Seite kann damit Aktionen sperren, solange eine Zeile verschoben ist.
+class GainerSwipeNotification extends Notification {
+  const GainerSwipeNotification({required this.atRest});
+
+  /// Die Zeile liegt wieder an ihrem Platz.
+  final bool atRest;
+}
+
 /// Listenzeile, die sich nach links wischen und nach Bestätigung löschen lässt.
 /// VoiceOver erreicht dasselbe über die Aktion [label] („Löschen“), weil
 /// Wischen mit VoiceOver nicht geht. Bestätigtes Löschen gibt Lösch-Haptik.
@@ -70,6 +79,9 @@ class GainerSwipeToDelete extends StatelessWidget {
     final dismissible = Dismissible(
       key: dismissKey,
       direction: DismissDirection.endToStart,
+      onUpdate: (details) =>
+          GainerSwipeNotification(atRest: details.progress == 0)
+              .dispatch(context),
       confirmDismiss: (_) => _confirm(),
       onDismissed: (_) => onDeleted(),
       background: Container(

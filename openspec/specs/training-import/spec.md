@@ -31,6 +31,16 @@ Die App SHALL aus 1 bis 10 vom Nutzer gewählten Screenshots einen Entwurf aus P
 - **WHEN** der Server ihn auslesen lässt
 - **THEN** bleiben Anweisung, Schema und Prüfung der Antwort unverändert
 
+### Requirement: Laden der Bildauswahl sichtbar
+
+Solange die Bildauswahl offen ist oder iOS gewählte Bilder lädt, MUST die Seite „Screenshots“ genau eine Ladeanzeige zeigen. Unter 10 Bildern SHALL sie in der Kachel „+“ stehen, bei 10 Bildern in der Taste „Andere Bilder wählen“, die dann gesperrt ist.
+
+#### Scenario: Andere Bilder bei 10 gewählten
+- **GIVEN** 10 Bilder sind gewählt und auf ihnen ist kein Trainingsplan zu erkennen
+- **WHEN** der Nutzer „Andere Bilder wählen“ tippt und die Bilder noch laden
+- **THEN** zeigt genau diese Taste das Laden
+- **AND** VoiceOver liest „Andere Bilder wählen, lädt“
+
 ### Requirement: Fehlende Werte bleiben leer
 
 Nicht lesbare oder fehlende Werte MUST leer bleiben und in der Prüfung markiert sein. Ein Datum SHALL nur gelten, wenn im Bild Tag, Monat und Jahr stehen; sonst wählt es der Nutzer. Pfund rechnet Gainer in Kilogramm um; ein Gewicht ohne lesbare Einheit bleibt leer. Ein unvollständiger Satz fehlt nur im Training, der Plan behält seine Satzzahl. Kann der Server ein Bild keinem Plan zuordnen, MUST die Prüfung das betroffene Bild nennen.
@@ -55,6 +65,20 @@ Nicht lesbare oder fehlende Werte MUST leer bleiben und in der Prüfung markiert
 - **GIVEN** das dritte Bild zeigt eine Einkaufsliste
 - **WHEN** die Prüfung erscheint
 - **THEN** steht dort „Bild 3 ließ sich keinem Plan zuordnen.“
+
+### Requirement: Gewählter Beginn bleibt im Entwurf
+
+Wählt der Nutzer im Sheet „Letztes Training“ einen Beginn und schließt mit „Fertig“, MUST dieser Beginn im offenen Entwurf gelten, bis der Nutzer ihn selbst ändert. Ein anderes Datum MUST ihn nicht ändern, auch nicht nach erneutem Öffnen. Ohne eigene Wahl SHALL die App den Beginn weiter zum Datum vorschlagen.
+
+#### Scenario: Datum nach erneutem Öffnen ändern
+- **GIVEN** der Nutzer hat den Beginn 18:30 gewählt, „Fertig“ getippt und das Sheet erneut geöffnet
+- **WHEN** er ein anderes Datum wählt
+- **THEN** bleibt der Beginn 18:30
+
+#### Scenario: Ohne eigene Wahl
+- **GIVEN** der Nutzer hat das Sheet mit „Fertig“ geschlossen, ohne den Beginn zu ändern
+- **WHEN** er es erneut öffnet und ein anderes Datum wählt
+- **THEN** schlägt die App den Beginn zu diesem Datum vor
 
 ### Requirement: Übungen zuordnen
 
@@ -95,6 +119,21 @@ Vor „Pläne übernehmen“ MUST NOT etwas gespeichert werden; die Taste ist ge
 - **GIVEN** der Entwurf ist offen
 - **WHEN** der Nutzer die Seite verlässt und „Vorschlag verwerfen?“ bestätigt
 - **THEN** ist nichts gespeichert und die Outbox ist leer
+
+### Requirement: Kein weggewischter Plan in der Übernahme
+
+Solange ein Plan durch Wischen verschoben ist, MUST die Übernahme gesperrt sein: vom Beginn des Wischens, bis der Plan entfernt ist oder wieder an seinem Platz liegt. Ein weggewischter Plan MUST NOT übernommen werden.
+
+#### Scenario: Tippen beim Hinausgleiten
+- **GIVEN** der Vorschlag hat zwei Pläne und der Nutzer hat einen über die Schwelle gewischt und losgelassen
+- **WHEN** er die Übernahme tippt, während der Plan noch hinausgleitet
+- **THEN** wird nichts übernommen
+- **AND** danach enthält der Vorschlag nur den anderen Plan
+
+#### Scenario: Abgebrochenes Wischen
+- **GIVEN** der Nutzer hat einen von zwei Plänen nur ein Stück verschoben und losgelassen
+- **WHEN** der Plan wieder an seinem Platz liegt
+- **THEN** ist die Übernahme frei und enthält beide Pläne
 
 ### Requirement: Grenzen und Fehler des Imports
 

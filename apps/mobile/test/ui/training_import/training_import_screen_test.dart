@@ -234,6 +234,49 @@ void main() {
     expect(find.text(_noTraining), findsNothing);
   });
 
+  testWidgets('bei 10 Bildern zeigt „Andere Bilder wählen“ das Laden', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    final semantics = tester.ensureSemantics();
+    final app = await ImportHarness.create(tester);
+    app.picker.next = 10;
+    await app.pump(tester);
+    await tapKey(tester, 'training-import-add');
+    app.service.failure = _failure(422, 'no_training_found');
+    await tapKey(tester, 'training-import-read');
+    expect(find.text('10 von 10 Bildern'), findsOneWidget);
+
+    final gate = app.picker.gate = Completer<void>();
+    await reveal(tester, byKey('training-import-others'));
+    await tester.tap(byKey('training-import-others'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
+    expect(find.bySemanticsLabel('Andere Bilder wählen, lädt'), findsOneWidget);
+
+    // Ohne das 10. Bild steht das Laden wieder in der Kachel „+“.
+    final first = find.bySemanticsLabel('Bild 1 von 10, entfernen');
+    await tester.ensureVisible(first);
+    await tester.pump();
+    await tester.tap(first);
+    await tester.pump();
+    expect(byKey('training-import-others'), findsNothing);
+    expect(
+      find.descendant(
+        of: byKey('training-import-add'),
+        matching: find.byType(CupertinoActivityIndicator),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(CupertinoActivityIndicator), findsNothing);
+    semantics.dispose();
+  });
+
   testWidgets('die erschöpfte Tagesgrenze sperrt bis zum nächsten Tag', (
     tester,
   ) async {

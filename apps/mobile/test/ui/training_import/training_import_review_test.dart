@@ -44,6 +44,48 @@ void main() {
     await tapKey(tester, 'imported-workout-done');
   }
 
+  /// Tippt in der offenen Auswahl des Sheets auf [option].
+  Future<void> pickInSheet(
+    WidgetTester tester,
+    String row,
+    List<Finder> options,
+  ) async {
+    await tapKey(tester, row);
+    for (final option in options) {
+      await tester.ensureVisible(option);
+      await tester.pumpAndSettle();
+      await tester.tap(option);
+      await tester.pumpAndSettle();
+    }
+  }
+
+  /// Zwei übernehmbare Pläne; die Taste und der zweite Plan stehen im Bild.
+  Future<ImportHarness> openTwoReady(WidgetTester tester) async {
+    final app = await open(tester);
+    await tapKey(tester, 'imported-exercise-1-0');
+    await tapKey(tester, 'unknown-exercise-omit');
+    expect(await canAdopt(tester), isTrue);
+    return app;
+  }
+
+  /// Zieht den zweiten Plan langsam um [distance] nach links und lässt los.
+  Future<void> swipeSecondPlan(WidgetTester tester, double distance) =>
+      tester.timedDrag(
+        byKey('imported-exercise-1-0'),
+        Offset(-distance, 0),
+        const Duration(seconds: 1),
+      );
+
+  /// Hält einen Finger auf [row] und zieht die Zeile ein Stück nach links.
+  Future<TestGesture> holdMoved(WidgetTester tester, Finder row) async {
+    final finger = await tester.startGesture(tester.getCenter(row));
+    for (var i = 0; i < 5; i++) {
+      await finger.moveBy(const Offset(-15, 0));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    return finger;
+  }
+
   testWidgets('zeigt Pläne, Werte, Lücken, Namen im Bild und nicht '
       'zugeordnete Bilder', (tester) async {
     final semantics = tester.ensureSemantics();
@@ -261,6 +303,92 @@ void main() {
     expect(plans!.map((plan) => plan.name), ['Push']);
   });
 
+  testWidgets('beim Hinausgleiten übernimmt ein Tippen nichts', (tester) async {
+    final app = await openTwoReady(tester);
+    await swipeSecondPlan(tester, 200);
+    await tester.pump(const Duration(milliseconds: 40));
+    // Der Plan gleitet noch hinaus.
+    expect(byKey('imported-exercise-1-0'), findsOneWidget);
+    await tester.tap(byKey('training-import-adopt'));
+    await settle(tester);
+    expect(app.adopted, isNull);
+    expect(byKey('imported-exercise-1-0'), findsNothing);
+
+    await tapKey(tester, 'training-import-adopt');
+    expect(app.adopted, 1);
+    final plans = await tester.runAsync(app.training.repository.readPlans);
+    expect(plans!.map((plan) => plan.name), ['Push']);
+  });
+
+  testWidgets('ein abgebrochenes Wischen gibt die Übernahme wieder frei', (
+    tester,
+  ) async {
+    final app = await openTwoReady(tester);
+    final adopt = byKey('training-import-adopt');
+    bool enabled() => tester.widget<GainerPillButton>(adopt).onPressed != null;
+    final finger = await holdMoved(tester, byKey('imported-exercise-1-0'));
+    expect(enabled(), isFalse);
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(enabled(), isTrue);
+
+    await tapKey(tester, 'training-import-adopt');
+    expect(app.adopted, 2);
+  });
+
+  testWidgets('ein verschobener Plan außerhalb des Bildes gibt die Übernahme '
+      'nach dem Loslassen frei', (tester) async {
+    await open(
+      tester,
+      answer: {
+        'plans': [
+          for (var plan = 0; plan < 5; plan++)
+            {
+              'name': 'Plan $plan',
+              'lastWorkoutDate': null,
+              'exercises': [
+                for (var i = 0; i < 5; i++)
+                  importedExercise('Plank', id: 'plank', planned: 3),
+              ],
+            },
+        ],
+        'unassignedImages': const <int>[],
+        'remainingToday': 2,
+      },
+    );
+    final finger = await holdMoved(tester, byKey('imported-exercise-0-0'));
+    final list = tester.state<ScrollableState>(
+      find
+          .ancestor(
+            of: byKey('imported-exercise-0-0'),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    // Wie ein zweiter Finger oder ein Tippen auf die Statusleiste.
+    list.position.jumpTo(1500);
+    await tester.pump();
+    await tester.pump();
+    expect(byKey('imported-exercise-0-0').hitTestable(), findsNothing);
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(await canAdopt(tester), isTrue);
+    expect(find.text('5 Pläne übernehmen'), findsOneWidget);
+  });
+
+  testWidgets('ein über das Menü entfernter Plan sperrt nichts, auch wenn er '
+      'noch verschoben ist', (tester) async {
+    await openTwoReady(tester);
+    await tester.longPress(byKey('imported-exercise-1-0'));
+    await tester.pumpAndSettle();
+    final row = tester.element(byKey('imported-exercise-1-0'));
+    const GainerSwipeNotification(atRest: false).dispatch(row);
+    await tester.tap(find.text('Plan entfernen'));
+    await tester.pumpAndSettle();
+    expect(await canAdopt(tester), isTrue);
+    expect(find.text('1 Plan übernehmen'), findsOneWidget);
+  });
+
   testWidgets('während der Übernahme ist der Entwurf gesperrt', (tester) async {
     final app = await open(tester);
     await tapKey(tester, 'imported-exercise-1-0');
@@ -324,4 +452,36 @@ void main() {
       isNull,
     );
   });
+
+  testWidgets(
+    'ein gewählter Beginn übersteht das erneute Öffnen',
+    (tester) => withClock(Clock.fixed(importNow), () async {
+      await open(tester);
+      await tapKey(tester, 'imported-workout-0');
+      await pickInSheet(tester, 'imported-workout-start', [
+        byKey('gainer-time-hour-18'),
+        byKey('gainer-time-minute-30'),
+      ]);
+      await tapKey(tester, 'imported-workout-done');
+
+      await tapKey(tester, 'imported-workout-0');
+      expect(find.text('18:30'), findsOneWidget);
+      await pickInSheet(tester, 'imported-workout-day', [find.text('Gestern')]);
+      expect(find.text('18:30'), findsOneWidget);
+    }),
+  );
+
+  testWidgets(
+    'ohne eigene Wahl folgt der Beginn auch nach erneutem Öffnen dem Datum',
+    (tester) => withClock(Clock.fixed(importNow), () async {
+      await open(tester);
+      await tapKey(tester, 'imported-workout-0');
+      await tapKey(tester, 'imported-workout-done');
+
+      await tapKey(tester, 'imported-workout-0');
+      expect(find.text('12:00'), findsOneWidget);
+      await pickInSheet(tester, 'imported-workout-day', [find.text('Heute')]);
+      expect(find.text('11:00'), findsOneWidget);
+    }),
+  );
 }

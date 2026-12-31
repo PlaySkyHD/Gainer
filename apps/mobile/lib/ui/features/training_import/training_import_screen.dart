@@ -229,6 +229,8 @@ class _TrainingImportScreenState extends State<TrainingImportScreen> {
         key: const ValueKey('training-import-others'),
         label: 'Andere Bilder wählen',
         expand: true,
+        // Sonst zeigt die Kachel „+“ das Laden.
+        isLoading: _viewModel.isChoosing && !_viewModel.canAdd,
         onPressed: _chooseOthers,
       ),
     ],
