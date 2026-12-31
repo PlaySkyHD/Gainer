@@ -16,6 +16,7 @@ import 'exercise_editor_screen.dart';
 import 'exercise_picker_sheet.dart';
 import 'exercise_statistics_screen.dart';
 import 'reorder_blocks_sheet.dart';
+import 'set_outlier_hint.dart';
 import 'set_row.dart';
 import 'set_stopwatch_sheet.dart';
 import 'training_window_keys.dart';
@@ -306,16 +307,44 @@ class WorkoutBlockCard extends StatelessWidget {
     );
     return Padding(
       padding: const EdgeInsets.only(bottom: GainerSpacing.xs),
-      // Beendet mit Pulsreihe: Pulsangabe in eigener Zeile (#804).
-      child: heartRate == null
-          ? row
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                row,
-                SetHeartRateLine(value: heartRate),
-              ],
-            ),
+      // Immer derselbe Baum: Erscheint ein Hinweis, behält die Zeile Fokus
+      // und Tastatur.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          row,
+          // Beendet mit Pulsreihe: Pulsangabe in eigener Zeile (#804).
+          if (heartRate != null) SetHeartRateLine(value: heartRate),
+          if (viewModel.isActive) _outlierHint(set.setId),
+        ],
+      ),
+    );
+  }
+
+  /// Rückfrage unter einem auffälligen Satz (#1334); sonst leer.
+  Widget _outlierHint(String setId) {
+    final outlier = viewModel.openOutlierOf(setId);
+    return SetOutlierHintSlot(
+      key: ValueKey('set-outlier-slot-$setId'),
+      outlier: outlier,
+      unit: viewModel.weightUnit,
+      failures: outlier == null ? 0 : viewModel.confirmFailuresOf(outlier),
+      onCorrect: () => _correctOutlier(setId),
+      onConfirm: () => viewModel.confirmOutlier(setId),
+    );
+  }
+
+  /// Fokussiert das auffällige Feld und markiert seinen Wert, bei zwei
+  /// auffälligen das Gewicht. Wird im Satz noch getippt, endet zuerst die
+  /// Eingabe: Erst dann steht fest, welches Feld auffällig ist und ob noch
+  /// eines.
+  Future<void> _correctOutlier(String setId) async {
+    if (fieldFocus.hasFocusIn(setId)) await endSetFieldInput();
+    final outlier = viewModel.openOutlierOf(setId);
+    if (outlier == null) return;
+    fieldFocus.select(
+      setId,
+      outlier.usualWeightKg != null ? SetField.weight : SetField.repetitions,
     );
   }
 

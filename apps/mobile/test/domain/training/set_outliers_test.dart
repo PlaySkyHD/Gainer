@@ -32,6 +32,28 @@ SetOutlier? _check(
   return found.firstOrNull;
 }
 
+/// Prüft [checked] im laufenden Training gegen [usual] beendete Sätze mit
+/// 8 × 80 kg.
+List<SetOutlier> _checkActive(List<LoggedSet> checked, {int usual = 8}) {
+  final active = workout(
+    noon(1),
+    blocks: [block('Rudern', checked)],
+  ).copyWith(endedAtUtc: () => null);
+  return UsualSetValues.of([
+    workout(
+      noon(0),
+      blocks: [
+        block('Rudern', [
+          for (var i = 0; i < usual; i++) reps(8, kg: 80),
+          reps(30, kg: 20, type: SetType.warmup),
+        ]),
+      ],
+    ),
+    // Das Tagebuch enthält auch das laufende Training.
+    active,
+  ]).outliersOf(active);
+}
+
 void main() {
   test('Wiederholungen ab dem Dreifachen mit genug Abstand', () {
     expect(_check(reps(101, kg: 40))?.usualRepetitions, 10);
@@ -130,5 +152,46 @@ void main() {
       ],
     );
     expect(findSetOutliers([deleted, checked], checks: (_) => true), isEmpty);
+  });
+
+  group('laufendes Training', () {
+    test('Grenzen knapp darunter und genau darauf', () {
+      final found = _checkActive([
+        reps(23, kg: 80),
+        reps(24, kg: 80),
+        reps(8, kg: 239.5),
+        reps(8, kg: 240),
+        reps(8, kg: 27),
+        reps(8, kg: 26.5),
+        reps(12, kg: 90),
+      ]);
+      expect([for (final outlier in found) outlier.setLabel], ['2', '4', '6']);
+      expect(found.first.usualRepetitions, 8);
+      expect(found.first.usualWeightKg, isNull);
+      expect(found[1].usualWeightKg, 80);
+    });
+
+    test('8 Vergleichswerte aus beendeten Trainings, 7 reichen nicht', () {
+      final typo = [reps(88, kg: 80), reps(8, kg: 80)];
+      expect(_checkActive(typo), hasLength(1));
+      expect(_checkActive(typo, usual: 7), isEmpty);
+    });
+
+    test('Aufwärm- und leichte Dropsätze fallen nicht auf', () {
+      expect(
+        _checkActive([
+          reps(88, kg: 800, type: SetType.warmup),
+          reps(8, kg: 20, type: SetType.dropset),
+        ]),
+        isEmpty,
+      );
+    });
+
+    test('derselbe Tippfehler zweimal: beide fallen auf', () {
+      expect(
+        _checkActive([for (var i = 0; i < 12; i++) reps(88, kg: 80)]),
+        hasLength(12),
+      );
+    });
   });
 }

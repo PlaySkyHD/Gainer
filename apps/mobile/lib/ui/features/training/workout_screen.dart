@@ -29,6 +29,7 @@ import 'rest_timer_controller.dart';
 import 'rest_timer_format.dart';
 import 'rest_timer_sheet.dart';
 import 'save_workout_as_plan.dart';
+import 'set_outlier_hint.dart';
 import 'set_row.dart';
 import 'warmup_settings_sheet.dart';
 import 'workout_block_card.dart';
@@ -127,7 +128,9 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       repository: widget.repository,
       activeWorkout: widget.activeWorkout,
       workoutId: widget.workoutId,
+      setConfirmations: widget.activeWorkout.setConfirmations,
     );
+    _viewModel.addListener(_keepHintedOpen);
     _viewModel.onSetRecorded = _onSetRecorded;
     _viewModel.onBlockEdited = _onBlockEdited;
     // Minimieren verwirft den Screen; der Vorschlag gilt danach weiter.
@@ -209,7 +212,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     final layoutChanged = workout.exercises.any(
       (block) =>
           openAtLeave.contains(block.workoutExerciseId) &&
-          isBlockComplete(block),
+          _isCollapsed(workout, block),
     );
     if (saved != null && !layoutChanged) {
       await _jumpTo(saved);
@@ -291,7 +294,11 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       final label = setLabels(block.sets)[index];
       showGainerConfirmation(
         context,
-        '${block.exerciseNameSnapshot}: Satz $label erfasst',
+        [
+          '${block.exerciseNameSnapshot}: Satz $label erfasst',
+          if (_viewModel.openOutlierOf(setId) case final outlier?)
+            spokenUsualValues(outlier, _viewModel.weightUnit),
+        ].join('. '),
         showHud: false,
       );
       return;
@@ -368,12 +375,11 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       (block) =>
           block.workoutExerciseId != blockId &&
           _keptOpen.contains(block.workoutExerciseId) &&
-          isBlockComplete(block),
+          isBlockComplete(block) &&
+          !_viewModel.hasOpenOutlier(block),
     );
     if (collapsing.isEmpty) {
-      _keptOpen
-        ..clear()
-        ..add(blockId);
+      _keepOnlyOpen(blockId);
       return;
     }
     // Ein Feld mit Fokus verschwände beim Zuklappen, ohne den Fokus
@@ -387,11 +393,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       return;
     }
     final before = _topOfBlock(blockId);
-    setState(() {
-      _keptOpen
-        ..clear()
-        ..add(blockId);
-    });
+    setState(() => _keepOnlyOpen(blockId));
     if (before == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final after = _topOfBlock(blockId);
@@ -404,6 +406,25 @@ class _WorkoutScreenState extends State<WorkoutScreen>
         ),
       );
     });
+  }
+
+  /// Offen bleiben die bearbeitete Übung und die mit offenem Hinweis.
+  void _keepOnlyOpen(String blockId) {
+    _keptOpen
+      ..clear()
+      ..add(blockId);
+    _keepHintedOpen();
+  }
+
+  /// Eine Übung mit offenem Hinweis (#1334) bleibt offen, auch nach der
+  /// Antwort: Sonst klappte sie unter dem Finger zu.
+  void _keepHintedOpen() {
+    final workout = _viewModel.workout;
+    if (workout == null || !workout.isActive) return;
+    _keptOpen.addAll([
+      for (final block in workout.exercises)
+        if (_viewModel.hasOpenOutlier(block)) block.workoutExerciseId,
+    ]);
   }
 
   /// Ob ein Zahlenfeld der Übung den Fokus hat.
