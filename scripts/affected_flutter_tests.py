@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """List the Flutter tests affected by the current diff and print the command that runs them.
 
-  scripts/affected_flutter_tests.py [--base <ref>]
+  scripts/affected_flutter_tests.py [--base <ref>] [--shards <n>]
 
 Changed files are the Dart files under apps/mobile/lib and apps/mobile/test that differ from the
 merge base with --base (default origin/main): commits, index, unstaged, untracked and deleted files.
@@ -19,21 +19,34 @@ line is the ready command `TZ=Europe/Berlin flutter test --reporter failures-onl
 apps/mobile (the script itself works from any directory, e.g. `python3 ../../scripts/affected_flutter_tests.py`); off
 x86-64 Linux it also excludes the golden tests, which only match there.
 
+A selection with test/ui/training as a whole or more than 100 test files takes more than 10 minutes; a
+note then says so and suggests --shards <n>. From two shards on, the last lines are one command per
+shard instead. The shards split the test files by size as in CI (never more shards than files), and a
+new temp directory holds their file lists and JSON reports. Run them one after the other. A shard is
+finished when its report has an event with "type":"done" and "success":true; after an abort, repeat
+only the commands of the other shards.
+
 Exit codes: 0 with affected tests or the note "keine Dart-Tests betroffen", 2 on a Git error or
-an unknown base.
+an unknown base, on invalid arguments, or when --shards meets a file name the shell would change.
 """
 
 import argparse
+import math
 import os
 import platform
 import re
+import shlex
 import sys
+import tempfile
 from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 
 # Git access and ref resolution are shared with the cognitive-complexity check.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+# The split of the test files is shared with the CI shards.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "apps/mobile/tool"))
 from check_dart_cognitive_complexity import SHA, CheckError, git, resolve_commit
+from test_shard import shards as split_by_size
 
 ROOT = Path(__file__).resolve().parents[1]
 MOBILE = "apps/mobile"
@@ -45,6 +58,7 @@ CORE = f"{LIB}/ui/core/"
 CORE_TESTS = ("test/ui", "test/mobile_shell_test.dart", "test/data/services/mobile_auth_controller_test.dart")
 SINGLE_FILE_DIRS = ("test/ui/training",)
 LONG_RUN = "test/ui/training"
+LONG_RUN_FILES = 100
 TEST_CONFIG = "flutter_test_config.dart"
 # import/export/part directives up to their semicolon; "part of" names the owning library instead.
 DIRECTIVE = re.compile(r"^[ \t]*(import|export|part)\b(?![ \t]+of\b)([^;]*);", re.MULTILINE)
@@ -53,7 +67,8 @@ URI = re.compile(r"""['"]([^'"]+)['"]""")
 AMBIGUOUS = re.compile(r"'''|\"{3}|/\*|^[ \t]*//[ \t]*@dart\b", re.MULTILINE)
 COMMENTS_ONLY = "nur Kommentare geändert"
 NONE_AFFECTED = "keine Dart-Tests betroffen"
-BACKGROUND_HINT = "mit run_in_background starten (> 10 min)"
+BACKGROUND_HINT = "mit run_in_background starten (> 10 min) oder mit --shards {} aufteilen"
+SHARD_HINT = "je Teil mit run_in_background starten, nacheinander"
 REFERENCE_PLATFORMS = {("Linux", "x86_64"), ("Linux", "AMD64")}
 
 
@@ -184,26 +199,68 @@ def is_reference_platform(system, machine):
     return (system, machine) in REFERENCE_PLATFORMS
 
 
-def command(paths, system, machine):
+def command(arguments, system, machine):
     flags = ["--reporter", "failures-only"]
     if not is_reference_platform(system, machine):
         flags += ["--exclude-tags", "golden"]
-    return " ".join(["TZ=Europe/Berlin", "flutter", "test", *flags, *paths])
+    return " ".join(["TZ=Europe/Berlin", "flutter", "test", *flags, *arguments])
 
 
-def runs_long(paths: Iterable[str]):
-    return any(path == LONG_RUN or LONG_RUN.startswith(f"{path}/") for path in paths)
+def test_files(root, paths):
+    """Existing test files of the selected files and directories, relative to apps/mobile."""
+    mobile = root / MOBILE
+    found: set[Path] = set()
+    for path in paths:
+        selected = mobile / path
+        found.update(selected.rglob("*_test.dart") if selected.is_dir() else [selected])
+    return sorted(path.relative_to(mobile).as_posix() for path in found if path.is_file())
 
 
-def report(paths, system, machine):
+def runs_long(paths: Iterable[str], file_count: int):
+    return file_count > LONG_RUN_FILES or any(path == LONG_RUN or LONG_RUN.startswith(f"{path}/") for path in paths)
+
+
+def shard_commands(root, files, total, system, machine):
+    """Write one file list per shard to a new temp directory and return the commands that read them."""
+    unsafe = [file for file in files if shlex.quote(file) != file]
+    if unsafe:
+        # $(cat ...) splits at spaces and expands patterns, which would silently run other tests.
+        raise CheckError(f"Dateiname nicht für --shards geeignet: {', '.join(unsafe)}")
+    mobile = root / MOBILE
+    # Files of size 0 do not add to the load, so a shard can stay empty; flutter test would then run everything.
+    split = [shard for shard in split_by_size([mobile / file for file in files], total) if shard]
+    directory = Path(tempfile.mkdtemp(prefix="affected-flutter-"))
+    commands = []
+    for number, shard in enumerate(split, start=1):
+        listing = directory / f"files-{number}.txt"
+        text = "".join(f"{path.relative_to(mobile).as_posix()}\n" for path in shard)
+        listing.write_text(text, encoding="utf-8", newline="\n")
+        report_option = f"json:{shlex.quote(str(directory / f'affected-{number}.json'))}"
+        arguments = ["--file-reporter", report_option, f"$(cat {shlex.quote(str(listing))})"]
+        commands.append(command(arguments, system, machine))
+    return commands
+
+
+def report(root, paths, shards, system, machine):
     if not paths:
         print(NONE_AFFECTED)
         return
+    files = test_files(root, paths)
+    shards = min(shards, len(files))
+    commands = shard_commands(root, files, shards, system, machine) if shards > 1 else [command(paths, system, machine)]
     for path in paths:
         print(path)
-    if runs_long(paths):
-        print(BACKGROUND_HINT)
-    print(command(paths, system, machine))
+    if runs_long(paths, len(files)):
+        suggested = max(2, math.ceil(len(files) / LONG_RUN_FILES))
+        print(SHARD_HINT if shards > 1 else BACKGROUND_HINT.format(suggested))
+    print("\n".join(commands))
+
+
+def shard_count(text):
+    count = int(text)
+    if count < 1:
+        raise argparse.ArgumentTypeError("mindestens 1")
+    return count
 
 
 def parse_args(argv):
@@ -211,18 +268,20 @@ def parse_args(argv):
     parser.add_argument(
         "--base", default="origin/main", help="Vergleichsbasis für geänderte Dateien (Standard origin/main)"
     )
+    parser.add_argument("--shards", type=shard_count, default=1, help="Zahl der Teile für lange Läufe (Standard 1)")
     return parser.parse_args(argv)
 
 
 def main(argv=None, root=ROOT, platform_info=None):
     args = parse_args(argv)
     system, machine = platform_info or (platform.system(), platform.machine())
+    root = Path(root)
     try:
-        changed = changed_files(Path(root), args.base)
+        changed = changed_files(root, args.base)
+        report(root, condense(*affected_tests(root, changed)), args.shards, system, machine)
     except CheckError as error:
         print(f"Fehler: {error}", file=sys.stderr)
         return 2
-    report(condense(*affected_tests(Path(root), changed)), system, machine)
     return 0
 
 
