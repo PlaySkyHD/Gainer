@@ -5,4 +5,4 @@
 - [x] 2.1 Hinweise, Bestätigen mit Fehlerfall und Jahr des Starttags im Workout-ViewModel. Prüfung: `set_outlier_hint_view_model_test.dart`.
 - [x] 2.2 Hinweis in der Übungskarte, Fokus, Ansage und offene Übung im Trainingsscreen. Prüfung: `set_outlier_hint_test.dart` (Fokus und Markierung bei sichtbarer Tastatur, „Stimmt so“, Speicherfehler, kein Zuklappen, Textgröße 2 auf 320 pt, VoiceOver-Labels) und ein Golden.
 - [x] 2.3 Ausnahme 9 in `backend.instructions.md` nennt den Hinweis.
-- [ ] 3.1 `openspec validate --all --strict`, `flutter analyze`, betroffene Testdateien und `scripts/lint.sh` sind grün.
+- [x] 3.1 `openspec validate --all --strict`, `flutter analyze`, betroffene Testdateien und `scripts/lint.sh` sind grün.
