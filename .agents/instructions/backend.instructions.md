@@ -38,7 +38,7 @@ Stack: .NET 10, ASP.NET Core mit Controllern, EF Core mit Npgsql, ASP.NET Core I
   6. Reihenfolge von Einträgen innerhalb einer Mahlzeit.
   7. Mitgelieferte Übungszeichnungen: Gestaltung der App ohne Nutzerdaten und Kennzahlen, fest an die App-Version gebunden (#1190).
   8. Fortschrittsfotos: Sie verlassen das iPhone nie (Nutzerentscheidung in #1191), deshalb weder Sync noch Tool.
-  9. Jahresrückblick: Darstellung in der App aus Daten, deren Lese-Tools es schon gibt; die Bestätigung auffälliger Sätze bleibt auf dem Gerät (Nutzerentscheidung in #1332).
+  9. Jahresrückblick: Darstellung in der App aus Daten, deren Lese-Tools es schon gibt; der Hinweis auf auffällige Sätze im laufenden Training nutzt dieselbe Regel, und seine Bestätigung bleibt auf dem Gerät (Nutzerentscheidungen in #1332 und #1334).
 
   Eine weitere Ausnahme braucht hier einen Eintrag mit Grund. Liegen Nutzerinhalte nur auf dem Gerät, gehören sie zuerst in den Sync. `ConnectorFlowTests.Parity` prüft jede synchronisierte Datenart (`ResourceKind`).
 

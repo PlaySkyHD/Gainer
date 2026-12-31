@@ -6,13 +6,11 @@ import '../../../domain/models/training/workout_input.dart';
 import '../../core/components/components.dart';
 import '../../core/german_date_time.dart';
 import '../../core/theme.dart';
+import '../training/set_outlier_hint.dart';
 import 'year_review_texts.dart';
 
 const yearReviewConfirmError =
     'Das konnte nicht gespeichert werden. Der Satz bleibt offen.';
-
-/// Ab dieser Textgröße stehen die beiden Tasten untereinander.
-const _stackActionsFrom = 1.3;
 
 /// Was die Prüfseite mit einem Satz tun kann.
 typedef YearCheckActions = ({
@@ -157,7 +155,10 @@ class _OutlierCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: GainerSpacing.xs),
             ),
           const SizedBox(height: GainerSpacing.s),
-          _buttons(context),
+          SetOutlierActions(
+            onCorrect: () => actions.correct(outlier),
+            onConfirm: () => actions.confirm(outlier),
+          ),
         ],
       ),
     );
@@ -169,42 +170,6 @@ class _OutlierCard extends StatelessWidget {
   static String _usualRepetitions(double repetitions) => repetitions == 1
       ? 'Üblich ist hier 1 Wiederholung.'
       : 'Üblich sind hier ${formatGermanNumber(repetitions)} Wiederholungen.';
-
-  Widget _buttons(BuildContext context) {
-    final correct = GainerPillButton(
-      label: 'Korrigieren',
-      variant: GainerPillVariant.tonal,
-      expand: true,
-      compact: true,
-      onPressed: () => actions.correct(outlier),
-    );
-    final confirm = GainerPillButton(
-      label: 'Stimmt so',
-      variant: GainerPillVariant.tonal,
-      expand: true,
-      compact: true,
-      onPressed: () {
-        GainerHaptics.selection();
-        actions.confirm(outlier);
-      },
-    );
-    if (MediaQuery.textScalerOf(context).scale(17) / 17 >= _stackActionsFrom) {
-      return Column(
-        children: [
-          correct,
-          const SizedBox(height: GainerSpacing.xs),
-          confirm,
-        ],
-      );
-    }
-    return Row(
-      children: [
-        Expanded(child: correct),
-        const SizedBox(width: GainerSpacing.xs),
-        Expanded(child: confirm),
-      ],
-    );
-  }
 }
 
 /// „62,5 kg × 101“ mit der auffälligen Zahl fett in der Warnfarbe.

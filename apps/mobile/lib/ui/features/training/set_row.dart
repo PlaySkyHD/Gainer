@@ -58,11 +58,18 @@ class SetFieldFocus {
     if (index < 0) return false;
     final target = index + (forward ? 1 : -1);
     if (target < 0 || target >= nodes.length) return false;
+    _select(nodes[target]);
+    return true;
+  }
+
+  /// Setzt den Fokus in das Feld und markiert seinen Inhalt.
+  void select(String setId, SetField field) => _select(node(setId, field));
+
+  static void _select(SetFieldFocusNode node) {
     // Nur ein gebautes Feld bekommt den Fokus; sonst bliebe die Markierung
     // liegen und griffe bei einem späteren, ungefragten Fokus.
-    nodes[target].selectOnNextFocus = nodes[target].context != null;
-    nodes[target].requestFocus();
-    return true;
+    node.selectOnNextFocus = node.context != null;
+    node.requestFocus();
   }
 
   void dispose() {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../data/repositories/insights/year_review_source.dart';
 import '../../../data/repositories/profile/personal_data.dart';
 import '../../../data/repositories/training/mobility_catalog_provider.dart';
 import '../../../data/repositories/training/training_log_repository.dart';
@@ -14,6 +15,7 @@ import '../../../domain/models/training/cardio_block.dart';
 import '../../../domain/models/training/exercise_catalog_model.dart';
 import '../../../domain/models/training/mobility_exercise.dart';
 import '../../../domain/models/training/previous_values.dart';
+import '../../../domain/models/training/set_outliers.dart';
 import '../../../domain/models/training/training_analysis.dart';
 import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_schedule.dart';
@@ -55,10 +57,12 @@ class WorkoutViewModel extends ChangeNotifier {
     required this.repository,
     required this.activeWorkout,
     required this.workoutId,
+    this.setConfirmations,
   }) : _preferences = repository.preferences {
     _preferences.weightUnit.addListener(_onWeightUnit);
     repository.cardio?.changes.addListener(_onCardioChanged);
     repository.planChanges.addListener(_onPlansChanged);
+    setConfirmations?.confirmationChanges.addListener(_onConfirmationsChanged);
     _trainingPresetsSubscription = activeWorkout.restSettings?.watch().listen(
       _onTrainingPresets,
       onError: (Object _) {},
@@ -68,6 +72,10 @@ class WorkoutViewModel extends ChangeNotifier {
   final TrainingLogRepository repository;
   final ActiveWorkoutController activeWorkout;
   final String workoutId;
+
+  /// Bestätigungen auffälliger Sätze; ohne Quelle gibt es keine Hinweise
+  /// (Befehle von Uhr und Sperrbildschirm).
+  final YearReviewSource? setConfirmations;
 
   final TrainingPreferences _preferences;
   Workout? _workout;
@@ -121,6 +129,24 @@ class WorkoutViewModel extends ChangeNotifier {
   /// Eingabe aber noch läuft (#816). Nur im Speicher; nach einem Neustart
   /// gilt ein vollständiger Satz wie jeder andere als erfasst.
   ({String blockId, String setId})? _pending;
+
+  /// Bestätigte Sätze samt Jahr, für das sie gelesen wurden.
+  ({int year, Set<SetConfirmation> sets})? _confirmed;
+
+  /// Fehlgeschlagene Versuche, „Stimmt so“ zu speichern, je Satz und Werten.
+  final Map<SetConfirmation, int> _confirmFailures = {};
+
+  /// Satz, in dem gerade getippt wird, und sein Hinweis vor der ersten Ziffer.
+  /// Zwischenstände wie die „8“ von „85“ ändern den Hinweis nicht.
+  ({String setId, SetOutlier? before})? _typing;
+
+  /// Übliche Werte zum Verlauf [_usualFrom].
+  UsualSetValues? _usual;
+  List<Workout>? _usualFrom;
+
+  /// Auffällige Sätze je Satz-ID, gerechnet für diesen Stand.
+  ({Workout workout, UsualSetValues usual, Map<String, SetOutlier> bySet})?
+  _outliers;
 
   /// Serialisiert Speichervorgänge, damit sich Schreibzugriffe nicht überholen.
   Future<void> _queue = Future.value();
@@ -341,6 +367,97 @@ class WorkoutViewModel extends ChangeNotifier {
           recommendationFor(block),
         ),
     };
+  }
+
+  /// Offener Hinweis zum Satz [setId]: Er ist erfasst, weicht stark vom
+  /// Üblichen ab und ist nicht mit diesen Werten bestätigt. Während im Satz
+  /// getippt wird, gilt der Stand davor.
+  SetOutlier? openOutlierOf(String setId) {
+    if (!isActive || setConfirmations == null) return null;
+    final typing = _typing;
+    if (typing != null && typing.setId == setId) return typing.before;
+    final outlier = _currentOutliers()[setId];
+    return outlier == null || _isConfirmed(outlier) ? null : outlier;
+  }
+
+  /// Bestätigungen gelten nur im Jahr, aus dem sie stammen: Wechselt der
+  /// Starttag das Jahr und scheitert das Lesen, fragt der Hinweis erneut.
+  bool _isConfirmed(SetOutlier outlier) {
+    final confirmed = _confirmed;
+    return confirmed != null &&
+        confirmed.year == _confirmationYear &&
+        confirmed.sets.contains(confirmationOf(outlier.set));
+  }
+
+  /// Ob die Übung einen offenen Hinweis hat; sie klappt dann nicht zu.
+  bool hasOpenOutlier(WorkoutBlock block) =>
+      block.sets.any((set) => openOutlierOf(set.setId) != null);
+
+  /// Fehlgeschlagene Versuche, genau diesen Hinweis zu bestätigen.
+  int confirmFailuresOf(SetOutlier outlier) =>
+      _confirmFailures[confirmationOf(outlier.set)] ?? 0;
+
+  Map<String, SetOutlier> _currentOutliers() {
+    final workout = _workout!;
+    if (!identical(_usualFrom, _diary)) {
+      _usualFrom = _diary;
+      _usual = UsualSetValues.of(_diary);
+    }
+    final usual = _usual!;
+    final known = _outliers;
+    if (known != null &&
+        identical(known.workout, workout) &&
+        identical(known.usual, usual)) {
+      return known.bySet;
+    }
+    final bySet = {
+      for (final outlier in usual.outliersOf(workout))
+        outlier.set.setId: outlier,
+    };
+    _outliers = (workout: workout, usual: usual, bySet: bySet);
+    return bySet;
+  }
+
+  /// „Stimmt so“: bestätigt die aktuellen Werte des Satzes wie im
+  /// Jahresrückblick. Eine laufende Eingabe im Satz ist damit abgeschlossen.
+  /// Scheitert das Speichern, bleibt der Hinweis mit [confirmFailuresOf]
+  /// stehen.
+  Future<void> confirmOutlier(String setId) async {
+    settleSet(setId);
+    final outlier = openOutlierOf(setId);
+    if (outlier == null) return;
+    final confirmation = confirmationOf(outlier.set);
+    final year = _confirmationYear;
+    try {
+      final sets = await setConfirmations!.confirm(year, confirmation);
+      _applyConfirmed(year, sets);
+      _confirmFailures.remove(confirmation);
+    } catch (_) {
+      _confirmFailures.update(confirmation, (n) => n + 1, ifAbsent: () => 1);
+    }
+    _notify();
+  }
+
+  /// Jahr des lokalen Starttags, wie im Jahresrückblick.
+  int get _confirmationYear => localDayOfUtc(_workout!.startedAtUtc).year;
+
+  Future<void> _loadConfirmedSets() async {
+    final source = setConfirmations;
+    if (source == null || _workout == null) return;
+    final year = _confirmationYear;
+    _applyConfirmed(year, await source.readConfirmed(year));
+  }
+
+  /// Verwirft eine Antwort, wenn der Starttag inzwischen in einem anderen
+  /// Jahr liegt; sonst verdrängte sie dessen Bestätigungen.
+  void _applyConfirmed(int year, Set<SetConfirmation> sets) {
+    if (_disposed || _workout == null || year != _confirmationYear) return;
+    _confirmed = (year: year, sets: sets);
+  }
+
+  /// Eine Antwort im Jahresrückblick gilt auch im offenen Training.
+  void _onConfirmationsChanged() {
+    unawaited(_tryLoad(_loadConfirmedSets).then((_) => _notify()));
   }
 
   /// Hinweiszeile zum Vorschlag der Übung oder `null`: nur mit beiden
@@ -723,6 +840,8 @@ class WorkoutViewModel extends ChangeNotifier {
         _notify();
       }
     }
+    // Vor dem Verlauf: Ein schon bestätigter Hinweis blitzt so nicht auf.
+    await _tryLoad(_loadConfirmedSets);
     await _tryLoad(() async {
       final diary = await repository.readDiary();
       if (!_disposed) _diary = diary;
@@ -895,6 +1014,8 @@ class WorkoutViewModel extends ChangeNotifier {
     );
     // An einem anderen Tag erledigen andere Einheiten die Cardio-Blöcke.
     await _tryLoad(_loadCardioSessions);
+    // Bestätigungen liegen je Jahr.
+    await _tryLoad(_loadConfirmedSets);
     _notify();
   }
 
@@ -1277,9 +1398,7 @@ class WorkoutViewModel extends ChangeNotifier {
     if (updated == set) return Future.value(false);
     final kind = block.exerciseTypeSnapshot;
     final completes = !isSetRecorded(set, kind) && isSetRecorded(updated, kind);
-    // Vor dem Speichern merken, damit schon der nächste Aufbau den Satz als
-    // offen zeigt.
-    if (completes && typing) _hold(blockId, setId);
+    if (typing) _beginTyping(blockId, setId, completes: completes);
     final edited = _editBlock(
       blockId,
       (block) => block.copyWith(
@@ -1303,6 +1422,7 @@ class WorkoutViewModel extends ChangeNotifier {
   /// Pausenvorwahl. Ist er inzwischen wieder unvollständig, passiert nichts
   /// weiter.
   void settleSet(String setId) {
+    _endTyping(setId);
     final pending = _pending;
     if (pending == null || pending.setId != setId) return;
     _release();
@@ -1323,6 +1443,26 @@ class WorkoutViewModel extends ChangeNotifier {
   void settlePending() {
     final pending = _pending;
     if (pending != null) settleSet(pending.setId);
+    final typing = _typing;
+    if (typing != null) _endTyping(typing.setId);
+  }
+
+  /// Hält den Hinweis des Satzes fest, solange in ihm getippt wird. Macht die
+  /// Eingabe ihn vollständig ([completes]), gilt er bis zu ihrem Abschluss als
+  /// offen; vor dem Speichern gemerkt, damit ihn schon der nächste Aufbau so
+  /// zeigt.
+  void _beginTyping(String blockId, String setId, {required bool completes}) {
+    if (_typing?.setId != setId) {
+      _typing = (setId: setId, before: openOutlierOf(setId));
+    }
+    if (completes) _hold(blockId, setId);
+  }
+
+  /// Ab jetzt gilt der Hinweis zum getippten Wert.
+  void _endTyping(String setId) {
+    if (_typing?.setId != setId) return;
+    _typing = null;
+    _notify();
   }
 
   /// Merkt den Satz als ausstehend und hält ihn für Live Activity und Uhr
@@ -1577,6 +1717,9 @@ class WorkoutViewModel extends ChangeNotifier {
     _preferences.weightUnit.removeListener(_onWeightUnit);
     repository.cardio?.changes.removeListener(_onCardioChanged);
     repository.planChanges.removeListener(_onPlansChanged);
+    setConfirmations?.confirmationChanges.removeListener(
+      _onConfirmationsChanged,
+    );
     unawaited(_trainingPresetsSubscription?.cancel());
     super.dispose();
   }
