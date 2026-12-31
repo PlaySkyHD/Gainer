@@ -259,6 +259,27 @@ class ShardTest(RepoTestCase):
         shards = [self.shard_files(line, " --exclude-tags golden")[0] for line in lines[2:]]
         self.assertEqual(sorted(len(files) for files in shards), [1, 1, 1])
 
+    def test_empty_files_leave_no_empty_shard(self):
+        """Without paths, flutter test would run the whole suite."""
+        for name in ("x", "y"):
+            write(self.repo, f"{TEST}/domain/empty/{name}_test.dart", "")
+        _, lines, _ = self.run_main("--shards", "3")
+        self.assertEqual(
+            [self.shard_files(line)[0] for line in lines[1:]],
+            [["test/domain/empty/x_test.dart", "test/domain/empty/y_test.dart"]],
+        )
+
+    def test_names_the_shell_would_change_exit_2(self):
+        for name in ("[b]_test.dart", "a b_test.dart"):
+            with self.subTest(name=name):
+                path = f"{TEST}/domain/{name}"
+                write(self.repo, path)
+                code, lines, err = self.run_main("--shards", "2")
+                self.assertEqual((code, lines), (2, []))
+                self.assertIn(f"test/domain/{name}", err)
+                os.remove(Path(self.repo, path))
+        self.assertEqual(list(self.tmp_root.iterdir()), [])
+
     def test_missing_fixed_test_is_left_out(self):
         write(self.repo, f"{LIB}/ui/core/theme.dart", "const t = 2;\n")
         _, lines, _ = self.run_main("--shards", "2")

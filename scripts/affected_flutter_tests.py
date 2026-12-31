@@ -27,7 +27,7 @@ finished when its report has an event with "type":"done" and "success":true; aft
 only the commands of the other shards.
 
 Exit codes: 0 with affected tests or the note "keine Dart-Tests betroffen", 2 on a Git error or
-an unknown base, and on invalid arguments.
+an unknown base, on invalid arguments, or when --shards meets a file name the shell would change.
 """
 
 import argparse
@@ -222,12 +222,19 @@ def runs_long(paths: Iterable[str], file_count: int):
 
 def shard_commands(root, files, total, system, machine):
     """Write one file list per shard to a new temp directory and return the commands that read them."""
+    unsafe = [file for file in files if shlex.quote(file) != file]
+    if unsafe:
+        # $(cat ...) splits at spaces and expands patterns, which would silently run other tests.
+        raise CheckError(f"Dateiname nicht für --shards geeignet: {', '.join(unsafe)}")
     mobile = root / MOBILE
+    # Files of size 0 do not add to the load, so a shard can stay empty; flutter test would then run everything.
+    split = [shard for shard in split_by_size([mobile / file for file in files], total) if shard]
     directory = Path(tempfile.mkdtemp(prefix="affected-flutter-"))
     commands = []
-    for number, shard in enumerate(split_by_size([mobile / file for file in files], total), start=1):
+    for number, shard in enumerate(split, start=1):
         listing = directory / f"files-{number}.txt"
-        listing.write_text("".join(f"{path.relative_to(mobile).as_posix()}\n" for path in shard), encoding="utf-8")
+        text = "".join(f"{path.relative_to(mobile).as_posix()}\n" for path in shard)
+        listing.write_text(text, encoding="utf-8", newline="\n")
         report_option = f"json:{shlex.quote(str(directory / f'affected-{number}.json'))}"
         arguments = ["--file-reporter", report_option, f"$(cat {shlex.quote(str(listing))})"]
         commands.append(command(arguments, system, machine))
@@ -240,15 +247,13 @@ def report(root, paths, shards, system, machine):
         return
     files = test_files(root, paths)
     shards = min(shards, len(files))
+    commands = shard_commands(root, files, shards, system, machine) if shards > 1 else [command(paths, system, machine)]
     for path in paths:
         print(path)
     if runs_long(paths, len(files)):
         suggested = max(2, math.ceil(len(files) / LONG_RUN_FILES))
         print(SHARD_HINT if shards > 1 else BACKGROUND_HINT.format(suggested))
-    if shards > 1:
-        print("\n".join(shard_commands(root, files, shards, system, machine)))
-    else:
-        print(command(paths, system, machine))
+    print("\n".join(commands))
 
 
 def shard_count(text):
@@ -273,10 +278,10 @@ def main(argv=None, root=ROOT, platform_info=None):
     root = Path(root)
     try:
         changed = changed_files(root, args.base)
+        report(root, condense(*affected_tests(root, changed)), args.shards, system, machine)
     except CheckError as error:
         print(f"Fehler: {error}", file=sys.stderr)
         return 2
-    report(root, condense(*affected_tests(root, changed)), args.shards, system, machine)
     return 0
 
 
