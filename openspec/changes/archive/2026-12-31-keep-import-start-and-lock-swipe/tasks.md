@@ -14,6 +14,7 @@
 
 - [x] 3.1 Widget-Tests für Tippen 40 ms nach dem Loslassen und für das abgebrochene Wischen in `training_import_review_test.dart`. Prüfung: Der erste ist ohne Fix rot.
 - [x] 3.2 `GainerSwipeNotification` in `GainerSwipeToDelete` melden und im Prüfschirm je Plan auswerten. Prüfung: Tests aus 3.1 und alle bestehenden Tests in `test/ui/training_import` grün.
+- [x] 3.3 Einen verschobenen Plan außerhalb des Bildes am Leben halten und Ids entfernter Pläne verwerfen. Prüfung: Tests „ein verschobener Plan außerhalb des Bildes …“ und „ein über das Menü entfernter Plan …“ sind ohne Fix rot, danach grün.
 
 ## 4. Gesamtprüfung
 
