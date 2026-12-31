@@ -135,6 +135,27 @@ void main() {
     expect(model.openOutlierOf('set-1'), isNull);
   });
 
+  test('Startdatum ins Vorjahr: Bestätigungen des alten Jahres gelten auch '
+      'bei einem Lesefehler nicht weiter', () async {
+    await start(DateTime(2027, 1, 1, 12).toUtc());
+    harness.now = DateTime(2027, 1, 1, 13).toUtc();
+    final model = await open();
+    await model.setRepetitions('bench', 'set-0', 88);
+    await model.confirmOutlier('set-0');
+    expect(model.openOutlierOf('set-0'), isNull);
+
+    source.readFails = true;
+    // Im selben Jahr bleibt die schon gelesene Bestätigung gültig.
+    await model.setStartedAt(DateTime(2027, 1, 1, 11));
+    expect(model.openOutlierOf('set-0'), isNull);
+    await model.setStartedAt(DateTime(2026, 12, 31, 12));
+    expect(model.openOutlierOf('set-0'), isNotNull);
+
+    source.readFails = false;
+    await model.setStartedAt(DateTime(2027, 1, 1, 12));
+    expect(model.openOutlierOf('set-0'), isNull);
+  });
+
   test('ohne Quelle (Uhr, Sperrbildschirm) kein Hinweis', () async {
     await start(DateTime.utc(2026, 10, 17, 8));
     final model = WorkoutViewModel(

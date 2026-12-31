@@ -27,12 +27,20 @@ Future<void> seedUsualBench(TrainingHarness harness, {int sets = 8}) =>
       ],
     );
 
-/// Lokale Quelle, deren Schreiben mit [fails] scheitert.
+/// Lokale Quelle, deren Schreiben mit [fails] und deren Lesen mit [readFails]
+/// scheitert.
 class FailingConfirmations extends LocalYearReviewSource {
   FailingConfirmations(TrainingHarness harness)
     : super(training: harness.repository);
 
   bool fails = false;
+  bool readFails = false;
+
+  @override
+  Future<Set<SetConfirmation>> readConfirmed(int year) async {
+    if (readFails) throw StateError('nicht gelesen');
+    return super.readConfirmed(year);
+  }
 
   @override
   Future<Set<SetConfirmation>> confirm(int year, SetConfirmation set) async {

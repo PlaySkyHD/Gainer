@@ -130,8 +130,8 @@ class WorkoutViewModel extends ChangeNotifier {
   /// gilt ein vollständiger Satz wie jeder andere als erfasst.
   ({String blockId, String setId})? _pending;
 
-  /// Bestätigte Sätze im Jahr des Trainings.
-  Set<SetConfirmation> _confirmedSets = const {};
+  /// Bestätigte Sätze samt Jahr, für das sie gelesen wurden.
+  ({int year, Set<SetConfirmation> sets})? _confirmed;
 
   /// Fehlgeschlagene Versuche, „Stimmt so“ zu speichern, je Satz und Werten.
   final Map<SetConfirmation, int> _confirmFailures = {};
@@ -377,10 +377,16 @@ class WorkoutViewModel extends ChangeNotifier {
     final typing = _typing;
     if (typing != null && typing.setId == setId) return typing.before;
     final outlier = _currentOutliers()[setId];
-    return outlier == null ||
-            _confirmedSets.contains(confirmationOf(outlier.set))
-        ? null
-        : outlier;
+    return outlier == null || _isConfirmed(outlier) ? null : outlier;
+  }
+
+  /// Bestätigungen gelten nur im Jahr, aus dem sie stammen: Wechselt der
+  /// Starttag das Jahr und scheitert das Lesen, fragt der Hinweis erneut.
+  bool _isConfirmed(SetOutlier outlier) {
+    final confirmed = _confirmed;
+    return confirmed != null &&
+        confirmed.year == _confirmationYear &&
+        confirmed.sets.contains(confirmationOf(outlier.set));
   }
 
   /// Ob die Übung einen offenen Hinweis hat; sie klappt dann nicht zu.
@@ -421,12 +427,10 @@ class WorkoutViewModel extends ChangeNotifier {
     final outlier = openOutlierOf(setId);
     if (outlier == null) return;
     final confirmation = confirmationOf(outlier.set);
+    final year = _confirmationYear;
     try {
-      final confirmed = await setConfirmations!.confirm(
-        _confirmationYear,
-        confirmation,
-      );
-      _confirmedSets = confirmed;
+      final sets = await setConfirmations!.confirm(year, confirmation);
+      _applyConfirmed(year, sets);
       _confirmFailures.remove(confirmation);
     } catch (_) {
       _confirmFailures.update(confirmation, (n) => n + 1, ifAbsent: () => 1);
@@ -440,8 +444,15 @@ class WorkoutViewModel extends ChangeNotifier {
   Future<void> _loadConfirmedSets() async {
     final source = setConfirmations;
     if (source == null || _workout == null) return;
-    final confirmed = await source.readConfirmed(_confirmationYear);
-    if (!_disposed) _confirmedSets = confirmed;
+    final year = _confirmationYear;
+    _applyConfirmed(year, await source.readConfirmed(year));
+  }
+
+  /// Verwirft eine Antwort, wenn der Starttag inzwischen in einem anderen
+  /// Jahr liegt; sonst verdrängte sie dessen Bestätigungen.
+  void _applyConfirmed(int year, Set<SetConfirmation> sets) {
+    if (_disposed || _workout == null || year != _confirmationYear) return;
+    _confirmed = (year: year, sets: sets);
   }
 
   /// Eine Antwort im Jahresrückblick gilt auch im offenen Training.

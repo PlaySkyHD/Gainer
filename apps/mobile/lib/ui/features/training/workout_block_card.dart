@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 
 import '../../../domain/models/training/previous_values.dart';
-import '../../../domain/models/training/set_outliers.dart';
 import '../../../domain/models/training/training_plan_model.dart';
 import '../../../domain/models/training/training_suggestion.dart';
 import '../../../domain/models/training/warmup.dart';
@@ -336,20 +335,17 @@ class WorkoutBlockCard extends StatelessWidget {
   }
 
   /// Fokussiert das auffällige Feld und markiert seinen Wert, bei zwei
-  /// auffälligen das Gewicht. Hat das Feld den Fokus schon, endet zuerst die
-  /// Eingabe; ist der Wert danach üblich, bleibt es dabei.
+  /// auffälligen das Gewicht. Wird im Satz noch getippt, endet zuerst die
+  /// Eingabe: Erst dann steht fest, welches Feld auffällig ist und ob noch
+  /// eines.
   Future<void> _correctOutlier(String setId) async {
-    SetField? unusualField() => switch (viewModel.openOutlierOf(setId)) {
-      null => null,
-      SetOutlier(usualWeightKg: _?) => SetField.weight,
-      _ => SetField.repetitions,
-    };
-    var field = unusualField();
-    if (field != null && fieldFocus.node(setId, field).hasFocus) {
-      await endSetFieldInput();
-      field = unusualField();
-    }
-    if (field != null) fieldFocus.select(setId, field);
+    if (fieldFocus.hasFocusIn(setId)) await endSetFieldInput();
+    final outlier = viewModel.openOutlierOf(setId);
+    if (outlier == null) return;
+    fieldFocus.select(
+      setId,
+      outlier.usualWeightKg != null ? SetField.weight : SetField.repetitions,
+    );
   }
 
   bool get _measuresTime => setFieldsOf(

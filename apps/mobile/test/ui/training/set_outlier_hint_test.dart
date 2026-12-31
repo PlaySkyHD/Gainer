@@ -146,6 +146,25 @@ void main() {
     await finishConfirmation(tester);
   });
 
+  testWidgets('Wird das Gewicht erst beim Tippen auffällig, markiert '
+      '„Korrigieren“ das Gewicht statt der Wdh.', (tester) async {
+    await open(
+      tester,
+      first: const LoggedSet(setId: 'set-0', weightKg: 80, repetitions: 88),
+    );
+    await type(tester, _field('set-0', 0), '800');
+    await tester.tap(find.text('Korrigieren'));
+    await settle(tester);
+    final field = _editable(tester, _field('set-0', 0));
+    expect(field.focusNode.hasFocus, isTrue);
+    expect(
+      field.controller.selection,
+      const TextSelection(baseOffset: 0, extentOffset: 3),
+    );
+    await leaveSetField(tester);
+    await finishConfirmation(tester);
+  });
+
   testWidgets('Fehler beim Speichern steht am Hinweis, danach geht '
       '„Stimmt so“', (tester) async {
     await open(

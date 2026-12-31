@@ -803,6 +803,12 @@ void main() {
           expect(controller.account?.online, isFalse);
           expect(controller.errorMessage, isNull);
           expect(secure.value, isNotNull);
+          // Ohne diese Quelle fragt das Training nie nach (#1334).
+          final account = controller.account!;
+          expect(
+            account.activeWorkout.setConfirmations,
+            same(account.yearReview),
+          );
         } finally {
           await controller.logout();
           controller.dispose();
