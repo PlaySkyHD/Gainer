@@ -28,13 +28,14 @@ public sealed class OpenAiResponsesProvider(
 
     public async Task<JsonElement> CreateResponseAsync(
         JsonElement request,
+        int? maxOutputTokens = null,
         CancellationToken cancellationToken = default)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(settings.TimeoutSeconds));
         using var message = new HttpRequestMessage(HttpMethod.Post, "v1/responses")
         {
-            Content = JsonContent.Create(ForceSafeEnvelope(request)),
+            Content = JsonContent.Create(ForceSafeEnvelope(request, maxOutputTokens ?? settings.MaxOutputTokens)),
         };
         message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.ApiKey);
         try
@@ -83,14 +84,14 @@ public sealed class OpenAiResponsesProvider(
         }
     }
 
-    private JsonElement ForceSafeEnvelope(JsonElement request)
+    private JsonElement ForceSafeEnvelope(JsonElement request, int maxOutputTokens)
     {
         var envelope = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(request.GetRawText())
             ?? throw new ArgumentException("The provider request is invalid.", nameof(request));
         envelope["model"] = JsonSerializer.SerializeToElement(settings.Model);
         envelope["store"] = JsonSerializer.SerializeToElement(false);
         envelope["background"] = JsonSerializer.SerializeToElement(false);
-        envelope["max_output_tokens"] = JsonSerializer.SerializeToElement(settings.MaxOutputTokens);
+        envelope["max_output_tokens"] = JsonSerializer.SerializeToElement(maxOutputTokens);
         envelope.Remove("previous_response_id");
         envelope.Remove("conversation");
         envelope.Remove("include");

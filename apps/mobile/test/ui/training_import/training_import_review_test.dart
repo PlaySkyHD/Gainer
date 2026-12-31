@@ -1,0 +1,246 @@
+import 'package:clock/clock.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gainer_mobile/domain/models/training/workout_model.dart';
+import 'package:gainer_mobile/ui/core/components/components.dart';
+import 'package:gainer_mobile/ui/features/training_import/training_import_review_screen.dart';
+
+import '../training/training_plans_test_support.dart' show usePhoneSize;
+import '../training/training_test_support.dart';
+import 'training_import_test_support.dart';
+
+void main() {
+  Future<ImportHarness> open(
+    WidgetTester tester, {
+    Map<String, Object?>? answer,
+  }) async {
+    usePhoneSize(tester);
+    final app = await ImportHarness.create(tester);
+    if (answer != null) app.service.answer = answer;
+    await app.openReview(tester);
+    return app;
+  }
+
+  Future<bool> canAdopt(WidgetTester tester) async {
+    await reveal(tester, byKey('training-import-adopt'));
+    return tester
+            .widget<GainerPillButton>(byKey('training-import-adopt'))
+            .onPressed !=
+        null;
+  }
+
+  Future<List<Object>> saved(WidgetTester tester, ImportHarness app) async =>
+      (await tester.runAsync(app.training.store.readOutbox))!;
+
+  /// Wählt das Datum mit dem vorgeschlagenen heutigen Tag.
+  Future<void> setDate(WidgetTester tester, int plan) async {
+    await tapKey(tester, 'imported-workout-$plan');
+    await tester.tap(byKey('imported-workout-day'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Heute'));
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'imported-workout-done');
+  }
+
+  testWidgets('zeigt Pläne, Werte, Lücken, Namen im Bild und nicht '
+      'zugeordnete Bilder', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final app = await open(tester, answer: importAnswer(unassigned: [3]));
+    expect(find.text('Es wurde noch nichts gespeichert.'), findsOneWidget);
+    expect(find.text('Bild 3 ließ sich keinem Plan zuordnen.'), findsOneWidget);
+    expect(find.text('Mo, 21. Dezember 2026'), findsOneWidget);
+    expect(
+      find.text(
+        '3 Sätze · 80 × 8, 80 × 8, 77,5 × 7 kg\n'
+        'Im Bild: Bench Press (Barbell)',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('3 Sätze · 10 kg × 12, 11, –'), findsOneWidget);
+    expect(find.text('1 Wert fehlt'), findsOneWidget);
+    await reveal(tester, byKey('imported-exercise-0-2'));
+    expect(find.text('3 Sätze · 25 kg × 12, 11, 10'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Superset B')), findsOneWidget);
+    await reveal(tester, byKey('imported-exercise-1-0'));
+    expect(find.text('Datum fehlt · Wählen'), findsOneWidget);
+    expect(find.text('Nicht im Katalog · Zuordnen'), findsOneWidget);
+    expect(await canAdopt(tester), isFalse);
+    expect(find.text('Noch offen: 1 Übung, 1 Datum'), findsOneWidget);
+    expect(await saved(tester, app), isEmpty);
+    semantics.dispose();
+  });
+
+  testWidgets(
+    'zuordnen, Datum wählen, übernehmen; ein Doppeltipp speichert '
+    'einmal',
+    (tester) => withClock(Clock.fixed(importNow), () async {
+      final app = await open(tester);
+      await tapKey(tester, 'imported-exercise-1-0');
+      expect(find.text('Diese Übung steht nicht im Katalog.'), findsOneWidget);
+      expect(find.text('Ähnliche Übungen'), findsOneWidget);
+      await tapKey(tester, 'similar-exercise-row');
+      expect(await canAdopt(tester), isFalse);
+      expect(find.text('Noch offen: 1 Datum'), findsOneWidget);
+
+      await setDate(tester, 1);
+      expect(await canAdopt(tester), isTrue);
+      expect(find.text('2 Pläne übernehmen'), findsOneWidget);
+      expect(await saved(tester, app), isEmpty);
+
+      await tester.tap(byKey('training-import-adopt'));
+      await tester.tap(byKey('training-import-adopt'), warnIfMissed: false);
+      await settle(tester);
+      expect(app.adopted, 2);
+      final training = app.training.repository;
+      final plans = (await tester.runAsync(training.readPlans))!;
+      expect(plans.map((plan) => plan.name), ['Push', 'Pull']);
+      final diary = (await tester.runAsync(training.readDiary))!;
+      expect(diary, hasLength(2));
+      final push = diary.firstWhere((workout) => workout.title == 'Push');
+      // Der unvollständige dritte Satz fehlt nur im Training.
+      expect(push.exercises[1].sets, hasLength(2));
+      expect(plans.first.entries[1].workingSets, 3);
+      final pull = diary.firstWhere((workout) => workout.title == 'Pull');
+      expect(pull.startedAtUtc, DateTime(2026, 12, 31, 11).toUtc());
+      expect(pull.exercises.single.sourceExerciseId, 'row');
+    }),
+  );
+
+  testWidgets('eine eigene Übung entsteht erst mit der Übernahme', (
+    tester,
+  ) async {
+    final app = await open(tester);
+    await tapKey(tester, 'imported-exercise-1-0');
+    await tapKey(tester, 'unknown-exercise-create');
+    await tester.enterText(byKey('own-exercise-name'), 'Zercher-Rudern');
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'own-exercise-done');
+    expect(await saved(tester, app), isEmpty);
+    await reveal(tester, find.text('Zercher-Rudern'));
+
+    await tapKey(tester, 'imported-workout-1');
+    await tapKey(tester, 'imported-workout-skip');
+    expect(find.text('Wird nicht übernommen'), findsOneWidget);
+    await tapKey(tester, 'training-import-adopt');
+    final exercises = (await tester.runAsync(
+      app.training.repository.readExercises,
+    ))!;
+    final own = exercises.singleWhere((exercise) => !exercise.isBase);
+    expect(own.name, 'Zercher-Rudern');
+    expect(own.exerciseType, ExerciseKind.strength);
+    final diary = await tester.runAsync(app.training.repository.readDiary);
+    expect(diary!.single.title, 'Push');
+  });
+
+  testWidgets('„Übung weglassen“ und „Plan entfernen“ räumen offene Punkte '
+      'weg', (tester) async {
+    await open(tester);
+    await tapKey(tester, 'imported-exercise-1-0');
+    await tapKey(tester, 'unknown-exercise-omit');
+    expect(find.text('Zercher Rudern'), findsNothing);
+    expect(await canAdopt(tester), isTrue);
+
+    await reveal(tester, byKey('imported-exercise-1-0'));
+    await tester.longPress(byKey('imported-exercise-1-0'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Plan entfernen'));
+    await tester.pumpAndSettle();
+    await reveal(tester, byKey('training-import-adopt'));
+    expect(find.text('1 Plan übernehmen'), findsOneWidget);
+  });
+
+  testWidgets('ein leerer Planname sperrt die Übernahme', (tester) async {
+    await open(tester);
+    await reveal(tester, byKey('imported-plan-name-0'));
+    await tester.enterText(byKey('imported-plan-name-0'), ' ');
+    await tester.pumpAndSettle();
+    expect(find.text('Der Plan braucht einen Namen.'), findsOneWidget);
+    await reveal(tester, byKey('training-import-open-points'));
+    expect(
+      find.text('Noch offen: 1 Übung, 1 Datum, 1 Planname'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('fehlende Werte ergänzen; VoiceOver nennt Satz und Feld', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester);
+    await tapKey(tester, 'imported-exercise-0-1');
+    expect(
+      find.text(
+        'Bleibt ein Wert leer, fehlt nur dieser Satz im letzten Training. '
+        'Der Plan behält 3 Sätze.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel(RegExp('^Satz 3, Wiederholungen, fehlt')),
+      findsOneWidget,
+    );
+    final field = find.descendant(
+      of: byKey('imported-set-2-repetitions'),
+      matching: find.byType(CupertinoTextField),
+    );
+    await tester.enterText(field, 'x');
+    await tester.pumpAndSettle();
+    expect(find.text('Prüfe die markierten Werte.'), findsOneWidget);
+    await tester.enterText(field, '9');
+    await tester.pumpAndSettle();
+    expect(find.text('Prüfe die markierten Werte.'), findsNothing);
+    await tapKey(tester, 'imported-exercise-done');
+    expect(find.text('3 Sätze · 10 kg × 12, 11, 9'), findsOneWidget);
+    expect(find.text('1 Wert fehlt'), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('„Übung ändern“ ersetzt eine falsche Zuordnung', (tester) async {
+    await open(tester);
+    await tapKey(tester, 'imported-exercise-0-1');
+    await tapKey(tester, 'imported-exercise-change');
+    await tester.enterText(find.byType(CupertinoTextField).last, 'Unterarm');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(GainerListRow, 'Unterarmstütz').last);
+    await settle(tester);
+    expect(find.text('Sek.'), findsOneWidget);
+    await tapKey(tester, 'imported-exercise-done');
+    expect(find.text('3 Werte fehlen'), findsOneWidget);
+  });
+
+  testWidgets('scheitert das Speichern, bleibt der Entwurf mit Meldung', (
+    tester,
+  ) async {
+    final app = await open(tester);
+    await tapKey(tester, 'imported-exercise-1-0');
+    await tapKey(tester, 'unknown-exercise-omit');
+    await tester.runAsync(
+      () => app.training.database.customStatement(
+        'CREATE TRIGGER block BEFORE INSERT ON local_outbox '
+        "BEGIN SELECT RAISE(ABORT, 'kaputt'); END",
+      ),
+    );
+    await tapKey(tester, 'training-import-adopt');
+    expect(byKey('training-import-save-error'), findsOneWidget);
+    expect(find.byType(TrainingImportReviewScreen), findsOneWidget);
+    expect(await saved(tester, app), isEmpty);
+
+    await tester.runAsync(
+      () => app.training.database.customStatement('DROP TRIGGER block'),
+    );
+    await tapKey(tester, 'training-import-adopt');
+    expect(app.adopted, 2);
+  });
+
+  testWidgets('ein Ende in der Zukunft sperrt „Fertig“', (tester) async {
+    await open(tester);
+    await tapKey(tester, 'imported-workout-0');
+    await tester.enterText(byKey('imported-workout-duration'), '0');
+    await tester.pumpAndSettle();
+    expect(find.text('1 bis 1440 Minuten.'), findsOneWidget);
+    expect(
+      tester.widget<GainerPillButton>(byKey('imported-workout-done')).onPressed,
+      isNull,
+    );
+  });
+}

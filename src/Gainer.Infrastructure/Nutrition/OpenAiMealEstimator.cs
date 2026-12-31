@@ -112,15 +112,15 @@ public sealed class OpenAiMealEstimator(
         CancellationToken cancellationToken)
     {
         if (!settings.WebSearchEnabled)
-            return await provider.CreateResponseAsync(BuildRequest(text, image, null), cancellationToken);
+            return await provider.CreateResponseAsync(BuildRequest(text, image, null), cancellationToken: cancellationToken);
         try
         {
-            return await provider.CreateResponseAsync(BuildRequest(text, image, settings.WebSearchDomains), cancellationToken);
+            return await provider.CreateResponseAsync(BuildRequest(text, image, settings.WebSearchDomains), cancellationToken: cancellationToken);
         }
         catch (OpenAiProviderException exception) when (exception.StatusCode == 400)
         {
             logger?.LogWarning(exception, "Meal estimate web search was rejected by the provider; estimating without it.");
-            return await provider.CreateResponseAsync(BuildRequest(text, image, null), cancellationToken);
+            return await provider.CreateResponseAsync(BuildRequest(text, image, null), cancellationToken: cancellationToken);
         }
     }
 

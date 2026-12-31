@@ -548,6 +548,24 @@ class ApiClient {
     return ApiNutritionLabelScanResponse.fromJson(_asObject(response.data));
   }
 
+  /// Liest Pläne und letzte Trainings aus Screenshots. Der Server speichert
+  /// nichts; der Aufrufer braucht vorher die KI-Zustimmung des Nutzers.
+  Future<Map<String, Object?>> importTrainingScreenshots(
+    List<({Uint8List bytes, String contentType})> images,
+  ) async {
+    final response = await _mutate(
+      'POST',
+      '/api/v1/training/screenshot-imports',
+      body: FormData()
+        ..files.addAll([
+          for (final image in images)
+            MapEntry('images', _imagePart(image.bytes, image.contentType)),
+        ]),
+      receiveTimeout: mealEstimateTimeout,
+    );
+    return _asObject(response.data);
+  }
+
   MultipartFile _imagePart(Uint8List bytes, String contentType) {
     if (bytes.isEmpty || bytes.length > 8 * 1024 * 1024) {
       throw ArgumentError('Image must be between 1 byte and 8 MiB.');
@@ -1162,6 +1180,9 @@ class ApiClient {
         queryParameters: queryParameters,
         options: Options(
           method: method,
+          // Wer lange auf die Antwort wartet, sendet oft auch Bilder; die
+          // Vorgabe reicht dafür bei schwachem Netz nicht.
+          sendTimeout: receiveTimeout,
           receiveTimeout: receiveTimeout,
           headers: {
             'Cache-Control': 'no-store',

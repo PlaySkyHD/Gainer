@@ -375,6 +375,49 @@ struct PlatformCapturedImage: Hashable, CustomStringConvertible {
   }
 }
 
+/// Auswahl mehrerer Bilder in der gewählten Reihenfolge.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct PlatformPickedImages: Hashable, CustomStringConvertible {
+  var images: [PlatformCapturedImage]
+  /// Gewählte Bilder, die iOS nicht laden oder lesen konnte.
+  var unreadableCount: Int64
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PlatformPickedImages? {
+    let images = pigeonVar_list[0] as! [PlatformCapturedImage]
+    let unreadableCount = pigeonVar_list[1] as! Int64
+
+    return PlatformPickedImages(
+      images: images,
+      unreadableCount: unreadableCount
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      images,
+      unreadableCount,
+    ]
+  }
+  static func == (lhs: PlatformPickedImages, rhs: PlatformPickedImages) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MobilePlatformApiPigeonInternal.deepEquals(lhs.images, rhs.images) && MobilePlatformApiPigeonInternal.deepEquals(lhs.unreadableCount, rhs.unreadableCount)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PlatformPickedImages")
+    MobilePlatformApiPigeonInternal.deepHash(value: images, hasher: &hasher)
+    MobilePlatformApiPigeonInternal.deepHash(value: unreadableCount, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PlatformPickedImages(images: \(String(describing: images)), unreadableCount: \(String(describing: unreadableCount)))"
+  }
+}
+
 /// Generated class from Pigeon that represents data sent in messages.
 struct PlatformBodyMassSample: Hashable, CustomStringConvertible {
   var uuid: String
@@ -2476,60 +2519,62 @@ private class MobilePlatformApiPigeonCodecReader: FlutterStandardReader {
     case 136:
       return PlatformCapturedImage.fromList(self.readValue() as! [Any?])
     case 137:
-      return PlatformBodyMassSample.fromList(self.readValue() as! [Any?])
+      return PlatformPickedImages.fromList(self.readValue() as! [Any?])
     case 138:
-      return PlatformBodyCompositionSample.fromList(self.readValue() as! [Any?])
+      return PlatformBodyMassSample.fromList(self.readValue() as! [Any?])
     case 139:
-      return PlatformWaistSample.fromList(self.readValue() as! [Any?])
+      return PlatformBodyCompositionSample.fromList(self.readValue() as! [Any?])
     case 140:
-      return PlatformSleepWindow.fromList(self.readValue() as! [Any?])
+      return PlatformWaistSample.fromList(self.readValue() as! [Any?])
     case 141:
-      return PlatformWorkoutExportResult.fromList(self.readValue() as! [Any?])
+      return PlatformSleepWindow.fromList(self.readValue() as! [Any?])
     case 142:
-      return PlatformLiveActivityDetail.fromList(self.readValue() as! [Any?])
+      return PlatformWorkoutExportResult.fromList(self.readValue() as! [Any?])
     case 143:
-      return PlatformLiveSetCommand.fromList(self.readValue() as! [Any?])
+      return PlatformLiveActivityDetail.fromList(self.readValue() as! [Any?])
     case 144:
-      return PlatformTodayDay.fromList(self.readValue() as! [Any?])
+      return PlatformLiveSetCommand.fromList(self.readValue() as! [Any?])
     case 145:
-      return PlatformTodaySnapshot.fromList(self.readValue() as! [Any?])
+      return PlatformTodayDay.fromList(self.readValue() as! [Any?])
     case 146:
-      return PlatformLiveActivityState.fromList(self.readValue() as! [Any?])
+      return PlatformTodaySnapshot.fromList(self.readValue() as! [Any?])
     case 147:
-      return PlatformRoute.fromList(self.readValue() as! [Any?])
+      return PlatformLiveActivityState.fromList(self.readValue() as! [Any?])
     case 148:
-      return PlatformHeartRateSensor.fromList(self.readValue() as! [Any?])
+      return PlatformRoute.fromList(self.readValue() as! [Any?])
     case 149:
-      return PlatformHeartRateSample.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateSensor.fromList(self.readValue() as! [Any?])
     case 150:
-      return PlatformCardioPhase.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateSample.fromList(self.readValue() as! [Any?])
     case 151:
-      return PlatformCardioMonitoringConfig.fromList(self.readValue() as! [Any?])
+      return PlatformCardioPhase.fromList(self.readValue() as! [Any?])
     case 152:
-      return PlatformHeartRateStatus.fromList(self.readValue() as! [Any?])
+      return PlatformCardioMonitoringConfig.fromList(self.readValue() as! [Any?])
     case 153:
-      return PlatformCardioExport.fromList(self.readValue() as! [Any?])
+      return PlatformHeartRateStatus.fromList(self.readValue() as! [Any?])
     case 154:
-      return PlatformGpsTrackStatus.fromList(self.readValue() as! [Any?])
+      return PlatformCardioExport.fromList(self.readValue() as! [Any?])
     case 155:
-      return PlatformCompletedWorkoutExport.fromList(self.readValue() as! [Any?])
+      return PlatformGpsTrackStatus.fromList(self.readValue() as! [Any?])
     case 156:
-      return PlatformPasskeyRegistration.fromList(self.readValue() as! [Any?])
+      return PlatformCompletedWorkoutExport.fromList(self.readValue() as! [Any?])
     case 157:
-      return PlatformPasskeyAssertion.fromList(self.readValue() as! [Any?])
+      return PlatformPasskeyRegistration.fromList(self.readValue() as! [Any?])
     case 158:
-      return PlatformDictationState.fromList(self.readValue() as! [Any?])
+      return PlatformPasskeyAssertion.fromList(self.readValue() as! [Any?])
     case 159:
-      return PlatformWatchAvailability.fromList(self.readValue() as! [Any?])
+      return PlatformDictationState.fromList(self.readValue() as! [Any?])
     case 160:
-      return PlatformWatchZone.fromList(self.readValue() as! [Any?])
+      return PlatformWatchAvailability.fromList(self.readValue() as! [Any?])
     case 161:
-      return PlatformWatchState.fromList(self.readValue() as! [Any?])
+      return PlatformWatchZone.fromList(self.readValue() as! [Any?])
     case 162:
-      return PlatformWatchSetInput.fromList(self.readValue() as! [Any?])
+      return PlatformWatchState.fromList(self.readValue() as! [Any?])
     case 163:
-      return PlatformWatchCommand.fromList(self.readValue() as! [Any?])
+      return PlatformWatchSetInput.fromList(self.readValue() as! [Any?])
     case 164:
+      return PlatformWatchCommand.fromList(self.readValue() as! [Any?])
+    case 165:
       return PlatformHeartRateVariability.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -2563,89 +2608,92 @@ private class MobilePlatformApiPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? PlatformCapturedImage {
       super.writeByte(136)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformBodyMassSample {
+    } else if let value = value as? PlatformPickedImages {
       super.writeByte(137)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformBodyCompositionSample {
+    } else if let value = value as? PlatformBodyMassSample {
       super.writeByte(138)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWaistSample {
+    } else if let value = value as? PlatformBodyCompositionSample {
       super.writeByte(139)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformSleepWindow {
+    } else if let value = value as? PlatformWaistSample {
       super.writeByte(140)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWorkoutExportResult {
+    } else if let value = value as? PlatformSleepWindow {
       super.writeByte(141)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformLiveActivityDetail {
+    } else if let value = value as? PlatformWorkoutExportResult {
       super.writeByte(142)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformLiveSetCommand {
+    } else if let value = value as? PlatformLiveActivityDetail {
       super.writeByte(143)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformTodayDay {
+    } else if let value = value as? PlatformLiveSetCommand {
       super.writeByte(144)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformTodaySnapshot {
+    } else if let value = value as? PlatformTodayDay {
       super.writeByte(145)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformLiveActivityState {
+    } else if let value = value as? PlatformTodaySnapshot {
       super.writeByte(146)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformRoute {
+    } else if let value = value as? PlatformLiveActivityState {
       super.writeByte(147)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateSensor {
+    } else if let value = value as? PlatformRoute {
       super.writeByte(148)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateSample {
+    } else if let value = value as? PlatformHeartRateSensor {
       super.writeByte(149)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioPhase {
+    } else if let value = value as? PlatformHeartRateSample {
       super.writeByte(150)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioMonitoringConfig {
+    } else if let value = value as? PlatformCardioPhase {
       super.writeByte(151)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateStatus {
+    } else if let value = value as? PlatformCardioMonitoringConfig {
       super.writeByte(152)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCardioExport {
+    } else if let value = value as? PlatformHeartRateStatus {
       super.writeByte(153)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformGpsTrackStatus {
+    } else if let value = value as? PlatformCardioExport {
       super.writeByte(154)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformCompletedWorkoutExport {
+    } else if let value = value as? PlatformGpsTrackStatus {
       super.writeByte(155)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformPasskeyRegistration {
+    } else if let value = value as? PlatformCompletedWorkoutExport {
       super.writeByte(156)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformPasskeyAssertion {
+    } else if let value = value as? PlatformPasskeyRegistration {
       super.writeByte(157)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformDictationState {
+    } else if let value = value as? PlatformPasskeyAssertion {
       super.writeByte(158)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchAvailability {
+    } else if let value = value as? PlatformDictationState {
       super.writeByte(159)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchZone {
+    } else if let value = value as? PlatformWatchAvailability {
       super.writeByte(160)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchState {
+    } else if let value = value as? PlatformWatchZone {
       super.writeByte(161)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchSetInput {
+    } else if let value = value as? PlatformWatchState {
       super.writeByte(162)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformWatchCommand {
+    } else if let value = value as? PlatformWatchSetInput {
       super.writeByte(163)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformHeartRateVariability {
+    } else if let value = value as? PlatformWatchCommand {
       super.writeByte(164)
+      super.writeValue(value.toList())
+    } else if let value = value as? PlatformHeartRateVariability {
+      super.writeByte(165)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -2684,6 +2732,10 @@ protocol MobilePlatformApi {
   func scanBarcode() async throws -> String?
   func capturePhoto() async throws -> PlatformCapturedImage?
   func chooseImage() async throws -> PlatformCapturedImage?
+  /// Wählt bis zu [limit] Bilder aus der Mediathek: JPEG, längste Seite
+  /// höchstens 2048 px, je Bild höchstens 2 MB. Abbrechen liefert eine leere
+  /// Auswahl.
+  func chooseImages(limit: Int64) async throws -> PlatformPickedImages
   /// Kodiert ein Fortschrittsfoto neu (JPEG, höchstens 2048 px, ohne
   /// Metadaten) und legt es atomar mit Schutzklasse „complete“ unter [path]
   /// ab. Fehlercodes: `unsupported_image`, `storage_full`, `device_locked`,
@@ -3085,6 +3137,26 @@ class MobilePlatformApiSetup {
       }
     } else {
       chooseImageChannel.setMessageHandler(nil)
+    }
+    /// Wählt bis zu [limit] Bilder aus der Mediathek: JPEG, längste Seite
+    /// höchstens 2048 px, je Bild höchstens 2 MB. Abbrechen liefert eine leere
+    /// Auswahl.
+    let chooseImagesChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.chooseImages\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      chooseImagesChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let limitArg = args[0] as! Int64
+        Task { @MainActor in
+          do {
+            let result = try await api.chooseImages(limit: limitArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      chooseImagesChannel.setMessageHandler(nil)
     }
     /// Kodiert ein Fortschrittsfoto neu (JPEG, höchstens 2048 px, ohne
     /// Metadaten) und legt es atomar mit Schutzklasse „complete“ unter [path]

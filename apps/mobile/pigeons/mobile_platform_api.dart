@@ -62,6 +62,19 @@ class PlatformCapturedImage {
   final String mimeType;
 }
 
+/// Auswahl mehrerer Bilder in der gewählten Reihenfolge.
+class PlatformPickedImages {
+  const PlatformPickedImages({
+    required this.images,
+    required this.unreadableCount,
+  });
+
+  final List<PlatformCapturedImage> images;
+
+  /// Gewählte Bilder, die iOS nicht laden oder lesen konnte.
+  final int unreadableCount;
+}
+
 class PlatformBodyMassSample {
   const PlatformBodyMassSample({
     required this.uuid,
@@ -714,6 +727,12 @@ abstract class MobilePlatformApi {
 
   @async
   PlatformCapturedImage? chooseImage();
+
+  /// Wählt bis zu [limit] Bilder aus der Mediathek: JPEG, längste Seite
+  /// höchstens 2048 px, je Bild höchstens 2 MB. Abbrechen liefert eine leere
+  /// Auswahl.
+  @async
+  PlatformPickedImages chooseImages(int limit);
 
   /// Kodiert ein Fortschrittsfoto neu (JPEG, höchstens 2048 px, ohne
   /// Metadaten) und legt es atomar mit Schutzklasse „complete“ unter [path]

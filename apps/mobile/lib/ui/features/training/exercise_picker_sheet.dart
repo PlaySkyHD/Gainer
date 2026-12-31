@@ -30,6 +30,7 @@ Future<ExercisePickerResult?> showExercisePicker(
   BuildContext context, {
   required TrainingLogRepository repository,
   bool allowSuperset = true,
+  bool allowCreate = true,
   String title = 'Übung auswählen',
   String? excludedExerciseId,
   String? replacingExerciseId,
@@ -40,6 +41,7 @@ Future<ExercisePickerResult?> showExercisePicker(
       child: _ExercisePickerSheet(
         repository: repository,
         allowSuperset: allowSuperset,
+        allowCreate: allowCreate,
         title: title,
         excludedExerciseId: excludedExerciseId,
         replacingExerciseId: replacingExerciseId,
@@ -81,6 +83,7 @@ class _ExercisePickerSheet extends StatefulWidget {
   const _ExercisePickerSheet({
     required this.repository,
     required this.allowSuperset,
+    required this.allowCreate,
     required this.title,
     this.excludedExerciseId,
     this.replacingExerciseId,
@@ -88,6 +91,9 @@ class _ExercisePickerSheet extends StatefulWidget {
 
   final TrainingLogRepository repository;
   final bool allowSuperset;
+
+  /// „+“ legt eine eigene Übung an und speichert sie sofort.
+  final bool allowCreate;
   final String title;
 
   /// Übung, die nicht wählbar ist, z. B. die Quelle einer Zusammenführung.
@@ -318,16 +324,18 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
     );
   }
 
+  Widget _createButton() => GainerToolbarButton(
+    icon: CupertinoIcons.add,
+    semanticLabel: 'Eigene Übung anlegen',
+    onPressed: _data == null ? null : _createExercise,
+  );
+
   Widget _buildContent(GainerColors colors) {
     return Column(
       children: [
         GainerSheetHeader(
           title: widget.title,
-          trailing: GainerToolbarButton(
-            icon: CupertinoIcons.add,
-            semanticLabel: 'Eigene Übung anlegen',
-            onPressed: _data == null ? null : _createExercise,
-          ),
+          trailing: widget.allowCreate ? _createButton() : null,
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(

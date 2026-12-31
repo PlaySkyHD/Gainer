@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/services/platform/generated/mobile_platform_api.dart';
 import 'package:gainer_mobile/data/services/platform/live_set_platform.dart';
@@ -66,6 +68,13 @@ class _FakeMobilePlatformApi extends MobilePlatformApi {
 
   @override
   Future<PlatformCapturedImage?> chooseImage() async => pickerImage;
+
+  @override
+  Future<PlatformPickedImages> chooseImages(int limit) async =>
+      PlatformPickedImages(
+        images: List.filled(limit, cameraImage!),
+        unreadableCount: 1,
+      );
 
   @override
   Future<void> performHaptic(String intent) async => haptics.add(intent);
@@ -513,6 +522,20 @@ void main() {
     expect(empty, isNull);
     expect(withoutSession, isNull);
     expect(withoutTime, isNull);
+  });
+
+  test('Screenshot-Auswahl reicht Grenze, Bilder und Fehler durch', () async {
+    final api = _FakeMobilePlatformApi()
+      ..cameraImage = PlatformCapturedImage(
+        bytes: Uint8List.fromList([1, 2]),
+        mimeType: 'image/jpeg',
+      );
+    final picked = await PigeonNativeFeaturesPlatform(api: api)
+        .chooseImages(limit: 3);
+    expect(picked.images, hasLength(3));
+    expect(picked.images.first.bytes, [1, 2]);
+    expect(picked.images.first.mimeType, 'image/jpeg');
+    expect(picked.unreadable, 1);
   });
 
   test('timer and haptic ports map their stable values to Pigeon', () async {

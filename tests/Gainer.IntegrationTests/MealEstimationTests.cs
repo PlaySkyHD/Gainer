@@ -194,7 +194,7 @@ public sealed class MealEstimationTests
         public JsonElement LastRequest { get; private set; }
         public int Calls { get; private set; }
         public Exception? FailFirstWith { get; init; }
-        public Task<JsonElement> CreateResponseAsync(JsonElement request, CancellationToken cancellationToken = default)
+        public Task<JsonElement> CreateResponseAsync(JsonElement request, int? maxOutputTokens = null, CancellationToken cancellationToken = default)
         {
             LastRequest = request;
             Calls++;

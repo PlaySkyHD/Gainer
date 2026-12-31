@@ -1,3 +1,4 @@
+using Gainer.Core.Training;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
@@ -11,6 +12,7 @@ internal static class GainerOpenApiTransformers
     private const string MultipartMediaType = "multipart/form-data";
     private const string MealEstimatesPath = "api/v1/nutrition/meal-estimates";
     private const string LabelScansPath = "api/v1/nutrition/label-scans";
+    private const string ScreenshotImportsPath = "api/v1/training/screenshot-imports";
 
     internal static OpenApiOptions AddGainerTransformers(this OpenApiOptions options)
     {
@@ -63,6 +65,8 @@ internal static class GainerOpenApiTransformers
                 },
             },
         };
+        // Reflection registers the upload type; no operation refers to it, uploads are described as binary strings.
+        document.Components.Schemas.Remove("IFormFile");
         return Task.CompletedTask;
     }
 
@@ -95,6 +99,24 @@ internal static class GainerOpenApiTransformers
         {
             operation.RequestBody = MultipartBody(requiredImage: true);
         }
+        else if (path == ScreenshotImportsPath)
+        {
+            operation.RequestBody = MultipartBody(new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Properties = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["images"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Array,
+                        MinItems = 1,
+                        MaxItems = TrainingImportLimits.MaximumImages,
+                        Items = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" },
+                    },
+                },
+                Required = new HashSet<string> { "images" },
+            });
+        }
 
         return Task.CompletedTask;
     }
@@ -118,13 +140,15 @@ internal static class GainerOpenApiTransformers
             schema.Required = new HashSet<string> { "image" };
         }
 
-        return new OpenApiRequestBody
-        {
-            Required = true,
-            Content = new Dictionary<string, OpenApiMediaType>
-            {
-                [MultipartMediaType] = new OpenApiMediaType { Schema = schema },
-            },
-        };
+        return MultipartBody(schema);
     }
+
+    private static OpenApiRequestBody MultipartBody(OpenApiSchema schema) => new()
+    {
+        Required = true,
+        Content = new Dictionary<string, OpenApiMediaType>
+        {
+            [MultipartMediaType] = new OpenApiMediaType { Schema = schema },
+        },
+    };
 }

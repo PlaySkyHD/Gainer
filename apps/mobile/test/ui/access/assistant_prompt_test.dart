@@ -27,6 +27,7 @@ import 'package:gainer_mobile/ui/features/access/connector_guide_screen.dart';
 import 'package:gainer_mobile/ui/features/access/invitation_link_prompt.dart';
 import 'package:gainer_mobile/ui/features/profile/personal_data_screen.dart';
 import 'package:gainer_mobile/ui/features/release_notes/release_notes_prompt.dart';
+import 'package:gainer_mobile/ui/features/training_import/training_import_screen.dart';
 
 import '../core/kennung_finder.dart';
 
@@ -109,6 +110,7 @@ void main() {
       expect(app.account.firstSteps.phase.value, FirstStepsPhase.active);
       expect(find.text(_choice), findsOneWidget);
       expect(findKennung('Empfohlen'), findsOneWidget);
+      expect(findKennung('Weitere Möglichkeit'), findsOneWidget);
       expect(find.text(_hint), findsNothing);
 
       await tester.tap(find.text('Ohne Übernahme starten'));
@@ -129,6 +131,23 @@ void main() {
 
       expect(find.text(_choice), findsNothing);
       expect(find.byType(ConnectorGuideScreen), findsOneWidget);
+    });
+
+    testWidgets('„Aus Screenshots übernehmen“ counts as seen; adopted plans '
+        'lead to the training tab', (tester) async {
+      final app = await _start(tester, phase: 'active');
+      await tester.tap(find.text('Aus Screenshots übernehmen'));
+      await tester.pumpAndSettle();
+      expect(find.text(_choice), findsNothing);
+      expect(find.byType(TrainingImportScreen), findsOneWidget);
+      expect(await app.seen(), 'done');
+
+      Navigator.of(tester.element(find.byType(TrainingImportScreen))).pop(2);
+      await tester.pumpAndSettle();
+      expect(app.controller.shell.selectedIndex, MobileArea.training.index);
+      expect(find.text('2 Pläne übernommen'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
     });
   });
 

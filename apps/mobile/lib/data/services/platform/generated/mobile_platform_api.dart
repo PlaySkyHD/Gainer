@@ -309,6 +309,54 @@ class PlatformCapturedImage {
   }
 }
 
+/// Auswahl mehrerer Bilder in der gewählten Reihenfolge.
+class PlatformPickedImages {
+  PlatformPickedImages({required this.images, required this.unreadableCount});
+
+  List<PlatformCapturedImage> images;
+
+  /// Gewählte Bilder, die iOS nicht laden oder lesen konnte.
+  int unreadableCount;
+
+  List<Object?> _toList() {
+    return <Object?>[images, unreadableCount];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PlatformPickedImages decode(Object result) {
+    result as List<Object?>;
+    return PlatformPickedImages(
+      images: (result[0]! as List<Object?>).cast<PlatformCapturedImage>(),
+      unreadableCount: result[1]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PlatformPickedImages || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(images, other.images) &&
+        _deepEquals(unreadableCount, other.unreadableCount);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PlatformPickedImages(images: $images, unreadableCount: $unreadableCount)';
+  }
+}
+
 class PlatformBodyMassSample {
   PlatformBodyMassSample({
     required this.uuid,
@@ -2910,89 +2958,92 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is PlatformCapturedImage) {
       buffer.putUint8(136);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformBodyMassSample) {
+    } else if (value is PlatformPickedImages) {
       buffer.putUint8(137);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformBodyCompositionSample) {
+    } else if (value is PlatformBodyMassSample) {
       buffer.putUint8(138);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWaistSample) {
+    } else if (value is PlatformBodyCompositionSample) {
       buffer.putUint8(139);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformSleepWindow) {
+    } else if (value is PlatformWaistSample) {
       buffer.putUint8(140);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWorkoutExportResult) {
+    } else if (value is PlatformSleepWindow) {
       buffer.putUint8(141);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformLiveActivityDetail) {
+    } else if (value is PlatformWorkoutExportResult) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformLiveSetCommand) {
+    } else if (value is PlatformLiveActivityDetail) {
       buffer.putUint8(143);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformTodayDay) {
+    } else if (value is PlatformLiveSetCommand) {
       buffer.putUint8(144);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformTodaySnapshot) {
+    } else if (value is PlatformTodayDay) {
       buffer.putUint8(145);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformLiveActivityState) {
+    } else if (value is PlatformTodaySnapshot) {
       buffer.putUint8(146);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformRoute) {
+    } else if (value is PlatformLiveActivityState) {
       buffer.putUint8(147);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateSensor) {
+    } else if (value is PlatformRoute) {
       buffer.putUint8(148);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateSample) {
+    } else if (value is PlatformHeartRateSensor) {
       buffer.putUint8(149);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCardioPhase) {
+    } else if (value is PlatformHeartRateSample) {
       buffer.putUint8(150);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCardioMonitoringConfig) {
+    } else if (value is PlatformCardioPhase) {
       buffer.putUint8(151);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateStatus) {
+    } else if (value is PlatformCardioMonitoringConfig) {
       buffer.putUint8(152);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCardioExport) {
+    } else if (value is PlatformHeartRateStatus) {
       buffer.putUint8(153);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformGpsTrackStatus) {
+    } else if (value is PlatformCardioExport) {
       buffer.putUint8(154);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCompletedWorkoutExport) {
+    } else if (value is PlatformGpsTrackStatus) {
       buffer.putUint8(155);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformPasskeyRegistration) {
+    } else if (value is PlatformCompletedWorkoutExport) {
       buffer.putUint8(156);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformPasskeyAssertion) {
+    } else if (value is PlatformPasskeyRegistration) {
       buffer.putUint8(157);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformDictationState) {
+    } else if (value is PlatformPasskeyAssertion) {
       buffer.putUint8(158);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchAvailability) {
+    } else if (value is PlatformDictationState) {
       buffer.putUint8(159);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchZone) {
+    } else if (value is PlatformWatchAvailability) {
       buffer.putUint8(160);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchState) {
+    } else if (value is PlatformWatchZone) {
       buffer.putUint8(161);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchSetInput) {
+    } else if (value is PlatformWatchState) {
       buffer.putUint8(162);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformWatchCommand) {
+    } else if (value is PlatformWatchSetInput) {
       buffer.putUint8(163);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformHeartRateVariability) {
+    } else if (value is PlatformWatchCommand) {
       buffer.putUint8(164);
+      writeValue(buffer, value.encode());
+    } else if (value is PlatformHeartRateVariability) {
+      buffer.putUint8(165);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -3028,60 +3079,62 @@ class _PigeonCodec extends StandardMessageCodec {
       case 136:
         return PlatformCapturedImage.decode(readValue(buffer)!);
       case 137:
-        return PlatformBodyMassSample.decode(readValue(buffer)!);
+        return PlatformPickedImages.decode(readValue(buffer)!);
       case 138:
-        return PlatformBodyCompositionSample.decode(readValue(buffer)!);
+        return PlatformBodyMassSample.decode(readValue(buffer)!);
       case 139:
-        return PlatformWaistSample.decode(readValue(buffer)!);
+        return PlatformBodyCompositionSample.decode(readValue(buffer)!);
       case 140:
-        return PlatformSleepWindow.decode(readValue(buffer)!);
+        return PlatformWaistSample.decode(readValue(buffer)!);
       case 141:
-        return PlatformWorkoutExportResult.decode(readValue(buffer)!);
+        return PlatformSleepWindow.decode(readValue(buffer)!);
       case 142:
-        return PlatformLiveActivityDetail.decode(readValue(buffer)!);
+        return PlatformWorkoutExportResult.decode(readValue(buffer)!);
       case 143:
-        return PlatformLiveSetCommand.decode(readValue(buffer)!);
+        return PlatformLiveActivityDetail.decode(readValue(buffer)!);
       case 144:
-        return PlatformTodayDay.decode(readValue(buffer)!);
+        return PlatformLiveSetCommand.decode(readValue(buffer)!);
       case 145:
-        return PlatformTodaySnapshot.decode(readValue(buffer)!);
+        return PlatformTodayDay.decode(readValue(buffer)!);
       case 146:
-        return PlatformLiveActivityState.decode(readValue(buffer)!);
+        return PlatformTodaySnapshot.decode(readValue(buffer)!);
       case 147:
-        return PlatformRoute.decode(readValue(buffer)!);
+        return PlatformLiveActivityState.decode(readValue(buffer)!);
       case 148:
-        return PlatformHeartRateSensor.decode(readValue(buffer)!);
+        return PlatformRoute.decode(readValue(buffer)!);
       case 149:
-        return PlatformHeartRateSample.decode(readValue(buffer)!);
+        return PlatformHeartRateSensor.decode(readValue(buffer)!);
       case 150:
-        return PlatformCardioPhase.decode(readValue(buffer)!);
+        return PlatformHeartRateSample.decode(readValue(buffer)!);
       case 151:
-        return PlatformCardioMonitoringConfig.decode(readValue(buffer)!);
+        return PlatformCardioPhase.decode(readValue(buffer)!);
       case 152:
-        return PlatformHeartRateStatus.decode(readValue(buffer)!);
+        return PlatformCardioMonitoringConfig.decode(readValue(buffer)!);
       case 153:
-        return PlatformCardioExport.decode(readValue(buffer)!);
+        return PlatformHeartRateStatus.decode(readValue(buffer)!);
       case 154:
-        return PlatformGpsTrackStatus.decode(readValue(buffer)!);
+        return PlatformCardioExport.decode(readValue(buffer)!);
       case 155:
-        return PlatformCompletedWorkoutExport.decode(readValue(buffer)!);
+        return PlatformGpsTrackStatus.decode(readValue(buffer)!);
       case 156:
-        return PlatformPasskeyRegistration.decode(readValue(buffer)!);
+        return PlatformCompletedWorkoutExport.decode(readValue(buffer)!);
       case 157:
-        return PlatformPasskeyAssertion.decode(readValue(buffer)!);
+        return PlatformPasskeyRegistration.decode(readValue(buffer)!);
       case 158:
-        return PlatformDictationState.decode(readValue(buffer)!);
+        return PlatformPasskeyAssertion.decode(readValue(buffer)!);
       case 159:
-        return PlatformWatchAvailability.decode(readValue(buffer)!);
+        return PlatformDictationState.decode(readValue(buffer)!);
       case 160:
-        return PlatformWatchZone.decode(readValue(buffer)!);
+        return PlatformWatchAvailability.decode(readValue(buffer)!);
       case 161:
-        return PlatformWatchState.decode(readValue(buffer)!);
+        return PlatformWatchZone.decode(readValue(buffer)!);
       case 162:
-        return PlatformWatchSetInput.decode(readValue(buffer)!);
+        return PlatformWatchState.decode(readValue(buffer)!);
       case 163:
-        return PlatformWatchCommand.decode(readValue(buffer)!);
+        return PlatformWatchSetInput.decode(readValue(buffer)!);
       case 164:
+        return PlatformWatchCommand.decode(readValue(buffer)!);
+      case 165:
         return PlatformHeartRateVariability.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -3359,6 +3412,29 @@ class MobilePlatformApi {
       isNullValid: true,
     );
     return pigeonVar_replyValue as PlatformCapturedImage?;
+  }
+
+  /// Wählt bis zu [limit] Bilder aus der Mediathek: JPEG, längste Seite
+  /// höchstens 2048 px, je Bild höchstens 2 MB. Abbrechen liefert eine leere
+  /// Auswahl.
+  Future<PlatformPickedImages> chooseImages(int limit) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.gainer_mobile.MobilePlatformApi.chooseImages$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[limit],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as PlatformPickedImages;
   }
 
   /// Kodiert ein Fortschrittsfoto neu (JPEG, höchstens 2048 px, ohne

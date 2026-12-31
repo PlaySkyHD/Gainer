@@ -29,6 +29,12 @@ internal sealed class DailyRequestQuota(int dailyRequestsPerUser, int maximumCon
         return new Lease(concurrency);
     }
 
+    /// <summary>Requests the user can still start today, never negative.</summary>
+    public int Remaining(Guid userId) =>
+        usage.TryGetValue(userId, out DailyUsage? current) && current.Date == timeProvider.Today(LocalDays.Default)
+            ? Math.Max(0, dailyRequestsPerUser - current.Requests)
+            : dailyRequestsPerUser;
+
     public void Dispose() => concurrency.Dispose();
 
     private sealed record DailyUsage(DateOnly Date, int Requests);

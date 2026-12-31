@@ -35,7 +35,7 @@ public sealed class OpenAiResponsesProviderTests
             input = new[] { new { role = "user", content = "private@example.test data:image/jpeg;base64,SECRET meal component" } },
             tools = new[] { new { type = "function", name = "get_progress" } },
         });
-        _ = await provider.CreateResponseAsync(request, TestContext.CancellationToken);
+        _ = await provider.CreateResponseAsync(request, cancellationToken: TestContext.CancellationToken);
 
         using JsonDocument sent = JsonDocument.Parse(handler.Body!);
         JsonElement root = sent.RootElement;
@@ -55,17 +55,30 @@ public sealed class OpenAiResponsesProviderTests
     }
 
     [TestMethod]
+    public async Task CallerCanRaiseTheOutputLimitOfOneRequest()
+    {
+        var handler = new CaptureHandler();
+
+        _ = await Provider(handler).CreateResponseAsync(
+            JsonSerializer.SerializeToElement(new { input = Array.Empty<object>() }), 8_000, TestContext.CancellationToken);
+
+        using JsonDocument sent = JsonDocument.Parse(handler.Body!);
+        Assert.AreEqual(8_000, sent.RootElement.GetProperty("max_output_tokens").GetInt32());
+        Assert.IsFalse(sent.RootElement.GetProperty("store").GetBoolean());
+    }
+
+    [TestMethod]
     public async Task ProviderRateLimitAndInvalidJsonMapToStableFailures()
     {
         var limited = new CaptureHandler(HttpStatusCode.TooManyRequests, "{}");
         OpenAiProviderException rate = await Assert.ThrowsAsync<OpenAiProviderException>(() => Provider(limited).CreateResponseAsync(
-            JsonSerializer.SerializeToElement(new { input = Array.Empty<object>() }), TestContext.CancellationToken));
+            JsonSerializer.SerializeToElement(new { input = Array.Empty<object>() }), cancellationToken: TestContext.CancellationToken));
         Assert.AreEqual("provider_rate_limited", rate.Code);
         Assert.AreEqual(429, rate.StatusCode);
 
         var invalid = new CaptureHandler(HttpStatusCode.OK, "not-json");
         OpenAiProviderException json = await Assert.ThrowsAsync<OpenAiProviderException>(() => Provider(invalid).CreateResponseAsync(
-            JsonSerializer.SerializeToElement(new { input = Array.Empty<object>() }), TestContext.CancellationToken));
+            JsonSerializer.SerializeToElement(new { input = Array.Empty<object>() }), cancellationToken: TestContext.CancellationToken));
         Assert.AreEqual("invalid_provider_response", json.Code);
     }
 
@@ -74,12 +87,12 @@ public sealed class OpenAiResponsesProviderTests
     {
         OpenAiProviderException timeout = await Assert.ThrowsAsync<OpenAiProviderException>(() =>
             Provider(new DelayedHandler()).CreateResponseAsync(
-                JsonSerializer.SerializeToElement(new { input = Array.Empty<object>() }), TestContext.CancellationToken));
+                JsonSerializer.SerializeToElement(new { input = Array.Empty<object>() }), cancellationToken: TestContext.CancellationToken));
         Assert.AreEqual("provider_timeout", timeout.Code);
 
         OpenAiProviderException server = await Assert.ThrowsAsync<OpenAiProviderException>(() =>
             Provider(new CaptureHandler(HttpStatusCode.BadGateway, "{}"))
-                .CreateResponseAsync(JsonSerializer.SerializeToElement(new { input = Array.Empty<object>() }), TestContext.CancellationToken));
+                .CreateResponseAsync(JsonSerializer.SerializeToElement(new { input = Array.Empty<object>() }), cancellationToken: TestContext.CancellationToken));
         Assert.AreEqual("provider_error", server.Code);
         Assert.AreEqual(502, server.StatusCode);
     }

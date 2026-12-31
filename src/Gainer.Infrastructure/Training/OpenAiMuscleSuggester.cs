@@ -66,7 +66,7 @@ public sealed class OpenAiMuscleSuggester(
         await using IAsyncDisposable lease = await quota.AcquireAsync(userId, cancellationToken);
         try
         {
-            JsonElement response = await provider.CreateResponseAsync(BuildRequest(input), cancellationToken);
+            JsonElement response = await provider.CreateResponseAsync(BuildRequest(input), cancellationToken: cancellationToken);
             return ParseResponse(response, input.MustSuggest);
         }
         catch (OpenAiProviderException exception)
