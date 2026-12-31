@@ -10,8 +10,8 @@
 
 - [x] 2.1 Entwurfsklasse. Prüfung: `training_import_draft_test.dart` (offene Punkte, Pfund, Lücken, Satzzahl, Übungsart).
 - [x] 2.2 `TrainingLogRepository.importTraining`. Prüfung: `import_training_test.dart` (Reihenfolge, alles oder nichts, Doppeltipp, bestehende Daten, Vorwerte nach dem Planstart).
-- [ ] 2.3 `chooseImages` in Pigeon und Swift, Aufruf des Endpunkts. Prüfung: API-Test und PR-CI (Simulator-Build, Pigeon-Vergleich).
-- [ ] 2.4 Seiten und Sheets, Einstieg nach dem Start und unter „Mehr“. Prüfung: Widget-Tests (Sperre und Grund, Zuordnen, Fehlertexte mit erhaltenen Bildern, Abbrechen, offline, Textgröße 2 auf 320 pt, VoiceOver-Labels) und Goldens.
+- [x] 2.3 `chooseImages` in Pigeon und Swift, Aufruf des Endpunkts. Prüfung: API-Test, Port-Test und `swiftc -parse`; vor dem Merge baut die PR-CI die iOS-App und vergleicht den Pigeon-Code.
+- [x] 2.4 Seiten und Sheets, Einstieg nach dem Start und unter „Mehr“. Prüfung: Widget-Tests (Sperre und Grund, Zuordnen, Fehlertexte mit erhaltenen Bildern, Abbrechen, offline, Textgröße 2 auf 320 pt, VoiceOver-Labels) und Goldens.
 
 ## 3. Betrieb und Abschluss
 
