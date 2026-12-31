@@ -24,6 +24,11 @@ import 'training_test_support.dart';
 
 const _askTitle = 'Training beenden?';
 
+/// Grenze je Test mit Shell. Der Standard von 10 Minuten greift zu spät: Das
+/// Limit von 12 Minuten für den ganzen CI-Job bricht vorher ab, ohne den
+/// hängenden Test zu nennen (#1370).
+const _shellTimeout = Timeout(Duration(minutes: 2));
+
 WorkoutBlock _bench(List<LoggedSet> sets) => WorkoutBlock(
   workoutExerciseId: 'bench',
   sourceExerciseId: 'source-bench',
@@ -95,7 +100,11 @@ void main() {
           coordinator.dispose,
           'Der Koordinator endet.',
         );
-        await tester.runAsync(fixture.dispose);
+        await _runWithFrames(
+          tester,
+          fixture.dispose,
+          'Die Testdaten sind geschlossen.',
+        );
       });
       await tester.pumpWidget(fixture.app(GainerTheme.light));
       await settle(tester);
@@ -135,7 +144,7 @@ void main() {
 
       expect(coordinator.sentState?.kind, WatchSessionKind.strength);
       expect(coordinator.sentState?.sessionId, workout.workoutId);
-    });
+    }, timeout: _shellTimeout);
 
     testWidgets('Satz erledigt, während der Screen öffnet, übersteht die '
         'nächste Eingabe im Screen (#1188)', (tester) async {
@@ -195,7 +204,7 @@ void main() {
         (80, 7),
       ]);
       await finishConfirmation(tester);
-    });
+    }, timeout: _shellTimeout);
 
     testWidgets('offener Screen mit Fehlwerten: die Rückfrage bleibt stehen '
         'und beendet', (tester) async {
@@ -224,7 +233,7 @@ void main() {
         isNull,
         reason: 'Das Beenden von der Uhr ist gespeichert.',
       );
-    });
+    }, timeout: _shellTimeout);
 
     testWidgets('geschlossener Screen mit Fehlwerten: der Screen öffnet sich '
         'und fragt; Weitertrainieren merkt kein Beenden vor', (tester) async {
@@ -238,15 +247,18 @@ void main() {
       await tester.tap(find.text('Weitertrainieren'));
       await settle(tester);
       expect(find.text(_askTitle), findsNothing);
-      final active = await tester.runAsync(
-        fixture.account.training.readActiveWorkout,
+      Workout? active;
+      await _runWithFrames(
+        tester,
+        () async => active = await fixture.account.training.readActiveWorkout(),
+        'Das aktive Training ist gelesen.',
       );
       expect(active, isNotNull);
 
       fixture.controller.shell.requestOpenWorkout(workout.workoutId);
       await settle(tester);
       expect(find.text(_askTitle), findsNothing);
-    });
+    }, timeout: _shellTimeout);
 
     testWidgets('Rückkehr aus dem Hintergrund über die Live Activity verliert '
         'die Rückfrage nicht', (tester) async {
@@ -271,7 +283,26 @@ void main() {
 
       expect(find.byType(WorkoutScreen), findsOneWidget);
       expect(find.text(_askTitle), findsOneWidget);
-    });
+    }, timeout: _shellTimeout);
+
+    testWidgets('Schließen endet, während eine Transaktion aus der Fake-Zeit '
+        'die Sperre hält', (tester) async {
+      await setUpShell(tester);
+      final database = fixture.account.database;
+      // Der Timer läuft in echter Zeit, die Transaktion in der Fake-Zeit: Sie
+      // kommt nur mit Frames weiter. Schlösse der Tear-down die Testdaten mit
+      // `tester.runAsync`, hinge dieser Test bis zum Timeout (#1370).
+      final real = Completer<void>();
+      Zone.root.run(
+        () => Timer(const Duration(milliseconds: 200), real.complete),
+      );
+      unawaited(
+        database.transaction(() async {
+          await real.future;
+          await database.customSelect('SELECT 1').get();
+        }),
+      );
+    }, timeout: _shellTimeout);
   });
 
   group('Puls im Kopf des laufenden Trainings', () {
