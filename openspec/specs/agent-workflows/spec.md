@@ -3715,6 +3715,19 @@ Ein Befund eines PR-Bots SHALL erst nach eigener Prüfung als bestätigt gelten.
 - **WHEN** der Test tippt
 - **THEN** scheitert er sofort am Tipp, weil `WidgetController.hitTestWarningShouldBeFatal` gesetzt ist, und nach dem Test ist der Schalter wieder auf dem vorherigen Wert
 
+### Requirement: Tests der Shell-Gruppe im Watch-Test enden begrenzt
+In `apps/mobile/test/ui/training/workout_watch_test.dart` SHALL jeder `testWidgets`-Fall der Gruppe „Beenden von der Uhr mit Shell“ einen Timeout von 2 Minuten haben, damit ein Hänger vor dem Job-Limit mit Testnamen scheitert. Der Tear-down der Gruppe SHALL die Testdaten über `_runWithFrames` schließen, nicht über `tester.runAsync`.
+
+#### Scenario: Offene Transaktion beim Schließen
+- **GIVEN** eine Drift-Transaktion aus der Fake-Zeit hält die Sperre und läuft erst nach 200 ms echter Zeit weiter
+- **WHEN** der Test „Schließen endet, während eine Transaktion aus der Fake-Zeit die Sperre hält“ endet und der Tear-down die Testdaten schließt
+- **THEN** enden Transaktion und Schließen, und der Test besteht; mit `await tester.runAsync(fixture.dispose)` hängt er bis zum Timeout
+
+#### Scenario: Hängender Test wird mit Namen gemeldet
+- **GIVEN** ein Test der Gruppe wartet auf etwas, das nie endet
+- **WHEN** 2 Minuten vergangen sind
+- **THEN** scheitert er mit seinem Testnamen und „Test timed out after 2 minutes“
+
 ### Requirement: Ursache einer gescheiterten manuellen Issue-Verknüpfung
 Scheitert in `issue_linkage.py link` die Verifikation der manuellen Verknüpfung, SHALL das Skript die schließenden Referenzen des PRs ohne `userLinkedOnly` abfragen. Enthält diese Liste das Issue, SHALL die Fehlermeldung nennen, dass der PR-Body das Issue per Schlüsselwort schließt, und `Issue: #<n>` als Ersatz vorschlagen. Ohne Treffer bleibt die bisherige Meldung. Der Exit-Code bleibt 1.
 
