@@ -343,6 +343,8 @@ class _ActiveWorkoutOpenerState extends State<_ActiveWorkoutOpener> {
     );
     widget.account.activeWorkout.shareLinks = widget.shareLinks;
     widget.model.addListener(_handleRequest);
+    // Nach einem Kaltstart kann die angetippte Mitteilung schon warten.
+    _openYearReviewAfterFrame();
   }
 
   @override
@@ -375,6 +377,7 @@ class _ActiveWorkoutOpenerState extends State<_ActiveWorkoutOpener> {
       // über den Tabs; ohne Schließen wechselte der Tab unsichtbar darunter.
       Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
     }
+    _openYearReviewAfterFrame();
     if (widget.model.takeRequestedCardio()) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -391,6 +394,16 @@ class _ActiveWorkoutOpenerState extends State<_ActiveWorkoutOpener> {
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _openWorkout(workoutId),
     );
+  }
+
+  void _openYearReviewAfterFrame() {
+    if (!widget.model.takeRequestedYearReview()) return;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (!mounted || !widget.account.isSessionActive()) return;
+        openYearReview(context, _yearReviewOf(widget.account));
+      })
+      ..ensureVisualUpdate();
   }
 
   void _openWorkout(String workoutId) {

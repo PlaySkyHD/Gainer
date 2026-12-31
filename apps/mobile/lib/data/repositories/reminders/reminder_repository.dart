@@ -1,21 +1,33 @@
 import '../../../domain/models/insights/week_review.dart';
+import '../../../domain/models/insights/year_review.dart';
 import '../../../domain/models/reminders/reminder_plan.dart';
 import '../../../domain/models/reminders/reminder_preferences.dart';
 import '../../../domain/models/training/training_schedule.dart';
 import '../../models/local/local_mutation.dart';
 import '../insights/week_review_source.dart';
+import '../insights/year_review_source.dart';
 import '../sync/local_sync_store.dart';
 import '../training/training_log_repository.dart';
 
 /// Einstellungen der Erinnerungen je Gerät und Konto; nicht synchronisiert.
 const reminderPreferencesKey = 'reminderPreferences';
 
+/// Metadaten-Schlüssel der geplanten Mitteilung zum Jahresrückblick: Ortszeit
+/// ohne Zeitzone. Liegt sie in der Vergangenheit, gilt die Mitteilung als
+/// gekommen, denn iOS meldet einer beendeten App die Zustellung nicht.
+const yearReviewNoticeKey = 'yearReview:notice';
+
 /// Einstellungen und Anlässe der Erinnerungen aus dem lokalen Speicher.
 class ReminderRepository {
-  ReminderRepository({required this.training, required this.weekReview});
+  ReminderRepository({
+    required this.training,
+    required this.weekReview,
+    required this.yearReview,
+  });
 
   final TrainingLogRepository training;
   final WeekReviewSource weekReview;
+  final YearReviewSource yearReview;
 
   LocalSyncStore get _store => training.store;
 
@@ -52,7 +64,45 @@ class ReminderRepository {
     openReviewWeeks: preferences[ReminderKind.weekReview].enabled
         ? await _openReviewWeeks(today)
         : const {},
+    openYearReview: preferences[ReminderKind.yearReview].enabled
+        ? await _openYearReview(today)
+        : null,
   );
+
+  /// Außerhalb der Wochen um Neujahr liest das nichts.
+  Future<OpenYearReview?> _openYearReview(LocalDay today) async {
+    final year = yearReviewReminderYear(today);
+    if (year == null ||
+        await yearReview.isSeen(year) ||
+        await yearReview.isDismissed(year) ||
+        await yearReview.readTrainingDays(year) < minYearReviewDays) {
+      return null;
+    }
+    return OpenYearReview(year: year, plannedFor: await _readYearReviewTime());
+  }
+
+  Future<DateTime?> _readYearReviewTime() async {
+    final raw = await _store.readSyncMetadata(yearReviewNoticeKey);
+    return raw is String ? DateTime.tryParse(raw) : null;
+  }
+
+  /// Merkt sich, für wann die Mitteilung zum Jahresrückblick geplant ist. Ohne
+  /// [planned] entfällt ein Zeitpunkt nach [now]; ein vergangener bleibt.
+  Future<void> saveYearReviewTime(
+    DateTime? planned, {
+    required DateTime now,
+  }) async {
+    final saved = await _readYearReviewTime();
+    if (planned == saved) return;
+    if (planned != null) {
+      await _store.writeSyncMetadata(
+        yearReviewNoticeKey,
+        planned.toIso8601String(),
+      );
+    } else if (saved!.isAfter(now)) {
+      await _store.deleteSyncMetadata(yearReviewNoticeKey);
+    }
+  }
 
   /// Vorwoche und laufende Woche, soweit sie Daten haben und die Rückschau
   /// noch nicht gesehen ist.

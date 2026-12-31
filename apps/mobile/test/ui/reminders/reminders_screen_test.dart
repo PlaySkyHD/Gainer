@@ -103,6 +103,33 @@ void main() {
     await close(tester, scheduler);
   });
 
+  testWidgets('„Jahresrückblick“ ist anfangs an, aber erst nach der '
+      'iOS-Frage aktiv', (tester) async {
+    repository.preferences = ReminderPreferences.defaults;
+    platform.status = NotificationPermission.notDetermined;
+    final scheduler = await open(
+      tester,
+      home: (scheduler) => CupertinoPageScaffold(
+        child: SafeArea(child: RemindersMoreSection(scheduler: scheduler)),
+      ),
+    );
+    expect(find.text('Aus'), findsOneWidget);
+    await tester.tap(find.text('Erinnerungen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Einmal im Januar'), findsOneWidget);
+    expect(isOn(tester, ReminderKind.yearReview), isFalse);
+    expect(platform.requests, 0);
+
+    await tester.tap(toggle(ReminderKind.checkIn));
+    await tester.pumpAndSettle();
+    expect(isOn(tester, ReminderKind.yearReview), isTrue);
+    expect(find.text('11:00'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Zurück').last);
+    await tester.pumpAndSettle();
+    expect(find.text('2'), findsOneWidget);
+    await close(tester, scheduler);
+  });
+
   testWidgets('abgelehnt bleibt der Schalter aus und der Hinweis führt in die '
       'Einstellungen; die Rückkehr prüft neu', (tester) async {
     platform

@@ -106,6 +106,7 @@ class FakeYearReviewSource implements YearReviewSource {
   Future<void>? readGate;
   int reads = 0;
   int? dismissedYear;
+  int? seenYear;
   final confirmed = <SetConfirmation>{};
   final _changes = ValueNotifier(0);
 
@@ -143,6 +144,15 @@ class FakeYearReviewSource implements YearReviewSource {
 
   @override
   Future<void> dismiss(int year) async => dismissedYear = year;
+
+  @override
+  Future<bool> isSeen(int year) async => seenYear == year;
+
+  @override
+  Future<void> markSeen(int year) async {
+    _check(failWrites);
+    seenYear = year;
+  }
 
   @override
   Future<Set<SetConfirmation>> confirm(int year, SetConfirmation set) async {

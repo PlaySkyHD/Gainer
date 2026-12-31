@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/models/local/local_mutation.dart';
 import 'package:gainer_mobile/data/repositories/insights/week_review_source.dart';
+import 'package:gainer_mobile/data/repositories/insights/year_review_source.dart';
 import 'package:gainer_mobile/data/repositories/reminders/reminder_repository.dart';
 import 'package:gainer_mobile/data/repositories/training/training_log_repository.dart';
 import 'package:gainer_mobile/data/services/native/reminder_scheduler.dart';
@@ -89,11 +90,17 @@ class FakeReminderPlatform implements ReminderPlatform {
   }
 }
 
+/// Alle Erinnerungen aus, auch die anfangs eingeschaltete.
+final remindersOff = ReminderKind.values.fold(
+  ReminderPreferences.defaults,
+  (preferences, kind) => preferences.change(kind, enabled: false),
+);
+
 /// Einstellungen und Anlässe im Speicher, ohne Datenbank.
 class FakeReminderRepository implements ReminderRepository {
   final StreamController<LocalMutation> _changes = StreamController.broadcast();
 
-  ReminderPreferences preferences = ReminderPreferences.defaults;
+  ReminderPreferences preferences = remindersOff;
   ReminderTrainingAvailability availability =
       ReminderTrainingAvailability.available;
   ReminderFacts facts = const ReminderFacts();
@@ -103,6 +110,9 @@ class FakeReminderRepository implements ReminderRepository {
   /// Hält [savePreferences] an.
   Completer<void>? saveGate;
   int factReads = 0;
+
+  /// Zuletzt gemerkter Termin der Mitteilung zum Jahresrückblick.
+  DateTime? yearReviewTime;
 
   void announceChange() => _changes.add(
     LocalMutation(
@@ -151,7 +161,22 @@ class FakeReminderRepository implements ReminderRepository {
       workoutRunning: workoutRunning,
       checkInDays: facts.checkInDays,
       openReviewWeeks: facts.openReviewWeeks,
+      openYearReview: switch (facts.openYearReview) {
+        final open? when preferences[ReminderKind.yearReview].enabled =>
+          OpenYearReview(year: open.year, plannedFor: yearReviewTime),
+        _ => null,
+      },
     );
+  }
+
+  @override
+  Future<void> saveYearReviewTime(
+    DateTime? planned, {
+    required DateTime now,
+  }) async {
+    if (planned != null || (yearReviewTime?.isAfter(now) ?? false)) {
+      yearReviewTime = planned;
+    }
   }
 
   @override
@@ -159,4 +184,7 @@ class FakeReminderRepository implements ReminderRepository {
 
   @override
   WeekReviewSource get weekReview => throw UnimplementedError();
+
+  @override
+  YearReviewSource get yearReview => throw UnimplementedError();
 }

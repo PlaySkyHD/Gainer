@@ -13,12 +13,19 @@ import '../platform/platform_ports.dart';
 /// „Erinnerungen“.
 @immutable
 class ReminderState {
-  const ReminderState({required this.preferences, this.training});
+  const ReminderState({
+    required this.preferences,
+    this.training,
+    this.permission,
+  });
 
   final ReminderPreferences preferences;
 
   /// Null, solange der Rhythmus nicht gelesen ist.
   final ReminderTrainingAvailability? training;
+
+  /// Null, solange iOS nicht gefragt ist, ob Mitteilungen erlaubt sind.
+  final NotificationPermission? permission;
 
   bool get trainingLocked =>
       training != null && training != ReminderTrainingAvailability.available;
@@ -28,7 +35,10 @@ class ReminderState {
       preferences[kind].enabled &&
       !(kind == ReminderKind.training && trainingLocked);
 
-  int get activeCount => ReminderKind.values.where(isActive).length;
+  /// Hat iOS den Nutzer noch nie gefragt, kommt keine Erinnerung.
+  int get activeCount => permission == NotificationPermission.notDetermined
+      ? 0
+      : ReminderKind.values.where(isActive).length;
 }
 
 /// Hält die geplanten Mitteilungen eines Kontos aktuell. Auslöser sammelt er
@@ -167,11 +177,13 @@ class ReminderScheduler with WidgetsBindingObserver {
   void _show({
     ReminderPreferences? preferences,
     ReminderTrainingAvailability? training,
+    NotificationPermission? permission,
   }) {
     if (_disposed) return;
     _state.value = ReminderState(
       preferences: preferences ?? _state.value.preferences,
       training: training ?? _state.value.training,
+      permission: permission ?? _state.value.permission,
     );
   }
 
@@ -193,6 +205,22 @@ class ReminderScheduler with WidgetsBindingObserver {
 
   Future<void> _readTraining() async =>
       _show(training: await repository.readTrainingAvailability());
+
+  /// Liest die Erlaubnis, ohne zu fragen.
+  Future<NotificationPermission> readPermission() async {
+    final permission = await platform.permission();
+    _show(permission: permission);
+    return permission;
+  }
+
+  /// Fragt über iOS, falls das noch nie geschah.
+  Future<NotificationPermission> requestPermission() async {
+    final permission = await platform.requestPermission()
+        ? NotificationPermission.authorized
+        : NotificationPermission.denied;
+    _show(permission: permission);
+    return permission;
+  }
 
   Future<int> _generation() async {
     final session = _session ??= platform.beginSession();
@@ -241,23 +269,31 @@ class ReminderScheduler with WidgetsBindingObserver {
     final preferences = _state.value.preferences;
     if (!preferences.anyEnabled) {
       if (!_alive) return;
-      await platform.replaceAll(
-        generation: generation,
-        plan: ReminderPlan.empty,
-      );
+      await _replaceAll(generation, ReminderPlan.empty, clock());
       if (!_state.value.preferences.anyEnabled) _cleared = true;
       return;
     }
     await _readTraining();
     final now = clock();
-    final plan =
-        await platform.permission() == NotificationPermission.authorized
+    final plan = await readPermission() == NotificationPermission.authorized
         ? await _plan(preferences, now)
         // Nach erneuter Freigabe käme sonst eine überholte Erinnerung.
         : ReminderPlan.empty;
     if (!_alive) return;
-    await platform.replaceAll(generation: generation, plan: plan);
+    await _replaceAll(generation, plan, now);
     _plannedFor = _clockKey(now);
+  }
+
+  /// Merkt sich zuerst den Termin zum Jahresrückblick: Scheitert das Planen,
+  /// holt der nächste Lauf es nach; umgekehrt käme sie womöglich zweimal.
+  Future<void> _replaceAll(
+    int generation,
+    ReminderPlan plan,
+    DateTime now,
+  ) async {
+    await repository.saveYearReviewTime(plan.yearReviewTime, now: now);
+    if (!_alive) return;
+    await platform.replaceAll(generation: generation, plan: plan);
   }
 
   Future<ReminderPlan> _plan(
@@ -316,6 +352,13 @@ class ReminderScheduler with WidgetsBindingObserver {
       // Der nächste Start ohne Konto oder das nächste Konto räumt auf.
     }
     await _running;
+    try {
+      // Die entfernte Mitteilung kommt nicht mehr; nach dem nächsten Anmelden
+      // darf die App sie nachholen.
+      await repository.saveYearReviewTime(null, now: clock());
+    } on Object {
+      // Ohne lesbaren Speicher bleibt es beim bisherigen Termin.
+    }
     _state.dispose();
   }
 

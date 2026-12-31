@@ -14,6 +14,9 @@ import '../training/training_log_repository.dart';
 /// und kontogebunden, nicht synchronisiert.
 const yearReviewDismissedYearKey = 'yearReview:dismissedYear';
 
+/// Metadaten-Schlüssel des Jahres, dessen Rückblick zuletzt geöffnet wurde.
+const yearReviewSeenYearKey = 'yearReview:seenYear';
+
 /// Metadaten-Schlüssel der mit „Stimmt so“ bestätigten Sätze eines Jahres.
 String yearReviewConfirmedSetsKey(int year) => 'yearReview:confirmedSets:$year';
 
@@ -87,6 +90,11 @@ abstract interface class YearReviewSource {
 
   Future<void> dismiss(int year);
 
+  /// Ob der Rückblick auf diesem Gerät schon geöffnet wurde.
+  Future<bool> isSeen(int year);
+
+  Future<void> markSeen(int year);
+
   /// Bestätigungen des Jahres, ohne den übrigen Rückblick zu lesen.
   Future<Set<SetConfirmation>> readConfirmed(int year);
 
@@ -101,10 +109,14 @@ abstract interface class YearReviewSource {
 /// gibt es eine Quelle, damit Übersicht, Statistik und Rückblick dieselben
 /// Änderungen sehen.
 class LocalYearReviewSource implements YearReviewSource {
-  LocalYearReviewSource({required this.training, this.cardio});
+  LocalYearReviewSource({required this.training, this.cardio, this.onHandled});
 
   final TrainingLogRepository training;
   final CardioRepository? cardio;
+
+  /// Läuft, nachdem gespeichert ist, dass der Rückblick geöffnet oder seine
+  /// Karte ausgeblendet wurde.
+  final void Function()? onHandled;
 
   /// Letzter Schreibvorgang; der nächste beginnt erst danach, sonst ginge bei
   /// schnellem Tippen eine Bestätigung verloren.
@@ -144,8 +156,19 @@ class LocalYearReviewSource implements YearReviewSource {
       await _store.readSyncMetadata(yearReviewDismissedYearKey) == year;
 
   @override
-  Future<void> dismiss(int year) =>
-      _write(() => _store.writeSyncMetadata(yearReviewDismissedYearKey, year));
+  Future<void> dismiss(int year) => _handle(yearReviewDismissedYearKey, year);
+
+  @override
+  Future<bool> isSeen(int year) async =>
+      await _store.readSyncMetadata(yearReviewSeenYearKey) == year;
+
+  @override
+  Future<void> markSeen(int year) => _handle(yearReviewSeenYearKey, year);
+
+  Future<void> _handle(String key, int year) => _write(() async {
+    await _store.writeSyncMetadata(key, year);
+    onHandled?.call();
+  });
 
   @override
   Future<Set<SetConfirmation>> confirm(int year, SetConfirmation set) =>

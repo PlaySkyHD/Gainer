@@ -488,7 +488,7 @@ class LiveActivityState {
   );
 }
 
-enum NativeAppRoute { training, checkIn, nutrition, overview }
+enum NativeAppRoute { training, checkIn, nutrition, overview, yearReview }
 
 enum NativeRouteSource { widget, liveActivity, shortcut, notification }
 

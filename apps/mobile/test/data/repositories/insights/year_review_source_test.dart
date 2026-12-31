@@ -69,6 +69,27 @@ void main() {
   late LocalDatabase database;
   late TrainingLogRepository training;
 
+  test('Öffnen und Ausblenden melden sich nach dem Speichern und gelten je '
+      'Jahr und Konto', () async {
+    var handled = 0;
+    final source = LocalYearReviewSource(
+      training: training,
+      onHandled: () => handled++,
+    );
+    expect(await source.isSeen(2026), isFalse);
+    await source.markSeen(2026);
+    expect(handled, 1);
+    expect(await source.isDismissed(2026), isFalse);
+    await source.dismiss(2026);
+    expect(handled, 2);
+
+    final reopened = LocalYearReviewSource(
+      training: _open(database, _accountA),
+    );
+    expect(await reopened.isSeen(2026), isTrue);
+    expect(await reopened.isSeen(2027), isFalse);
+  });
+
   setUp(() {
     database = LocalDatabase(NativeDatabase.memory());
     training = _open(database, _accountA);

@@ -12,9 +12,14 @@ final _today = LocalDay(2026, 10, 21);
 final _noon = DateTime(2026, 10, 21, 12);
 final _monday = LocalDay(2026, 10, 19);
 
+final _off = ReminderPreferences.defaults.change(
+  ReminderKind.yearReview,
+  enabled: false,
+);
+
 ReminderPreferences _on(Iterable<ReminderKind> kinds, {int? minute}) =>
     kinds.fold(
-      ReminderPreferences.defaults,
+      _off,
       (preferences, kind) =>
           preferences.change(kind, enabled: true, minuteOfDay: minute),
     );
@@ -56,10 +61,14 @@ List<String> _ids(ReminderPlan plan) => [
 ];
 
 void main() {
-  test('ohne Einstellung ist alles aus; ungültige Werte ergeben den Standard, '
-      'gespeicherte bleiben', () {
+  test('ohne Einstellung ist nur der Jahresrückblick an; ungültige Werte '
+      'ergeben den Standard, gespeicherte bleiben', () {
     final defaults = ReminderPreferences.fromJson('kaputt');
-    expect(defaults.anyEnabled, isFalse);
+    expect(ReminderKind.values.where((kind) => defaults[kind].enabled), [
+      ReminderKind.yearReview,
+    ]);
+    expect(defaults[ReminderKind.yearReview].minuteOfDay, 11 * 60);
+    expect(ReminderPreferences.fromJson(_off.toJson()).anyEnabled, isFalse);
     expect(defaults[ReminderKind.training].minuteOfDay, 17 * 60);
     expect(defaults[ReminderKind.checkIn].minuteOfDay, 8 * 60);
     expect(defaults[ReminderKind.weekReview].minuteOfDay, 9 * 60);
@@ -72,6 +81,8 @@ void main() {
     expect(broken[ReminderKind.training].minuteOfDay, 17 * 60);
     expect(broken[ReminderKind.checkIn].enabled, isFalse);
     expect(broken[ReminderKind.checkIn].minuteOfDay, 5);
+    // Einstellungen von vor dieser Erinnerung kennen sie nicht.
+    expect(broken[ReminderKind.yearReview].enabled, isTrue);
 
     final changed = defaults.change(ReminderKind.checkIn, minuteOfDay: 431);
     expect(ReminderPreferences.fromJson(changed.toJson()), changed);
@@ -79,7 +90,7 @@ void main() {
 
   test('ausgeschaltet entsteht nichts, auch bei offenen Anlässen', () {
     final plan = _planned(
-      ReminderPreferences.defaults,
+      _off,
       facts: ReminderFacts(
         projection: _daily('Beine'),
         openReviewWeeks: {_monday},
@@ -89,7 +100,8 @@ void main() {
     expect(plan.keepDelivered, isEmpty);
   });
 
-  test('alle drei: 14 Tage, eine Rückschau, keine Id doppelt', () {
+  test('Training, Check-in und Wochenrückschau: 14 Tage, eine Rückschau, '
+      'keine Id doppelt', () {
     final plan = _planned(
       _on(ReminderKind.values, minute: 18 * 60),
       facts: ReminderFacts(
@@ -280,6 +292,75 @@ void main() {
       expect(after.keepDelivered, {'week-review.2026-10-19'});
       final seen = at(DateTime(2026, 10, 20, 9), {_monday});
       expect(seen.keepDelivered, isEmpty);
+    });
+  });
+
+  group('Jahresrückblick', () {
+    ReminderPlan at(DateTime now, {DateTime? plannedFor, int? minute}) =>
+        _planned(
+          _on([ReminderKind.yearReview], minute: minute),
+          facts: ReminderFacts(
+            openYearReview: OpenYearReview(year: 2026, plannedFor: plannedFor),
+          ),
+          now: now,
+        );
+
+    test('gehört ab 19. Dezember zum laufenden, im Januar zum Vorjahr', () {
+      expect(yearReviewReminderYear(LocalDay(2026, 12, 18)), isNull);
+      expect(yearReviewReminderYear(LocalDay(2026, 12, 19)), 2026);
+      expect(yearReviewReminderYear(LocalDay(2026, 12, 31)), 2026);
+      expect(yearReviewReminderYear(LocalDay(2027, 1, 31)), 2026);
+      expect(yearReviewReminderYear(LocalDay(2027, 2, 1)), isNull);
+    });
+
+    test('kommt an Neujahr um 11 Uhr, mit allen anderen höchstens 30', () {
+      final plan = at(DateTime(2026, 12, 19, 12));
+      expect(_ids(plan), ['year-review.2027-01-01']);
+      expect(plan.scheduled.single.title, 'Dein 2026 ist fertig');
+      expect(plan.yearReviewTime, DateTime(2027, 1, 1, 11));
+      expect(_planned(ReminderPreferences.defaults).scheduled, isEmpty);
+
+      final newYear = LocalDay(2027, 1, 1);
+      final all = _planned(
+        _on(ReminderKind.values, minute: 18 * 60),
+        facts: ReminderFacts(
+          projection: _daily('Beine', today: newYear),
+          openReviewWeeks: {LocalDay(2026, 12, 28)},
+          openYearReview: const OpenYearReview(year: 2026),
+        ),
+        now: DateTime(2027, 1, 1, 12),
+      );
+      expect(_ids(all).toSet(), hasLength(30));
+      expect(all.scheduled, hasLength(30));
+    });
+
+    test('holt sie im Januar zur nächsten Uhrzeit nach, danach nicht mehr', () {
+      expect(_ids(at(DateTime(2027, 1, 5, 9))), ['year-review.2027-01-05']);
+      expect(_ids(at(DateTime(2027, 1, 5, 11))), ['year-review.2027-01-06']);
+      expect(_ids(at(DateTime(2027, 1, 31, 9))), ['year-review.2027-01-31']);
+      expect(at(DateTime(2027, 1, 31, 12)).scheduled, isEmpty);
+    });
+
+    test('eine fällige kommt nicht noch einmal, eine geplante folgt der '
+        'Uhrzeit', () {
+      final due = DateTime(2027, 1, 1, 11);
+      final after = at(due, plannedFor: due, minute: 20 * 60);
+      expect(after.scheduled, isEmpty);
+      expect(after.keepDelivered, {'year-review.2027-01-01'});
+
+      final moved = at(
+        DateTime(2027, 1, 1, 9),
+        plannedFor: due,
+        minute: 10 * 60,
+      );
+      expect(moved.yearReviewTime, DateTime(2027, 1, 1, 10));
+
+      // Der Termin des Vorjahres zählt nicht.
+      final older = at(
+        DateTime(2027, 1, 1, 9),
+        plannedFor: DateTime(2026, 1, 1, 11),
+      );
+      expect(_ids(older), ['year-review.2027-01-01']);
     });
   });
 

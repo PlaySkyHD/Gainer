@@ -29,6 +29,7 @@ class PigeonNativeRouteDispatcher extends MobileRouteFlutterApi {
       'checkIn' => NativeAppRoute.checkIn,
       'nutrition' => NativeAppRoute.nutrition,
       'overview' => NativeAppRoute.overview,
+      'yearReview' => NativeAppRoute.yearReview,
       _ => throw PlatformException(code: 'invalid_route'),
     };
     final source = switch (route.source) {

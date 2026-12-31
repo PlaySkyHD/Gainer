@@ -829,7 +829,7 @@ class RunnerTests: XCTestCase {
     XCTAssertEqual(TimerNotificationDelegate.presentationOptions(forIdentifier: identifier), [.banner, .list])
 
     let now = Date(timeIntervalSince1970: 1_800_000_000)
-    for destination in ["training", "checkIn", "overview"] {
+    for destination in ["training", "checkIn", "overview", "yearReview"] {
       let route = NativeReminders.route(forIdentifier: identifier, userInfo: ["destination": destination], now: now)
       XCTAssertEqual(route?.destination, destination)
       XCTAssertEqual(route?.source, "notification")

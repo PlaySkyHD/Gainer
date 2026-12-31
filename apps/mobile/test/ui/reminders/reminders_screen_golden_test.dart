@@ -21,7 +21,8 @@ void main() {
     addTearDown(tester.view.reset);
     final repository = FakeReminderRepository()
       ..availability = training
-      ..preferences = ReminderPreferences.defaults
+      ..preferences = remindersOff
+          .change(ReminderKind.yearReview, enabled: true)
           .change(ReminderKind.training, enabled: true)
           .change(ReminderKind.checkIn, enabled: true);
     // Nicht aktiviert: Die Seite liest nur, es laufen keine Timer.

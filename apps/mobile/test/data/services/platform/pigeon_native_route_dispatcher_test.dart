@@ -111,6 +111,7 @@ void main() {
       NativeAppRoute.training,
       NativeAppRoute.checkIn,
       NativeAppRoute.overview,
+      NativeAppRoute.yearReview,
     ]);
     expect(consumer.requests.map((request) => request.source).toSet(), {
       NativeRouteSource.notification,

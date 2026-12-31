@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../../../data/repositories/insights/week_review_source.dart';
@@ -38,12 +40,22 @@ typedef GainerReviews = ({WeekReviewSource? week, YearReviewFeature? year});
 
 const noGainerReviews = (week: null, year: null);
 
-/// Öffnet den Rückblick als Vollbild, höchstens einmal.
+/// Öffnet den Rückblick als Vollbild, höchstens einmal, und merkt ihn als
+/// geöffnet.
 Future<void> openYearReview(BuildContext context, YearReviewFeature feature) {
   final year = feature.year;
+  unawaited(_markSeen(feature.source, year));
   return pushSingleInstance<void>(
     context,
     key: 'year-review',
     builder: (_) => YearReviewScreen(feature: feature, year: year),
   );
+}
+
+Future<void> _markSeen(YearReviewSource source, int year) async {
+  try {
+    await source.markSeen(year);
+  } on Object {
+    // Dann kann die Mitteilung noch kommen; der Rückblick öffnet trotzdem.
+  }
 }

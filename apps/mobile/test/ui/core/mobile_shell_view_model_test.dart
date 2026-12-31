@@ -39,6 +39,19 @@ void main() {
     model.dispose();
   });
 
+  test('a year review request is delivered exactly once', () {
+    final model = MobileShellViewModel();
+    var notifications = 0;
+    model.addListener(() => notifications++);
+
+    expect(model.takeRequestedYearReview(), isFalse);
+    model.requestOpenYearReview();
+    expect(notifications, 1);
+    expect(model.takeRequestedYearReview(), isTrue);
+    expect(model.takeRequestedYearReview(), isFalse);
+    model.dispose();
+  });
+
   test('opening a calendar day switches the tab and delivers it once', () {
     final model = MobileShellViewModel();
     model.selectTab(MobileArea.training.index);
