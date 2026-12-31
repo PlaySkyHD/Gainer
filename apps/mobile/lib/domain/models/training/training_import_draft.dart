@@ -195,6 +195,7 @@ class ImportedWorkoutTime {
     required this.day,
     this.startMinute = importedStartMinute,
     this.durationMinutes = importedDurationMinutes,
+    this.startChosen = false,
   });
 
   /// Vorgabe für [day]: Beginn 12:00. Läge das Ende noch in der Zukunft,
@@ -222,6 +223,10 @@ class ImportedWorkoutTime {
   final LocalDay day;
   final int startMinute;
   final int durationMinutes;
+
+  /// Der Nutzer hat den Beginn selbst gewählt; ein anderes Datum ändert ihn
+  /// nicht mehr.
+  final bool startChosen;
 
   DateTime get startedAt =>
       DateTime(day.year, day.month, day.day, 0, startMinute);

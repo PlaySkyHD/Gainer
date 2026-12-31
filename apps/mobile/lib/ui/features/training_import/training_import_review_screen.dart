@@ -39,8 +39,8 @@ class _TrainingImportReviewScreenState
   };
   bool _saving = false;
 
-  /// Weggewischte Pläne, die noch zusammenklappen. Erst danach fehlen sie im
-  /// Entwurf; so lange wartet die Übernahme.
+  /// Durch Wischen verschobene Pläne, vom Beginn des Wischens bis zum
+  /// Entfernen oder Zurückgleiten. So lange wartet die Übernahme.
   final Set<int> _removing = {};
 
   bool get _canAdopt => _draft.canImport && !_saving && _removing.isEmpty;
@@ -54,6 +54,14 @@ class _TrainingImportReviewScreenState
       controller.dispose();
     }
     super.dispose();
+  }
+
+  bool _onSwipe(int planId, GainerSwipeNotification swipe) {
+    final changed = swipe.atRest
+        ? _removing.remove(planId)
+        : _removing.add(planId);
+    if (changed) setState(() {});
+    return true;
   }
 
   void _change(TrainingImportDraft draft) => setState(() {
@@ -195,7 +203,10 @@ class _TrainingImportReviewScreenState
           AbsorbPointer(
             key: ValueKey('imported-plan-lock-${plan.id}'),
             absorbing: _saving,
-            child: _planGroup(plan, index + 1),
+            child: NotificationListener<GainerSwipeNotification>(
+              onNotification: (swipe) => _onSwipe(plan.id, swipe),
+              child: _planGroup(plan, index + 1),
+            ),
           ),
         ],
         const SizedBox(height: GainerSpacing.l),
@@ -208,11 +219,7 @@ class _TrainingImportReviewScreenState
     key: ValueKey('imported-plan-${plan.id}'),
     dismissKey: ValueKey('imported-plan-dismiss-${plan.id}'),
     label: _removePlan,
-    confirm: () async {
-      if (_saving) return false;
-      setState(() => _removing.add(plan.id));
-      return true;
-    },
+    confirm: () async => !_saving,
     onDeleted: () {
       _removing.remove(plan.id);
       _change(_draft.withoutPlan(plan.id));

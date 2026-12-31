@@ -40,8 +40,7 @@ class _ImportedWorkoutSheetState extends State<_ImportedWorkoutSheet> {
       widget.plan.time?.durationMinutes ?? importedDurationMinutes;
   late final _duration = TextEditingController(text: '$_minutes');
 
-  /// Einen selbst gewählten Beginn ändert ein anderes Datum nicht mehr.
-  bool _startChosen = false;
+  late bool _startChosen = widget.plan.time?.startChosen ?? false;
 
   @override
   void dispose() {
@@ -76,6 +75,7 @@ class _ImportedWorkoutSheetState extends State<_ImportedWorkoutSheet> {
       day: day,
       startMinute: _startMinute,
       durationMinutes: minutes,
+      startChosen: _startChosen,
     );
   }
 
