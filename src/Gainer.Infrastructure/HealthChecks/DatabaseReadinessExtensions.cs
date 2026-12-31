@@ -6,6 +6,7 @@ using Gainer.Infrastructure.Ai;
 using Gainer.Infrastructure.Persistence;
 using Gainer.Infrastructure.Catalog;
 using Gainer.Infrastructure.Nutrition;
+using Gainer.Infrastructure.Training;
 using Npgsql;
 
 namespace Gainer.Infrastructure.HealthChecks;
@@ -40,6 +41,9 @@ public static class DatabaseReadinessExtensions
                 tags: [readinessTag])
             .AddCheck<MealEstimationConfigurationHealthCheck>(
                 "meal-estimation-configuration",
+                tags: [readinessTag])
+            .AddCheck<AiQuotaConfigurationHealthCheck>(
+                "ai-quota-configuration",
                 tags: [readinessTag]);
 
         return services;
@@ -61,12 +65,34 @@ internal sealed class MealEstimationConfigurationHealthCheck(IConfiguration conf
             (!string.IsNullOrWhiteSpace(provider.ApiKeyFile) && File.Exists(provider.ApiKeyFile));
         bool valid = keyAvailable && !string.IsNullOrWhiteSpace(provider.Model) &&
             provider.TimeoutSeconds is >= 1 and <= 120 && provider.MaxOutputTokens is >= 128 and <= 8_000 &&
-            estimate.DailyRequestsPerUser is >= 1 and <= 1_000 && estimate.MaximumConcurrentRequests is >= 1 and <= 32 &&
+            DailyRequestLimits.FindError(MealEstimationOptions.SectionName, estimate.DailyRequestsPerUser, estimate.MaximumConcurrentRequests) is null &&
             image.MaximumBytes is >= 100_000 and <= 20 * 1024 * 1024 && image.MaximumDimension is >= 256 and <= 8_192 &&
             image.MaximumPixels is >= 65_536 and <= 40_000_000 && image.JpegQuality is >= 50 and <= 95;
         return Task.FromResult(valid
             ? HealthCheckResult.Healthy("Meal estimation configuration is valid.")
             : HealthCheckResult.Unhealthy("Meal estimation configuration is invalid."));
+    }
+}
+
+/// <summary>
+/// Reports invalid limits of the screenshot import and the muscle suggestion, which otherwise surface only on first use.
+/// </summary>
+internal sealed class AiQuotaConfigurationHealthCheck(IConfiguration configuration) : IHealthCheck
+{
+    public Task<HealthCheckResult> CheckHealthAsync(
+        HealthCheckContext context,
+        CancellationToken cancellationToken = default)
+    {
+        _ = context;
+        _ = cancellationToken;
+        TrainingImportOptions import = configuration.GetSection(TrainingImportOptions.SectionName).Get<TrainingImportOptions>() ?? new();
+        MuscleSuggestionOptions muscles = configuration.GetSection(MuscleSuggestionOptions.SectionName).Get<MuscleSuggestionOptions>() ?? new();
+        string? error =
+            DailyRequestLimits.FindError(TrainingImportOptions.SectionName, import.DailyRequestsPerUser, import.MaximumConcurrentRequests) ??
+            DailyRequestLimits.FindError(MuscleSuggestionOptions.SectionName, muscles.DailyRequestsPerUser, muscles.MaximumConcurrentRequests);
+        return Task.FromResult(error is null
+            ? HealthCheckResult.Healthy("AI quota configuration is valid.")
+            : HealthCheckResult.Unhealthy(error));
     }
 }
 

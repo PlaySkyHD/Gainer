@@ -39,10 +39,8 @@ public sealed class TrainingImportQuota(IOptions<TrainingImportOptions> options,
 
     private static TrainingImportOptions Validate(TrainingImportOptions value)
     {
-        if (value.DailyRequestsPerUser is < 1 or > 1_000)
-            throw new InvalidOperationException("TrainingImport daily request limit is invalid.");
-        if (value.MaximumConcurrentRequests is < 1 or > 32)
-            throw new InvalidOperationException("TrainingImport concurrency limit is invalid.");
+        if (DailyRequestLimits.FindError(TrainingImportOptions.SectionName, value.DailyRequestsPerUser, value.MaximumConcurrentRequests) is { } error)
+            throw new InvalidOperationException(error);
         return value;
     }
 }

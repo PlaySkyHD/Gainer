@@ -38,10 +38,8 @@ public sealed class MuscleSuggestionQuota(IOptions<MuscleSuggestionOptions> opti
 
     private static MuscleSuggestionOptions Validate(MuscleSuggestionOptions value)
     {
-        if (value.DailyRequestsPerUser is < 1 or > 1_000)
-            throw new InvalidOperationException("MuscleSuggestion daily request limit is invalid.");
-        if (value.MaximumConcurrentRequests is < 1 or > 32)
-            throw new InvalidOperationException("MuscleSuggestion concurrency limit is invalid.");
+        if (DailyRequestLimits.FindError(MuscleSuggestionOptions.SectionName, value.DailyRequestsPerUser, value.MaximumConcurrentRequests) is { } error)
+            throw new InvalidOperationException(error);
         return value;
     }
 }
