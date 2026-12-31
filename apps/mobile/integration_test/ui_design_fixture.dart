@@ -377,6 +377,7 @@ Future<UiDesignFixture> createUiDesignFixture({
     repository: ReminderRepository(
       training: trainingLog,
       weekReview: LocalWeekReviewSource(training: trainingLog),
+      yearReview: account.yearReview,
     ),
     isActive: isActive,
     workoutChanges: activeWorkout,

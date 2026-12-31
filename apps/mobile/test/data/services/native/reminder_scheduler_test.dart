@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/insights/week_review_source.dart';
+import 'package:gainer_mobile/data/repositories/insights/year_review_source.dart';
 import 'package:gainer_mobile/data/repositories/reminders/reminder_repository.dart';
 import 'package:gainer_mobile/data/services/native/reminder_scheduler.dart';
 import 'package:gainer_mobile/data/services/platform/platform_ports.dart';
@@ -11,6 +12,7 @@ import 'package:gainer_mobile/domain/models/reminders/reminder_preferences.dart'
 import 'package:gainer_mobile/domain/models/training/training_schedule.dart';
 
 import '../../../ui/calendar/calendar_test_support.dart';
+import '../../../ui/year_review/year_review_ui_test_support.dart';
 import 'reminder_test_support.dart';
 
 const _today = 'check-in.2026-10-21';
@@ -38,7 +40,7 @@ class _Fixture {
 
   /// „Check-in“ um 8 Uhr ist an.
   Future<void> start(WidgetTester tester, {bool enabled = true}) async {
-    repository.preferences = ReminderPreferences.defaults.change(
+    repository.preferences = remindersOff.change(
       ReminderKind.checkIn,
       enabled: enabled,
     );
@@ -67,6 +69,19 @@ class _ZonedTime extends Fake implements DateTime {
 
   @override
   int get microsecondsSinceEpoch => _local.microsecondsSinceEpoch;
+}
+
+/// Zählt, wie oft die Trainingstage gelesen werden.
+class _CountingYearReview extends FakeYearReviewSource {
+  _CountingYearReview() : super(smallYearInput());
+
+  int days = 5;
+
+  @override
+  Future<int> readTrainingDays(int year) async {
+    reads++;
+    return days;
+  }
 }
 
 class _Changes extends ChangeNotifier {
@@ -279,6 +294,125 @@ void main() {
     },
   );
 
+  group('Jahresrückblick', () {
+    _Fixture atNewYear() => _Fixture()
+      ..now = DateTime(2027, 1, 1, 9)
+      ..repository.preferences = ReminderPreferences.defaults
+      ..repository.facts = const ReminderFacts(
+        openYearReview: OpenYearReview(year: 2026),
+      );
+    const id = 'year-review.2027-01-01';
+
+    testWidgets('kommt einmal: Nach dem Termin plant die App keine zweite, '
+        'auch nicht nach Aus und An', (tester) async {
+      final f = atNewYear();
+      await f.scheduler.activate();
+      await tester.pump();
+      expect(f.platform.pending, {id});
+      expect(f.repository.yearReviewTime, DateTime(2027, 1, 1, 11));
+
+      f
+        ..now = DateTime(2027, 1, 1, 12)
+        ..platform.pending = {}
+        ..platform.delivered = {id};
+      f.scheduler.requestRefresh();
+      await tester.pump(_collect);
+      expect(f.platform.pending, isEmpty);
+      expect(f.platform.delivered, {id});
+
+      for (final enabled in [false, true]) {
+        await f.scheduler.change(
+          ReminderKind.yearReview,
+          enabled: enabled,
+          minuteOfDay: 20 * 60,
+        );
+        await tester.pump(_collect);
+        expect(f.platform.pending, isEmpty);
+      }
+      await disposeScheduler(tester, f.scheduler);
+    });
+
+    testWidgets('ausgeschaltet oder ohne Erlaubnis verfällt der Termin und '
+        'wird danach nachgeholt', (tester) async {
+      final f = atNewYear();
+      await f.scheduler.activate();
+      await tester.pump();
+      f.platform.status = NotificationPermission.denied;
+      f.scheduler.requestRefresh();
+      await tester.pump(_collect);
+      expect(f.platform.pending, isEmpty);
+      expect(f.repository.yearReviewTime, isNull);
+      expect(f.platform.requests, 0);
+
+      f
+        ..now = DateTime(2027, 1, 5, 12)
+        ..platform.status = NotificationPermission.authorized;
+      f.scheduler.requestRefresh();
+      await tester.pump(_collect);
+      expect(f.platform.pending, {'year-review.2027-01-06'});
+
+      await f.scheduler.change(ReminderKind.yearReview, enabled: false);
+      await tester.pump(_collect);
+      expect(f.platform.pending, isEmpty);
+      expect(f.repository.yearReviewTime, isNull);
+      await disposeScheduler(tester, f.scheduler);
+    });
+
+    testWidgets('Abmelden vor dem Termin lässt ihn nachholen, danach nicht', (
+      tester,
+    ) async {
+      final before = atNewYear();
+      await before.scheduler.activate();
+      await disposeScheduler(tester, before.scheduler);
+      expect(before.platform.pending, isEmpty);
+      expect(before.repository.yearReviewTime, isNull);
+
+      final after = atNewYear();
+      await after.scheduler.activate();
+      after.now = DateTime(2027, 1, 1, 11);
+      await disposeScheduler(tester, after.scheduler);
+      expect(after.repository.yearReviewTime, DateTime(2027));
+    });
+
+    testWidgets('scheitert das Planen, holt ein späterer Lauf sie nach', (
+      tester,
+    ) async {
+      final f = atNewYear()..now = DateTime(2027, 1, 5, 9);
+      f.platform.replaceError = StateError('voll');
+      await f.scheduler.activate();
+      await tester.pump();
+      expect(f.repository.yearReviewTime, isNull);
+
+      f
+        ..platform.replaceError = null
+        ..now = DateTime(2027, 1, 5, 12);
+      f.scheduler.requestRefresh();
+      await tester.pump(_collect);
+      expect(f.platform.pending, {'year-review.2027-01-06'});
+      await disposeScheduler(tester, f.scheduler);
+    });
+
+    testWidgets('springt die Ortszeit nach dem Termin zurück, kommt keine '
+        'zweite', (tester) async {
+      final f = atNewYear();
+      await f.scheduler.activate();
+      await tester.pump();
+      f
+        ..now = DateTime(2027, 1, 1, 12)
+        ..platform.pending = {}
+        ..platform.delivered = {id};
+      f.scheduler.requestRefresh();
+      await tester.pump(_collect);
+
+      f.now = DateTime(2027, 1, 1, 6);
+      f.scheduler.requestRefresh();
+      await tester.pump(_collect);
+      expect(f.platform.pending, isEmpty);
+      expect(f.platform.delivered, {id});
+      await disposeScheduler(tester, f.scheduler);
+    });
+  });
+
   testWidgets('ein Start ohne Konto räumt auf', (tester) async {
     final platform = FakeReminderPlatform()
       ..pending = {_today}
@@ -298,6 +432,7 @@ void main() {
       final repository = ReminderRepository(
         training: harness.repository,
         weekReview: harness.weekReview(),
+        yearReview: LocalYearReviewSource(training: harness.repository),
       );
       expect(await repository.readPreferences(), ReminderPreferences.defaults);
       expect(
@@ -331,6 +466,52 @@ void main() {
       facts = await read(ReminderPreferences.defaults);
       expect(facts.projection, isNull);
       expect(facts.checkInDays, isEmpty);
+    });
+
+    test('ein Jahresrückblick ist nur um Neujahr offen, bis er geöffnet oder '
+        'ausgeblendet ist; der Termin bleibt gespeichert', () async {
+      final harness = await CalendarHarness.create();
+      addTearDown(harness.dispose);
+      final source = _CountingYearReview();
+      final repository = ReminderRepository(
+        training: harness.repository,
+        weekReview: harness.weekReview(),
+        yearReview: source,
+      );
+      Future<OpenYearReview?> open(LocalDay today) async =>
+          (await repository.readFacts(
+            ReminderPreferences.defaults,
+            today: today,
+            workoutRunning: false,
+          )).openYearReview;
+
+      expect(await open(LocalDay(2026, 12, 18)), isNull);
+      expect(await open(LocalDay(2027, 2, 1)), isNull);
+      expect(source.reads, 0);
+
+      final january = LocalDay(2027, 1, 5);
+      expect((await open(LocalDay(2026, 12, 19)))?.year, 2026);
+      expect((await open(january))?.year, 2026);
+      source.days = 4;
+      expect(await open(january), isNull);
+      source.days = 5;
+
+      final planned = DateTime(2027, 1, 5, 11);
+      final before = DateTime(2027, 1, 5, 9);
+      await repository.saveYearReviewTime(planned, now: before);
+      expect((await open(january))?.plannedFor, planned);
+      await repository.saveYearReviewTime(null, now: before);
+      expect((await open(january))?.plannedFor, isNull);
+      await repository.saveYearReviewTime(planned, now: before);
+      await repository.saveYearReviewTime(null, now: planned);
+      expect((await open(january))?.plannedFor, DateTime(2027, 1, 5));
+
+      source.seenYear = 2026;
+      expect(await open(january), isNull);
+      source
+        ..seenYear = null
+        ..dismissedYear = 2026;
+      expect(await open(january), isNull);
     });
 
     test('das Ansehen der Rückschau meldet sich nach dem Speichern', () async {

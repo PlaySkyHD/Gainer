@@ -1,4 +1,5 @@
 import '../insights/week_review.dart' show mondayOf;
+import '../insights/year_review.dart' show yearReviewYearOf;
 import '../training/training_schedule.dart';
 import 'reminder_preferences.dart';
 
@@ -23,6 +24,25 @@ enum ReminderTrainingAvailability {
       };
 }
 
+/// Jahr des Rückblicks, an den die App ab [today] erinnern kann: im Januar das
+/// Vorjahr, davor das laufende, sobald Neujahr im Planungszeitraum liegt.
+int? yearReviewReminderYear(LocalDay today) {
+  if (today.month == DateTime.january) return yearReviewYearOf(today);
+  final last = today.addDays(reminderHorizonDays - 1);
+  return last.year > today.year ? today.year : null;
+}
+
+/// Rückblick mit genügend Trainingstagen, der weder geöffnet noch
+/// ausgeblendet ist.
+class OpenYearReview {
+  const OpenYearReview({required this.year, this.plannedFor});
+
+  final int year;
+
+  /// Ortszeit, für die zuletzt eine Mitteilung geplant war.
+  final DateTime? plannedFor;
+}
+
 /// Stand der lokalen Daten für [planReminders].
 class ReminderFacts {
   const ReminderFacts({
@@ -30,6 +50,7 @@ class ReminderFacts {
     this.workoutRunning = false,
     this.checkInDays = const {},
     this.openReviewWeeks = const {},
+    this.openYearReview,
   });
 
   final TrainingScheduleProjection? projection;
@@ -40,6 +61,8 @@ class ReminderFacts {
 
   /// Montage der Wochen mit Daten, deren Rückschau noch nicht gesehen ist.
   final Set<LocalDay> openReviewWeeks;
+
+  final OpenYearReview? openYearReview;
 }
 
 /// Eine geplante Mitteilung zur Ortszeit [day], [minuteOfDay].
@@ -60,6 +83,9 @@ class PlannedReminder {
 
   /// Stabil je Art und Tag, etwa `training.2026-10-24`.
   String get id => reminderId(kind, day);
+
+  /// Zeitpunkt in Ortszeit.
+  DateTime get localTime => _localTime(day, minuteOfDay);
 }
 
 String reminderId(ReminderKind kind, LocalDay day) =>
@@ -78,10 +104,16 @@ class ReminderPlan {
   /// Ids, deren Anlass noch offen ist: Eine schon zugestellte Mitteilung
   /// bleibt stehen. Alle anderen zugestellten sind überholt.
   final Set<String> keepDelivered;
+
+  /// Zeitpunkt der geplanten Mitteilung zum Jahresrückblick.
+  DateTime? get yearReviewTime => scheduled
+      .where((reminder) => reminder.kind == ReminderKind.yearReview)
+      .firstOrNull
+      ?.localTime;
 }
 
 /// Berechnet alle Erinnerungen ab [now] (Ortszeit). Rein: höchstens
-/// 2 × [reminderHorizonDays] + 1 Einträge, jede Id einmal.
+/// 2 × [reminderHorizonDays] + 2 Einträge, jede Id einmal.
 ReminderPlan planReminders({
   required ReminderPreferences preferences,
   required ReminderFacts facts,
@@ -94,7 +126,9 @@ ReminderPlan planReminders({
       ..addTraining(day)
       ..addCheckIn(day);
   }
-  builder.addWeekReview();
+  builder
+    ..addWeekReview()
+    ..addYearReview();
   return ReminderPlan(
     scheduled: builder.scheduled,
     keepDelivered: builder.keepDelivered,
@@ -156,6 +190,34 @@ class _PlanBuilder {
     );
   }
 
+  /// Einmal je Jahr: an Neujahr oder, wenn bis dahin keine geplant war, zur
+  /// nächsten Uhrzeit im Januar.
+  void addYearReview() {
+    const kind = ReminderKind.yearReview;
+    final review = facts.openYearReview;
+    if (!preferences[kind].enabled || review == null) return;
+    final newYear = LocalDay(review.year + 1, 1, 1);
+    final plannedFor = review.plannedFor;
+    if (plannedFor != null &&
+        plannedFor.year == newYear.year &&
+        !plannedFor.isAfter(now)) {
+      // Schon gekommen; sie bleibt stehen, bis der Rückblick geöffnet ist.
+      keepDelivered.add(reminderId(kind, LocalDay.of(plannedFor)));
+      return;
+    }
+    final first = today.isBefore(newYear) ? newYear : today;
+    final day = _isAhead(first, preferences[kind].minuteOfDay, now)
+        ? first
+        : first.addDays(1);
+    if (day.month != DateTime.january) return;
+    _add(
+      kind,
+      day,
+      'Dein ${review.year} ist fertig',
+      'Schau dir deinen Jahresrückblick an.',
+    );
+  }
+
   void _add(ReminderKind kind, LocalDay day, String title, String body) {
     final minute = preferences[kind].minuteOfDay;
     if (day == today) keepDelivered.add(reminderId(kind, day));
@@ -172,13 +234,11 @@ class _PlanBuilder {
   }
 }
 
-bool _isAhead(LocalDay day, int minuteOfDay, DateTime now) => DateTime(
-  day.year,
-  day.month,
-  day.day,
-  minuteOfDay ~/ 60,
-  minuteOfDay % 60,
-).isAfter(now);
+bool _isAhead(LocalDay day, int minuteOfDay, DateTime now) =>
+    _localTime(day, minuteOfDay).isAfter(now);
+
+DateTime _localTime(LocalDay day, int minuteOfDay) =>
+    DateTime(day.year, day.month, day.day, minuteOfDay ~/ 60, minuteOfDay % 60);
 
 /// Titel für die offenen Trainings an [day]; null ohne Anlass.
 String? _trainingTitle(

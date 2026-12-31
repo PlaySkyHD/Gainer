@@ -58,7 +58,7 @@ class RemindersViewModel extends ChangeNotifier {
   Future<void> load() async {
     try {
       await scheduler.refreshState();
-      _permission = await scheduler.platform.permission();
+      _permission = await scheduler.readPermission();
       _failed = false;
     } on Object {
       _failed = true;
@@ -89,11 +89,8 @@ class RemindersViewModel extends ChangeNotifier {
   }
 
   Future<bool> _requestPermission() async {
-    final granted = await scheduler.platform.requestPermission();
-    _permission = granted
-        ? NotificationPermission.authorized
-        : NotificationPermission.denied;
-    return granted;
+    final permission = _permission = await scheduler.requestPermission();
+    return permission == NotificationPermission.authorized;
   }
 
   /// Liefert false, wenn das Speichern scheitert.

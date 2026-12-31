@@ -847,7 +847,8 @@ class MobileAuthController extends ChangeNotifier
       NativeAppRoute.training => MobileArea.training.index,
       NativeAppRoute.checkIn => MobileArea.body.index,
       NativeAppRoute.nutrition => MobileArea.nutrition.index,
-      NativeAppRoute.overview => MobileArea.calendar.index,
+      NativeAppRoute.overview ||
+      NativeAppRoute.yearReview => MobileArea.calendar.index,
     };
     _assertRouteAccountUnchanged(routeScope, generation);
     // Widget, Kurzbefehl und Erinnerung zeigen den Tab selbst; ein offenes
@@ -859,8 +860,11 @@ class MobileAuthController extends ChangeNotifier
       shell.requestCloseOverlays();
     }
     shell.selectTab(index);
-    if (request.destination == NativeAppRoute.overview) {
+    if (index == MobileArea.calendar.index) {
       shell.openCalendarDay(LocalDay.of(DateTime.now()));
+    }
+    if (request.destination == NativeAppRoute.yearReview) {
+      shell.requestOpenYearReview();
     }
     // Ohne await seit der Kontoprüfung: Die Anfrage erreicht nur dieses Konto.
     if (request.destination == NativeAppRoute.checkIn &&
@@ -1462,6 +1466,7 @@ class MobileAuthController extends ChangeNotifier
         body: scope.bodyViewModel.repository,
         cardio: scope.cardio,
       ),
+      yearReview: scope.yearReview,
     ),
     isActive: scope.isSessionActive,
     workoutChanges: scope.activeWorkout,
@@ -2004,6 +2009,7 @@ class AccountScope {
   late final YearReviewSource yearReview = LocalYearReviewSource(
     training: training,
     cardio: cardio,
+    onHandled: () => reminders?.requestRefresh(),
   );
 
   /// Öffentliche Teilen-Links dieses Kontos; nur online, nicht im Sync. Ein

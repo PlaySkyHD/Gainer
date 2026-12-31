@@ -9,6 +9,8 @@ enum GainerRoute: String, CaseIterable, Codable {
   case checkIn
   case nutrition
   case overview
+  /// Jahresrückblick über der Übersicht; Ziel der Mitteilung dazu.
+  case yearReview
 }
 
 struct GainerNeutralExtensionSnapshot: Codable, Equatable {

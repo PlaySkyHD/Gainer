@@ -30,6 +30,7 @@ class MobileShellViewModel extends ChangeNotifier {
   int _selectedIndex = MobileArea.calendar.index;
   String? _requestedWorkoutId;
   bool _requestedCardio = false;
+  bool _requestedYearReview = false;
   bool _requestedCloseOverlays = false;
   LocalDay? _requestedCalendarDay;
 
@@ -106,6 +107,19 @@ class MobileShellViewModel extends ChangeNotifier {
   bool takeRequestedCardio() {
     final requested = _requestedCardio;
     _requestedCardio = false;
+    return requested;
+  }
+
+  /// Bittet darum, den Jahresrückblick über der Übersicht zu öffnen.
+  void requestOpenYearReview() {
+    _requestedYearReview = true;
+    notifyListeners();
+  }
+
+  /// Liefert die Anfrage zum Jahresrückblick einmal und löscht sie danach.
+  bool takeRequestedYearReview() {
+    final requested = _requestedYearReview;
+    _requestedYearReview = false;
     return requested;
   }
 

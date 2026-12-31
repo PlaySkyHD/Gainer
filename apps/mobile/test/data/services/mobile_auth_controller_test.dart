@@ -1044,41 +1044,51 @@ void main() {
       expect(done(), isTrue);
     }
 
-    test('a tapped week review opens today and keeps the workout', () async {
-      final controller = _controller(
-        secure: _MemorySecureSession(),
-        databases: <String, LocalDatabase>{},
-        apiFactory: _FakeApiFactory(),
-      );
-      try {
-        await controller.initialize();
-        await controller.login('a@example.test', 'password');
-        final account = controller.account!;
-        final workout = await account.training.startEmpty(title: 'Push');
-        await account.activeWorkout.load();
-        controller.shell.selectTab(MobileArea.nutrition.index);
-
-        await controller.onRouteRequested(
-          NativeAppRouteRequest(
-            destination: NativeAppRoute.overview,
-            source: NativeRouteSource.notification,
-            createdAtUtc: DateTime.now().toUtc(),
-          ),
+    for (final destination in [
+      NativeAppRoute.overview,
+      NativeAppRoute.yearReview,
+    ]) {
+      test('a tapped ${destination.name} reminder opens today and keeps the '
+          'workout', () async {
+        final controller = _controller(
+          secure: _MemorySecureSession(),
+          databases: <String, LocalDatabase>{},
+          apiFactory: _FakeApiFactory(),
         );
+        try {
+          await controller.initialize();
+          await controller.login('a@example.test', 'password');
+          final account = controller.account!;
+          final workout = await account.training.startEmpty(title: 'Push');
+          await account.activeWorkout.load();
+          controller.shell.selectTab(MobileArea.nutrition.index);
 
-        expect(controller.shell.selectedArea, MobileArea.calendar);
-        expect(
-          controller.shell.takeRequestedCalendarDay(),
-          LocalDay.of(DateTime.now()),
-        );
-        expect(controller.shell.takeRequestedCloseOverlays(), isTrue);
-        expect(controller.shell.takeRequestedWorkout(), isNull);
-        expect(account.activeWorkout.active?.workoutId, workout.workoutId);
-      } finally {
-        await controller.logout();
-        controller.dispose();
-      }
-    });
+          await controller.onRouteRequested(
+            NativeAppRouteRequest(
+              destination: destination,
+              source: NativeRouteSource.notification,
+              createdAtUtc: DateTime.now().toUtc(),
+            ),
+          );
+
+          expect(controller.shell.selectedArea, MobileArea.calendar);
+          expect(
+            controller.shell.takeRequestedCalendarDay(),
+            LocalDay.of(DateTime.now()),
+          );
+          expect(controller.shell.takeRequestedCloseOverlays(), isTrue);
+          expect(
+            controller.shell.takeRequestedYearReview(),
+            destination == NativeAppRoute.yearReview,
+          );
+          expect(controller.shell.takeRequestedWorkout(), isNull);
+          expect(account.activeWorkout.active?.workoutId, workout.workoutId);
+        } finally {
+          await controller.logout();
+          controller.dispose();
+        }
+      });
+    }
 
     test('switching accounts removes the reminders of the first one and '
         'plans those of the second', () async {
@@ -1106,7 +1116,7 @@ void main() {
         await controller.login('b@example.test', 'password');
         final reminders = controller.account!.reminders!;
         await reminders.refreshState();
-        expect(reminders.state.value.preferences.anyEnabled, isFalse);
+        expect(reminders.state.value.preferences, ReminderPreferences.defaults);
         expect(platform.pending, isEmpty);
       } finally {
         await controller.logout();

@@ -2,18 +2,18 @@
 
 ## Purpose
 
-Lokale Erinnerungen an Training, Check-in und Wochenrückschau: Einstellungen je Gerät und Konto, offene Anlässe, Planung und Aufräumen. Das Öffnen beim Antippen regelt `ios-app`.
+Lokale Erinnerungen an Training, Check-in, Wochenrückschau und Jahresrückblick: Einstellungen je Gerät und Konto, offene Anlässe, Planung und Aufräumen. Das Öffnen beim Antippen regelt `ios-app`.
 
 ## Requirements
 
 ### Requirement: Erinnerungen einschalten
 
-Unter „Mehr › Erinnerungen“ SHALL der Nutzer Erinnerungen an Training, Check-in und Wochenrückschau mit Uhrzeit einschalten können. Alle MUST anfangs aus sein, und die iOS-Erlaubnis MUST erst beim ersten Einschalten gefragt werden. Die Einstellungen MUST nur auf diesem Gerät je Konto liegen. Ohne Erlaubnis SHALL die Seite den Weg in die iOS-Einstellungen zeigen.
+Unter „Mehr › Erinnerungen“ SHALL der Nutzer Erinnerungen an Training, Check-in, Wochenrückschau und Jahresrückblick mit Uhrzeit schalten können. Nur der Jahresrückblick ist anfangs an. Die iOS-Erlaubnis MUST erst beim ersten Einschalten gefragt werden; vorher stehen alle auf aus. Die Einstellungen MUST nur auf diesem Gerät je Konto liegen. Ohne Erlaubnis SHALL die Seite den Weg in die iOS-Einstellungen zeigen.
 
 #### Scenario: Erste Erinnerung einschalten
-- **GIVEN** alle Erinnerungen sind aus und iOS wurde noch nicht gefragt
+- **GIVEN** iOS wurde noch nicht gefragt, alle Schalter stehen auf aus, und „Mehr“ zeigt „Aus“
 - **WHEN** der Nutzer „Check-in“ einschaltet und zustimmt
-- **THEN** ist der Schalter an, darunter steht „Uhrzeit“ mit 08:00, und „Mehr“ zeigt eine aktive Erinnerung
+- **THEN** ist der Schalter an, darunter steht „Uhrzeit“ mit 08:00, „Jahresrückblick“ ist ebenfalls an, und „Mehr“ zeigt zwei aktive Erinnerungen
 
 #### Scenario: Erlaubnis fehlt
 - **GIVEN** Mitteilungen sind für Gainer abgelehnt oder wurden später entzogen
@@ -32,7 +32,7 @@ Unter „Mehr › Erinnerungen“ SHALL der Nutzer Erinnerungen an Training, Che
 
 ### Requirement: Nur bei offenem Anlass erinnern
 
-Eine Erinnerung SHALL nur kommen, wenn an dem Tag ein geplantes Training offen ist, der Check-in fehlt oder montags eine ungesehene Wochenrückschau mit Daten vorliegt. Ist der Anlass erledigt, MUST die App geplante und zugestellte Erinnerungen dazu entfernen. Texte DÜRFEN höchstens den Plannamen nennen, keine Messwerte. Geplant wird höchstens 14 Tage im Voraus.
+Eine Erinnerung SHALL nur kommen, wenn an dem Tag ein geplantes Training offen ist, der Check-in fehlt, montags eine ungesehene Wochenrückschau mit Daten oder im Januar ein offener Jahresrückblick vorliegt. Ist der Anlass erledigt, MUST die App geplante und zugestellte Erinnerungen dazu entfernen. Texte DÜRFEN höchstens Plannamen oder Jahr nennen, keine Messwerte. Geplant wird höchstens 14 Tage im Voraus.
 
 #### Scenario: Check-in erledigt
 - **GIVEN** die Erinnerung an den Check-in ist an und für heute geplant oder schon zugestellt
@@ -50,14 +50,43 @@ Eine Erinnerung SHALL nur kommen, wenn an dem Tag ein geplantes Training offen i
 - **THEN** kommt sie um 17:00 Ortszeit
 
 #### Scenario: Wiederholtes Planen
-- **GIVEN** alle drei Erinnerungen sind an
+- **GIVEN** alle vier Erinnerungen sind an
 - **WHEN** die App mehrmals neu plant oder ein Planen nach einem Fehler wiederholt
-- **THEN** gibt es höchstens 29 Erinnerungen und keine doppelt
+- **THEN** gibt es höchstens 30 Erinnerungen und keine doppelt
 
 #### Scenario: Check-in vom Server übernommen
 - **GIVEN** die Erinnerung an den Check-in ist an, für heute geplant, und die Seite „Sync & Gerät“ ist offen
 - **WHEN** der Sync nach „Lokalen Stand erzwingen“ den Check-in von heute mit Gewicht übernimmt
 - **THEN** plant die App neu, und die Erinnerung von heute verschwindet
+
+### Requirement: Mitteilung zum Jahresrückblick
+
+Ist der Rückblick auf das Vorjahr mit mindestens 5 Trainingstagen noch nicht geöffnet und nicht ausgeblendet, SHALL „Dein <Jahr> ist fertig“ am 1. Januar zur eingestellten Uhrzeit kommen, anfangs 11:00. War bis dahin keine geplant, MUST die App sie im Januar zur nächsten eingestellten Uhrzeit nachholen. Je Jahr DARF höchstens eine fällig werden. Öffnen oder Ausblenden MUST sie entfernen.
+
+#### Scenario: Zum Jahreswechsel
+- **GIVEN** iOS erlaubt Mitteilungen, die Einstellungen sind unverändert, und das Jahr hat 5 Trainingstage
+- **WHEN** der Nutzer die App am 19. Dezember öffnet
+- **THEN** ist die Mitteilung für den 1. Januar um 11:00 geplant; mit 4 Trainingstagen fehlt sie
+
+#### Scenario: Erst im Januar geöffnet
+- **GIVEN** seit Dezember war die App nicht offen
+- **WHEN** der Nutzer sie am 5. Januar um 12:00 öffnet, den Rückblick aber nicht
+- **THEN** kommt die Mitteilung am 6. Januar um 11:00; im Februar käme keine mehr
+
+#### Scenario: Schon gekommen
+- **GIVEN** die Mitteilung war am 1. Januar um 11:00 fällig, und der Rückblick ist nicht geöffnet
+- **WHEN** der Nutzer die Uhrzeit auf 20:00 ändert oder die Erinnerung aus- und einschaltet
+- **THEN** kommt in diesem Jahr keine zweite
+
+#### Scenario: Rückblick geöffnet oder ausgeblendet
+- **GIVEN** die Mitteilung ist geplant oder zugestellt
+- **WHEN** der Nutzer den Rückblick auf einem beliebigen Weg öffnet oder die Karte mit × ausblendet
+- **THEN** verschwindet sie, und es kommt keine weitere
+
+#### Scenario: Ohne Erlaubnis
+- **GIVEN** iOS erlaubt Gainer keine Mitteilungen
+- **WHEN** der 1. Januar kommt
+- **THEN** erscheint keine Mitteilung, und die App fragt nicht nach; wird die Erlaubnis im Januar erteilt, holt die App sie nach
 
 ### Requirement: Erinnerungen gehören dem Konto
 

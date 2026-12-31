@@ -120,10 +120,12 @@ class _RemindersScreenState extends State<RemindersScreen> {
       const SizedBox(height: GainerSpacing.l),
       _section(ReminderKind.checkIn, 'Check-in', 'Nur ohne Eintrag von heute'),
       const SizedBox(height: GainerSpacing.l),
+      _section(ReminderKind.weekReview, 'Wochenrückschau', 'Montags'),
+      const SizedBox(height: GainerSpacing.l),
       _section(
-        ReminderKind.weekReview,
-        'Wochenrückschau',
-        'Montags',
+        ReminderKind.yearReview,
+        'Jahresrückblick',
+        'Einmal im Januar',
         footer: 'Gilt nur für dieses iPhone.',
       ),
     ];

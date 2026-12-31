@@ -1,15 +1,22 @@
 import 'package:flutter/foundation.dart';
 
-/// Die drei lokalen Erinnerungen mit Kennung, Ziel und Standardzeit.
+/// Die lokalen Erinnerungen mit Kennung, Ziel und Standard.
 enum ReminderKind {
   training(id: 'training', destination: 'training', defaultMinute: 17 * 60),
   checkIn(id: 'check-in', destination: 'checkIn', defaultMinute: 8 * 60),
-  weekReview(id: 'week-review', destination: 'overview', defaultMinute: 9 * 60);
+  weekReview(id: 'week-review', destination: 'overview', defaultMinute: 9 * 60),
+  yearReview(
+    id: 'year-review',
+    destination: 'yearReview',
+    defaultMinute: 11 * 60,
+    defaultEnabled: true,
+  );
 
   const ReminderKind({
     required this.id,
     required this.destination,
     required this.defaultMinute,
+    this.defaultEnabled = false,
   });
 
   /// Teil der Mitteilungs-Id; bleibt über App-Versionen gleich.
@@ -20,6 +27,9 @@ enum ReminderKind {
 
   /// Minute des Tages, solange der Nutzer keine Uhrzeit gewählt hat.
   final int defaultMinute;
+
+  /// Ob sie an ist, solange der Nutzer nichts gewählt hat.
+  final bool defaultEnabled;
 }
 
 /// Eine Erinnerung: an oder aus und Uhrzeit als Minute des Tages (Ortszeit).
@@ -31,9 +41,10 @@ class ReminderSetting {
   /// Ungültige oder fehlende Werte ergeben je Feld den Standard.
   factory ReminderSetting.fromJson(Object? json, ReminderKind kind) {
     final map = json is Map ? json : const <Object?, Object?>{};
+    final enabled = map['enabled'];
     final minute = map['minute'];
     return ReminderSetting(
-      enabled: map['enabled'] == true,
+      enabled: enabled is bool ? enabled : kind.defaultEnabled,
       minuteOfDay: minute is int && minute >= 0 && minute < 1440
           ? minute
           : kind.defaultMinute,
@@ -60,7 +71,8 @@ class ReminderSetting {
 class ReminderPreferences {
   const ReminderPreferences._(this._settings);
 
-  /// Liest den gespeicherten Stand; ohne lesbaren Stand ist alles aus.
+  /// Liest den gespeicherten Stand; ohne lesbaren Stand gilt je
+  /// Erinnerung der Standard.
   factory ReminderPreferences.fromJson(Object? json) {
     final map = json is Map ? json : const <Object?, Object?>{};
     return ReminderPreferences._({
