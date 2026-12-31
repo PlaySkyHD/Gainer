@@ -174,9 +174,11 @@ class FakeReminderRepository implements ReminderRepository {
     DateTime? planned, {
     required DateTime now,
   }) async {
-    if (planned != null || (yearReviewTime?.isAfter(now) ?? false)) {
-      yearReviewTime = planned;
-    }
+    yearReviewTime = nextYearReviewTime(
+      saved: yearReviewTime,
+      planned: planned,
+      now: now,
+    );
   }
 
   @override

@@ -35,6 +35,7 @@ private struct GainerWidgetView: View {
     case .checkIn: "Check-in öffnen"
     case .nutrition: "Ernährung öffnen"
     case .overview: "Übersicht öffnen"
+    case .yearReview: "Jahresrückblick öffnen"
     }
   }
 
@@ -44,6 +45,7 @@ private struct GainerWidgetView: View {
     case .checkIn: "scalemass"
     case .nutrition: "fork.knife"
     case .overview: "square.grid.2x2"
+    case .yearReview: "sparkles"
     }
   }
 

@@ -17,6 +17,18 @@ const reminderPreferencesKey = 'reminderPreferences';
 /// gekommen, denn iOS meldet einer beendeten App die Zustellung nicht.
 const yearReviewNoticeKey = 'yearReview:notice';
 
+/// Neuer Merker für [ReminderRepository.saveYearReviewTime].
+DateTime? nextYearReviewTime({
+  required DateTime? saved,
+  required DateTime? planned,
+  required DateTime now,
+}) {
+  if (planned != null || saved == null) return planned;
+  return saved.isAfter(now)
+      ? null
+      : DateTime(saved.year, saved.month, saved.day);
+}
+
 /// Einstellungen und Anlässe der Erinnerungen aus dem lokalen Speicher.
 class ReminderRepository {
   ReminderRepository({
@@ -87,20 +99,23 @@ class ReminderRepository {
   }
 
   /// Merkt sich, für wann die Mitteilung zum Jahresrückblick geplant ist. Ohne
-  /// [planned] entfällt ein Zeitpunkt nach [now]; ein vergangener bleibt.
+  /// [planned] entfällt ein Zeitpunkt nach [now]. Von einem vergangenen bleibt
+  /// der Tagesanfang: Die Ortszeit kann bei einer Reise nach Westen zurück
+  /// springen, und die Mitteilung käme sonst am selben Tag noch einmal.
   Future<void> saveYearReviewTime(
     DateTime? planned, {
     required DateTime now,
   }) async {
     final saved = await _readYearReviewTime();
-    if (planned == saved) return;
-    if (planned != null) {
+    final next = nextYearReviewTime(saved: saved, planned: planned, now: now);
+    if (next == saved) return;
+    if (next == null) {
+      await _store.deleteSyncMetadata(yearReviewNoticeKey);
+    } else {
       await _store.writeSyncMetadata(
         yearReviewNoticeKey,
-        planned.toIso8601String(),
+        next.toIso8601String(),
       );
-    } else if (saved!.isAfter(now)) {
-      await _store.deleteSyncMetadata(yearReviewNoticeKey);
     }
   }
 

@@ -371,7 +371,45 @@ void main() {
       await after.scheduler.activate();
       after.now = DateTime(2027, 1, 1, 11);
       await disposeScheduler(tester, after.scheduler);
-      expect(after.repository.yearReviewTime, DateTime(2027, 1, 1, 11));
+      expect(after.repository.yearReviewTime, DateTime(2027));
+    });
+
+    testWidgets('scheitert das Planen, holt ein späterer Lauf sie nach', (
+      tester,
+    ) async {
+      final f = atNewYear()..now = DateTime(2027, 1, 5, 9);
+      f.platform.replaceError = StateError('voll');
+      await f.scheduler.activate();
+      await tester.pump();
+      expect(f.repository.yearReviewTime, isNull);
+
+      f
+        ..platform.replaceError = null
+        ..now = DateTime(2027, 1, 5, 12);
+      f.scheduler.requestRefresh();
+      await tester.pump(_collect);
+      expect(f.platform.pending, {'year-review.2027-01-06'});
+      await disposeScheduler(tester, f.scheduler);
+    });
+
+    testWidgets('springt die Ortszeit nach dem Termin zurück, kommt keine '
+        'zweite', (tester) async {
+      final f = atNewYear();
+      await f.scheduler.activate();
+      await tester.pump();
+      f
+        ..now = DateTime(2027, 1, 1, 12)
+        ..platform.pending = {}
+        ..platform.delivered = {id};
+      f.scheduler.requestRefresh();
+      await tester.pump(_collect);
+
+      f.now = DateTime(2027, 1, 1, 6);
+      f.scheduler.requestRefresh();
+      await tester.pump(_collect);
+      expect(f.platform.pending, isEmpty);
+      expect(f.platform.delivered, {id});
+      await disposeScheduler(tester, f.scheduler);
     });
   });
 
@@ -462,10 +500,11 @@ void main() {
       final before = DateTime(2027, 1, 5, 9);
       await repository.saveYearReviewTime(planned, now: before);
       expect((await open(january))?.plannedFor, planned);
-      await repository.saveYearReviewTime(null, now: planned);
-      expect((await open(january))?.plannedFor, planned);
       await repository.saveYearReviewTime(null, now: before);
       expect((await open(january))?.plannedFor, isNull);
+      await repository.saveYearReviewTime(planned, now: before);
+      await repository.saveYearReviewTime(null, now: planned);
+      expect((await open(january))?.plannedFor, DateTime(2027, 1, 5));
 
       source.seenYear = 2026;
       expect(await open(january), isNull);

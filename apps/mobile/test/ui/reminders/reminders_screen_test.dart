@@ -130,6 +130,20 @@ void main() {
     await close(tester, scheduler);
   });
 
+  testWidgets('„Mehr“ zeigt „Aus“, bis die Erlaubnis gelesen ist', (
+    tester,
+  ) async {
+    repository.preferences = ReminderPreferences.defaults;
+    final scheduler = createScheduler();
+    await tester.pumpWidget(
+      trainingTestApp(home: RemindersMoreSection(scheduler: scheduler)),
+    );
+    expect(find.text('Aus'), findsOneWidget);
+    await scheduler.readPermission();
+    await tester.pump();
+    expect(find.text('1'), findsOneWidget);
+  });
+
   testWidgets('abgelehnt bleibt der Schalter aus und der Hinweis führt in die '
       'Einstellungen; die Rückkehr prüft neu', (tester) async {
     platform

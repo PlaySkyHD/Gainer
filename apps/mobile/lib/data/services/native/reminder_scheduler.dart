@@ -24,7 +24,7 @@ class ReminderState {
   /// Null, solange der Rhythmus nicht gelesen ist.
   final ReminderTrainingAvailability? training;
 
-  /// Null, solange iOS nicht gefragt ist, ob Mitteilungen erlaubt sind.
+  /// Null, solange die Erlaubnis nicht gelesen ist.
   final NotificationPermission? permission;
 
   bool get trainingLocked =>
@@ -35,8 +35,10 @@ class ReminderState {
       preferences[kind].enabled &&
       !(kind == ReminderKind.training && trainingLocked);
 
-  /// Hat iOS den Nutzer noch nie gefragt, kommt keine Erinnerung.
-  int get activeCount => permission == NotificationPermission.notDetermined
+  /// Hat iOS den Nutzer noch nie gefragt, kommt keine Erinnerung; solange das
+  /// nicht gelesen ist, zählt ebenfalls keine.
+  int get activeCount =>
+      permission == null || permission == NotificationPermission.notDetermined
       ? 0
       : ReminderKind.values.where(isActive).length;
 }
@@ -284,16 +286,17 @@ class ReminderScheduler with WidgetsBindingObserver {
     _plannedFor = _clockKey(now);
   }
 
-  /// Merkt sich zuerst den Termin zum Jahresrückblick: Scheitert das Planen,
-  /// holt der nächste Lauf es nach; umgekehrt käme sie womöglich zweimal.
+  /// Merkt sich den Termin zum Jahresrückblick erst nach dem Planen: Scheitert
+  /// es, gilt weiter der Termin, der nativ noch geplant ist, und ohne einen
+  /// holt der nächste Lauf es nach.
   Future<void> _replaceAll(
     int generation,
     ReminderPlan plan,
     DateTime now,
   ) async {
-    await repository.saveYearReviewTime(plan.yearReviewTime, now: now);
-    if (!_alive) return;
     await platform.replaceAll(generation: generation, plan: plan);
+    if (!_alive) return;
+    await repository.saveYearReviewTime(plan.yearReviewTime, now: now);
   }
 
   Future<ReminderPlan> _plan(
