@@ -35,7 +35,7 @@ mkdir -p test/zz_preview
 cp tool/golden_preview/flutter_test_config.dart.template test/zz_preview/flutter_test_config.dart
 # test/ui/<x> wird zu test/zz_preview/<x>: gleiche Ordnertiefe, damit relative
 # Imports (test/support, integration_test) weiter passen.
-cp -r test/ui/. test/zz_preview/
+cp -R test/ui/. test/zz_preview/
 find test/zz_preview -name '*.png' -delete
 
 targets=()

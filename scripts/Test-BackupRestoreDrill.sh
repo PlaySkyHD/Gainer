@@ -84,7 +84,7 @@ docker run --detach --name "${s3_container}" --network "${network}" --network-al
     "${s3_image}" mini -dir=/data -bucket="${bucket}" -webdav=false -admin.ui=false >/dev/null
 s3_ready() {
     echo s3.bucket.list | docker exec --interactive "${s3_container}" weed shell -master=localhost:9333 2>/dev/null \
-        | grep -q "^ *${bucket}[[:space:]]" \
+        | grep "^ *${bucket}[[:space:]]" >/dev/null \
         && docker exec "${s3_container}" wget --quiet --output-document=/dev/null http://127.0.0.1:8333/healthz
 }
 for _attempt in $(seq 1 60); do
@@ -275,7 +275,7 @@ for secret_file in restic_password s3_access_key_id s3_secret_access_key postgre
     [[ "${output}" != *"$(cat "${scratch}/secrets/${secret_file}")"* ]] || fail "the output contains ${secret_file}."
 done
 if echo s3.bucket.list | docker exec --interactive "${s3_container}" weed shell -master=localhost:9333 2>/dev/null \
-    | grep -q "^ *${missing_bucket}[[:space:]]"; then
+    | grep "^ *${missing_bucket}[[:space:]]" >/dev/null; then
     fail "backup.sh created the bucket ${missing_bucket}."
 fi
 

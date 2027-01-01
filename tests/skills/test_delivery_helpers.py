@@ -182,7 +182,7 @@ class IssueReaderTests(unittest.TestCase):
         )
 
     def test_multiple_issues_form_a_json_list_or_separated_text_blocks(self):
-        responses = [issue_payload(42), [[]], issue_payload(43, body=""), [[]]]
+        responses: list[object] = [issue_payload(42), [[]], issue_payload(43, body=""), [[]]]
         code, out, _ = run_reader(["42", "https://github.com/acme/demo/issues/43", "--repo", "acme/demo"], responses)
         self.assertEqual(0, code)
         self.assertEqual([42, 43], [issue["number"] for issue in json.loads(out)])
@@ -194,7 +194,7 @@ class IssueReaderTests(unittest.TestCase):
         self.assertTrue(blocks[1].startswith("#43 Titel 43 |"))
 
     def test_failing_issue_prints_nothing_to_stdout(self):
-        responses = [issue_payload(42), [[]], subprocess.CalledProcessError(1, ["gh"])]
+        responses: list[object] = [issue_payload(42), [[]], subprocess.CalledProcessError(1, ["gh"])]
         code, out, err = run_reader(["42", "43", "--repo", "acme/demo", "--format", "text"], responses)
         self.assertEqual((1, ""), (code, out))
         self.assertIn("Issue read failed: 43: ", err)
