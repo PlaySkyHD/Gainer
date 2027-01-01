@@ -138,7 +138,7 @@ class LinkageTests(unittest.TestCase):
 
     def test_head_change_and_api_failure_cannot_publish_green(self):
         for final in [pr("b"), OSError("network failed")]:
-            replies = [pr(), page([7]), final, {}]
+            replies: list[object] = [pr(), page([7]), final, {}]
             with patch.object(linkage, "api", side_effect=replies) as api:
                 with self.assertRaises((ValueError, OSError)):
                     linkage.check(REPO, 5, publish=True)
