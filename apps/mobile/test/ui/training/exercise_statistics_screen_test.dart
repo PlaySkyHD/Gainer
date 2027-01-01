@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/domain/models/training/workout_input.dart';
@@ -7,6 +8,10 @@ import 'package:gainer_mobile/ui/features/training/exercise_statistics_screen.da
 import '../../support/legacy_preferences.dart';
 import 'training_statistics_test_support.dart';
 import 'training_test_support.dart';
+
+/// Mittags nach den Testdaten, damit die Länge der Datumsangaben nicht vom
+/// Testdatum abhängt (#1379).
+final _now = DateTime(2026, 10, 13, 12);
 
 void main() {
   late TrainingHarness harness;
@@ -72,37 +77,40 @@ void main() {
   });
 
   for (final scale in [1.3, 2.0]) {
-    testWidgets('Verlauf, Graph und Rekorde laufen bei Textgröße $scale nicht '
-        'über', (tester) async {
-      tester.view.physicalSize = const Size(320, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.runAsync(() => seedSquatScenario(harness));
+    testWidgets(
+      'Verlauf, Graph und Rekorde laufen bei Textgröße $scale nicht '
+      'über',
+      (tester) => withClock(Clock.fixed(_now), () async {
+        tester.view.physicalSize = const Size(320, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.runAsync(() => seedSquatScenario(harness));
 
-      await tester.pumpWidget(
-        trainingTestApp(
-          textScale: scale,
-          home: ExerciseStatisticsScreen(
-            repository: harness.repository,
-            exerciseId: kneeExerciseId,
-            initialTab: ExerciseStatisticsTab.history,
+        await tester.pumpWidget(
+          trainingTestApp(
+            textScale: scale,
+            home: ExerciseStatisticsScreen(
+              repository: harness.repository,
+              exerciseId: kneeExerciseId,
+              initialTab: ExerciseStatisticsTab.history,
+            ),
           ),
-        ),
-      );
-      await settle(tester);
-      for (final text in ['Satz 1', 'Beine A']) {
-        await scrollIntoView(tester, find.text(text).last);
-        expect(find.text(text).last, findsOneWidget);
-      }
-      expect(tester.takeException(), isNull);
+        );
+        await settle(tester);
+        for (final text in ['Satz 1', 'Beine A']) {
+          await scrollIntoView(tester, find.text(text).last);
+          expect(find.text(text).last, findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
 
-      await scrollIntoView(tester, find.text('Rekorde'));
-      await tester.tap(find.text('Rekorde'));
-      await settle(tester);
-      await scrollIntoView(tester, find.text('Rekordverlauf'));
-      expect(tester.takeException(), isNull);
-    });
+        await scrollIntoView(tester, find.text('Rekorde'));
+        await tester.tap(find.text('Rekorde'));
+        await settle(tester);
+        await scrollIntoView(tester, find.text('Rekordverlauf'));
+        expect(tester.takeException(), isNull);
+      }),
+    );
   }
 
   testWidgets('Satzzeile bleibt bei Textgröße 1,3 mit lbs einzeilig', (
