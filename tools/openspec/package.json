@@ -3,7 +3,7 @@
   "private": true,
   "description": "Pinned OpenSpec CLI for CI (.github/workflows/ci.yml, job lint). Update the version here and in package-lock.json. overrides.tar: skills (bundled by OpenSpec) requires tar@^7, whose known vulnerabilities are fixed only in 8.x (issue #629).",
   "dependencies": {
-    "@fission-ai/openspec": "2.3.0"
+    "@fission-ai/openspec": "2.5.0"
   },
   "overrides": {
     "tar": "^8.0.2"
