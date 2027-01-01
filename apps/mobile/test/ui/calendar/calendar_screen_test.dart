@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gainer_mobile/data/repositories/nutrition/nutrition_repository.dart';
@@ -144,63 +145,67 @@ void main() {
     expect(find.text('Feste Tage'), findsWidgets);
   });
 
-  testWidgets('VoiceOver names all markers of a day', (tester) async {
-    usePhoneSize(tester);
-    final harness = await createCalendarHarness(tester);
-    late String pullId;
-    await tester.runAsync(() async {
-      final push = await harness.plan('Push');
-      final pull = await harness.plan('Pull');
-      pullId = pull.planId;
-      await harness.weekly([
-        null,
-        null,
-        push.planId,
-        null,
-        pull.planId,
-        null,
-        null,
-      ]);
-      await harness.finishedFromPlan(push, _oct(21));
-      await harness.checkIn(_oct(21));
-      await harness.food(_oct(21), kcal: 2000);
-    });
-    expect(pullId, isNotEmpty);
+  testWidgets(
+    'VoiceOver names all markers of a day',
+    (tester) => withClock(Clock.fixed(calendarNow), () async {
+      usePhoneSize(tester);
+      final harness = await createCalendarHarness(tester);
+      late String pullId;
+      await tester.runAsync(() async {
+        final push = await harness.plan('Push');
+        final pull = await harness.plan('Pull');
+        pullId = pull.planId;
+        await harness.weekly([
+          null,
+          null,
+          push.planId,
+          null,
+          pull.planId,
+          null,
+          null,
+        ]);
+        await harness.finishedFromPlan(push, _oct(21));
+        await harness.checkIn(_oct(21));
+        await harness.food(_oct(21), kcal: 2000);
+      });
+      expect(pullId, isNotEmpty);
 
-    await pumpCalendar(tester, harness);
+      await pumpCalendar(tester, harness);
 
-    expect(
-      dayLabel(tester, _oct(21)),
-      'Mittwoch, 21. Oktober, Krafttraining, Check-in',
-    );
-    expect(
-      dayLabel(tester, _oct(23)),
-      'Freitag, 23. Oktober, Training geplant',
-    );
-    expect(dayLabel(tester, _oct(20)), 'Dienstag, 20. Oktober');
-  });
-
-  testWidgets('ein Pausentag zeigt die Pause statt des Trainings', (
-    tester,
-  ) async {
-    usePhoneSize(tester);
-    final harness = await createCalendarHarness(tester);
-    await tester.runAsync(() async {
-      final legs = await harness.plan('Beine');
-      await harness.cycle([legs.planId, null], todayIndex: 1);
-      await harness.repository.schedule.saveBreak(
-        TrainingBreak(from: _oct(23), through: _oct(25)),
+      expect(
+        dayLabel(tester, _oct(21)),
+        'Mittwoch, 21. Oktober, Krafttraining, Check-in',
       );
-    });
-    await pumpCalendar(tester, harness);
-    expect(dayLabel(tester, _oct(23)), 'Freitag, 23. Oktober');
+      expect(
+        dayLabel(tester, _oct(23)),
+        'Freitag, 23. Oktober, Training geplant',
+      );
+      expect(dayLabel(tester, _oct(20)), 'Dienstag, 20. Oktober');
+    }),
+  );
 
-    await tapDay(tester, _oct(23));
+  testWidgets(
+    'ein Pausentag zeigt die Pause statt des Trainings',
+    (tester) => withClock(Clock.fixed(calendarNow), () async {
+      usePhoneSize(tester);
+      final harness = await createCalendarHarness(tester);
+      await tester.runAsync(() async {
+        final legs = await harness.plan('Beine');
+        await harness.cycle([legs.planId, null], todayIndex: 1);
+        await harness.repository.schedule.saveBreak(
+          TrainingBreak(from: _oct(23), through: _oct(25)),
+        );
+      });
+      await pumpCalendar(tester, harness);
+      expect(dayLabel(tester, _oct(23)), 'Freitag, 23. Oktober');
 
-    expect(find.byKey(const ValueKey('calendar-break')), findsOneWidget);
-    expect(find.text('Bis So., 25. Okt.'), findsOneWidget);
-    expect(find.text('Beine'), findsNothing);
-  });
+      await tapDay(tester, _oct(23));
+
+      expect(find.byKey(const ValueKey('calendar-break')), findsOneWidget);
+      expect(find.text('Bis So., 25. Okt.'), findsOneWidget);
+      expect(find.text('Beine'), findsNothing);
+    }),
+  );
 
   testWidgets('a future day shows only the plan card; skipping it updates '
       'day view and marker', (tester) async {
@@ -243,55 +248,58 @@ void main() {
     expect(dayLabel(tester, _oct(23)), isNot(contains('Training geplant')));
   });
 
-  testWidgets('sequence: today shows the next plan, skip updates it, no '
-      'planned or missed days', (tester) async {
-    usePhoneSize(tester);
-    final harness = await createCalendarHarness(tester);
-    await tester.runAsync(() async {
-      final plans = [
-        for (final name in ['A', 'B', 'C']) await harness.plan(name),
-      ];
-      harness.training.now = DateTime.utc(2026, 10, 1, 10);
-      await harness.repository.schedule.saveRhythm(
-        mode: TrainingScheduleMode.sequence,
-        slots: [
-          for (final plan in plans) TrainingScheduleSlot(planId: plan.planId),
-        ],
+  testWidgets(
+    'sequence: today shows the next plan, skip updates it, no '
+    'planned or missed days',
+    (tester) => withClock(Clock.fixed(calendarNow), () async {
+      usePhoneSize(tester);
+      final harness = await createCalendarHarness(tester);
+      await tester.runAsync(() async {
+        final plans = [
+          for (final name in ['A', 'B', 'C']) await harness.plan(name),
+        ];
+        harness.training.now = DateTime.utc(2026, 10, 1, 10);
+        await harness.repository.schedule.saveRhythm(
+          mode: TrainingScheduleMode.sequence,
+          slots: [
+            for (final plan in plans) TrainingScheduleSlot(planId: plan.planId),
+          ],
+        );
+        harness.resetClock();
+        await harness.finishedFromPlan(plans[0], _oct(21));
+      });
+      await pumpCalendar(tester, harness);
+
+      Finder todayPanel(String name) =>
+          findTodayPanel(name, kicker: 'Heute · Training');
+      expect(todayPanel('B'), findsOneWidget);
+      expect(find.text('Training starten'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('training-today-actions')));
+      await settle(tester);
+      expect(find.text('Danach: C'), findsOneWidget);
+      await tester.tap(find.text('Überspringen'));
+      await settle(tester);
+      expect(todayPanel('C'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('calendar-date-pill')));
+      await settle(tester);
+      final legend = find.byKey(const ValueKey('calendar-legend'));
+      await scrollIntoView(tester, legend);
+      expect(
+        find.descendant(of: legend, matching: find.text('Geplant')),
+        findsNothing,
       );
-      harness.resetClock();
-      await harness.finishedFromPlan(plans[0], _oct(21));
-    });
-    await pumpCalendar(tester, harness);
+      expect(
+        find.descendant(of: legend, matching: find.text('Verpasst')),
+        findsNothing,
+      );
+      expect(dayLabel(tester, _oct(20)), 'Dienstag, 20. Oktober');
 
-    Finder todayPanel(String name) =>
-        findTodayPanel(name, kicker: 'Heute · Training');
-    expect(todayPanel('B'), findsOneWidget);
-    expect(find.text('Training starten'), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('training-today-actions')));
-    await settle(tester);
-    expect(find.text('Danach: C'), findsOneWidget);
-    await tester.tap(find.text('Überspringen'));
-    await settle(tester);
-    expect(todayPanel('C'), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('calendar-date-pill')));
-    await settle(tester);
-    final legend = find.byKey(const ValueKey('calendar-legend'));
-    await scrollIntoView(tester, legend);
-    expect(
-      find.descendant(of: legend, matching: find.text('Geplant')),
-      findsNothing,
-    );
-    expect(
-      find.descendant(of: legend, matching: find.text('Verpasst')),
-      findsNothing,
-    );
-    expect(dayLabel(tester, _oct(20)), 'Dienstag, 20. Oktober');
-
-    await tapDay(tester, _oct(23));
-    expect(find.text('Nichts geplant'), findsOneWidget);
-  });
+      await tapDay(tester, _oct(23));
+      expect(find.text('Nichts geplant'), findsOneWidget);
+    }),
+  );
 
   testWidgets('an empty past day reads "Keine Einträge"', (tester) async {
     usePhoneSize(tester);
